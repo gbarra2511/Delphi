@@ -1,0 +1,44 @@
+"""Guarda contra vazamento de dados e pesos no repositorio publico."""
+
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _tracked_files() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    return out.stdout.splitlines()
+
+
+def test_no_gguf_is_tracked():
+    assert [f for f in _tracked_files() if f.endswith(".gguf")] == []
+
+
+def test_no_jsonl_is_tracked():
+    assert [f for f in _tracked_files() if f.endswith(".jsonl")] == []
+
+
+def test_no_models_yaml_is_tracked():
+    """models.yaml aponta para caminhos da maquina local."""
+    assert "models.yaml" not in _tracked_files()
+
+
+def test_only_example_scenario_is_tracked():
+    assert [f for f in _tracked_files() if f.startswith("scenarios/")] == [
+        "scenarios/example.json"
+    ]
+
+
+def test_gitignore_blocks_the_dangerous_patterns():
+    content = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    for pattern in ("*.gguf", "*.jsonl", "data/", "models.yaml"):
+        assert pattern in content, f"padrao ausente no .gitignore: {pattern}"
+
+
+def test_readme_exists_and_mentions_ollama():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Ollama" in readme
+    assert "uv" in readme

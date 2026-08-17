@@ -1,2 +1,154 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Morada Arena</title></head><body><p>Morada Arena</p></body></html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Morada Arena</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <h1>Morada Arena</h1>
+        <span id="brand-sub">comparacao de SLMs locais</span>
+      </div>
+      <nav id="tabs" role="tablist" aria-label="Secoes">
+        <button role="tab" data-tab="arena" aria-selected="true">Arena</button>
+        <button role="tab" data-tab="tools" aria-selected="false">Tools</button>
+        <button role="tab" data-tab="orq" aria-selected="false">Orquestracao</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ───────────────── Arena ───────────────── -->
+      <section id="panel-arena" class="panel" data-active="true" role="tabpanel">
+        <div class="controls">
+          <div class="segmented" id="target-toggle" role="group" aria-label="Modelos alvo">
+            <button data-target="a" aria-pressed="false">Modelo A</button>
+            <button data-target="b" aria-pressed="false">Modelo B</button>
+            <button data-target="both" aria-pressed="true">Ambos</button>
+          </div>
+
+          <div class="config-readout" id="config-readout" title="Parametros ativos, identicos para os dois modelos"></div>
+
+          <div class="actions" style="margin-left: auto">
+            <button class="btn" data-variant="quiet" id="btn-clear" type="button">Limpar</button>
+          </div>
+        </div>
+
+        <div id="banners"></div>
+
+        <div class="scenarios" id="scenarios" aria-label="Cenarios prontos"></div>
+
+        <div id="columns"></div>
+
+        <form id="composer">
+          <textarea
+            id="input"
+            rows="2"
+            placeholder="Escreva a mensagem e pressione Enter…"
+            aria-label="Mensagem"
+          ></textarea>
+          <button class="btn" id="btn-send" type="submit">Enviar</button>
+        </form>
+      </section>
+
+      <!-- ───────────────── Tools ───────────────── -->
+      <section id="panel-tools" class="panel" role="tabpanel">
+        <div class="sheet">
+          <div class="sheet-inner">
+            <div>
+              <h2>Ferramentas</h2>
+              <p class="lede">
+                O conjunto ativo e sempre identico entre os modelos comparados. Os
+                executores sao mockados e deterministicos — resultado variavel
+                invalidaria a comparacao. O que se observa aqui e <em>qual</em>
+                ferramenta cada modelo escolheu chamar, e com quais argumentos.
+              </p>
+            </div>
+
+            <div id="tool-list"></div>
+
+            <div class="tool">
+              <div class="tool-head"><h3>Nova ferramenta</h3></div>
+              <div class="tool-grid">
+                <label>
+                  nome
+                  <input id="new-tool-name" type="text" placeholder="minhaFerramenta" />
+                </label>
+                <label>
+                  descricao
+                  <input id="new-tool-desc" type="text" placeholder="O que ela faz" />
+                </label>
+              </div>
+              <label class="field">
+                <span>parameters (JSON Schema)</span>
+                <textarea id="new-tool-params" rows="4">{"type":"object","properties":{}}</textarea>
+              </label>
+              <label class="field">
+                <span>mock_result (JSON fixo devolvido ao modelo)</span>
+                <textarea id="new-tool-mock" rows="3">{"status":"ok"}</textarea>
+              </label>
+              <div class="actions">
+                <button class="btn" id="btn-add-tool" type="button">Adicionar</button>
+                <span class="status" id="tool-status"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────── Orquestracao ───────────────── -->
+      <section id="panel-orq" class="panel" role="tabpanel">
+        <div class="sheet">
+          <div class="sheet-inner">
+            <div>
+              <h2>Orquestracao</h2>
+              <p class="lede">
+                Estes parametros sao aplicados <strong>aos dois modelos</strong>. E o
+                que garante que qualquer diferenca entre as colunas venha do treino, e
+                nao da configuracao.
+              </p>
+            </div>
+
+            <label class="field">
+              <span>system prompt</span>
+              <textarea id="orq-system" rows="4"></textarea>
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span>temperature</span>
+                <input id="orq-temperature" type="number" step="0.05" min="0" max="2" />
+              </label>
+              <label class="field">
+                <span>top_p</span>
+                <input id="orq-top_p" type="number" step="0.05" min="0.01" max="1" />
+              </label>
+              <label class="field">
+                <span>top_k</span>
+                <input id="orq-top_k" type="number" step="1" min="0" />
+              </label>
+              <label class="field">
+                <span>num_ctx</span>
+                <input id="orq-num_ctx" type="number" step="1024" min="512" />
+              </label>
+            </div>
+
+            <p class="lede" id="ctx-note"></p>
+
+            <div class="actions">
+              <button class="btn" id="btn-apply-orq" type="button">Aplicar aos dois</button>
+              <button class="btn" data-variant="quiet" id="btn-reset-orq" type="button">
+                Recarregar
+              </button>
+              <span class="status" id="orq-status"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

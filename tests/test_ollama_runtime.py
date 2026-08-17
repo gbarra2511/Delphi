@@ -191,3 +191,27 @@ async def test_health_check_raises_actionable_error():
 
 def test_ollama_runtime_satisfies_adapter_protocol():
     assert isinstance(OllamaRuntime(client=httpx.AsyncClient()), RuntimeAdapter)
+
+
+def test_build_modelfile_fixes_all_parameters():
+    """O Modelfile trava num_ctx e sampling — base da paridade entre modelos."""
+    rt = OllamaRuntime(client=httpx.AsyncClient())
+    mf = rt.build_modelfile(SPEC, GenerationParams(system_prompt="sou o sistema"))
+
+    assert mf.startswith("FROM /tmp/a.gguf\n")
+    assert 'SYSTEM """sou o sistema"""' in mf
+    assert "PARAMETER num_ctx 8192" in mf
+    assert "PARAMETER temperature 0.7" in mf
+    assert "PARAMETER top_p 0.8" in mf
+    assert "PARAMETER top_k 20" in mf
+
+
+async def test_ensure_model_reports_missing_ollama_binary(monkeypatch):
+    async def boom(*args, **kwargs):
+        raise FileNotFoundError("ollama")
+
+    monkeypatch.setattr("asyncio.create_subprocess_exec", boom)
+    rt = OllamaRuntime(client=httpx.AsyncClient())
+
+    with pytest.raises(OllamaUnavailable, match="PATH"):
+        await rt.ensure_model(SPEC, GenerationParams())

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import AsyncIterator
 
 import httpx
@@ -43,17 +46,38 @@ class OllamaRuntime:
         base_url: str = DEFAULT_BASE_URL,
         client: httpx.AsyncClient | None = None,
     ) -> None:
-        self._client = client or httpx.AsyncClient(base_url=base_url, timeout=None)
+        self._base_url = base_url
+        self._client = client
+        self._injected = client is not None
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    @property
+    def _http(self) -> httpx.AsyncClient:
+        """Client preso ao loop corrente.
+
+        O bootstrap roda sob `asyncio.run`, que fecha o loop ao terminar; o
+        uvicorn abre outro em seguida. Um client criado no construtor ficaria
+        amarrado ao loop morto e toda requisicao falharia com
+        "Event loop is closed". Criar sob demanda resolve.
+        """
+        if self._injected:
+            return self._client  # type: ignore[return-value]
+
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._loop is not loop:
+            self._client = httpx.AsyncClient(base_url=self._base_url, timeout=None)
+            self._loop = loop
+        return self._client
 
     async def health_check(self) -> list[str]:
         """Retorna os modelos registrados. Levanta OllamaUnavailable se offline."""
         try:
-            resp = await self._client.get("/api/tags")
+            resp = await self._http.get("/api/tags")
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise OllamaUnavailable(
                 "Nao consegui falar com o Ollama em "
-                f"{self._client.base_url}.\n"
+                f"{self._base_url}.\n"
                 "Verifique se ele esta instalado e rodando:\n"
                 "  1. Instale: https://ollama.com/download\n"
                 "  2. Inicie:  ollama serve"
@@ -67,7 +91,7 @@ class OllamaRuntime:
         grandeza — as metricas exibidas ficariam sem sentido.
         """
         try:
-            resp = await self._client.get("/api/ps")
+            resp = await self._http.get("/api/ps")
             resp.raise_for_status()
         except httpx.HTTPError:
             return AccelerationReport(
@@ -105,9 +129,9 @@ class OllamaRuntime:
 
         return AccelerationReport(using_gpu=True)
 
-    async def ensure_model(self, spec: ModelSpec, params: GenerationParams) -> None:
-        """Registra o modelo a partir do GGUF, com parametros fixados no Modelfile."""
-        modelfile = (
+    def build_modelfile(self, spec: ModelSpec, params: GenerationParams) -> str:
+        """Modelfile com os parametros fixados — identico para todos os modelos."""
+        return (
             f"FROM {spec.gguf_path}\n"
             f'SYSTEM """{params.system_prompt}"""\n'
             f"PARAMETER num_ctx {params.num_ctx}\n"
@@ -115,23 +139,54 @@ class OllamaRuntime:
             f"PARAMETER top_p {params.top_p}\n"
             f"PARAMETER top_k {params.top_k}\n"
         )
+
+    async def ensure_model(self, spec: ModelSpec, params: GenerationParams) -> None:
+        """Registra o modelo a partir do GGUF local.
+
+        Usa o CLI `ollama create` em vez de POST /api/create: a rota HTTP so
+        aceita nomes do registry ou blobs previamente enviados, enquanto o CLI
+        importa um arquivo do disco diretamente. O binario acompanha qualquer
+        instalacao do Ollama, entao nao e dependencia nova.
+        """
+        modelfile = self.build_modelfile(spec, params)
+
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".Modelfile", delete=False, encoding="utf-8"
+        ) as fh:
+            fh.write(modelfile)
+            modelfile_path = fh.name
+
         try:
-            resp = await self._client.post(
-                "/api/create",
-                json={"model": spec.ollama_name, "modelfile": modelfile, "stream": False},
+            proc = await asyncio.create_subprocess_exec(
+                "ollama",
+                "create",
+                spec.ollama_name,
+                "-f",
+                modelfile_path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
             )
-            resp.raise_for_status()
-        except httpx.HTTPError as exc:
+            stdout, _ = await proc.communicate()
+        except FileNotFoundError as exc:
+            raise OllamaUnavailable(
+                "O executavel 'ollama' nao foi encontrado no PATH.\n"
+                "Ele acompanha a instalacao do Ollama: https://ollama.com/download"
+            ) from exc
+        finally:
+            Path(modelfile_path).unlink(missing_ok=True)
+
+        if proc.returncode != 0:
+            detail = (stdout or b"").decode("utf-8", "replace").strip()
             raise OllamaUnavailable(
                 f"Falha ao registrar o modelo '{spec.ollama_name}' no Ollama.\n"
                 f"Confirme que o arquivo existe: {spec.gguf_path}\n"
-                f"Detalhe: {exc}"
-            ) from exc
+                f"Detalhe: {detail}"
+            )
 
     async def unload(self, spec: ModelSpec) -> None:
         """Descarrega o modelo (keep_alive 0)."""
         try:
-            await self._client.post(
+            await self._http.post(
                 "/api/generate",
                 json={"model": spec.ollama_name, "keep_alive": 0},
             )
@@ -159,7 +214,7 @@ class OllamaRuntime:
         ttft_ms: float | None = None
 
         try:
-            async with self._client.stream("POST", "/api/chat", json=payload) as resp:
+            async with self._http.stream("POST", "/api/chat", json=payload) as resp:
                 resp.raise_for_status()
                 async for line in resp.aiter_lines():
                     if not line.strip():
