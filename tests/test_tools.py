@@ -1,0 +1,105 @@
+from pathlib import Path
+
+import pytest
+
+from morada_arena.tools.registry import (
+    MAX_TOOL_ITERATIONS,
+    ToolDefinition,
+    ToolRegistry,
+)
+from morada_arena.tools.seeds import SEED_TOOLS
+
+
+def test_max_iterations_is_three():
+    """Teto: evita que um modelo em laco trave a apresentacao."""
+    assert MAX_TOOL_ITERATIONS == 3
+
+
+def test_seed_tools_cover_dataset_functions():
+    names = {t.name for t in SEED_TOOLS}
+    assert names == {
+        "update_lead_data",
+        "searchProperties",
+        "getPropertiesDetails",
+        "discoverAvailableMedias",
+    }
+
+
+def test_tool_definition_renders_ollama_schema():
+    tool = ToolDefinition(
+        name="buscar",
+        description="Busca imoveis",
+        parameters={"type": "object", "properties": {"cidade": {"type": "string"}}},
+        mock_result={"total": 3},
+    )
+    schema = tool.to_ollama_schema()
+    assert schema["type"] == "function"
+    assert schema["function"]["name"] == "buscar"
+    assert schema["function"]["description"] == "Busca imoveis"
+    assert schema["function"]["parameters"]["properties"]["cidade"]["type"] == "string"
+    assert "mock_result" not in schema["function"]
+
+
+def test_registry_starts_with_seeds():
+    reg = ToolRegistry()
+    assert len(reg.list()) == len(SEED_TOOLS)
+    assert all(reg.is_enabled(t.name) for t in SEED_TOOLS)
+
+
+def test_registry_toggle_controls_active_schemas():
+    reg = ToolRegistry()
+    reg.set_enabled("searchProperties", False)
+    active = {s["function"]["name"] for s in reg.active_schemas()}
+    assert "searchProperties" not in active
+    assert "update_lead_data" in active
+
+
+def test_registry_upsert_adds_and_replaces():
+    reg = ToolRegistry()
+    before = len(reg.list())
+    reg.upsert(ToolDefinition(name="nova", description="d", parameters={}, mock_result={}))
+    assert len(reg.list()) == before + 1
+
+    reg.upsert(ToolDefinition(name="nova", description="mudou", parameters={}, mock_result={}))
+    assert len(reg.list()) == before + 1
+    assert reg.get("nova").description == "mudou"
+
+
+def test_registry_delete():
+    reg = ToolRegistry()
+    reg.delete("searchProperties")
+    with pytest.raises(KeyError):
+        reg.get("searchProperties")
+
+
+def test_execute_returns_deterministic_mock():
+    """Determinismo e requisito: resultado variavel invalidaria a comparacao."""
+    reg = ToolRegistry()
+    first = reg.execute("searchProperties", {"cidade": "SP"})
+    second = reg.execute("searchProperties", {"cidade": "RJ"})
+    assert first == second
+    assert isinstance(first, dict)
+
+
+def test_execute_unknown_tool_reports_hallucination():
+    reg = ToolRegistry()
+    result = reg.execute("ferramenta_inventada", {})
+    assert result["error"] == "unknown_tool"
+    assert "ferramenta_inventada" in result["message"]
+
+
+def test_registry_round_trips_through_disk(tmp_path: Path):
+    path = tmp_path / "tools.json"
+    reg = ToolRegistry()
+    reg.upsert(ToolDefinition(name="custom", description="x", parameters={}, mock_result={"ok": 1}))
+    reg.set_enabled("update_lead_data", False)
+    reg.save(path)
+
+    loaded = ToolRegistry.load(path)
+    assert loaded.get("custom").mock_result == {"ok": 1}
+    assert loaded.is_enabled("update_lead_data") is False
+
+
+def test_load_missing_file_returns_seeded_registry(tmp_path: Path):
+    reg = ToolRegistry.load(tmp_path / "nao_existe.json")
+    assert len(reg.list()) == len(SEED_TOOLS)
