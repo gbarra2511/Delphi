@@ -1,0 +1,218 @@
+"""Runtime baseado no Ollama. Metal no Mac, CUDA no PC — o Ollama resolve."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from typing import AsyncIterator
+
+import httpx
+
+from morada_arena.config import GenerationParams, ModelSpec
+from morada_arena.runtime.base import (
+    DoneEvent,
+    ErrorEvent,
+    StreamEvent,
+    Timings,
+    TokenEvent,
+    ToolCallEvent,
+)
+
+DEFAULT_BASE_URL = "http://localhost:11434"
+KEEP_ALIVE = "30m"
+
+
+class OllamaUnavailable(RuntimeError):
+    """O Ollama nao esta acessivel. A mensagem carrega o passo de correcao."""
+
+
+@dataclass(frozen=True)
+class AccelerationReport:
+    """Se o modelo esta na GPU. `using_gpu is None` significa indeterminado."""
+
+    using_gpu: bool | None
+    warning: str | None = None
+
+
+class OllamaRuntime:
+    """Implementacao de RuntimeAdapter sobre a API HTTP do Ollama."""
+
+    def __init__(
+        self,
+        base_url: str = DEFAULT_BASE_URL,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._client = client or httpx.AsyncClient(base_url=base_url, timeout=None)
+
+    async def health_check(self) -> list[str]:
+        """Retorna os modelos registrados. Levanta OllamaUnavailable se offline."""
+        try:
+            resp = await self._client.get("/api/tags")
+            resp.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise OllamaUnavailable(
+                "Nao consegui falar com o Ollama em "
+                f"{self._client.base_url}.\n"
+                "Verifique se ele esta instalado e rodando:\n"
+                "  1. Instale: https://ollama.com/download\n"
+                "  2. Inicie:  ollama serve"
+            ) from exc
+        return [m["name"] for m in resp.json().get("models", [])]
+
+    async def detect_acceleration(self) -> AccelerationReport:
+        """Detecta fallback para CPU comparando tamanho total e residente em VRAM.
+
+        Importa porque rodar em CPU derruba o throughput em uma ordem de
+        grandeza — as metricas exibidas ficariam sem sentido.
+        """
+        try:
+            resp = await self._client.get("/api/ps")
+            resp.raise_for_status()
+        except httpx.HTTPError:
+            return AccelerationReport(
+                using_gpu=None,
+                warning="Nao foi possivel determinar se a inferencia usa GPU.",
+            )
+
+        loaded = resp.json().get("models") or []
+        if not loaded:
+            return AccelerationReport(using_gpu=None)
+
+        for model in loaded:
+            total = int(model.get("size", 0) or 0)
+            in_vram = int(model.get("size_vram", 0) or 0)
+            name = model.get("name", "?")
+
+            if total > 0 and in_vram == 0:
+                return AccelerationReport(
+                    using_gpu=False,
+                    warning=(
+                        f"O modelo '{name}' esta rodando em CPU, sem aceleracao por GPU. "
+                        "A geracao fica ordens de grandeza mais lenta e as metricas de "
+                        "tokens/s exibidas nao representam o desempenho real."
+                    ),
+                )
+            if total > 0 and in_vram < total:
+                pct = round(100 * in_vram / total)
+                return AccelerationReport(
+                    using_gpu=False,
+                    warning=(
+                        f"O modelo '{name}' esta com offload parcial para GPU ({pct}% em VRAM). "
+                        "As metricas de tokens/s ficam abaixo do desempenho esperado."
+                    ),
+                )
+
+        return AccelerationReport(using_gpu=True)
+
+    async def ensure_model(self, spec: ModelSpec, params: GenerationParams) -> None:
+        """Registra o modelo a partir do GGUF, com parametros fixados no Modelfile."""
+        modelfile = (
+            f"FROM {spec.gguf_path}\n"
+            f'SYSTEM """{params.system_prompt}"""\n'
+            f"PARAMETER num_ctx {params.num_ctx}\n"
+            f"PARAMETER temperature {params.temperature}\n"
+            f"PARAMETER top_p {params.top_p}\n"
+            f"PARAMETER top_k {params.top_k}\n"
+        )
+        try:
+            resp = await self._client.post(
+                "/api/create",
+                json={"model": spec.ollama_name, "modelfile": modelfile, "stream": False},
+            )
+            resp.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise OllamaUnavailable(
+                f"Falha ao registrar o modelo '{spec.ollama_name}' no Ollama.\n"
+                f"Confirme que o arquivo existe: {spec.gguf_path}\n"
+                f"Detalhe: {exc}"
+            ) from exc
+
+    async def unload(self, spec: ModelSpec) -> None:
+        """Descarrega o modelo (keep_alive 0)."""
+        try:
+            await self._client.post(
+                "/api/generate",
+                json={"model": spec.ollama_name, "keep_alive": 0},
+            )
+        except httpx.HTTPError:
+            pass  # descarregar e best-effort
+
+    async def chat_stream(
+        self,
+        spec: ModelSpec,
+        messages: list[dict],
+        params: GenerationParams,
+        tools: list[dict] | None,
+    ) -> AsyncIterator[StreamEvent]:
+        payload: dict = {
+            "model": spec.ollama_name,
+            "messages": messages,
+            "stream": True,
+            "keep_alive": KEEP_ALIVE,
+            "options": params.to_ollama_options(),
+        }
+        if tools:
+            payload["tools"] = tools
+
+        started = time.perf_counter()
+        ttft_ms: float | None = None
+
+        try:
+            async with self._client.stream("POST", "/api/chat", json=payload) as resp:
+                resp.raise_for_status()
+                async for line in resp.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue  # linha corrompida: ignora, nao derruba o turno
+
+                    message = chunk.get("message") or {}
+
+                    for call in message.get("tool_calls") or []:
+                        fn = call.get("function") or {}
+                        yield ToolCallEvent(
+                            model_key=spec.key,
+                            tool_name=fn.get("name", "<sem-nome>"),
+                            arguments=_parse_arguments(fn.get("arguments")),
+                        )
+
+                    content = message.get("content")
+                    if content:
+                        if ttft_ms is None:
+                            ttft_ms = (time.perf_counter() - started) * 1000.0
+                        yield TokenEvent(model_key=spec.key, text=content)
+
+                    if chunk.get("done"):
+                        if ttft_ms is None:
+                            ttft_ms = (time.perf_counter() - started) * 1000.0
+                        yield DoneEvent(
+                            model_key=spec.key,
+                            timings=Timings.from_ollama(chunk, ttft_ms=ttft_ms),
+                        )
+                        return
+        except httpx.HTTPError as exc:
+            yield ErrorEvent(
+                model_key=spec.key,
+                message=(
+                    f"Falha ao gerar com '{spec.ollama_name}'. "
+                    f"O Ollama respondeu com erro ou ficou indisponivel. Detalhe: {exc}"
+                ),
+            )
+
+
+def _parse_arguments(raw) -> dict:
+    """Normaliza argumentos de tool call. Nunca levanta excecao."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return {"_raw": raw}
+        return parsed if isinstance(parsed, dict) else {"_raw": raw}
+    if raw is None:
+        return {}
+    return {"_raw": str(raw)}
