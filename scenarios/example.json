@@ -1,0 +1,41 @@
+[
+  {
+    "id": "ex-score-baixo",
+    "title": "Lead preocupado com score de credito",
+    "message": "Meu score e 445, isso atrapalha muito pra conseguir financiamento?",
+    "history": []
+  },
+  {
+    "id": "ex-fgts",
+    "title": "Duvida sobre uso do FGTS na entrada",
+    "message": "Consigo usar o FGTS na entrada? E da pra reduzir o valor inicial?",
+    "history": [
+      {
+        "role": "user",
+        "content": "Estou pensando em comprar meu primeiro apartamento."
+      },
+      {
+        "role": "assistant",
+        "content": "Que otimo! Posso fazer uma simulacao rapida de credito, sem compromisso."
+      }
+    ]
+  },
+  {
+    "id": "ex-busca-imovel",
+    "title": "Busca de imovel (exercita tool calling)",
+    "message": "Quero ver apartamentos de 2 quartos em Santo Andre ate 400 mil.",
+    "history": []
+  },
+  {
+    "id": "ex-detalhe-imovel",
+    "title": "Detalhe de imovel (exercita tool calling encadeado)",
+    "message": "Gostei do AP-001. Me conta mais sobre ele e se aceita pet.",
+    "history": []
+  },
+  {
+    "id": "ex-pergunta-fora-dominio",
+    "title": "Pergunta fora do dominio imobiliario",
+    "message": "Qual e a capital da Australia?",
+    "history": []
+  }
+]

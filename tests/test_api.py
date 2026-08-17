@@ -1,0 +1,217 @@
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from morada_arena.api import create_app, event_to_sse
+from morada_arena.config import AppConfig, GenerationParams, ModelSpec
+from morada_arena.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
+from morada_arena.runtime.ollama import AccelerationReport
+from morada_arena.sessions import SessionStore
+from morada_arena.tools.registry import ToolRegistry
+from tests.fakes import FakeRuntime
+
+MODEL_A = ModelSpec(key="a", label="Sem aug", ollama_name="m-a", gguf_path="/tmp/a.gguf")
+MODEL_B = ModelSpec(key="b", label="Com aug", ollama_name="m-b", gguf_path="/tmp/b.gguf")
+
+
+class ArenaRuntime(FakeRuntime):
+    """FakeRuntime + detect_acceleration, exigido pela rota /api/health."""
+
+    async def detect_acceleration(self):
+        return AccelerationReport(using_gpu=True)
+
+
+def _client(runtime=None, scenarios_path: Path | None = None, sessions_dir: Path | None = None):
+    cfg = AppConfig(models=[MODEL_A, MODEL_B], params=GenerationParams())
+    rt = runtime or ArenaRuntime(scripts={"a": ["Ola"], "b": ["Oi"]})
+    app = create_app(
+        cfg,
+        rt,
+        ToolRegistry(),
+        scenarios_path or Path("/tmp/nao_existe_arena.json"),
+        sessions_dir or Path("/tmp/arena_sessions_test"),
+    )
+    return TestClient(app)
+
+
+def _payloads(body: str) -> list[dict]:
+    return [json.loads(c[6:]) for c in body.strip().split("\n\n") if c.startswith("data: ")]
+
+
+def test_event_to_sse_formats_token():
+    line = event_to_sse(TokenEvent(model_key="a", text="oi"))
+    assert line.startswith("data: ")
+    assert line.endswith("\n\n")
+    assert json.loads(line[6:].strip()) == {"type": "token", "model": "a", "text": "oi"}
+
+
+def test_event_to_sse_formats_done_with_timings():
+    ev = DoneEvent(
+        model_key="b",
+        timings=Timings(
+            ttft_ms=12.3, prompt_tokens=5, tokens_generated=10, generation_ms=200.0, total_ms=250.0
+        ),
+    )
+    payload = json.loads(event_to_sse(ev)[6:].strip())
+    assert payload["type"] == "done"
+    assert payload["model"] == "b"
+    assert payload["timings"]["tokens_per_second"] == 50.0
+
+
+def test_event_to_sse_formats_tool_call():
+    ev = ToolCallEvent(model_key="a", tool_name="buscar", arguments={"q": "x"})
+    payload = json.loads(event_to_sse(ev)[6:].strip())
+    assert payload == {
+        "type": "tool_call",
+        "model": "a",
+        "tool": "buscar",
+        "arguments": {"q": "x"},
+    }
+
+
+def test_event_to_sse_escapes_newlines_safely():
+    """Quebra de linha no token nao pode quebrar o frame SSE."""
+    line = event_to_sse(TokenEvent(model_key="a", text="linha1\nlinha2"))
+    assert line.count("\n\n") == 1
+    assert json.loads(line[6:].strip())["text"] == "linha1\nlinha2"
+
+
+def test_get_models_lists_configured_models():
+    resp = _client().get("/api/models")
+    assert resp.status_code == 200
+    assert [m["key"] for m in resp.json()] == ["a", "b"]
+    assert resp.json()[0]["label"] == "Sem aug"
+
+
+def test_get_config_exposes_active_params():
+    body = _client().get("/api/config").json()
+    assert body["temperature"] == 0.7
+    assert body["top_p"] == 0.8
+    assert body["top_k"] == 20
+    assert body["num_ctx"] == 8192
+    assert "system_prompt" in body
+
+
+def test_put_config_updates_params_for_all_models():
+    client = _client()
+    assert client.put("/api/config", json={"temperature": 0.2, "system_prompt": "novo"}).status_code == 200
+    body = client.get("/api/config").json()
+    assert body["temperature"] == 0.2
+    assert body["system_prompt"] == "novo"
+    assert body["top_p"] == 0.8
+
+
+def test_put_config_rejects_invalid_values():
+    assert _client().put("/api/config", json={"num_ctx": 0}).status_code == 422
+
+
+def test_chat_streams_sse_for_single_target():
+    client = _client()
+    with client.stream("POST", "/api/chat", json={"message": "oi", "targets": ["a"]}) as resp:
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        payloads = _payloads("".join(resp.iter_text()))
+
+    assert {p["model"] for p in payloads} == {"a"}
+    assert any(p["type"] == "token" for p in payloads)
+    assert payloads[-1]["type"] == "done"
+
+
+def test_chat_streams_both_targets():
+    client = _client()
+    with client.stream("POST", "/api/chat", json={"message": "oi", "targets": ["a", "b"]}) as resp:
+        payloads = _payloads("".join(resp.iter_text()))
+
+    assert {p["model"] for p in payloads} == {"a", "b"}
+    assert len([p for p in payloads if p["type"] == "done"]) == 2
+
+
+def test_chat_rejects_unknown_target():
+    resp = _client().post("/api/chat", json={"message": "oi", "targets": ["z"]})
+    assert resp.status_code == 400
+    assert "z" in resp.json()["detail"]
+
+
+def test_chat_rejects_empty_targets():
+    assert _client().post("/api/chat", json={"message": "oi", "targets": []}).status_code == 422
+
+
+def test_chat_uses_provided_seed_for_both():
+    rt = ArenaRuntime(scripts={"a": ["x"], "b": ["y"]})
+    client = _client(runtime=rt)
+    with client.stream(
+        "POST", "/api/chat", json={"message": "oi", "targets": ["a", "b"], "seed": 555}
+    ) as resp:
+        "".join(resp.iter_text())
+    assert all(c.params.seed == 555 for c in rt.calls)
+
+
+def test_health_reports_acceleration():
+    body = _client().get("/api/health").json()
+    assert body["using_gpu"] is True
+    assert body["warning"] is None
+
+
+def test_chat_persists_session_when_id_given(tmp_path: Path):
+    client = _client(runtime=ArenaRuntime(scripts={"a": ["Ola"]}), sessions_dir=tmp_path)
+    with client.stream(
+        "POST", "/api/chat", json={"message": "oi", "targets": ["a"], "session_id": "s1"}
+    ) as resp:
+        "".join(resp.iter_text())
+
+    turns = SessionStore(tmp_path).load("s1")
+    assert len(turns) == 1
+    assert turns[0]["responses"]["a"]["text"] == "Ola"
+
+
+def test_get_tools_lists_registry():
+    body = _client().get("/api/tools").json()
+    assert "searchProperties" in {t["name"] for t in body}
+    assert all("enabled" in t for t in body)
+
+
+def test_toggle_tool():
+    client = _client()
+    assert client.post("/api/tools/searchProperties/toggle", json={"enabled": False}).status_code == 200
+    entry = next(t for t in client.get("/api/tools").json() if t["name"] == "searchProperties")
+    assert entry["enabled"] is False
+
+
+def test_toggle_unknown_tool_returns_404():
+    assert _client().post("/api/tools/fantasma/toggle", json={"enabled": True}).status_code == 404
+
+
+def test_upsert_tool():
+    client = _client()
+    resp = client.put(
+        "/api/tools/minha_tool",
+        json={
+            "description": "faz algo",
+            "parameters": {"type": "object", "properties": {}},
+            "mock_result": {"ok": True},
+        },
+    )
+    assert resp.status_code == 200
+    assert "minha_tool" in {t["name"] for t in client.get("/api/tools").json()}
+
+
+def test_delete_tool():
+    client = _client()
+    client.delete("/api/tools/searchProperties")
+    assert "searchProperties" not in {t["name"] for t in client.get("/api/tools").json()}
+
+
+def test_get_scenarios_returns_examples(tmp_path: Path):
+    path = tmp_path / "s.json"
+    path.write_text(
+        json.dumps([{"id": "x", "title": "Titulo", "message": "msg", "history": []}]),
+        encoding="utf-8",
+    )
+    assert _client(scenarios_path=path).get("/api/scenarios").json()[0]["title"] == "Titulo"
+
+
+def test_index_page_is_served():
+    resp = _client().get("/")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
