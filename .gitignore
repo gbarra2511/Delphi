@@ -1,0 +1,29 @@
+# Pesos de modelo — nunca versionar
+*.gguf
+*.bin
+*.safetensors
+
+# Dados Morada/UFMG — nunca versionar
+*.jsonl
+data/
+scenarios/*.json
+!scenarios/example.json
+
+# Config local (aponta para caminhos da maquina)
+models.yaml
+
+# Sessoes gravadas
+sessions/
+tools.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+uv.lock
+
+.DS_Store

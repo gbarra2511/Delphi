@@ -1,0 +1,20 @@
+# Copie para models.yaml e ajuste os caminhos.
+# models.yaml esta no .gitignore porque aponta para caminhos locais.
+
+models:
+  - key: a
+    label: Sem augmentation
+    ollama_name: morada-base
+    gguf_path: /Users/SEU_USUARIO/Downloads/qwen3-4B instruct_morada.Q4_K_M.gguf
+
+  - key: b
+    label: Com augmentation
+    ollama_name: morada-aug
+    gguf_path: /Users/SEU_USUARIO/Downloads/MODELO_B.gguf
+
+# Opcional. Os defaults sao os valores gravados no GGUF do modelo A.
+params:
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+  num_ctx: 8192
