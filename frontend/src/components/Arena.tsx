@@ -6,16 +6,16 @@ function Metrics({ t }: { t: Timings }) {
   return (
     <div className="metrics">
       <span>
-        tok/s <b>{t.tokens_per_second}</b>
+        <b>{t.tokens_per_second}</b> tok/s
       </span>
       <span>
-        1º token <b>{Math.round(t.ttft_ms)} ms</b>
+        1º token <b>{Math.round(t.ttft_ms)}ms</b>
       </span>
       <span>
-        tokens <b>{t.tokens_generated}</b>
+        <b>{t.tokens_generated}</b> tokens
       </span>
       <span>
-        total <b>{(t.total_ms / 1000).toFixed(1)} s</b>
+        <b>{(t.total_ms / 1000).toFixed(1)}s</b> total
       </span>
     </div>
   );
@@ -23,16 +23,20 @@ function Metrics({ t }: { t: Timings }) {
 
 function Trace({ entry }: { entry: TraceEntry }) {
   const isError = entry.kind === "result" && "error" in entry.payload;
-  const head =
+  const arrow = entry.kind === "call" ? "→" : isError ? "✕" : "←";
+  const label =
     entry.kind === "call"
-      ? `→ chamou ${entry.tool}`
+      ? `chamou ${entry.tool}`
       : isError
-        ? `✕ ${entry.tool} — ${String(entry.payload.error)}`
-        : `← ${entry.tool} respondeu`;
+        ? `${entry.tool} — ${String(entry.payload.error)}`
+        : `${entry.tool} respondeu`;
 
   return (
     <div className="trace" data-error={String(isError)}>
-      <div className="trace-head">{head}</div>
+      <div className="trace-head">
+        <span data-arrow>{arrow}</span>
+        {label}
+      </div>
       <pre>{JSON.stringify(entry.payload, null, 2)}</pre>
     </div>
   );
@@ -41,7 +45,7 @@ function Trace({ entry }: { entry: TraceEntry }) {
 function TurnView({ turn }: { turn: Turn }) {
   return (
     <div className="turn" data-role={turn.role}>
-      <span className="turn-role">{turn.role === "user" ? "voce" : "modelo"}</span>
+      <span className="turn-role">{turn.role === "user" ? "pergunta" : "resposta"}</span>
       <p className="turn-body">
         {turn.text}
         {turn.streaming && <span className="cursor" aria-hidden="true" />}
@@ -51,6 +55,20 @@ function TurnView({ turn }: { turn: Turn }) {
       ))}
       {turn.error && <p className="turn-error">{turn.error}</p>}
       {turn.timings && <Metrics t={turn.timings} />}
+    </div>
+  );
+}
+
+function EmptyState({ model }: { model: ModelInfo }) {
+  return (
+    <div className="empty">
+      <div className="empty-mark" aria-hidden="true">
+        {model.key.toUpperCase()}
+      </div>
+      <h3>{model.label}</h3>
+      <p>
+        Aguardando a primeira mensagem — <kbd>{model.ollama_name}</kbd>
+      </p>
     </div>
   );
 }
@@ -66,12 +84,12 @@ function Column({ model, turns }: { model: ModelInfo; turns: Turn[] }) {
   return (
     <div className="column" data-model={model.key}>
       <div className="column-head">
-        {model.label}
+        <strong>{model.label}</strong>
         <code>{model.ollama_name}</code>
       </div>
       <div className="thread" ref={threadRef}>
         {turns.length === 0 ? (
-          <p className="empty">Sem mensagens ainda.</p>
+          <EmptyState model={model} />
         ) : (
           turns.map((turn) => <TurnView key={turn.id} turn={turn} />)
         )}

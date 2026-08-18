@@ -54,7 +54,7 @@ export function ToolsPanel({ tools, reload }: { tools: Tool[]; reload: () => voi
           <div className="tool" key={tool.name}>
             <div className="tool-head">
               <h3>{tool.name}</h3>
-              <p>{tool.description}</p>
+              <p className="lede">{tool.description}</p>
               <label className="switch">
                 <input
                   type="checkbox"

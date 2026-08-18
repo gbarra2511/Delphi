@@ -89,7 +89,14 @@ export default function App() {
       <header>
         <div className="brand">
           <h1>Morada Arena</h1>
-          <span>{models.map((m) => m.label).join(" · ") || "carregando…"}</span>
+          <div className="brand-models">
+            {models.map((m) => (
+              <span key={m.key} className="brand-chip">
+                <span className="brand-dot" data-model={m.key} aria-hidden="true" />
+                {m.label}
+              </span>
+            ))}
+          </div>
         </div>
         <nav id="tabs" role="tablist" aria-label="Secoes">
           {TABS.map((t) => (
@@ -194,20 +201,23 @@ export default function App() {
               send(value, targetKeys);
             }}
           >
-            <textarea
-              id="input"
-              rows={2}
-              placeholder="Escreva a mensagem e pressione Enter…"
-              aria-label="Mensagem"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
+            <div className="composer-field">
+              <textarea
+                id="input"
+                rows={1}
+                placeholder="Pergunte alguma coisa aos dois modelos…"
+                aria-label="Mensagem"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              <span className="composer-hint">⇧↵ nova linha</span>
+            </div>
             <button className="btn" type="submit" disabled={busy || !input.trim()}>
               {busy ? "Gerando…" : "Enviar"}
             </button>

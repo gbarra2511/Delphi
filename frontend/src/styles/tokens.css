@@ -1,43 +1,51 @@
-/* Hallmark · tokens · theme: Quiet (light · system-native · neutral accent)
- * Fontes do sistema por decisao: o app roda offline, sem CDN.
+/* Hallmark · tokens · genre: atmospheric · theme: Midnight
+ * paper: dark (L 16%) · display: roman-serif · accent: cool-cyan + warm-amber
  */
 
 :root {
-  /* Paper e tinta */
-  --color-paper: oklch(98.5% 0.002 250);
-  --color-paper-2: oklch(96.5% 0.003 250);
-  --color-paper-3: oklch(93.5% 0.004 250);
-  --color-ink: oklch(21% 0.01 250);
-  --color-ink-2: oklch(44% 0.012 250);
-  --color-ink-3: oklch(60% 0.012 250);
-  --color-rule: oklch(89% 0.005 250);
+  /* Superficies — dark-first, com calor sutil para nao parecer chumbo */
+  --color-paper: oklch(16% 0.009 265);
+  --color-paper-2: oklch(19.5% 0.011 265);
+  --color-paper-3: oklch(24% 0.013 265);
+  --color-paper-4: oklch(29% 0.015 265);
 
-  /* Identidade por modelo — os dois passam 4.5:1 sobre paper */
-  --color-a: oklch(48% 0.15 258);
-  --color-a-soft: oklch(95% 0.028 258);
-  --color-b: oklch(48% 0.13 52);
-  --color-b-soft: oklch(95% 0.035 62);
+  --color-ink: oklch(95% 0.008 85);
+  --color-ink-2: oklch(78% 0.011 265);
+  --color-ink-3: oklch(60% 0.013 265);
 
-  /* Semanticas */
-  --color-accent: var(--color-a);
-  --color-focus: oklch(52% 0.19 258);
-  --color-warn: oklch(45% 0.16 45);
-  --color-warn-soft: oklch(95% 0.045 70);
-  --color-danger: oklch(48% 0.19 25);
-  --color-danger-soft: oklch(95% 0.04 25);
-  --color-ok: oklch(46% 0.12 155);
+  --color-rule: oklch(28% 0.012 265);
+  --color-rule-soft: oklch(23% 0.01 265);
+
+  /* Identidade por modelo — saturadas o bastante para ler como identidade,
+     nao como estado de erro. Ambas > 7:1 sobre paper. */
+  --color-a: oklch(78% 0.14 226);
+  --color-a-dim: oklch(52% 0.11 226);
+  --color-a-glow: oklch(78% 0.14 226 / 0.09);
+
+  --color-b: oklch(82% 0.13 72);
+  --color-b-dim: oklch(56% 0.11 72);
+  --color-b-glow: oklch(82% 0.13 72 / 0.09);
+
+  --color-focus: oklch(82% 0.14 226);
+  --color-warn: oklch(84% 0.14 80);
+  --color-warn-bg: oklch(26% 0.05 80);
+  --color-danger: oklch(76% 0.16 25);
+  --color-danger-bg: oklch(25% 0.06 25);
+  --color-ok: oklch(80% 0.13 155);
 
   /* Tipografia */
-  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", monospace;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", monospace;
 
+  --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
-  --text-md: 1.0625rem;
-  --text-lg: 1.375rem;
-  --text-xl: 1.75rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.25rem;
 
   /* Espaco — escala 4pt */
   --space-2xs: 0.25rem;
@@ -47,66 +55,59 @@
   --space-lg: 1.5rem;
   --space-xl: 2rem;
   --space-2xl: 3rem;
+  --space-3xl: 4.5rem;
 
-  /* Traco e raio */
   --rule-hair: 1px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 5px;
+  --radius-md: 9px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
 
-  /* Motion */
+  --shadow-lift: 0 1px 2px oklch(0% 0 0 / 0.4), 0 8px 24px oklch(0% 0 0 / 0.28);
+  --shadow-inset: inset 0 1px 0 oklch(100% 0 0 / 0.04);
+
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 120ms;
-  --dur-base: 200ms;
+  --dur-fast: 130ms;
+  --dur-base: 240ms;
+
+  color-scheme: dark;
 }
 
-:root:not([data-theme="light"]) {
-  color-scheme: light dark;
-}
+/* Light mode — o dark e o padrao deliberado; o light existe para quem
+   apresenta em sala clara com projetor de baixo contraste. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --color-paper: oklch(98.5% 0.003 265);
+    --color-paper-2: oklch(96.5% 0.004 265);
+    --color-paper-3: oklch(93.5% 0.006 265);
+    --color-paper-4: oklch(90% 0.008 265);
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-paper: oklch(19% 0.008 250);
-    --color-paper-2: oklch(23% 0.009 250);
-    --color-paper-3: oklch(27% 0.01 250);
-    --color-ink: oklch(95% 0.004 250);
-    --color-ink-2: oklch(76% 0.008 250);
-    --color-ink-3: oklch(62% 0.01 250);
-    --color-rule: oklch(32% 0.008 250);
+    --color-ink: oklch(20% 0.012 265);
+    --color-ink-2: oklch(42% 0.014 265);
+    --color-ink-3: oklch(58% 0.014 265);
 
-    --color-a: oklch(78% 0.13 258);
-    --color-a-soft: oklch(30% 0.05 258);
-    --color-b: oklch(80% 0.12 68);
-    --color-b-soft: oklch(31% 0.045 62);
+    --color-rule: oklch(88% 0.006 265);
+    --color-rule-soft: oklch(92% 0.005 265);
 
-    --color-focus: oklch(76% 0.15 258);
-    --color-warn: oklch(83% 0.14 75);
-    --color-warn-soft: oklch(30% 0.05 70);
-    --color-danger: oklch(76% 0.15 25);
-    --color-danger-soft: oklch(29% 0.06 25);
-    --color-ok: oklch(78% 0.12 155);
+    --color-a: oklch(46% 0.14 240);
+    --color-a-dim: oklch(62% 0.11 240);
+    --color-a-glow: oklch(46% 0.14 240 / 0.07);
+
+    --color-b: oklch(48% 0.13 55);
+    --color-b-dim: oklch(64% 0.1 55);
+    --color-b-glow: oklch(48% 0.13 55 / 0.07);
+
+    --color-focus: oklch(48% 0.16 240);
+    --color-warn: oklch(44% 0.14 60);
+    --color-warn-bg: oklch(95% 0.04 80);
+    --color-danger: oklch(48% 0.18 25);
+    --color-danger-bg: oklch(95% 0.04 25);
+    --color-ok: oklch(45% 0.13 155);
+
+    --shadow-lift: 0 1px 2px oklch(0% 0 0 / 0.06), 0 8px 24px oklch(0% 0 0 / 0.08);
+    --shadow-inset: inset 0 1px 0 oklch(100% 0 0 / 0.7);
+
+    color-scheme: light;
   }
-}
-
-:root[data-theme="dark"] {
-  --color-paper: oklch(19% 0.008 250);
-  --color-paper-2: oklch(23% 0.009 250);
-  --color-paper-3: oklch(27% 0.01 250);
-  --color-ink: oklch(95% 0.004 250);
-  --color-ink-2: oklch(76% 0.008 250);
-  --color-ink-3: oklch(62% 0.01 250);
-  --color-rule: oklch(32% 0.008 250);
-
-  --color-a: oklch(78% 0.13 258);
-  --color-a-soft: oklch(30% 0.05 258);
-  --color-b: oklch(80% 0.12 68);
-  --color-b-soft: oklch(31% 0.045 62);
-
-  --color-focus: oklch(76% 0.15 258);
-  --color-warn: oklch(83% 0.14 75);
-  --color-warn-soft: oklch(30% 0.05 70);
-  --color-danger: oklch(76% 0.15 25);
-  --color-danger-soft: oklch(29% 0.06 25);
-  --color-ok: oklch(78% 0.12 155);
 }
