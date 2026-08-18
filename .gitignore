@@ -1,3 +1,27 @@
+# ─────────────────────────────────────────────────────────────
+# SEGREDOS E AMBIENTE — nunca versionar, em hipotese nenhuma
+# ─────────────────────────────────────────────────────────────
+# Chaves de API vivem no ambiente do shell, nunca em arquivo do repo:
+#   export ANTHROPIC_API_KEY=...            (juiz via Claude API)
+#   export ANTHROPIC_FOUNDRY_API_KEY=...    (juiz via Microsoft Foundry)
+#   export JUDGE_BASE_URL/JUDGE_API_KEY/JUDGE_MODEL  (endpoint compativel)
+#
+# As linhas abaixo existem para o caso de alguem materializar isso num
+# arquivo por conveniencia. Elas nao protegem o que ja foi commitado —
+# se uma chave vazar para um commit, rotacione a chave, nao so remova o arquivo.
+.env
+.env.*
+!.env.example
+.envrc
+*.key
+*.pem
+*.p12
+*.pfx
+secrets.*
+credentials.*
+*credentials.json
+.secrets/
+
 # Pesos de modelo — nunca versionar
 *.gguf
 *.bin
