@@ -27,7 +27,11 @@ from morada_arena.scenarios import load_scenarios
 from morada_arena.sessions import SessionStore
 from morada_arena.tools.registry import ToolDefinition, ToolRegistry
 
-WEB_DIR = Path(__file__).resolve().parent.parent.parent / "web"
+_ROOT = Path(__file__).resolve().parent.parent.parent
+
+# Prefere o bundle React compilado; cai no frontend vanilla se ele nao existir.
+_REACT_DIST = _ROOT / "frontend" / "dist"
+WEB_DIR = _REACT_DIST if (_REACT_DIST / "index.html").exists() else _ROOT / "web"
 
 
 class ChatRequest(BaseModel):

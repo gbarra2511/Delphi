@@ -66,6 +66,31 @@ export OLLAMA_MAX_LOADED_MODELS=2
 ollama serve
 ```
 
+## Modo dual e determinismo — leia antes de concluir qualquer coisa
+
+Medido nesta maquina, com o **mesmo** modelo carregado nas duas colunas:
+
+- **Modo single, sequencial, mesma seed** → saida identica byte a byte. Deterministico.
+- **Modo dual, mesma seed** → as colunas podem divergir.
+
+A divergencia no modo dual nao vem da seed nem da configuracao: vem da
+concorrencia na GPU. Com dois modelos disputando os mesmos kernels, a ordem de
+reducao em ponto flutuante muda entre execucoes, e a diferenca minuscula se
+amplifica ao longo da amostragem. Respostas curtas quase sempre coincidem;
+respostas longas e loops de ferramenta divergem com mais frequencia.
+
+O que isso significa na pratica:
+
+- **Para a demo ao vivo**, o modo dual esta certo. A diferenca causada pelo
+  treino e muito maior que o ruido numerico, e ver as duas colunas correndo
+  lado a lado e o que comunica.
+- **Para afirmar que "o modelo B e melhor"**, use o modo single, uma coluna por
+  vez, com a mesma seed, e repita algumas vezes. So assim a diferenca observada
+  e atribuivel ao treino.
+
+Nao ha como eliminar isso sem serializar a execucao — o que anularia o proprio
+modo dual.
+
 ## Contexto
 
 O contexto e fixado em **8192** tokens. Os GGUFs deste projeto declaram

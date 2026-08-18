@@ -22,8 +22,14 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
-dist/
 build/
 uv.lock
 
 .DS_Store
+
+# Node (apenas o frontend React precisa)
+node_modules/
+
+# O bundle compilado E versionado de proposito: quem so vai rodar a
+# plataforma nao precisa ter Node instalado.
+!frontend/dist/
