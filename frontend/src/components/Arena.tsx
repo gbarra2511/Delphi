@@ -31,15 +31,30 @@ function Trace({ entry }: { entry: TraceEntry }) {
         ? `${entry.tool} — ${String(entry.payload.error)}`
         : `${entry.tool} respondeu`;
 
+  const preview = summarize(entry.payload);
+
   return (
-    <div className="trace" data-error={String(isError)}>
-      <div className="trace-head">
+    <details className="trace" data-error={String(isError)}>
+      <summary className="trace-head">
         <span data-arrow>{arrow}</span>
-        {label}
-      </div>
+        <span className="trace-label">{label}</span>
+        <code className="trace-preview">{preview}</code>
+      </summary>
       <pre>{JSON.stringify(entry.payload, null, 2)}</pre>
-    </div>
+    </details>
   );
+}
+
+/** Resumo de uma linha para o cabecalho fechado do trace. */
+function summarize(payload: Record<string, unknown>): string {
+  const entries = Object.entries(payload);
+  if (entries.length === 0) return "{}";
+  const parts = entries.slice(0, 3).map(([k, v]) => {
+    const val =
+      Array.isArray(v) ? `[${v.length}]` : typeof v === "object" && v !== null ? "{…}" : String(v);
+    return `${k}: ${val.length > 18 ? val.slice(0, 18) + "…" : val}`;
+  });
+  return parts.join("  ") + (entries.length > 3 ? "  …" : "");
 }
 
 function TurnView({ turn }: { turn: Turn }) {

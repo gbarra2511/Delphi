@@ -1,112 +1,126 @@
-/* Hallmark · tokens · genre: atmospheric · theme: Midnight
- * paper: dark (L 16%) · display: roman-serif · accent: cool-cyan + warm-amber
+/* UI/UX Pro Max · style: Minimalism & Swiss · type: JetBrains Mono / IBM Plex Sans
+ * density 8 (dashboard) · variance 3 (centered) · motion 3 (subtle)
+ * Referencia: Cursor (densidade, slate, mono) + Apple (materiais, raios, respiro)
  */
 
 :root {
-  /* Superficies — dark-first, com calor sutil para nao parecer chumbo */
-  --color-paper: oklch(16% 0.009 265);
-  --color-paper-2: oklch(19.5% 0.011 265);
-  --color-paper-3: oklch(24% 0.013 265);
-  --color-paper-4: oklch(29% 0.015 265);
+  /* Superficies — escala slate, elevacao por luminancia e nao por sombra */
+  --bg: #0f1115;
+  --surface-1: #14161b;
+  --surface-2: #191c22;
+  --surface-3: #1f232b;
+  --surface-4: #262b34;
 
-  --color-ink: oklch(95% 0.008 85);
-  --color-ink-2: oklch(78% 0.011 265);
-  --color-ink-3: oklch(60% 0.013 265);
+  /* Material translucido (Apple) — usado com backdrop-filter */
+  --material: rgb(20 22 27 / 0.72);
+  --material-strong: rgb(15 17 21 / 0.86);
 
-  --color-rule: oklch(28% 0.012 265);
-  --color-rule-soft: oklch(23% 0.01 265);
+  /* Texto — todos >= 4.5:1 sobre --bg */
+  --text: #e8eaed;
+  --text-2: #a8aeb9;
+  --text-3: #737a86;
 
-  /* Identidade por modelo — saturadas o bastante para ler como identidade,
-     nao como estado de erro. Ambas > 7:1 sobre paper. */
-  --color-a: oklch(78% 0.14 226);
-  --color-a-dim: oklch(52% 0.11 226);
-  --color-a-glow: oklch(78% 0.14 226 / 0.09);
+  --border: #262b34;
+  --border-soft: #1d2129;
+  --border-strong: #333a45;
 
-  --color-b: oklch(82% 0.13 72);
-  --color-b-dim: oklch(56% 0.11 72);
-  --color-b-glow: oklch(82% 0.13 72 / 0.09);
+  /* Identidade por modelo — azul / violeta, como o Cursor.
+     Neutras: nenhuma carrega conotacao de sucesso ou erro. */
+  --model-a: #5c9dff;
+  --model-a-soft: rgb(92 157 255 / 0.12);
+  --model-a-line: rgb(92 157 255 / 0.35);
 
-  --color-focus: oklch(82% 0.14 226);
-  --color-warn: oklch(84% 0.14 80);
-  --color-warn-bg: oklch(26% 0.05 80);
-  --color-danger: oklch(76% 0.16 25);
-  --color-danger-bg: oklch(25% 0.06 25);
-  --color-ok: oklch(80% 0.13 155);
+  --model-b: #b28bff;
+  --model-b-soft: rgb(178 139 255 / 0.12);
+  --model-b-line: rgb(178 139 255 / 0.35);
+
+  --accent: #5c9dff;
+  --focus: #7cb0ff;
+  --ok: #3fb950;
+  --warn: #d9a441;
+  --warn-bg: rgb(217 164 65 / 0.12);
+  --danger: #f2666f;
+  --danger-bg: rgb(242 102 111 / 0.12);
 
   /* Tipografia */
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
-  --font-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", monospace;
 
-  --text-2xs: 0.6875rem;
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-base: 0.9375rem;
-  --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.625rem;
-  --text-2xl: 2.25rem;
+  --t-2xs: 10.5px;
+  --t-xs: 11.5px;
+  --t-sm: 12.5px;
+  --t-base: 13.5px;
+  --t-md: 14.5px;
+  --t-lg: 17px;
+  --t-xl: 21px;
 
-  /* Espaco — escala 4pt */
-  --space-2xs: 0.25rem;
-  --space-xs: 0.5rem;
-  --space-sm: 0.75rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2rem;
-  --space-2xl: 3rem;
-  --space-3xl: 4.5rem;
+  /* Espaco — densidade 8: escala 4→32 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
 
-  --rule-hair: 1px;
-  --radius-sm: 5px;
-  --radius-md: 9px;
-  --radius-lg: 14px;
-  --radius-pill: 999px;
+  /* Raios — consistentes, no registro Apple */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-pill: 999px;
 
-  --shadow-lift: 0 1px 2px oklch(0% 0 0 / 0.4), 0 8px 24px oklch(0% 0 0 / 0.28);
-  --shadow-inset: inset 0 1px 0 oklch(100% 0 0 / 0.04);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 4px 16px rgb(0 0 0 / 0.32);
+  --hairline: inset 0 1px 0 rgb(255 255 255 / 0.05);
 
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 130ms;
-  --dur-base: 240ms;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --fast: 140ms;
+  --base: 220ms;
 
   color-scheme: dark;
 }
 
-/* Light mode — o dark e o padrao deliberado; o light existe para quem
-   apresenta em sala clara com projetor de baixo contraste. */
+/* Light mode — para projetor de sala clara. O dark e o padrao. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --color-paper: oklch(98.5% 0.003 265);
-    --color-paper-2: oklch(96.5% 0.004 265);
-    --color-paper-3: oklch(93.5% 0.006 265);
-    --color-paper-4: oklch(90% 0.008 265);
+    --bg: #fbfbfd;
+    --surface-1: #ffffff;
+    --surface-2: #f4f5f7;
+    --surface-3: #eceef2;
+    --surface-4: #e2e5ea;
 
-    --color-ink: oklch(20% 0.012 265);
-    --color-ink-2: oklch(42% 0.014 265);
-    --color-ink-3: oklch(58% 0.014 265);
+    --material: rgb(255 255 255 / 0.76);
+    --material-strong: rgb(251 251 253 / 0.9);
 
-    --color-rule: oklch(88% 0.006 265);
-    --color-rule-soft: oklch(92% 0.005 265);
+    --text: #16181d;
+    --text-2: #4a5058;
+    --text-3: #737a86;
 
-    --color-a: oklch(46% 0.14 240);
-    --color-a-dim: oklch(62% 0.11 240);
-    --color-a-glow: oklch(46% 0.14 240 / 0.07);
+    --border: #dfe2e8;
+    --border-soft: #e9ebef;
+    --border-strong: #c9ced7;
 
-    --color-b: oklch(48% 0.13 55);
-    --color-b-dim: oklch(64% 0.1 55);
-    --color-b-glow: oklch(48% 0.13 55 / 0.07);
+    --model-a: #1f6feb;
+    --model-a-soft: rgb(31 111 235 / 0.09);
+    --model-a-line: rgb(31 111 235 / 0.3);
 
-    --color-focus: oklch(48% 0.16 240);
-    --color-warn: oklch(44% 0.14 60);
-    --color-warn-bg: oklch(95% 0.04 80);
-    --color-danger: oklch(48% 0.18 25);
-    --color-danger-bg: oklch(95% 0.04 25);
-    --color-ok: oklch(45% 0.13 155);
+    --model-b: #7c4dff;
+    --model-b-soft: rgb(124 77 255 / 0.09);
+    --model-b-line: rgb(124 77 255 / 0.3);
 
-    --shadow-lift: 0 1px 2px oklch(0% 0 0 / 0.06), 0 8px 24px oklch(0% 0 0 / 0.08);
-    --shadow-inset: inset 0 1px 0 oklch(100% 0 0 / 0.7);
+    --accent: #1f6feb;
+    --focus: #1f6feb;
+    --ok: #1a7f37;
+    --warn: #8a6100;
+    --warn-bg: rgb(217 164 65 / 0.14);
+    --danger: #c92a37;
+    --danger-bg: rgb(242 102 111 / 0.12);
+
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
+    --shadow-2: 0 4px 16px rgb(0 0 0 / 0.08);
+    --hairline: inset 0 1px 0 rgb(255 255 255 / 0.8);
 
     color-scheme: light;
   }
