@@ -1,60 +1,65 @@
-/* UI/UX Pro Max · style: Minimalism & Swiss · type: JetBrains Mono / IBM Plex Sans
- * density 8 (dashboard) · variance 3 (centered) · motion 3 (subtle)
- * Referencia: Cursor (densidade, slate, mono) + Apple (materiais, raios, respiro)
+/* Referencia: chatbot Claude — tipografia grande, cantos redondos, cor quente.
+ * Fonte: system-ui resolve para SF Pro no macOS, Segoe UI no Windows.
  */
 
 :root {
-  /* Superficies — escala slate, elevacao por luminancia e nao por sombra */
-  --bg: #0f1115;
-  --surface-1: #14161b;
-  --surface-2: #191c22;
-  --surface-3: #1f232b;
-  --surface-4: #262b34;
+  /* Superficies — cinza QUENTE, nao azulado. E o que da o ar acolhedor. */
+  --bg: #201e1b;
+  --surface-1: #272420;
+  --surface-2: #2f2b27;
+  --surface-3: #38332e;
+  --surface-4: #443e38;
 
-  /* Material translucido (Apple) — usado com backdrop-filter */
-  --material: rgb(20 22 27 / 0.72);
-  --material-strong: rgb(15 17 21 / 0.86);
+  --material: rgb(39 36 32 / 0.78);
+  --material-strong: rgb(32 30 27 / 0.9);
 
-  /* Texto — todos >= 4.5:1 sobre --bg */
-  --text: #e8eaed;
-  --text-2: #a8aeb9;
-  --text-3: #737a86;
+  --text: #f2efe9;
+  --text-2: #c2bcb2;
+  --text-3: #8f887e;
 
-  --border: #262b34;
-  --border-soft: #1d2129;
-  --border-strong: #333a45;
+  --border: #3a352f;
+  --border-soft: #2e2a26;
+  --border-strong: #4d463e;
 
-  /* Identidade por modelo — azul / violeta, como o Cursor.
-     Neutras: nenhuma carrega conotacao de sucesso ou erro. */
-  --model-a: #5c9dff;
-  --model-a-soft: rgb(92 157 255 / 0.12);
-  --model-a-line: rgb(92 157 255 / 0.35);
+  /* Identidade por modelo — azul sereno x coral quente.
+     Suficientemente distintas a distancia, num projetor. */
+  --model-a: #7db3f5;
+  --model-a-soft: rgb(125 179 245 / 0.14);
+  --model-a-tint: rgb(125 179 245 / 0.07);
+  --model-a-line: rgb(125 179 245 / 0.32);
 
-  --model-b: #b28bff;
-  --model-b-soft: rgb(178 139 255 / 0.12);
-  --model-b-line: rgb(178 139 255 / 0.35);
+  --model-b: #f0906b;
+  --model-b-soft: rgb(240 144 107 / 0.14);
+  --model-b-tint: rgb(240 144 107 / 0.07);
+  --model-b-line: rgb(240 144 107 / 0.32);
 
-  --accent: #5c9dff;
-  --focus: #7cb0ff;
-  --ok: #3fb950;
-  --warn: #d9a441;
-  --warn-bg: rgb(217 164 65 / 0.12);
-  --danger: #f2666f;
-  --danger-bg: rgb(242 102 111 / 0.12);
+  /* Acento do produto — terracota */
+  --accent: #d97757;
+  --accent-hover: #e08a6e;
+  --accent-soft: rgb(217 119 87 / 0.16);
+  --focus: #e59b7f;
 
-  /* Tipografia */
-  --font-ui: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --ok: #6cc08a;
+  --warn: #e0ab5c;
+  --warn-bg: rgb(224 171 92 / 0.14);
+  --danger: #f0827f;
+  --danger-bg: rgb(240 130 127 / 0.14);
+
+  /* Tipografia — SF Pro no macOS via system-ui */
+  --font-ui: system-ui, -apple-system, "SF Pro Text", "Segoe UI Variable",
+    "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", monospace;
 
-  --t-2xs: 10.5px;
-  --t-xs: 11.5px;
-  --t-sm: 12.5px;
-  --t-base: 13.5px;
-  --t-md: 14.5px;
+  /* Escala maior — leitura confortavel, nao densidade de IDE */
+  --t-2xs: 12px;
+  --t-xs: 13px;
+  --t-sm: 14px;
+  --t-base: 15px;
+  --t-md: 16px;
   --t-lg: 17px;
-  --t-xl: 21px;
+  --t-xl: 22px;
+  --t-2xl: 28px;
 
-  /* Espaco — densidade 8: escala 4→32 */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -63,64 +68,71 @@
   --s-6: 24px;
   --s-8: 32px;
   --s-10: 40px;
+  --s-12: 56px;
 
-  /* Raios — consistentes, no registro Apple */
-  --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 10px;
-  --r-xl: 14px;
+  /* Raios generosos */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-2xl: 26px;
   --r-pill: 999px;
 
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-2: 0 4px 16px rgb(0 0 0 / 0.32);
-  --hairline: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-1: 0 1px 3px rgb(0 0 0 / 0.22);
+  --shadow-2: 0 6px 24px rgb(0 0 0 / 0.26);
+  --hairline: inset 0 1px 0 rgb(255 255 255 / 0.055);
 
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
-  --fast: 140ms;
-  --base: 220ms;
+  --fast: 150ms;
+  --base: 240ms;
 
   color-scheme: dark;
 }
 
-/* Light mode — para projetor de sala clara. O dark e o padrao. */
+/* Light — creme quente, como o Claude claro */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #fbfbfd;
-    --surface-1: #ffffff;
-    --surface-2: #f4f5f7;
-    --surface-3: #eceef2;
-    --surface-4: #e2e5ea;
+    --bg: #f7f5f0;
+    --surface-1: #fffefb;
+    --surface-2: #f2efe8;
+    --surface-3: #eae6dd;
+    --surface-4: #ded9ce;
 
-    --material: rgb(255 255 255 / 0.76);
-    --material-strong: rgb(251 251 253 / 0.9);
+    --material: rgb(255 254 251 / 0.8);
+    --material-strong: rgb(247 245 240 / 0.92);
 
-    --text: #16181d;
-    --text-2: #4a5058;
-    --text-3: #737a86;
+    --text: #1f1d1a;
+    --text-2: #55504a;
+    --text-3: #837c73;
 
-    --border: #dfe2e8;
-    --border-soft: #e9ebef;
-    --border-strong: #c9ced7;
+    --border: #e2ddd3;
+    --border-soft: #ebe7de;
+    --border-strong: #cec7ba;
 
-    --model-a: #1f6feb;
-    --model-a-soft: rgb(31 111 235 / 0.09);
-    --model-a-line: rgb(31 111 235 / 0.3);
+    --model-a: #2b6cb0;
+    --model-a-soft: rgb(43 108 176 / 0.1);
+    --model-a-tint: rgb(43 108 176 / 0.05);
+    --model-a-line: rgb(43 108 176 / 0.28);
 
-    --model-b: #7c4dff;
-    --model-b-soft: rgb(124 77 255 / 0.09);
-    --model-b-line: rgb(124 77 255 / 0.3);
+    --model-b: #c05621;
+    --model-b-soft: rgb(192 86 33 / 0.1);
+    --model-b-tint: rgb(192 86 33 / 0.05);
+    --model-b-line: rgb(192 86 33 / 0.28);
 
-    --accent: #1f6feb;
-    --focus: #1f6feb;
-    --ok: #1a7f37;
+    --accent: #c2603f;
+    --accent-hover: #ad5436;
+    --accent-soft: rgb(194 96 63 / 0.12);
+    --focus: #c2603f;
+
+    --ok: #2f855a;
     --warn: #8a6100;
-    --warn-bg: rgb(217 164 65 / 0.14);
-    --danger: #c92a37;
-    --danger-bg: rgb(242 102 111 / 0.12);
+    --warn-bg: rgb(224 171 92 / 0.18);
+    --danger: #c53030;
+    --danger-bg: rgb(197 48 48 / 0.1);
 
-    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
-    --shadow-2: 0 4px 16px rgb(0 0 0 / 0.08);
-    --hairline: inset 0 1px 0 rgb(255 255 255 / 0.8);
+    --shadow-1: 0 1px 3px rgb(60 50 40 / 0.07);
+    --shadow-2: 0 6px 24px rgb(60 50 40 / 0.09);
+    --hairline: inset 0 1px 0 rgb(255 255 255 / 0.85);
 
     color-scheme: light;
   }
