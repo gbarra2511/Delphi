@@ -78,12 +78,10 @@ header {
   white-space: nowrap;
 }
 
-.brand-models {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  min-width: 0;
-  overflow: hidden;
+.brand-sub {
+  font-size: var(--t-xs);
+  color: var(--text-3);
+  white-space: nowrap;
 }
 
 .brand-chip {
@@ -210,11 +208,23 @@ main {
 
 .config-readout {
   display: flex;
-  gap: var(--s-4);
+  align-items: center;
+  gap: var(--s-3);
   flex-wrap: wrap;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
   font-family: var(--font-mono);
   font-size: var(--t-2xs);
   color: var(--text-3);
+  padding: 5px var(--s-3);
+  border-radius: var(--r-md);
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+
+.config-readout:hover {
+  background: var(--surface-2);
+  border-color: var(--border);
 }
 
 .config-readout b {
@@ -308,62 +318,85 @@ main {
   opacity: 0.4;
 }
 
-/* ══ Colunas ══ */
+/* ══ Arena — scroll unico, respostas sempre alinhadas ══ */
 
-#columns {
+.arena {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-4) transparent;
+  padding: 0 var(--s-5) var(--s-6);
+}
+
+.arena::-webkit-scrollbar {
+  width: 12px;
+}
+
+.arena::-webkit-scrollbar-thumb {
+  background: var(--surface-4);
+  border-radius: var(--r-md);
+  border: 4px solid transparent;
+  background-clip: content-box;
+}
+
+/* Cabecalhos gruda no topo — a coluna continua identificada ao rolar */
+.arena-heads {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: grid;
   grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
-  gap: var(--s-3);
-  padding: 0 var(--s-5) var(--s-3);
-  overflow: hidden;
+  gap: var(--s-6);
+  padding: var(--s-3) 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-soft);
 }
 
-.column {
+.col-head + .col-head,
+.answer + .answer {
+  border-left: 1px solid var(--border-soft);
+  padding-left: var(--s-6);
+}
+
+.col-head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
   min-width: 0;
-  min-height: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-2xl);
-  overflow: hidden;
 }
 
-.column[data-model="a"] {
+.col-head[data-model="a"] {
   --m: var(--model-a);
   --m-soft: var(--model-a-soft);
-  --m-tint: var(--model-a-tint);
   --m-line: var(--model-a-line);
 }
 
-.column[data-model="b"] {
+.col-head[data-model="b"] {
   --m: var(--model-b);
   --m-soft: var(--model-b-soft);
-  --m-tint: var(--model-b-tint);
   --m-line: var(--model-b-line);
 }
 
-.column-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-4) var(--s-5);
-  flex: 0 0 auto;
-  background: var(--m-soft);
-}
-
-.column-head::before {
-  content: "";
-  width: 9px;
-  height: 9px;
+.col-dot {
+  width: 8px;
+  height: 8px;
   border-radius: var(--r-pill);
   background: var(--m);
   flex: 0 0 auto;
 }
 
-.column-head strong {
+.col-dot[data-streaming="true"] {
+  animation: pulse 1.2s var(--ease) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.col-head strong {
   font-size: var(--t-sm);
   font-weight: 600;
   color: var(--text);
@@ -373,7 +406,8 @@ main {
   white-space: nowrap;
 }
 
-.column-head code {
+.col-head code,
+.col-status {
   font-family: var(--font-mono);
   font-size: var(--t-2xs);
   color: var(--text-3);
@@ -381,27 +415,100 @@ main {
   white-space: nowrap;
 }
 
-.thread {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--surface-4) transparent;
-  padding: var(--s-6) var(--s-5);
+.col-status {
+  color: var(--m);
+}
+
+/* ══ Troca: uma pergunta, N respostas ══ */
+
+.exchanges {
   display: flex;
   flex-direction: column;
+}
+
+.exchange {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--s-6) 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.exchange:last-child {
+  border-bottom: 0;
+}
+
+/* Pergunta uma vez so, largura total — nao duplicada por coluna */
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  background: var(--surface-1);
+  border: 1px solid var(--border-soft);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--r-lg);
+  padding: var(--s-3) var(--s-4);
+}
+
+.question-label {
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.question p {
+  margin: 0;
+  font-size: var(--t-md);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
   gap: var(--s-6);
+  align-items: start;
 }
 
-.thread::-webkit-scrollbar {
-  width: 12px;
+.answer {
+  min-width: 0;
 }
 
-.thread::-webkit-scrollbar-thumb {
-  background: var(--surface-4);
-  border-radius: var(--r-pill);
-  border: 4px solid transparent;
-  background-clip: content-box;
+.answer[data-model="a"] {
+  --m: var(--model-a);
+  --m-soft: var(--model-a-soft);
+  --m-line: var(--model-a-line);
+}
+
+.answer[data-model="b"] {
+  --m: var(--model-b);
+  --m-soft: var(--model-b-soft);
+  --m-line: var(--model-b-line);
+}
+
+.answer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.answer-text {
+  margin: 0;
+  font-size: var(--t-lg);
+  line-height: 1.68;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer-absent {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+  font-style: italic;
 }
 
 /* ══ Estado vazio ══ */
@@ -413,19 +520,32 @@ main {
   align-items: center;
   gap: var(--s-3);
   text-align: center;
-  padding: var(--s-6);
+  padding: var(--s-12) var(--s-6);
+}
+
+.empty-marks {
+  display: flex;
+  gap: var(--s-2);
 }
 
 .empty-mark {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--r-lg);
-  background: var(--m-soft);
   display: grid;
   place-items: center;
-  font-size: var(--t-md);
+  font-size: var(--t-sm);
   font-weight: 600;
-  color: var(--m);
+}
+
+.empty-mark[data-model="a"] {
+  background: var(--model-a-soft);
+  color: var(--model-a);
+}
+
+.empty-mark[data-model="b"] {
+  background: var(--model-b-soft);
+  color: var(--model-b);
 }
 
 .empty h3 {
@@ -437,6 +557,7 @@ main {
 
 .empty p {
   margin: 0;
+  max-width: 40ch;
   font-size: var(--t-sm);
   color: var(--text-3);
 }
@@ -448,55 +569,6 @@ main {
   border-radius: var(--r-sm);
   padding: 2px 6px;
   color: var(--text-2);
-}
-
-/* ══ Turnos ══ */
-
-.turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  animation: fade var(--base) var(--ease);
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-.turn-role {
-  font-size: var(--t-2xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
-.turn-body {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* Pergunta: bolha tintada na cor do modelo, bem arredondada */
-.turn[data-role="user"] .turn-body {
-  background: var(--m-soft);
-  border-radius: var(--r-lg);
-  border-top-left-radius: 3px;
-  padding: var(--s-3) var(--s-4);
-  color: var(--text);
-  font-size: var(--t-md);
-  max-width: 90%;
-}
-
-/* Resposta: solta, grande, com medida de leitura confortavel */
-.turn[data-role="assistant"] .turn-body {
-  font-size: var(--t-lg);
-  line-height: 1.68;
-  color: var(--text);
-  max-width: 62ch;
 }
 
 .cursor {
@@ -533,8 +605,17 @@ main {
 }
 
 .metrics b {
-  color: var(--m);
+  color: var(--text);
   font-weight: 600;
+}
+
+/* Marca a coluna mais rapida do turno, sem premiar com cor forte */
+.metrics[data-best="true"] {
+  background: var(--m-soft);
+}
+
+.metrics[data-best="true"] b {
+  color: var(--m);
 }
 
 /* ══ Trace ══ */

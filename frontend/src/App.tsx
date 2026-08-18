@@ -33,7 +33,7 @@ export default function App() {
   const [input, setInput] = useState("");
   const [bootError, setBootError] = useState<string | null>(null);
 
-  const { threads, busy, error, send, reset, setError } = useArena();
+  const { exchanges, busy, error, send, reset, setError } = useArena();
 
   const reloadTools = useCallback(() => {
     api.tools().then(setTools).catch(() => undefined);
@@ -89,14 +89,9 @@ export default function App() {
       <header>
         <div className="brand">
           <h1>Morada Arena</h1>
-          <div className="brand-models">
-            {models.map((m) => (
-              <span key={m.key} className="brand-chip">
-                <span className="brand-dot" data-model={m.key} aria-hidden="true" />
-                {m.label}
-              </span>
-            ))}
-          </div>
+          <span className="brand-sub">
+            {models.length > 1 ? "comparacao de SLMs locais" : "SLM local"}
+          </span>
         </div>
         <nav id="tabs" role="tablist" aria-label="Secoes">
           {TABS.map((t) => (
@@ -132,7 +127,12 @@ export default function App() {
             </div>
 
             {config && (
-              <div className="config-readout" title="Parametros ativos, identicos para os dois modelos">
+              <button
+                type="button"
+                className="config-readout"
+                onClick={() => setTab("orq")}
+                title="Parametros ativos, identicos para os dois modelos. Clique para editar."
+              >
                 <span>
                   temp <b>{config.temperature}</b>
                 </span>
@@ -146,15 +146,19 @@ export default function App() {
                   ctx <b>{config.num_ctx}</b>
                 </span>
                 {drifted.length > 0 && (
-                  <span className="parity-flag" title="Fora do padrao — aplicado igualmente aos dois">
-                    alterado: {drifted.join(", ")}
-                  </span>
+                  <span className="parity-flag">alterado: {drifted.join(", ")}</span>
                 )}
-              </div>
+              </button>
             )}
 
             <div className="actions" style={{ marginLeft: "auto" }}>
-              <button className="btn" data-variant="quiet" type="button" onClick={reset}>
+              <button
+                className="btn"
+                data-variant="quiet"
+                type="button"
+                onClick={reset}
+                disabled={exchanges.length === 0 || busy}
+              >
                 Limpar
               </button>
             </div>
@@ -190,7 +194,7 @@ export default function App() {
             ))}
           </div>
 
-          <Arena models={activeModels} threads={threads} />
+          <Arena models={activeModels} exchanges={exchanges} busy={busy} />
 
           <form
             id="composer"

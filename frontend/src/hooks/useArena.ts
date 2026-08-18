@@ -7,9 +7,7 @@ export type TraceEntry = {
   payload: Record<string, unknown>;
 };
 
-export type Turn = {
-  id: string;
-  role: "user" | "assistant";
+export type Answer = {
   text: string;
   trace: TraceEntry[];
   timings?: Timings;
@@ -17,32 +15,45 @@ export type Turn = {
   streaming: boolean;
 };
 
-export type Threads = Record<string, Turn[]>;
+/** Uma pergunta e as respostas que ela produziu, uma por modelo.
+ *  Modelar assim (e nao uma thread por modelo) e o que permite mostrar a
+ *  pergunta uma vez so e manter as respostas alinhadas num scroll unico. */
+export type Exchange = {
+  id: string;
+  question: string;
+  answers: Record<string, Answer>;
+};
+
+const blank = (): Answer => ({ text: "", trace: [], streaming: true });
 
 let counter = 0;
-const nextId = () => `t${++counter}`;
+const nextId = () => `x${++counter}`;
 
-/** Estado da conversa por modelo + envio com fan-out. */
 export function useArena() {
-  const [threads, setThreads] = useState<Threads>({});
+  const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sessionId = useRef(`s${Date.now()}`);
 
   const reset = useCallback(() => {
-    setThreads({});
+    setExchanges([]);
     setError(null);
     sessionId.current = `s${Date.now()}`;
   }, []);
 
-  /** Aplica uma transformacao ao ultimo turno do modelo. */
-  const patchLast = useCallback((model: string, fn: (turn: Turn) => Turn) => {
-    setThreads((prev) => {
-      const thread = prev[model];
-      if (!thread?.length) return prev;
-      const copy = thread.slice();
-      copy[copy.length - 1] = fn(copy[copy.length - 1]);
-      return { ...prev, [model]: copy };
+  /** Aplica uma transformacao a resposta de um modelo no ultimo exchange. */
+  const patch = useCallback((model: string, fn: (a: Answer) => Answer) => {
+    setExchanges((prev) => {
+      if (prev.length === 0) return prev;
+      const copy = prev.slice();
+      const last = copy[copy.length - 1];
+      const current = last.answers[model];
+      if (!current) return prev;
+      copy[copy.length - 1] = {
+        ...last,
+        answers: { ...last.answers, [model]: fn(current) },
+      };
+      return copy;
     });
   }, []);
 
@@ -53,33 +64,38 @@ export function useArena() {
       setBusy(true);
       setError(null);
 
-      // Historico enviado ao backend: identico para todos os alvos.
-      const history =
+      // Historico canonico: um so, enviado identico a todos os alvos.
+      const history: ChatMessage[] =
         presetHistory ??
-        (threads[targets[0]] ?? [])
-          .filter((t) => !t.error)
-          .map((t) => ({ role: t.role, content: t.text }) as ChatMessage);
+        exchanges.flatMap((x) => {
+          const first = x.answers[targets[0]];
+          const turn: ChatMessage[] = [{ role: "user", content: x.question }];
+          if (first && !first.error) turn.push({ role: "assistant", content: first.text });
+          return turn;
+        });
 
-      setThreads((prev) => {
-        const next = { ...prev };
-        for (const key of targets) {
-          const base = presetHistory
-            ? presetHistory.map((m) => ({
-                id: nextId(),
-                role: m.role,
-                text: m.content,
-                trace: [],
-                streaming: false,
-              }))
-            : (prev[key] ?? []);
-          next[key] = [
-            ...base,
-            { id: nextId(), role: "user", text: message, trace: [], streaming: false },
-            { id: nextId(), role: "assistant", text: "", trace: [], streaming: true },
-          ];
-        }
-        return next;
-      });
+      const seeded: Exchange[] = presetHistory
+        ? presetHistory.reduce<Exchange[]>((acc, m) => {
+            if (m.role === "user") {
+              acc.push({ id: nextId(), question: m.content, answers: {} });
+            } else if (acc.length > 0) {
+              const last = acc[acc.length - 1];
+              for (const key of targets) {
+                last.answers[key] = { text: m.content, trace: [], streaming: false };
+              }
+            }
+            return acc;
+          }, [])
+        : exchanges;
+
+      setExchanges([
+        ...seeded,
+        {
+          id: nextId(),
+          question: message,
+          answers: Object.fromEntries(targets.map((k) => [k, blank()])),
+        },
+      ]);
 
       // Uma seed, enviada aos dois: torna a comparacao reproduzivel.
       const seed = Math.floor(Math.random() * 2 ** 31);
@@ -90,25 +106,25 @@ export function useArena() {
           (ev) => {
             switch (ev.type) {
               case "token":
-                patchLast(ev.model, (t) => ({ ...t, text: t.text + ev.text }));
+                patch(ev.model, (a) => ({ ...a, text: a.text + ev.text }));
                 break;
               case "tool_call":
-                patchLast(ev.model, (t) => ({
-                  ...t,
-                  trace: [...t.trace, { kind: "call", tool: ev.tool, payload: ev.arguments }],
+                patch(ev.model, (a) => ({
+                  ...a,
+                  trace: [...a.trace, { kind: "call", tool: ev.tool, payload: ev.arguments }],
                 }));
                 break;
               case "tool_result":
-                patchLast(ev.model, (t) => ({
-                  ...t,
-                  trace: [...t.trace, { kind: "result", tool: ev.tool, payload: ev.result }],
+                patch(ev.model, (a) => ({
+                  ...a,
+                  trace: [...a.trace, { kind: "result", tool: ev.tool, payload: ev.result }],
                 }));
                 break;
               case "done":
-                patchLast(ev.model, (t) => ({ ...t, timings: ev.timings, streaming: false }));
+                patch(ev.model, (a) => ({ ...a, timings: ev.timings, streaming: false }));
                 break;
               case "error":
-                patchLast(ev.model, (t) => ({ ...t, error: ev.message, streaming: false }));
+                patch(ev.model, (a) => ({ ...a, error: ev.message, streaming: false }));
                 break;
             }
           }
@@ -116,18 +132,19 @@ export function useArena() {
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
-        setThreads((prev) => {
-          const next: Threads = {};
-          for (const [key, turns] of Object.entries(prev)) {
-            next[key] = turns.map((t) => (t.streaming ? { ...t, streaming: false } : t));
-          }
-          return next;
-        });
+        setExchanges((prev) =>
+          prev.map((x) => ({
+            ...x,
+            answers: Object.fromEntries(
+              Object.entries(x.answers).map(([k, a]) => [k, { ...a, streaming: false }])
+            ),
+          }))
+        );
         setBusy(false);
       }
     },
-    [busy, threads, patchLast]
+    [busy, exchanges, patch]
   );
 
-  return { threads, busy, error, send, reset, setError };
+  return { exchanges, busy, error, send, reset, setError };
 }
