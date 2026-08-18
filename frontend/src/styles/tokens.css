@@ -1,56 +1,53 @@
-/* Referencia: chatbot Claude — tipografia grande, cantos redondos, cor quente.
- * Fonte: system-ui resolve para SF Pro no macOS, Segoe UI no Windows.
+/* Preto, branco e azul. Neutros puros — sem tempero quente nem azulado.
+ * Fonte: system-ui resolve para SF Pro no macOS.
  */
 
 :root {
-  /* Superficies — cinza QUENTE, nao azulado. E o que da o ar acolhedor. */
-  --bg: #201e1b;
-  --surface-1: #272420;
-  --surface-2: #2f2b27;
-  --surface-3: #38332e;
-  --surface-4: #443e38;
+  /* Neutros puros */
+  --bg: #0a0a0a;
+  --surface-1: #121212;
+  --surface-2: #1a1a1a;
+  --surface-3: #222222;
+  --surface-4: #2c2c2c;
 
-  --material: rgb(39 36 32 / 0.78);
-  --material-strong: rgb(32 30 27 / 0.9);
+  --material: rgb(18 18 18 / 0.8);
+  --material-strong: rgb(10 10 10 / 0.92);
 
-  --text: #f2efe9;
-  --text-2: #c2bcb2;
-  --text-3: #8f887e;
+  --text: #fafafa;
+  --text-2: #a3a3a3;
+  --text-3: #6b6b6b;
 
-  --border: #3a352f;
-  --border-soft: #2e2a26;
-  --border-strong: #4d463e;
+  --border: #262626;
+  --border-soft: #1e1e1e;
+  --border-strong: #383838;
 
-  /* Identidade por modelo — azul sereno x coral quente.
-     Suficientemente distintas a distancia, num projetor. */
-  --model-a: #7db3f5;
-  --model-a-soft: rgb(125 179 245 / 0.14);
-  --model-a-tint: rgb(125 179 245 / 0.07);
-  --model-a-line: rgb(125 179 245 / 0.32);
+  /* Azul — a unica cor do sistema */
+  --accent: #3b82f6;
+  --accent-hover: #2f74e8;
+  --accent-soft: rgb(59 130 246 / 0.14);
+  --focus: #60a5fa;
 
-  --model-b: #f0906b;
-  --model-b-soft: rgb(240 144 107 / 0.14);
-  --model-b-tint: rgb(240 144 107 / 0.07);
-  --model-b-line: rgb(240 144 107 / 0.32);
+  /* Identidade por modelo: azul contra neutro claro.
+     Distingue por saturacao, nao por matiz — mantem a paleta em tres cores. */
+  --model-a: #60a5fa;
+  --model-a-soft: rgb(96 165 250 / 0.12);
+  --model-a-line: rgb(96 165 250 / 0.3);
 
-  /* Acento do produto — terracota */
-  --accent: #d97757;
-  --accent-hover: #e08a6e;
-  --accent-soft: rgb(217 119 87 / 0.16);
-  --focus: #e59b7f;
+  --model-b: #e5e5e5;
+  --model-b-soft: rgb(229 229 229 / 0.08);
+  --model-b-line: rgb(229 229 229 / 0.24);
 
-  --ok: #6cc08a;
-  --warn: #e0ab5c;
-  --warn-bg: rgb(224 171 92 / 0.14);
-  --danger: #f0827f;
-  --danger-bg: rgb(240 130 127 / 0.14);
+  /* Estados — cor apenas onde carrega significado */
+  --ok: #4ade80;
+  --warn: #d4b544;
+  --warn-bg: rgb(212 181 68 / 0.12);
+  --danger: #f26d6d;
+  --danger-bg: rgb(242 109 109 / 0.12);
 
-  /* Tipografia — SF Pro no macOS via system-ui */
   --font-ui: system-ui, -apple-system, "SF Pro Text", "Segoe UI Variable",
     "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", monospace;
 
-  /* Escala maior — leitura confortavel, nao densidade de IDE */
   --t-2xs: 12px;
   --t-xs: 13px;
   --t-sm: 14px;
@@ -70,69 +67,67 @@
   --s-10: 40px;
   --s-12: 56px;
 
-  /* Raios generosos */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-xl: 20px;
-  --r-2xl: 26px;
+  /* Raios contidos */
+  --r-sm: 5px;
+  --r-md: 7px;
+  --r-lg: 9px;
+  --r-xl: 11px;
+  --r-2xl: 13px;
   --r-pill: 999px;
 
-  --shadow-1: 0 1px 3px rgb(0 0 0 / 0.22);
-  --shadow-2: 0 6px 24px rgb(0 0 0 / 0.26);
-  --hairline: inset 0 1px 0 rgb(255 255 255 / 0.055);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 4px 20px rgb(0 0 0 / 0.35);
+  --hairline: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
-  --fast: 150ms;
-  --base: 240ms;
+  --fast: 140ms;
+  --base: 220ms;
 
   color-scheme: dark;
 }
 
-/* Light — creme quente, como o Claude claro */
+/* Light — branco puro */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f7f5f0;
-    --surface-1: #fffefb;
-    --surface-2: #f2efe8;
-    --surface-3: #eae6dd;
-    --surface-4: #ded9ce;
+    --bg: #ffffff;
+    --surface-1: #ffffff;
+    --surface-2: #f5f5f5;
+    --surface-3: #ebebeb;
+    --surface-4: #e0e0e0;
 
-    --material: rgb(255 254 251 / 0.8);
-    --material-strong: rgb(247 245 240 / 0.92);
+    --material: rgb(255 255 255 / 0.82);
+    --material-strong: rgb(255 255 255 / 0.94);
 
-    --text: #1f1d1a;
-    --text-2: #55504a;
-    --text-3: #837c73;
+    --text: #0a0a0a;
+    --text-2: #525252;
+    --text-3: #7d7d7d;
 
-    --border: #e2ddd3;
-    --border-soft: #ebe7de;
-    --border-strong: #cec7ba;
+    --border: #e5e5e5;
+    --border-soft: #ededed;
+    --border-strong: #d4d4d4;
 
-    --model-a: #2b6cb0;
-    --model-a-soft: rgb(43 108 176 / 0.1);
-    --model-a-tint: rgb(43 108 176 / 0.05);
-    --model-a-line: rgb(43 108 176 / 0.28);
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgb(37 99 235 / 0.1);
+    --focus: #2563eb;
 
-    --model-b: #c05621;
-    --model-b-soft: rgb(192 86 33 / 0.1);
-    --model-b-tint: rgb(192 86 33 / 0.05);
-    --model-b-line: rgb(192 86 33 / 0.28);
+    --model-a: #2563eb;
+    --model-a-soft: rgb(37 99 235 / 0.08);
+    --model-a-line: rgb(37 99 235 / 0.26);
 
-    --accent: #c2603f;
-    --accent-hover: #ad5436;
-    --accent-soft: rgb(194 96 63 / 0.12);
-    --focus: #c2603f;
+    --model-b: #404040;
+    --model-b-soft: rgb(64 64 64 / 0.06);
+    --model-b-line: rgb(64 64 64 / 0.2);
 
-    --ok: #2f855a;
-    --warn: #8a6100;
-    --warn-bg: rgb(224 171 92 / 0.18);
-    --danger: #c53030;
-    --danger-bg: rgb(197 48 48 / 0.1);
+    --ok: #16a34a;
+    --warn: #92700e;
+    --warn-bg: rgb(212 181 68 / 0.18);
+    --danger: #dc2626;
+    --danger-bg: rgb(220 38 38 / 0.08);
 
-    --shadow-1: 0 1px 3px rgb(60 50 40 / 0.07);
-    --shadow-2: 0 6px 24px rgb(60 50 40 / 0.09);
-    --hairline: inset 0 1px 0 rgb(255 255 255 / 0.85);
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06);
+    --shadow-2: 0 4px 20px rgb(0 0 0 / 0.08);
+    --hairline: inset 0 1px 0 rgb(255 255 255 / 0.9);
 
     color-scheme: light;
   }

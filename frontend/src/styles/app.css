@@ -112,10 +112,10 @@ header {
 
 nav#tabs {
   display: flex;
-  gap: var(--s-1);
-  padding: var(--s-1);
+  gap: 2px;
+  padding: 3px;
   background: var(--surface-2);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-lg);
 }
 
 nav#tabs button {
@@ -126,8 +126,8 @@ nav#tabs button {
   font: inherit;
   font-size: var(--t-sm);
   font-weight: 500;
-  padding: var(--s-2) var(--s-4);
-  border-radius: var(--r-pill);
+  padding: 5px var(--s-3);
+  border-radius: var(--r-md);
   transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
 
@@ -175,10 +175,10 @@ main {
 
 .segmented {
   display: inline-flex;
-  gap: var(--s-1);
-  padding: var(--s-1);
+  gap: 2px;
+  padding: 3px;
   background: var(--surface-2);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-lg);
 }
 
 .segmented button {
@@ -189,8 +189,8 @@ main {
   font: inherit;
   font-size: var(--t-sm);
   font-weight: 500;
-  padding: var(--s-2) var(--s-4);
-  border-radius: var(--r-pill);
+  padding: 5px var(--s-3);
+  border-radius: var(--r-md);
   transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
 
@@ -227,8 +227,8 @@ main {
   font-size: var(--t-2xs);
   color: var(--warn);
   background: var(--warn-bg);
-  border-radius: var(--r-pill);
-  padding: 2px var(--s-3);
+  border-radius: var(--r-sm);
+  padding: 2px var(--s-2);
 }
 
 /* ══ Banners ══ */
@@ -285,11 +285,11 @@ main {
   appearance: none;
   background: var(--surface-2);
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-md);
   color: var(--text-2);
   font: inherit;
   font-size: var(--t-sm);
-  padding: var(--s-2) var(--s-4);
+  padding: 6px var(--s-3);
   white-space: nowrap;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease),
     transform var(--fast) var(--ease);
@@ -326,6 +326,7 @@ main {
   min-width: 0;
   min-height: 0;
   background: var(--surface-1);
+  border: 1px solid var(--border-soft);
   border-radius: var(--r-2xl);
   overflow: hidden;
 }
@@ -416,8 +417,8 @@ main {
 }
 
 .empty-mark {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--r-lg);
   background: var(--m-soft);
   display: grid;
@@ -482,8 +483,8 @@ main {
 /* Pergunta: bolha tintada na cor do modelo, bem arredondada */
 .turn[data-role="user"] .turn-body {
   background: var(--m-soft);
-  border-radius: var(--r-xl);
-  border-top-left-radius: var(--r-sm);
+  border-radius: var(--r-lg);
+  border-top-left-radius: 3px;
   padding: var(--s-3) var(--s-4);
   color: var(--text);
   font-size: var(--t-md);
@@ -526,8 +527,8 @@ main {
   font-size: var(--t-2xs);
   color: var(--text-3);
   background: var(--surface-2);
-  border-radius: var(--r-pill);
-  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-md);
+  padding: 6px var(--s-3);
   width: fit-content;
 }
 
@@ -637,9 +638,9 @@ main {
   align-items: flex-end;
   gap: var(--s-3);
   background: var(--surface-2);
-  border: 1.5px solid transparent;
-  border-radius: var(--r-2xl);
-  padding: var(--s-3) var(--s-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: var(--s-3) var(--s-4);
   transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
 
@@ -681,8 +682,8 @@ main {
   font: inherit;
   font-size: var(--t-sm);
   font-weight: 600;
-  padding: var(--s-3) var(--s-5);
-  border-radius: var(--r-pill);
+  padding: var(--s-2) var(--s-5);
+  border-radius: var(--r-lg);
   border: 0;
   background: var(--accent);
   color: #fff;
@@ -706,7 +707,8 @@ main {
   background: var(--surface-2);
   color: var(--text-2);
   font-size: var(--t-sm);
-  padding: var(--s-2) var(--s-4);
+  padding: 6px var(--s-3);
+  border-radius: var(--r-md);
 }
 
 .btn[data-variant="quiet"]:hover:not(:disabled) {
