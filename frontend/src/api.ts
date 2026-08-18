@@ -12,6 +12,8 @@ export type Config = {
   top_k: number;
   num_ctx: number;
   system_prompt: string;
+  /** `null` = aleatória a cada turno. Fixar é o que permite repetir um teste. */
+  seed: number | null;
 };
 
 export type Timings = {
@@ -65,6 +67,8 @@ const asJson = (body: unknown): RequestInit => ({
 export const api = {
   models: () => json<ModelInfo[]>("/api/models"),
   config: () => json<Config>("/api/config"),
+  battery: () => json<BatteryInfo>("/api/eval/battery"),
+  previewJudge: () => json<JudgePreview>("/api/eval/preview-judge", { method: "POST" }),
   updateConfig: (patch: Partial<Config>) => json<Config>("/api/config", asJson(patch)),
   health: () => json<{ using_gpu: boolean | null; warning: string | null }>("/api/health"),
   tools: () => json<Tool[]>("/api/tools"),
@@ -126,6 +130,127 @@ export async function streamChat(
         onEvent(JSON.parse(frame.slice(6)) as StreamEvent);
       } catch {
         /* frame corrompido: ignora, nao derruba a sessao */
+      }
+    }
+  }
+}
+
+// ── Avaliacao ────────────────────────────────────────────────────────────
+
+export type EvalCheck = {
+  name: string;
+  passed: boolean;
+  expected: unknown;
+  got: unknown;
+};
+
+export type EvalAnswer = {
+  model_key: string;
+  text: string;
+  tool_calls: { tool: string; arguments: Record<string, unknown> }[];
+  error: string | null;
+  tokens_per_second: number | null;
+  score: number | null;
+  checks: EvalCheck[];
+};
+
+export type EvalCase = {
+  id: string;
+  title: string;
+  message: string;
+  axis: "objective" | "conversational";
+  history: ChatMessage[];
+  expect: {
+    tool: string | null;
+    fields: Record<string, unknown>;
+    refuse: boolean;
+    criteria: string[];
+  };
+};
+
+export type Judgment = {
+  scores: { criterion: string; a: number; b: number }[];
+  winner: string;
+  rationale: string;
+};
+
+export type EvalResult = {
+  case: EvalCase;
+  answers: Record<string, EvalAnswer>;
+  judgment: Judgment | null;
+  judged_from_cache: boolean;
+  judge_error: string | null;
+};
+
+export type EvalSummary = {
+  objective: { cases: number; mean_score: Record<string, number | null> };
+  conversational: {
+    cases: number;
+    judged: number;
+    wins: Record<string, number>;
+    ties: number;
+  };
+};
+
+export type EvalEvent =
+  | { type: "start"; total: number; seed: number; models: string[]; judge: boolean }
+  | { type: "case"; index: number; total: number; result: EvalResult }
+  | { type: "done"; summary: EvalSummary };
+
+export type BatteryInfo = {
+  cases: EvalCase[];
+  seed: number;
+  judge: {
+    model: string | null;
+    available: boolean;
+    provider: string | null;
+    provider_label: string;
+    reason: string | null;
+  };
+};
+
+export type JudgePreview = {
+  payload: { system: string; user: string } | null;
+  case_id?: string;
+  model?: string;
+  provider_label?: string;
+  note?: string;
+};
+
+/** Roda a bateria e entrega cada evento de progresso ao callback. */
+export async function runEval(
+  body: { use_judge: boolean; seed?: number },
+  onEvent: (event: EvalEvent) => void
+): Promise<void> {
+  const resp = await fetch("/api/eval/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!resp.ok || !resp.body) {
+    const detail = await resp.json().catch(() => ({ detail: resp.statusText }));
+    throw new Error(detail.detail ?? "Falha ao rodar a bateria.");
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+
+    for (const frame of frames) {
+      if (!frame.startsWith("data: ")) continue;
+      try {
+        onEvent(JSON.parse(frame.slice(6)) as EvalEvent);
+      } catch {
+        /* frame corrompido: ignora */
       }
     }
   }

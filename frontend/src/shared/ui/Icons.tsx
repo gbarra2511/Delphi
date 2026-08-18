@@ -1,0 +1,50 @@
+/**
+ * Barril de ícones — Lucide é a biblioteca única do projeto.
+ *
+ * Nenhuma tela importa `lucide-react` direto: a troca de biblioteca e a
+ * renomeação de um ícone ficam neste arquivo. Convenção `…Icon` sobre o nome
+ * do Lucide. Continua tree-shakeable, porque são re-exports diretos.
+ *
+ * Este é um recorte do que a Arena usa, não o barril completo do design
+ * system — acrescente aqui quando precisar de um ícone novo.
+ *
+ * @see https://lucide.dev/icons
+ */
+
+// Navegação e seções
+export {
+  Swords as ArenaIcon,
+  Wrench as ToolsIcon,
+  SlidersHorizontal as SlidersIcon,
+  ChevronRight as ChevronRightIcon,
+  X as XIcon,
+} from "lucide-react";
+
+// Ações
+export {
+  Send as SendIcon,
+  Trash2 as TrashIcon,
+  Plus as PlusIcon,
+  Save as SaveIcon,
+  RotateCcw as UndoIcon,
+  CornerDownLeft as EnterKeyIcon,
+} from "lucide-react";
+
+// Estado e feedback
+export {
+  TriangleAlert as AlertTriangleIcon,
+  CircleAlert as AlertCircleIcon,
+  CircleCheck as CheckCircleIcon,
+  LoaderCircle as SpinnerIcon,
+} from "lucide-react";
+
+// Dados e métricas
+export {
+  Gauge as GaugeIcon,
+  Timer as TimerIcon,
+  Cpu as CpuIcon,
+  Hash as HashIcon,
+  MessageSquare as MessageIcon,
+  Zap as BoltIcon,
+  Play as PlayIcon,
+} from "lucide-react";
