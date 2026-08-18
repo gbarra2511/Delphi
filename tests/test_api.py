@@ -215,3 +215,44 @@ def test_index_page_is_served():
     resp = _client().get("/")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
+
+
+def test_get_config_exposes_seed():
+    """A seed e parametro de configuracao, nao so do request (spec §7)."""
+    body = _client().get("/api/config").json()
+    assert "seed" in body
+    assert body["seed"] is None  # ausente = aleatoria por turno
+
+
+def test_put_config_fixes_seed():
+    client = _client()
+    body = client.put("/api/config", json={"seed": 1234}).json()
+    assert body["seed"] == 1234
+    assert client.get("/api/config").json()["seed"] == 1234
+
+
+def test_put_config_seed_null_restores_random():
+    """
+    O caso que o filtro ingenuo de `None` quebrava.
+
+    `{"seed": null}` significa "volte a sortear a cada turno" — e nao "campo
+    ausente". Sem `exclude_unset` no `put_config`, o null era descartado junto
+    com os campos que o cliente nao mandou, e nao havia como desfixar a seed
+    pela interface depois de fixa-la.
+    """
+    client = _client()
+    client.put("/api/config", json={"seed": 99})
+    assert client.get("/api/config").json()["seed"] == 99
+
+    client.put("/api/config", json={"seed": None})
+    assert client.get("/api/config").json()["seed"] is None
+
+
+def test_put_config_omitting_seed_keeps_it():
+    """Patch parcial nao pode zerar a seed sem querer."""
+    client = _client()
+    client.put("/api/config", json={"seed": 7})
+    client.put("/api/config", json={"temperature": 0.3})
+    body = client.get("/api/config").json()
+    assert body["seed"] == 7
+    assert body["temperature"] == 0.3

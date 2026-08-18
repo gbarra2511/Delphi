@@ -33,3 +33,10 @@ node_modules/
 # O bundle compilado E versionado de proposito: quem so vai rodar a
 # plataforma nao precisa ter Node instalado.
 !frontend/dist/
+
+# Bateria de avaliacao — os casos uteis derivam do dataset Morada (spec §10).
+# So o exemplo redigido a mao e versionado.
+battery/*.json
+!battery/example.json
+# Cache de julgamentos do juiz na nuvem.
+.judge-cache.json

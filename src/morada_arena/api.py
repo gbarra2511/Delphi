@@ -24,6 +24,10 @@ from morada_arena.runtime.base import (
     ToolResultEvent,
 )
 from morada_arena.scenarios import load_scenarios
+from morada_arena.eval.battery import load_battery
+from morada_arena.eval.backends import detect_backend
+from morada_arena.eval.judge import JudgeCache, render_payload
+from morada_arena.eval.runner import DEFAULT_SEED, run_battery
 from morada_arena.sessions import SessionStore
 from morada_arena.tools.registry import ToolDefinition, ToolRegistry
 
@@ -48,6 +52,17 @@ class ConfigUpdate(BaseModel):
     top_k: int | None = Field(default=None, ge=0)
     num_ctx: int | None = Field(default=None, gt=0)
     system_prompt: str | None = None
+    # `seed` e o unico campo que aceita `null` como VALOR (= aleatoria por
+    # turno), entao ele nao pode ser filtrado junto com os ausentes. Ver
+    # `put_config`.
+    seed: int | None = Field(default=None, ge=0)
+
+
+class EvalRunRequest(BaseModel):
+    """`use_judge` desligado por padrao: e ele que autoriza a saida de dados."""
+
+    use_judge: bool = False
+    seed: int | None = None
 
 
 class ToggleRequest(BaseModel):
@@ -94,6 +109,8 @@ def create_app(
     registry: ToolRegistry,
     scenarios_path: Path,
     sessions_dir: Path = Path("sessions"),
+    battery_path: Path = Path("battery/example.json"),
+    judge_cache_path: Path = Path(".judge-cache.json"),
 ) -> FastAPI:
     app = FastAPI(title="Morada Arena")
     state = {"config": config}
@@ -118,12 +135,17 @@ def create_app(
             "top_k": p.top_k,
             "num_ctx": p.num_ctx,
             "system_prompt": p.system_prompt,
+            "seed": p.seed,
         }
 
     @app.put("/api/config")
     def put_config(update: ConfigUpdate) -> dict:
         """Aplica aos DOIS modelos. Paridade e o padrao."""
-        changes = {k: v for k, v in update.model_dump().items() if v is not None}
+        # `exclude_unset` distingue "nao mandou o campo" de "mandou null".
+        # Sem isso nao ha como voltar a seed para aleatoria depois de fixa-la:
+        # o `null` seria descartado junto com os campos ausentes.
+        sent = update.model_dump(exclude_unset=True)
+        changes = {k: v for k, v in sent.items() if v is not None or k == "seed"}
         try:
             new_params = replace(state["config"].params, **changes)
         except ValueError as exc:
@@ -149,7 +171,16 @@ def create_app(
                 ),
             )
 
-        seed = req.seed if req.seed is not None else random.randint(1, 2**31 - 1)
+        # Precedencia: seed do request > seed fixada na Orquestracao >
+        # aleatoria por turno. A seed fixa e o que torna executavel o
+        # procedimento do R8 (modo single, mesma seed, com repeticao).
+        fixed = state["config"].params.seed
+        if req.seed is not None:
+            seed = req.seed
+        elif fixed is not None:
+            seed = fixed
+        else:
+            seed = random.randint(1, 2**31 - 1)
 
         async def stream() -> AsyncIterator[str]:
             texts: dict[str, str] = {}
@@ -244,6 +275,79 @@ def create_app(
     @app.get("/api/scenarios")
     def get_scenarios() -> list[dict]:
         return [s.to_dict() for s in load_scenarios(scenarios_path)]
+
+    @app.get("/api/eval/battery")
+    def get_battery() -> dict:
+        """
+        A bateria e o estado do juiz.
+
+        `judge_available` distingue as duas razoes de o juiz nao poder rodar —
+        falta de credencial e falta de pacote — porque a acao do usuario e
+        diferente em cada caso.
+        """
+        cases = load_battery(battery_path)
+        info = detect_backend()
+        return {
+            "cases": [c.to_dict() for c in cases],
+            "seed": DEFAULT_SEED,
+            "judge": {
+                "model": info.model,
+                "available": info.backend is not None,
+                "provider": info.backend.name if info.backend else None,
+                "provider_label": info.label,
+                "reason": info.reason,
+            },
+        }
+
+    @app.post("/api/eval/preview-judge")
+    def preview_judge() -> dict:
+        """
+        O que sairia da maquina, sem enviar nada.
+
+        A fronteira de saida de dados precisa ser inspecionavel antes de ser
+        cruzada — com respostas de exemplo, para mostrar a FORMA do payload.
+        """
+        cases = [c for c in load_battery(battery_path) if c.axis == "conversational"]
+        if not cases:
+            return {"payload": None, "note": "Nenhum caso conversacional na bateria."}
+        caso = cases[0]
+        payload = render_payload(
+            caso.title, caso.message,
+            "<resposta do modelo A>", "<resposta do modelo B>",
+            caso.expect.criteria,
+        )
+        info = detect_backend()
+        return {
+            "payload": payload.to_dict(),
+            "case_id": caso.id,
+            "model": info.model,
+            "provider_label": info.label,
+        }
+
+    @app.post("/api/eval/run")
+    async def run_eval(req: EvalRunRequest) -> StreamingResponse:
+        cases = load_battery(battery_path)
+        if not cases:
+            raise HTTPException(status_code=400, detail="Bateria vazia.")
+
+        cache = JudgeCache(judge_cache_path)
+
+        async def stream() -> AsyncIterator[str]:
+            async for event in run_battery(
+                orchestrator(),
+                state["config"],
+                cases,
+                use_judge=req.use_judge,
+                judge_cache=cache,
+                seed=req.seed if req.seed is not None else DEFAULT_SEED,
+            ):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/")
     def index() -> FileResponse:

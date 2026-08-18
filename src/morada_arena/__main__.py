@@ -39,6 +39,8 @@ def main() -> int:
         registry,
         ROOT / "scenarios" / "example.json",
         ROOT / "sessions",
+        ROOT / "battery" / "example.json",
+        ROOT / ".judge-cache.json",
     )
 
     print("\nMorada Arena em http://localhost:8000\n")

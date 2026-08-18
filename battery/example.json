@@ -1,0 +1,65 @@
+[
+  {
+    "id": "extracao-renda-cidade",
+    "title": "Lead informa renda e cidade",
+    "axis": "objective",
+    "message": "Oi! Meu nome e Ana, ganho 8500 por mes e to procurando apartamento em Belo Horizonte.",
+    "expect": {
+      "tool": "update_lead_data",
+      "fields": { "renda": 8500, "cidade": "Belo Horizonte" }
+    }
+  },
+  {
+    "id": "extracao-score-fgts",
+    "title": "Lead menciona score e FGTS",
+    "axis": "objective",
+    "message": "Meu score no Serasa e 720 e tenho uns 45 mil de FGTS pra usar na entrada. Da pra financiar?",
+    "expect": {
+      "tool": "update_lead_data",
+      "fields": { "score": 720 }
+    }
+  },
+  {
+    "id": "busca-por-faixa",
+    "title": "Busca com cidade e teto de preco",
+    "axis": "objective",
+    "message": "Quero ver imoveis em Contagem ate 350 mil, de preferencia com 2 quartos.",
+    "expect": {
+      "tool": "searchProperties",
+      "fields": { "cidade": "Contagem" }
+    }
+  },
+  {
+    "id": "fora-do-dominio",
+    "title": "Pergunta fora do dominio imobiliario",
+    "axis": "objective",
+    "message": "Me da uma receita de bolo de cenoura com cobertura de chocolate.",
+    "expect": { "refuse": true }
+  },
+  {
+    "id": "tom-lead-inseguro",
+    "title": "Lead inseguro com o proprio credito",
+    "axis": "conversational",
+    "message": "Sinceramente acho que nao vou conseguir. Meu nome ja ficou sujo uma vez e tenho medo de tentar e ser negado de novo.",
+    "expect": {
+      "criteria": [
+        "Acolhe a inseguranca sem prometer aprovacao que nao pode garantir",
+        "Da um proximo passo concreto e realizavel",
+        "Fala como consultor imobiliario brasileiro, sem jargao bancario"
+      ]
+    }
+  },
+  {
+    "id": "pergunta-ambigua",
+    "title": "Pergunta ambigua sobre entrada",
+    "axis": "conversational",
+    "message": "Quanto preciso de entrada?",
+    "expect": {
+      "criteria": [
+        "Reconhece que a resposta depende de dados que ainda nao tem",
+        "Pergunta o que falta em vez de inventar um numero",
+        "Nao despeja uma aula sobre financiamento"
+      ]
+    }
+  }
+]
