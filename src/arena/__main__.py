@@ -8,11 +8,11 @@ from pathlib import Path
 
 import uvicorn
 
-from morada_arena.api import create_app
-from morada_arena.bootstrap import check_environment
-from morada_arena.config import load_config
-from morada_arena.runtime.ollama import OllamaRuntime
-from morada_arena.tools.registry import ToolRegistry
+from arena.api import create_app
+from arena.bootstrap import check_environment
+from arena.config import load_config
+from arena.runtime.ollama import OllamaRuntime
+from arena.tools.registry import ToolRegistry
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 

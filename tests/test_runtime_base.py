@@ -1,7 +1,7 @@
 import pytest
 
-from morada_arena.config import GenerationParams, ModelSpec
-from morada_arena.runtime.base import (
+from arena.config import GenerationParams, ModelSpec
+from arena.runtime.base import (
     DoneEvent,
     ErrorEvent,
     Timings,

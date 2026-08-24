@@ -11,7 +11,7 @@ from delphi.backends import JudgeError, detect_backend
 from delphi.battery import Case, Expectation, load_battery
 from delphi.judge_schema import JudgePayload, Judgment
 from delphi.objective import CheckResult, score_objective
-from morada_arena.eval.judge import (
+from arena.eval.judge import (
     JudgeCache,
     JudgeUnavailable,
     judge_pair,

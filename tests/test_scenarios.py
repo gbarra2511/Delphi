@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from morada_arena.scenarios import Scenario, extract_from_dataset, load_scenarios
+from arena.scenarios import Scenario, extract_from_dataset, load_scenarios
 
 
 def test_load_scenarios_reads_file(tmp_path: Path):

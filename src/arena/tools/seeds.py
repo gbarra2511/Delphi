@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from morada_arena.tools.registry import ToolDefinition
+from arena.tools.registry import ToolDefinition
 
 SEED_TOOLS: list[ToolDefinition] = [
     ToolDefinition(

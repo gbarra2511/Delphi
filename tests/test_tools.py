@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from morada_arena.tools.registry import (
+from arena.tools.registry import (
     MAX_TOOL_ITERATIONS,
     ToolDefinition,
     ToolRegistry,
 )
-from morada_arena.tools.seeds import SEED_TOOLS
+from arena.tools.seeds import SEED_TOOLS
 
 
 def test_max_iterations_is_three():

@@ -3,12 +3,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from morada_arena.api import create_app, event_to_sse
-from morada_arena.config import AppConfig, GenerationParams, ModelSpec
-from morada_arena.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
-from morada_arena.runtime.ollama import AccelerationReport
-from morada_arena.sessions import SessionStore
-from morada_arena.tools.registry import ToolRegistry
+from arena.api import create_app, event_to_sse
+from arena.config import AppConfig, GenerationParams, ModelSpec
+from arena.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
+from arena.runtime.ollama import AccelerationReport
+from arena.sessions import SessionStore
+from arena.tools.registry import ToolRegistry
 from tests.fakes import FakeRuntime
 
 MODEL_A = ModelSpec(key="a", label="Sem aug", ollama_name="m-a", gguf_path="/tmp/a.gguf")

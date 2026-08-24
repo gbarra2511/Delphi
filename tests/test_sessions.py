@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from morada_arena.sessions import SessionStore
+from arena.sessions import SessionStore
 
 
 def test_append_turn_creates_file(tmp_path: Path):

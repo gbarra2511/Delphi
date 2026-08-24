@@ -6,8 +6,8 @@ import asyncio
 import json
 from typing import AsyncIterator
 
-from morada_arena.config import AppConfig, GenerationParams, ModelSpec
-from morada_arena.runtime.base import (
+from arena.config import AppConfig, GenerationParams, ModelSpec
+from arena.runtime.base import (
     DoneEvent,
     ErrorEvent,
     RuntimeAdapter,
@@ -15,7 +15,7 @@ from morada_arena.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from morada_arena.tools.registry import MAX_TOOL_ITERATIONS, ToolRegistry
+from arena.tools.registry import MAX_TOOL_ITERATIONS, ToolRegistry
 
 _SENTINEL = object()
 

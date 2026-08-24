@@ -1,6 +1,6 @@
 import httpx
 
-from morada_arena.runtime.ollama import OllamaRuntime
+from arena.runtime.ollama import OllamaRuntime
 
 
 def _runtime(handler) -> OllamaRuntime:

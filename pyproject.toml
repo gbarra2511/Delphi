@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-delphi = "morada_arena.__main__:main"
+delphi = "arena.__main__:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24"]
@@ -23,7 +23,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/morada_arena", "src/delphi"]
+packages = ["src/arena", "src/delphi"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

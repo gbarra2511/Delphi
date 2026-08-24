@@ -13,14 +13,14 @@ import time
 from dataclasses import dataclass, field
 from typing import AsyncIterator
 
-from morada_arena.config import AppConfig
+from arena.config import AppConfig
 from delphi.battery import Case
 from delphi.backends import JudgeError
-from morada_arena.eval.judge import JudgeCache, render_payload
+from arena.eval.judge import JudgeCache, render_payload
 from delphi.judge_schema import Judgment
 from delphi.objective import CheckResult, score_objective
-from morada_arena.orchestrator import Orchestrator
-from morada_arena.runtime.base import DoneEvent, ErrorEvent, TokenEvent, ToolCallEvent
+from arena.orchestrator import Orchestrator
+from arena.runtime.base import DoneEvent, ErrorEvent, TokenEvent, ToolCallEvent
 
 #: Seed padrao da bateria. Fixa e arbitraria: o que importa e ser a MESMA em
 #: todas as execucoes e em todos os modelos.
@@ -158,7 +158,7 @@ async def run_battery(
 
 def _judge(payload, cache) -> tuple[Judgment, bool]:
     """Isolado para o teste poder substituir sem tocar em rede."""
-    from morada_arena.eval.judge import judge_pair
+    from arena.eval.judge import judge_pair
 
     return judge_pair(payload, cache)
 

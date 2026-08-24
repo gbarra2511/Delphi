@@ -13,9 +13,9 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from morada_arena.config import AppConfig
-from morada_arena.orchestrator import Orchestrator
-from morada_arena.runtime.base import (
+from arena.config import AppConfig
+from arena.orchestrator import Orchestrator
+from arena.runtime.base import (
     DoneEvent,
     ErrorEvent,
     StreamEvent,
@@ -23,14 +23,14 @@ from morada_arena.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from morada_arena.scenarios import load_scenarios
+from arena.scenarios import load_scenarios
 from delphi.battery import load_battery
 from delphi.backends import detect_backend
-from morada_arena.eval.judge import JudgeCache, render_payload
-from morada_arena.eval.runner import DEFAULT_SEED, run_battery
-from morada_arena.sessions import SessionStore
-from morada_arena.annotation_api import create_annotation_router
-from morada_arena.tools.registry import ToolDefinition, ToolRegistry
+from arena.eval.judge import JudgeCache, render_payload
+from arena.eval.runner import DEFAULT_SEED, run_battery
+from arena.sessions import SessionStore
+from arena.annotation_api import create_annotation_router
+from arena.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 

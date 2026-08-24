@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import AsyncIterator, Protocol, runtime_checkable
 
-from morada_arena.config import GenerationParams, ModelSpec
+from arena.config import GenerationParams, ModelSpec
 
 NS_PER_MS = 1_000_000
 

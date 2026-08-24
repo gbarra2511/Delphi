@@ -40,7 +40,7 @@ class ToolRegistry:
 
     def __post_init__(self) -> None:
         if not self._tools:
-            from morada_arena.tools.seeds import SEED_TOOLS
+            from arena.tools.seeds import SEED_TOOLS
 
             for tool in SEED_TOOLS:
                 self._tools[tool.name] = tool

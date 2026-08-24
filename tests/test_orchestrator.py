@@ -1,8 +1,8 @@
 import pytest
 
-from morada_arena.config import AppConfig, GenerationParams, ModelSpec
-from morada_arena.orchestrator import Orchestrator, build_messages
-from morada_arena.runtime.base import (
+from arena.config import AppConfig, GenerationParams, ModelSpec
+from arena.orchestrator import Orchestrator, build_messages
+from arena.runtime.base import (
     DoneEvent,
     ErrorEvent,
     Timings,
@@ -10,7 +10,7 @@ from morada_arena.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from morada_arena.tools.registry import ToolRegistry
+from arena.tools.registry import ToolRegistry
 from tests.fakes import FakeRuntime, RecordedCall
 
 MODEL_A = ModelSpec(key="a", label="A", ollama_name="morada-base", gguf_path="/tmp/a.gguf")

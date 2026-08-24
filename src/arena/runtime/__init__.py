@@ -1,4 +1,4 @@
-from morada_arena.runtime.base import (
+from arena.runtime.base import (
     DoneEvent,
     ErrorEvent,
     RuntimeAdapter,

@@ -6,8 +6,8 @@ import platform
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from morada_arena.config import AppConfig
-from morada_arena.runtime.ollama import OllamaUnavailable
+from arena.config import AppConfig
+from arena.runtime.ollama import OllamaUnavailable
 
 
 def install_hint() -> str:
