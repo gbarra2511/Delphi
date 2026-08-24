@@ -19,15 +19,26 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 import httpx
 
 from morada_arena.eval.schema import Judgment, JudgePayload
 
-#: Modelo padrao do backend Claude.
-CLAUDE_MODEL = "claude-opus-5"
+#: Modelo padrao do backend Claude. Sobrescrevivel por `JUDGE_CLAUDE_MODEL`
+#: para trocar de juiz sem editar codigo — trocar o modelo invalida o cache por
+#: construcao (o modelo entra na chave), entao a troca nunca e silenciosa.
+CLAUDE_MODEL = "claude-sonnet-5"
+
+#: Override do modelo Claude do juiz. Nao confundir com `JUDGE_MODEL`, que
+#: pertence ao backend generico e exige base_url + key junto.
+_CLAUDE_MODEL_ENV = "JUDGE_CLAUDE_MODEL"
+
+
+def claude_model() -> str:
+    return os.environ.get(_CLAUDE_MODEL_ENV) or CLAUDE_MODEL
+
 
 #: Variaveis lidas pelo proprio SDK da Anthropic (`AnthropicFoundry.__init__`).
 _FOUNDRY_KEY = "ANTHROPIC_FOUNDRY_API_KEY"
@@ -64,7 +75,7 @@ class ClaudeBackend:
     """Anthropic SDK. `via_foundry` troca so a construcao do client."""
 
     via_foundry: bool = False
-    model: str = CLAUDE_MODEL
+    model: str = field(default_factory=claude_model)
 
     @property
     def name(self) -> str:
