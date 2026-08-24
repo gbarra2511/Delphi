@@ -30,6 +30,7 @@ from arena.eval.judge import JudgeCache, render_payload
 from arena.eval.runner import DEFAULT_SEED, run_battery
 from arena.sessions import SessionStore
 from arena.annotation_api import create_annotation_router
+from arena.runs_api import create_runs_router
 from arena.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -132,6 +133,11 @@ def create_app(
             runs_dir, annotators=annotators or ["*"], allow_any_annotator=annotators is None
         )
     )
+
+    # Leitura do artefato de run. Router proprio pela mesma razao do anterior:
+    # a propriedade a preservar e o que NAO sai (nada de `data/` alem de
+    # contagem), e ela fica auditavel num arquivo pequeno.
+    app.include_router(create_runs_router(runs_dir))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)

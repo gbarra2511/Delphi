@@ -1,0 +1,161 @@
+"""Rotas de leitura do artefato de run.
+
+A regra que governa este modulo e a mesma que governa o layout do run: **a raiz
+e publicavel, `data/` nao e** (spec 1 §4.2). Aqui isso vira uma restricao de
+API — as rotas servem `manifest.json` e `report.json` inteiros, e de `data/`
+servem apenas CONTAGENS. Nenhuma rota devolve texto de caso, texto gerado ou
+anotacao humana.
+
+Nao e paranoia deslocada: esta API sobe junto com a arena, e uma rota que
+devolvesse `samples.jsonl` transformaria "publicar e copiar a raiz" numa
+promessa que o servidor quebra. Contagem nao e conteudo; e o que permite a tela
+dizer "8 casos, 48 amostras, 24 vereditos" sem vazar uma linha do dataset.
+
+Somente leitura, de proposito. Rodar um estagio e trabalho de CLI, que e onde
+mora a proveniencia (git sha, dirty, plataforma) — disparar uma geracao por
+botao produziria um run cuja origem ninguem consegue reconstruir.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+
+from delphi.run.schema import RunManifest
+from delphi.run.store import (
+    ANNOTATIONS_FILE,
+    CASES_FILE,
+    DECISIONS_FILE,
+    REPORT_FILE,
+    SAMPLES_FILE,
+    VERDICTS_FILE,
+    RunStore,
+)
+
+#: O que a tela mostra como "tamanho do run". Chave -> arquivo em `data/`.
+_COUNTED = {
+    "cases": CASES_FILE,
+    "samples": SAMPLES_FILE,
+    "verdicts": VERDICTS_FILE,
+    "annotations": ANNOTATIONS_FILE,
+    "decisions": DECISIONS_FILE,
+}
+
+
+def _count_lines(path: Path) -> int:
+    """Linhas nao vazias de um JSONL. Ausente conta zero, nao erro."""
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8") as f:
+        return sum(1 for linha in f if linha.strip())
+
+
+def _counts(store: RunStore) -> dict[str, int]:
+    return {chave: _count_lines(store.data_dir / arquivo) for chave, arquivo in _COUNTED.items()}
+
+
+def _stage(counts: dict[str, int], has_report: bool) -> str:
+    """Ate onde este run chegou no pipeline.
+
+    Derivado do que existe em disco, e nao de um campo de estado gravado: um
+    run interrompido no meio do julgamento nao tem como registrar que parou, e
+    um campo mentiria justamente no caso em que a informacao importa.
+    """
+    if has_report:
+        return "analyzed"
+    if counts["verdicts"]:
+        return "judged"
+    if counts["samples"]:
+        return "generated"
+    return "frozen"
+
+
+def _summary(store: RunStore, manifest: RunManifest) -> dict:
+    counts = _counts(store)
+    has_report = (store.root / REPORT_FILE).exists()
+    return {
+        "run_id": manifest.run_id,
+        "created_at": manifest.created_at,
+        "finished_at": manifest.finished_at,
+        "quick": manifest.quick,
+        "git_sha": manifest.git_sha,
+        "git_dirty": manifest.git_dirty,
+        "using_gpu": (manifest.acceleration or {}).get("using_gpu"),
+        "models": [
+            {"key": m.key, "label": m.label, "quantization": m.quantization}
+            for m in manifest.models
+        ],
+        "rubric_id": manifest.rubric_id,
+        "jurors": len(manifest.jurors),
+        "counts": counts,
+        "has_report": has_report,
+        "stage": _stage(counts, has_report),
+    }
+
+
+def create_runs_router(runs_dir: Path) -> APIRouter:
+    router = APIRouter(prefix="/api/runs")
+
+    def _store(run_id: str) -> RunStore:
+        # `run_id` vem da URL. Sem esta checagem, `../..` leria manifesto de
+        # fora do diretorio de runs — travessia de caminho num servidor que
+        # tambem serve arquivo estatico.
+        if "/" in run_id or "\\" in run_id or run_id.startswith("."):
+            raise HTTPException(400, f"Identificador de run invalido: {run_id!r}")
+        caminho = Path(runs_dir) / run_id
+        if not caminho.is_dir():
+            raise HTTPException(404, f"Run '{run_id}' nao encontrado.")
+        return RunStore.open(caminho)
+
+    @router.get("")
+    def listar() -> list[dict]:
+        """Todos os runs legiveis, do mais recente para o mais antigo.
+
+        Diretorio ilegivel e PULADO em vez de derrubar a listagem: um run
+        interrompido no meio da escrita do manifesto e comum, e ele nao pode
+        esconder os outros nove que estao inteiros.
+        """
+        raiz = Path(runs_dir)
+        if not raiz.is_dir():
+            return []
+
+        saida = []
+        for caminho in sorted((p for p in raiz.iterdir() if p.is_dir()), reverse=True):
+            try:
+                store = RunStore.open(caminho)
+                saida.append(_summary(store, store.read_manifest()))
+            except (FileNotFoundError, OSError, KeyError, json.JSONDecodeError):
+                continue
+        return saida
+
+    @router.get("/{run_id}")
+    def detalhe(run_id: str) -> dict:
+        """Manifesto e relatorio — os dois arquivos publicaveis, inteiros.
+
+        `report` vem `null` quando a analise ainda nao rodou, e a tela precisa
+        distinguir isso de "rodou e nao achou nada": um run julgado sem
+        analise nao e um run sem efeito.
+        """
+        store = _store(run_id)
+        try:
+            manifesto = store.read_manifest()
+        except (FileNotFoundError, KeyError, json.JSONDecodeError) as erro:
+            raise HTTPException(422, f"Manifesto de '{run_id}' ilegivel: {erro}") from erro
+
+        caminho_relatorio = store.root / REPORT_FILE
+        relatorio = None
+        if caminho_relatorio.exists():
+            try:
+                relatorio = json.loads(caminho_relatorio.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as erro:
+                raise HTTPException(422, f"Relatorio de '{run_id}' ilegivel: {erro}") from erro
+
+        return {
+            "summary": _summary(store, manifesto),
+            "manifest": manifesto.to_dict(),
+            "report": relatorio,
+        }
+
+    return router
