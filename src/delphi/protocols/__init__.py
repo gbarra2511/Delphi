@@ -16,6 +16,7 @@ from delphi.protocols.base import (
     JudgeRequest,
     Verdict,
 )
+from delphi.protocols.jury import JuryProtocol
 from delphi.protocols.pairwise import PairwiseProtocol
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "JudgeProtocol",
     "JudgeReply",
     "JudgeRequest",
+    "JuryProtocol",
     "PairwiseProtocol",
     "Verdict",
 ]
