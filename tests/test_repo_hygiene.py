@@ -42,3 +42,22 @@ def test_readme_exists_and_mentions_ollama():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "Ollama" in readme
     assert "uv" in readme
+
+
+def test_gitignore_blocks_runs_and_the_morada_profile():
+    """runs/ contem copias de casos, texto gerado e anotacoes humanas.
+
+    E um vetor de vazamento que a v1 nao tinha (spec §9.3).
+    """
+    content = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    for pattern in ("runs/", "profiles/*"):
+        assert pattern in content, f"padrao ausente no .gitignore: {pattern}"
+
+
+def test_no_run_artifact_is_tracked():
+    assert [f for f in _tracked_files() if f.startswith("runs/")] == []
+
+
+def test_only_the_example_profile_is_tracked():
+    perfis = [f for f in _tracked_files() if f.startswith("profiles/")]
+    assert all(f.startswith("profiles/exemplo/") for f in perfis), perfis

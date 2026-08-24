@@ -64,3 +64,12 @@ battery/*.json
 !battery/example.json
 # Cache de julgamentos do juiz na nuvem.
 .judge-cache.json
+
+# Artefatos de run: contem copias de casos, texto gerado sobre conversas
+# reais e anotacoes humanas. Vetor de vazamento (spec §9.3).
+runs/
+
+# Perfis derivados do dataset Morada. So o exemplo e versionado.
+profiles/*
+!profiles/exemplo/
+!profiles/exemplo/**
