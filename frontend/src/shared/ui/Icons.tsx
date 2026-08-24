@@ -17,7 +17,9 @@ export {
   Wrench as ToolsIcon,
   SlidersHorizontal as SlidersIcon,
   ClipboardCheck as AnnotateIcon,
+  FlaskConical as RunsIcon,
   ChevronRight as ChevronRightIcon,
+  ArrowLeft as BackIcon,
   X as XIcon,
 } from "lucide-react";
 
@@ -48,4 +50,8 @@ export {
   MessageSquare as MessageIcon,
   Zap as BoltIcon,
   Play as PlayIcon,
+  Scale as JudgeIcon,
+  Users as AnnotatorsIcon,
+  GitCommitHorizontal as CommitIcon,
+  Fingerprint as FingerprintIcon,
 } from "lucide-react";
