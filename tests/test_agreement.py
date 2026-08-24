@@ -227,3 +227,13 @@ def test_retests_do_not_pollute_the_consensus():
     ]
     assert adjudicate(anots) == {("c1", 0): "a"}
     assert disagreements(anots) == []
+
+
+def test_a_single_pairable_unit_gives_exactly_zero():
+    """Caso contra-intuitivo que a referencia sinaliza: com UMA unidade
+    pareavel, alpha e exatamente 0 para qualquer metrica e qualquer grau de
+    discordancia — porque o desacordo observado iguala o esperado por
+    construcao. Ninguem espera isso, e e por isso que merece teste.
+    """
+    assert krippendorff_alpha({"u1": {"A": "0", "B": "1"}}) == 0.0
+    assert krippendorff_alpha({"u1": {"A": "0", "B": "1", "C": "2"}}) == 0.0
