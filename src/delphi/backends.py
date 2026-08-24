@@ -70,6 +70,8 @@ class JudgeBackend(Protocol):
         self, payload: JudgePayload, schema: type[BaseModel] = Judgment
     ) -> BaseModel: ...
 
+    def generate(self, payload: JudgePayload, *, max_tokens: int = 1024) -> str: ...
+
 
 # ── Claude (Anthropic SDK) ───────────────────────────────────────────────
 
@@ -129,6 +131,42 @@ class ClaudeBackend:
             raise JudgeError(f"{self.label} devolveu erro {exc.status_code}.") from exc
 
         return response.parsed_output
+
+    def generate(self, payload: JudgePayload, *, max_tokens: int = 1024) -> str:
+        """Texto livre, sem schema.
+
+        Separado de `judge` porque as formas divergem: julgar devolve estrutura
+        validada, gerar devolve resposta. Forcar `output_format` aqui truncaria
+        a resposta na forma do veredito — que e o motivo de o gerador nao poder
+        simplesmente reusar `judge`.
+        """
+        try:
+            import anthropic
+        except ImportError as exc:  # pragma: no cover - depende do ambiente
+            raise JudgeError("Pacote `anthropic` nao instalado. Rode `uv sync`.") from exc
+
+        try:
+            client = anthropic.AnthropicFoundry() if self.via_foundry else anthropic.Anthropic()
+        except anthropic.AnthropicError as exc:
+            raise JudgeError(f"{self.label}: {exc}") from exc
+
+        try:
+            resposta = client.messages.create(
+                model=self.model,
+                max_tokens=max_tokens,
+                system=payload.system,
+                messages=[{"role": "user", "content": payload.user}],
+            )
+        except anthropic.AuthenticationError as exc:
+            raise JudgeError(f"{self.label}: credencial invalida.") from exc
+        except anthropic.RateLimitError as exc:
+            raise JudgeError(f"{self.label}: limite atingido. Tente em instantes.") from exc
+        except anthropic.APIConnectionError as exc:
+            raise JudgeError(f"{self.label}: sem conexao.") from exc
+        except anthropic.APIStatusError as exc:
+            raise JudgeError(f"{self.label} devolveu erro {exc.status_code}.") from exc
+
+        return "".join(b.text for b in resposta.content if getattr(b, "type", "") == "text")
 
 
 # ── Generico: qualquer `chat/completions` ────────────────────────────────
@@ -192,6 +230,40 @@ class OpenAICompatBackend:
     def label(self) -> str:
         return f"{self.model} ({httpx.URL(self.base_url).host})"
 
+    def _post(self, corpo: dict) -> dict:
+        """O transporte, compartilhado por `judge` e `generate`.
+
+        Extraido porque os dois falam com o mesmo endpoint e precisam do mesmo
+        tratamento de erro; duplicar isso significaria duas listas de codigo
+        HTTP para manter em sincronia.
+        """
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        # Dois headers de propósito: `Authorization` e o padrao da OpenAI;
+        # `api-key` e o que o Azure/Foundry espera. Mandar os dois evita uma
+        # variavel de configuracao a mais so para dizer qual dialeto usar.
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "api-key": self.api_key,
+            "Content-Type": "application/json",
+        }
+
+        try:
+            resp = httpx.post(url, json=corpo, headers=headers, timeout=self.timeout)
+        except httpx.RequestError as exc:
+            raise JudgeError(f"{self.label}: sem conexao ({exc.__class__.__name__}).") from exc
+
+        if resp.status_code in (401, 403):
+            raise JudgeError(f"{self.label}: credencial invalida ou sem permissao.")
+        if resp.status_code == 429:
+            raise JudgeError(f"{self.label}: limite atingido. Tente em instantes.")
+        if resp.status_code >= 400:
+            raise JudgeError(f"{self.label} devolveu erro {resp.status_code}: {resp.text[:200]}")
+
+        try:
+            return resp.json()
+        except ValueError as exc:
+            raise JudgeError(f"{self.label}: resposta nao e JSON.") from exc
+
     def judge(
         self, payload: JudgePayload, schema: type[BaseModel] = Judgment
     ) -> BaseModel:
@@ -214,31 +286,10 @@ class OpenAICompatBackend:
             },
         }
 
-        url = f"{self.base_url.rstrip('/')}/chat/completions"
-        # Dois headers de propósito: `Authorization` e o padrao da OpenAI;
-        # `api-key` e o que o Azure/Foundry espera. Mandar os dois evita uma
-        # variavel de configuracao a mais so para dizer qual dialeto usar.
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "api-key": self.api_key,
-            "Content-Type": "application/json",
-        }
-
+        dados = self._post(corpo)
         try:
-            resp = httpx.post(url, json=corpo, headers=headers, timeout=self.timeout)
-        except httpx.RequestError as exc:
-            raise JudgeError(f"{self.label}: sem conexao ({exc.__class__.__name__}).") from exc
-
-        if resp.status_code == 401 or resp.status_code == 403:
-            raise JudgeError(f"{self.label}: credencial invalida ou sem permissao.")
-        if resp.status_code == 429:
-            raise JudgeError(f"{self.label}: limite atingido. Tente em instantes.")
-        if resp.status_code >= 400:
-            raise JudgeError(f"{self.label} devolveu erro {resp.status_code}: {resp.text[:200]}")
-
-        try:
-            conteudo = resp.json()["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, ValueError) as exc:
+            conteudo = dados["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
             raise JudgeError(
                 f"{self.label}: resposta fora do formato chat/completions."
             ) from exc
@@ -249,6 +300,28 @@ class OpenAICompatBackend:
             raise JudgeError(
                 f"{self.label}: o veredito nao seguiu o schema. "
                 "O provedor pode nao suportar `response_format: json_schema`."
+            ) from exc
+
+    def generate(self, payload: JudgePayload, *, max_tokens: int = 1024) -> str:
+        """Texto livre. Mesmo transporte de `judge`, sem `response_format`.
+
+        Pedir schema numa tarefa de geracao truncaria a resposta na forma do
+        veredito, e e por isso que gerar nao pode ser `judge` com outro modelo.
+        """
+        corpo = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": payload.system},
+                {"role": "user", "content": payload.user},
+            ],
+            "max_tokens": max_tokens,
+        }
+        dados = self._post(corpo)
+        try:
+            return dados["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError) as exc:
+            raise JudgeError(
+                f"{self.label}: resposta fora do formato chat/completions."
             ) from exc
 
 

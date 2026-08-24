@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from delphi.routing.cost import PriceTable
 from delphi.rubric import DEFAULT_RUBRIC, Rubric, load_rubric
 
 PROFILE_FILE = "profile.yaml"
@@ -48,6 +49,29 @@ class Juror:
 
 
 @dataclass(frozen=True)
+class RemoteTarget:
+    """O destino remoto do roteamento.
+
+    Modelo e provedor sao configuracao; a CREDENCIAL sai do ambiente. E o preco
+    e DADO do estudo, nao do codigo — por isso vem do perfil, com fonte e data,
+    e nao de uma constante que envelheceria em silencio.
+    """
+
+    key: str
+    backend: str
+    model: str
+    price: PriceTable
+
+    def to_dict(self) -> dict:
+        return {
+            "key": self.key,
+            "backend": self.backend,
+            "model": self.model,
+            "price": self.price.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
 class Profile:
     """Tudo que define um estudo."""
 
@@ -58,6 +82,8 @@ class Profile:
     #: `None` quando o estudo nao faz roteamento — arquivo separado justamente
     #: para que editar uma nao invalide o cache da outra.
     sufficiency_rubric: Rubric | None = None
+    #: Destino remoto. `None` quando o estudo nao faz roteamento.
+    remote: RemoteTarget | None = None
     jurors: list[Juror] = field(default_factory=list)
     #: Parâmetros de geração. Os defaults valem para os dois modelos, sempre —
     #: a paridade da §6 da spec v1 continua sendo a garantia central.
@@ -82,6 +108,7 @@ class Profile:
             "sufficiency_rubric": (
                 self.sufficiency_rubric.to_dict() if self.sufficiency_rubric else None
             ),
+            "remote": self.remote.to_dict() if self.remote else None,
             "jurors": [j.to_dict() for j in self.jurors],
             "generation": self.generation,
             "model_keys": list(self.model_keys),
@@ -117,6 +144,8 @@ def load_profile(root: Path) -> Profile:
     caminho_suficiencia = raiz / SUFFICIENCY_RUBRIC_FILE
     suficiencia = load_rubric(caminho_suficiencia) if caminho_suficiencia.exists() else None
 
+    remoto = _parse_remote(bruto.get("remote"))
+
     jurados = [
         Juror(
             key=j["key"],
@@ -132,6 +161,7 @@ def load_profile(root: Path) -> Profile:
         root=raiz,
         rubric=rubrica,
         sufficiency_rubric=suficiencia,
+        remote=remoto,
         jurors=jurados,
         generation=bruto.get("generation") or {},
         model_keys=list(bruto.get("model_keys") or ["a", "b"]),
@@ -140,6 +170,45 @@ def load_profile(root: Path) -> Profile:
         swap=bool(bruto.get("swap", True)),
         duplicate_threshold=float(bruto.get("duplicate_threshold", 0.8)),
         gold_fraction=float(bruto.get("gold_fraction", 0.25)),
+    )
+
+
+def _parse_remote(bruto) -> RemoteTarget | None:
+    """Le o destino remoto do perfil.
+
+    Recusa preco sem procedencia em vez de aceitar um numero solto: custo
+    reportado sem fonte e data nao e verificavel em seis meses, e o roteamento
+    inteiro se justifica por custo.
+    """
+    if not bruto:
+        return None
+    preco = bruto.get("price") or {}
+    faltando = [c for c in ("input_per_mtok", "output_per_mtok", "source", "retrieved_at")
+                if not preco.get(c)]
+    if faltando:
+        raise ProfileError(
+            "O destino remoto precisa de `price` com "
+            + ", ".join(("input_per_mtok", "output_per_mtok", "source", "retrieved_at"))
+            + f". Faltando: {', '.join(faltando)}.\n"
+            "Preco muda; sem fonte e data o custo reportado nao e verificavel."
+        )
+    try:
+        tabela = PriceTable(
+            model=bruto.get("model", "?"),
+            input_per_mtok=float(preco["input_per_mtok"]),
+            output_per_mtok=float(preco["output_per_mtok"]),
+            currency=preco.get("currency", "USD"),
+            source=str(preco["source"]),
+            retrieved_at=str(preco["retrieved_at"]),
+        )
+    except (ValueError, TypeError) as exc:
+        raise ProfileError(f"Tabela de preco invalida: {exc}") from exc
+
+    return RemoteTarget(
+        key=bruto.get("key", "remoto"),
+        backend=bruto.get("backend", "anthropic"),
+        model=bruto.get("model", ""),
+        price=tabela,
     )
 
 

@@ -45,3 +45,21 @@ duplicate_threshold: 0.8
 # Fracao das conversas reservada ao gold set. Gold set e bateria sao disjuntos
 # no nivel de CONVERSA, nao de caso.
 gold_fraction: 0.25
+
+# Destino remoto do roteamento. Opcional: estudo que nao roteia nao precisa.
+#
+# O PRECO e dado do estudo, nao do codigo — por isso vem daqui, com fonte e
+# data. Uma constante no codigo envelheceria em silencio, e custo reportado sem
+# procedencia nao e verificavel em seis meses.
+#
+# A credencial sai do ambiente, nunca deste arquivo.
+remote:
+  key: remoto
+  backend: anthropic
+  model: claude-sonnet-5
+  price:
+    input_per_mtok: 3.0
+    output_per_mtok: 15.0
+    currency: USD
+    source: "PREENCHER: url da tabela de preco do provedor"
+    retrieved_at: "PREENCHER: data da consulta"
