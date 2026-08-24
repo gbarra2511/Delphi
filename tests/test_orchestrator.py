@@ -115,7 +115,7 @@ async def test_tools_are_sent_when_registry_has_active_tools():
     async for _ in orch.run_turn("m", ["a"], [], seed=1):
         pass
     names = {s["function"]["name"] for s in rt.calls[0].tools}
-    assert "searchProperties" in names
+    assert "searchPlans" in names
 
 
 async def test_no_tools_sent_when_all_disabled():
@@ -149,7 +149,7 @@ async def test_tool_call_triggers_mock_execution_and_continuation():
             self.round += 1
             if self.round == 1:
                 yield ToolCallEvent(
-                    model_key=spec.key, tool_name="searchProperties", arguments={"cidade": "SP"}
+                    model_key=spec.key, tool_name="searchPlans", arguments={"nome": "Ultra"}
                 )
             else:
                 yield TokenEvent(model_key=spec.key, text="Encontrei 3 imoveis.")
@@ -162,7 +162,11 @@ async def test_tool_call_triggers_mock_execution_and_continuation():
     assert any(isinstance(e, ToolCallEvent) for e in events)
     results = [e for e in events if isinstance(e, ToolResultEvent)]
     assert len(results) == 1
-    assert results[0].result["total"] == 3
+    # O mock FILTRA: buscar por "Ultra" devolve so o Ultra. A versao anterior
+    # devolvia sempre os mesmos tres itens, e por isso um modelo que buscava
+    # errado recebia o mesmo retorno de um que acertava.
+    assert results[0].result["total"] == 1
+    assert results[0].result["filtros_aplicados"] == {"nome": "Ultra"}
     assert any(isinstance(e, TokenEvent) and "Encontrei" in e.text for e in events)
     assert rt.round == 2
 
@@ -177,7 +181,7 @@ async def test_tool_loop_stops_at_three_iterations():
 
         async def chat_stream(self, spec, messages, params, tools):
             self.rounds += 1
-            yield ToolCallEvent(model_key=spec.key, tool_name="searchProperties", arguments={})
+            yield ToolCallEvent(model_key=spec.key, tool_name="searchPlans", arguments={})
             yield DoneEvent(model_key=spec.key, timings=_T)
 
     rt = AlwaysCallsTool()

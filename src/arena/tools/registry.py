@@ -12,12 +12,24 @@ MAX_TOOL_ITERATIONS = 3
 
 @dataclass
 class ToolDefinition:
-    """Uma ferramenta: schema enviado ao modelo + resultado mockado fixo."""
+    """Uma ferramenta: schema enviado ao modelo + como o mock responde."""
 
     name: str
     description: str
     parameters: dict
-    mock_result: dict
+    #: Resposta fixa, usada quando nao ha handler. Simples e suficiente para a
+    #: maioria das ferramentas.
+    mock_result: dict | str
+    #: Nome de um handler registrado em `mocks.HANDLERS`. Quando presente, o
+    #: mock passa a ser FUNCAO DOS ARGUMENTOS.
+    #:
+    #: E o nome, nao a funcao: `ToolDefinition` e serializado para JSON
+    #: (`asdict` no save, `ToolDefinition(**t)` no load), e callable nao
+    #: serializa. Ferramenta criada pela interface fica sem handler e usa
+    #: `mock_result` — o comportamento anterior, intacto.
+    mock_handler: str | None = None
+    #: Dados do handler, quando ele precisa de catalogo. Vem do perfil.
+    mock_data: dict = field(default_factory=dict)
 
     def to_ollama_schema(self) -> dict:
         """Schema no formato que o Ollama espera. Nao vaza o mock_result."""
@@ -74,18 +86,41 @@ class ToolRegistry:
         """Schemas das ferramentas ativas. Identico para todos os modelos."""
         return [t.to_ollama_schema() for t in self._tools.values() if self.is_enabled(t.name)]
 
-    def execute(self, name: str, arguments: dict) -> dict:
-        """Executa o mock. Deterministico: ignora os argumentos de proposito.
+    def execute(self, name: str, arguments: dict) -> dict | str:
+        """Executa o mock.
 
-        Resultado variavel tornaria a comparacao entre modelos invalida.
-        Ferramenta desconhecida e alucinacao do modelo — reportada, nao mascarada.
+        **Deterministico significa "mesmos argumentos, mesmo resultado" — nao
+        "resultado constante".** A versao anterior confundia as duas coisas e
+        ignorava os argumentos, o que fazia um modelo que chamava a ferramenta
+        com argumentos errados receber exatamente o mesmo retorno de um que
+        acertou. O erro ficava invisivel no resto do turno, que e justamente a
+        diferenca que a avaliacao existe para capturar.
+
+        Ferramenta desconhecida e alucinacao do modelo — reportada, nao
+        mascarada.
         """
         if name not in self._tools:
             return {
                 "error": "unknown_tool",
                 "message": f"A ferramenta '{name}' nao existe no registro.",
             }
-        return self._tools[name].mock_result
+
+        tool = self._tools[name]
+        if tool.mock_handler:
+            from arena.tools.mocks import HANDLERS
+
+            handler = HANDLERS.get(tool.mock_handler)
+            if handler is None:
+                return {
+                    "error": "unknown_handler",
+                    "message": (
+                        f"A ferramenta '{name}' declara o handler "
+                        f"'{tool.mock_handler}', que nao esta registrado."
+                    ),
+                }
+            return handler(arguments or {}, tool.mock_data)
+
+        return tool.mock_result
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

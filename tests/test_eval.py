@@ -26,21 +26,21 @@ def _caso(**kw) -> Case:
     ids=["str", "ponto", "moeda", "int", "float"],
 )
 def test_valor_numerico_equivale_em_qualquer_formato(extraido):
-    caso = _caso(expect=Expectation(fields={"renda": 8500}))
-    nota, _ = score_objective(caso, "", [{"tool": "x", "arguments": {"renda": extraido}}])
+    caso = _caso(expect=Expectation(fields={"preco": 8500}))
+    nota, _ = score_objective(caso, "", [{"tool": "x", "arguments": {"preco": extraido}}])
     assert nota == 1.0
 
 
-@pytest.mark.parametrize("cidade", ["Belo Horizonte", "belo horizonte", "BELO  HORIZONTE"])
-def test_texto_equivale_sem_acento_caixa_ou_espaco(cidade):
-    caso = _caso(expect=Expectation(fields={"cidade": "Belo Horizonte"}))
-    nota, _ = score_objective(caso, "", [{"tool": "x", "arguments": {"cidade": cidade}}])
+@pytest.mark.parametrize("nome", ["Belo Horizonte", "belo horizonte", "BELO  HORIZONTE"])
+def test_texto_equivale_sem_acento_caixa_ou_espaco(nome):
+    caso = _caso(expect=Expectation(fields={"nome": "Belo Horizonte"}))
+    nota, _ = score_objective(caso, "", [{"tool": "x", "arguments": {"nome": nome}}])
     assert nota == 1.0
 
 
 def test_valor_errado_reprova():
-    caso = _caso(expect=Expectation(fields={"renda": 8500}))
-    nota, checks = score_objective(caso, "", [{"tool": "x", "arguments": {"renda": 3000}}])
+    caso = _caso(expect=Expectation(fields={"preco": 8500}))
+    nota, checks = score_objective(caso, "", [{"tool": "x", "arguments": {"preco": 3000}}])
     assert nota == 0.0
     assert checks[0].got == 3000
 
@@ -48,7 +48,7 @@ def test_valor_errado_reprova():
 # --- ferramenta e campos ------------------------------------------------
 
 def test_campo_ausente_reprova_sem_explodir():
-    caso = _caso(expect=Expectation(fields={"renda": 8500}))
+    caso = _caso(expect=Expectation(fields={"preco": 8500}))
     nota, checks = score_objective(caso, "", [])
     assert nota == 0.0
     assert checks[0].got is None
@@ -56,21 +56,21 @@ def test_campo_ausente_reprova_sem_explodir():
 
 def test_argumentos_de_varias_chamadas_contam_juntos():
     """Importa se o campo foi extraido, nao em qual chamada apareceu."""
-    caso = _caso(expect=Expectation(fields={"renda": 8500, "cidade": "Contagem"}))
+    caso = _caso(expect=Expectation(fields={"preco": 8500, "nome": "Contagem"}))
     nota, _ = score_objective(
         caso,
         "",
         [
-            {"tool": "update_lead_data", "arguments": {"renda": 8500}},
-            {"tool": "searchProperties", "arguments": {"cidade": "Contagem"}},
+            {"tool": "updateCustomerData", "arguments": {"preco": 8500}},
+            {"tool": "searchPlans", "arguments": {"nome": "Contagem"}},
         ],
     )
     assert nota == 1.0
 
 
 def test_nota_e_fracao_das_verificacoes():
-    caso = _caso(expect=Expectation(tool="update_lead_data", fields={"renda": 8500}))
-    nota, checks = score_objective(caso, "", [{"tool": "outra", "arguments": {"renda": 8500}}])
+    caso = _caso(expect=Expectation(tool="updateCustomerData", fields={"preco": 8500}))
+    nota, checks = score_objective(caso, "", [{"tool": "outra", "arguments": {"preco": 8500}}])
     assert len(checks) == 2
     assert nota == 0.5
 

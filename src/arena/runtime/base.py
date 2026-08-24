@@ -65,7 +65,9 @@ class ToolCallEvent:
 class ToolResultEvent:
     model_key: str
     tool_name: str
-    result: dict
+    #: `str` quando o mock devolve texto formatado, como varias ferramentas do
+    #: dataset real fazem.
+    result: dict | str
 
 
 @dataclass(frozen=True)

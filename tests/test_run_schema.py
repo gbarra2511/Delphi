@@ -64,8 +64,8 @@ def test_case_record_round_trip_preserves_everything():
         axis="objective",
         history=[{"role": "user", "content": "oi"}],
         expect={
-            "tool": "searchProperties",
-            "fields": {"cidade": "Belo Horizonte"},
+            "tool": "searchPlans",
+            "fields": {"nome": "Belo Horizonte"},
             "refuse": False,
             "criteria": [],
         },
@@ -95,7 +95,7 @@ def test_sample_round_trip_preserves_everything():
         index=2,
         seed=20260819,
         text="Claro, posso ajudar.",
-        tool_calls=[{"tool": "searchProperties", "arguments": {"cidade": "BH"}}],
+        tool_calls=[{"tool": "searchPlans", "arguments": {"nome": "BH"}}],
         error=None,
         timings={"tokens_per_second": 42.9},
     )

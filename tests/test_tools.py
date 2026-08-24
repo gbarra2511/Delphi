@@ -15,14 +15,18 @@ def test_max_iterations_is_three():
     assert MAX_TOOL_ITERATIONS == 3
 
 
-def test_seed_tools_cover_dataset_functions():
+def test_seed_tools_are_domain_neutral_and_complete():
+    """As sementes sao da Aurora Ficticia, nao de cliente real.
+
+    Este arquivo e versionado; schema de API de cliente vive no perfil, fora do
+    git. O que as sementes demonstram e o MECANISMO — inclusive o par de duas
+    etapas, que e o mais discriminante que existe.
+    """
     names = {t.name for t in SEED_TOOLS}
-    assert names == {
-        "update_lead_data",
-        "searchProperties",
-        "getPropertiesDetails",
-        "discoverAvailableMedias",
-    }
+    assert "discoverAvailableMedias" in names
+    assert "present_property" in names  # a segunda etapa do par
+    assert len(names) == len(SEED_TOOLS)  # sem nome repetido
+
 
 
 def test_tool_definition_renders_ollama_schema():
@@ -48,10 +52,11 @@ def test_registry_starts_with_seeds():
 
 def test_registry_toggle_controls_active_schemas():
     reg = ToolRegistry()
-    reg.set_enabled("searchProperties", False)
+    desligada, ligada = SEED_TOOLS[0].name, SEED_TOOLS[1].name
+    reg.set_enabled(desligada, False)
     active = {s["function"]["name"] for s in reg.active_schemas()}
-    assert "searchProperties" not in active
-    assert "update_lead_data" in active
+    assert desligada not in active
+    assert ligada in active
 
 
 def test_registry_upsert_adds_and_replaces():
@@ -67,16 +72,16 @@ def test_registry_upsert_adds_and_replaces():
 
 def test_registry_delete():
     reg = ToolRegistry()
-    reg.delete("searchProperties")
+    reg.delete(SEED_TOOLS[0].name)
     with pytest.raises(KeyError):
-        reg.get("searchProperties")
+        reg.get(SEED_TOOLS[0].name)
 
 
 def test_execute_returns_deterministic_mock():
     """Determinismo e requisito: resultado variavel invalidaria a comparacao."""
     reg = ToolRegistry()
-    first = reg.execute("searchProperties", {"cidade": "SP"})
-    second = reg.execute("searchProperties", {"cidade": "RJ"})
+    first = reg.execute(SEED_TOOLS[0].name, {"cidade": "SP"})
+    second = reg.execute(SEED_TOOLS[0].name, {"cidade": "RJ"})
     assert first == second
     assert isinstance(first, dict)
 
@@ -92,12 +97,12 @@ def test_registry_round_trips_through_disk(tmp_path: Path):
     path = tmp_path / "tools.json"
     reg = ToolRegistry()
     reg.upsert(ToolDefinition(name="custom", description="x", parameters={}, mock_result={"ok": 1}))
-    reg.set_enabled("update_lead_data", False)
+    reg.set_enabled(SEED_TOOLS[0].name, False)
     reg.save(path)
 
     loaded = ToolRegistry.load(path)
     assert loaded.get("custom").mock_result == {"ok": 1}
-    assert loaded.is_enabled("update_lead_data") is False
+    assert loaded.is_enabled(SEED_TOOLS[0].name) is False
 
 
 def test_load_missing_file_returns_seeded_registry(tmp_path: Path):

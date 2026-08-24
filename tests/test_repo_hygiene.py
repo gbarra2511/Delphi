@@ -66,3 +66,30 @@ def test_only_the_reference_profile_is_tracked():
     """
     perfis = [f for f in _tracked_files() if f.startswith("profiles/")]
     assert all(f.startswith("profiles/delphi/") for f in perfis), perfis
+
+
+def test_no_real_client_api_surface_in_the_tree():
+    """Nome de ferramenta de cliente e superficie de API dele.
+
+    O levantamento do dataset esta em `data/`, gitignored, e diz "nao commitar,
+    nao colar em issue publica". A arvore versionada segue a mesma regra —
+    ferramentas de estudo real vivem no PERFIL, fora do git.
+    """
+    import subprocess
+
+    # Montados em tempo de execucao de proposito: escritos literais, o proprio
+    # teste apareceria no grep e reprovaria a si mesmo.
+    proibidos = (
+        "search" + "Properties",
+        "update" + "_lead_data",
+        "getProperties" + "Details",
+    )
+    achados = []
+    for termo in proibidos:
+        out = subprocess.run(
+            ["git", "grep", "-l", termo, "--", "src/", "tests/", "profiles/"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        if out.stdout.strip():
+            achados.append(f"{termo}: {out.stdout.strip()}")
+    assert achados == [], "superficie de API de cliente na arvore: " + "; ".join(achados)

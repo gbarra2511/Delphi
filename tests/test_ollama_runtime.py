@@ -63,7 +63,7 @@ async def test_chat_stream_emits_tool_call():
                 {
                     "message": {
                         "tool_calls": [
-                            {"function": {"name": "searchProperties", "arguments": {"cidade": "SP"}}}
+                            {"function": {"name": "searchPlans", "arguments": {"nome": "SP"}}}
                         ]
                     },
                     "done": False,
@@ -76,8 +76,8 @@ async def test_chat_stream_emits_tool_call():
     events = [e async for e in rt.chat_stream(SPEC, [], GenerationParams(), None)]
     calls = [e for e in events if isinstance(e, ToolCallEvent)]
     assert len(calls) == 1
-    assert calls[0].tool_name == "searchProperties"
-    assert calls[0].arguments == {"cidade": "SP"}
+    assert calls[0].tool_name == "searchPlans"
+    assert calls[0].arguments == {"nome": "SP"}
 
 
 async def test_tool_call_with_string_arguments_is_parsed():

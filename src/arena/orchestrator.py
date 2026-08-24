@@ -133,7 +133,15 @@ class Orchestrator:
                 working.append(
                     {
                         "role": "tool",
-                        "content": json.dumps(result, ensure_ascii=False),
+                        # Texto vai CRU. No dataset real varias ferramentas
+                        # devolvem texto formatado, e os modelos foram
+                        # fine-tunados nesse formato — embrulhar em JSON mudaria
+                        # o que eles viram no treino.
+                        "content": (
+                            result
+                            if isinstance(result, str)
+                            else json.dumps(result, ensure_ascii=False)
+                        ),
                         "name": call.tool_name,
                     }
                 )

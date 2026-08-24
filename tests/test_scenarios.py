@@ -64,7 +64,7 @@ def test_extract_skips_system_and_function_actors(tmp_path: Path):
         "conversation_id": "x",
         "messages": [
             {"actor": "system", "content": "lead criado"},
-            {"actor": "function", "content": '{"name": "searchProperties"}'},
+            {"actor": "function", "content": '{"name": "searchPlans"}'},
             {"actor": "user", "content": "oi"},
             {"actor": "assistant", "content": "ola"},
             {"actor": "user", "content": "quanto custa?"},

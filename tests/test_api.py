@@ -167,14 +167,14 @@ def test_chat_persists_session_when_id_given(tmp_path: Path):
 
 def test_get_tools_lists_registry():
     body = _client().get("/api/tools").json()
-    assert "searchProperties" in {t["name"] for t in body}
+    assert "searchPlans" in {t["name"] for t in body}
     assert all("enabled" in t for t in body)
 
 
 def test_toggle_tool():
     client = _client()
-    assert client.post("/api/tools/searchProperties/toggle", json={"enabled": False}).status_code == 200
-    entry = next(t for t in client.get("/api/tools").json() if t["name"] == "searchProperties")
+    assert client.post("/api/tools/searchPlans/toggle", json={"enabled": False}).status_code == 200
+    entry = next(t for t in client.get("/api/tools").json() if t["name"] == "searchPlans")
     assert entry["enabled"] is False
 
 
@@ -198,8 +198,8 @@ def test_upsert_tool():
 
 def test_delete_tool():
     client = _client()
-    client.delete("/api/tools/searchProperties")
-    assert "searchProperties" not in {t["name"] for t in client.get("/api/tools").json()}
+    client.delete("/api/tools/searchPlans")
+    assert "searchPlans" not in {t["name"] for t in client.get("/api/tools").json()}
 
 
 def test_get_scenarios_returns_examples(tmp_path: Path):

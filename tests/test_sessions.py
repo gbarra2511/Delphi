@@ -42,8 +42,8 @@ def test_turn_record_keeps_tool_trace(tmp_path: Path):
                     "timings": {"tokens_per_second": 42.0},
                     "tool_trace": [
                         {
-                            "tool": "searchProperties",
-                            "arguments": {"cidade": "SP"},
+                            "tool": "searchPlans",
+                            "arguments": {"nome": "SP"},
                             "result": {"total": 3},
                         }
                     ],
@@ -52,7 +52,7 @@ def test_turn_record_keeps_tool_trace(tmp_path: Path):
         },
     )
     turn = store.load("s1")[0]
-    assert turn["responses"]["a"]["tool_trace"][0]["tool"] == "searchProperties"
+    assert turn["responses"]["a"]["tool_trace"][0]["tool"] == "searchPlans"
     assert turn["seed"] == 42
 
 
