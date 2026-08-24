@@ -161,6 +161,39 @@ class ModelFingerprint:
         )
 
 
+@dataclass(frozen=True)
+class VerdictRecord:
+    """Um veredito agregado, ancorado ao par de amostras que o gerou.
+
+    O par e `(case_id, sample_index)`: a amostra `i` do modelo A e julgada
+    contra a amostra `i` do modelo B. Parear indices diferentes misturaria
+    variancia de geracao com diferenca entre modelos, que sao exatamente as
+    duas coisas que o bootstrap hierarquico separa (spec §8.3).
+    """
+
+    case_id: str
+    sample_index: int
+    protocol: str
+    verdict: dict
+
+    def to_dict(self) -> dict:
+        return {
+            "case_id": self.case_id,
+            "sample_index": self.sample_index,
+            "protocol": self.protocol,
+            "verdict": self.verdict,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> VerdictRecord:
+        return cls(
+            case_id=d["case_id"],
+            sample_index=d["sample_index"],
+            protocol=d["protocol"],
+            verdict=d.get("verdict", {}),
+        )
+
+
 #: Campos sem os quais um run de GERACAO nao vale. Os planos 2 e 3 acrescentam
 #: os seus (rubrica, protocolo, jurados, gold set) nas proprias constantes.
 #:
@@ -177,6 +210,15 @@ REQUIRED_FOR_GENERATE = (
     "git_sha",
     "platform",
     "acceleration",
+)
+
+#: O julgamento acrescenta a propria proveniencia. Um run julgado sem rubrica
+#: identificada nao permite refazer o julgamento — e o §8.6 exige que o
+#: relatorio seja recomputavel.
+REQUIRED_FOR_JUDGE = REQUIRED_FOR_GENERATE + (
+    "rubric_sha256",
+    "protocol",
+    "jurors",
 )
 
 
@@ -198,6 +240,11 @@ class RunManifest:
     acceleration: dict
     finished_at: str | None = None
     ollama_version: str | None = None
+    #: Preenchidos pelo estagio de julgamento (plano 2).
+    rubric_id: str | None = None
+    rubric_sha256: str | None = None
+    protocol: dict = field(default_factory=dict)
+    jurors: list[dict] = field(default_factory=list)
 
     def validate(self) -> None:
         """Levanta se algum campo obrigatorio estiver vazio.
@@ -205,7 +252,14 @@ class RunManifest:
         Vazio inclui `""` e `[]`: um manifesto com `models: []` passaria num
         teste de presenca de chave e nao serviria para nada.
         """
-        faltando = [campo for campo in REQUIRED_FOR_GENERATE if not getattr(self, campo)]
+        self._require(REQUIRED_FOR_GENERATE)
+
+    def validate_for_judge(self) -> None:
+        """Alem de tudo que a geracao exige, a proveniencia do julgamento."""
+        self._require(REQUIRED_FOR_JUDGE)
+
+    def _require(self, campos: tuple[str, ...]) -> None:
+        faltando = [c for c in campos if not getattr(self, c)]
         if faltando:
             raise ManifestIncomplete(
                 "Manifesto incompleto, run invalido. Campos vazios: " + ", ".join(faltando)
@@ -227,6 +281,10 @@ class RunManifest:
             "platform": self.platform,
             "acceleration": self.acceleration,
             "ollama_version": self.ollama_version,
+            "rubric_id": self.rubric_id,
+            "rubric_sha256": self.rubric_sha256,
+            "protocol": self.protocol,
+            "jurors": self.jurors,
         }
 
     @classmethod
@@ -246,4 +304,8 @@ class RunManifest:
             platform=d.get("platform", {}),
             acceleration=d.get("acceleration", {}),
             ollama_version=d.get("ollama_version"),
+            rubric_id=d.get("rubric_id"),
+            rubric_sha256=d.get("rubric_sha256"),
+            protocol=d.get("protocol", {}),
+            jurors=d.get("jurors", []),
         )

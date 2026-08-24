@@ -1,0 +1,223 @@
+"""Estagio de julgamento: o caro em dinheiro.
+
+O protocolo diz O QUE perguntar; este modulo cuida de COMO. Cache, concorrencia
+e retry vivem aqui e em lugar nenhum mais — e por isso que trocar o protocolo
+nao mexe em nada disto, e vice-versa.
+
+**A chave do cache inclui o protocolo e a ORDEM.** Sem a ordem, o veredito da
+apresentacao `ab` seria devolvido para a consulta `ba`, e o swap passaria a
+medir zero inconsistencia sempre. E o pior modo de falha que este estagio pode
+ter: silencioso, barato e na direcao que confirma que esta tudo bem.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+from pathlib import Path
+from typing import AsyncIterator, Protocol
+
+from delphi.protocols.base import JudgeReply, JudgeRequest, Verdict
+from delphi.run.schema import Sample, VerdictRecord
+from delphi.run.store import RunStore
+
+#: Teto de requisicoes simultaneas ao provedor. Baixo de proposito: o gargalo
+#: e limite de taxa da API, nao CPU local, e estourar limite custa a bateria
+#: inteira em backoff.
+DEFAULT_CONCURRENCY = 4
+
+
+class JudgeBackendLike(Protocol):
+    """O que o estagio precisa de um backend. Estrutural, como todo o resto."""
+
+    name: str
+    model: str
+
+    def judge(self, payload) -> object: ...
+
+
+def cache_key(request: JudgeRequest, model: str, protocol: str, rubric_sha: str) -> str:
+    """Identidade de uma pergunta ao juiz.
+
+    Os quatro componentes existem por um motivo cada:
+
+    - `request` (system + user) — o conteudo perguntado
+    - `model` — trocar de juiz sem trocar a chave devolveria em silencio os
+      julgamentos do juiz anterior
+    - `protocol` — pareado e pontual perguntam coisas diferentes sobre o mesmo par
+    - `rubric_sha` — rubrica editada invalida julgamento antigo por construcao
+
+    A `order` ja viaja dentro de `request.meta` e entra pelo serializado.
+    """
+    bruto = json.dumps(
+        {"r": request.to_dict(), "m": model, "p": protocol, "s": rubric_sha},
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(bruto.encode("utf-8")).hexdigest()
+
+
+class VerdictCache:
+    """Cache de julgamentos em disco.
+
+    Duas razoes, e as duas importam: nao pagar de novo pela mesma pergunta, e
+    manter o resultado ESTAVEL entre execucoes. Um juiz consultado de novo
+    responde diferente, e um relatorio que muda sozinho entre duas rodadas
+    identicas nao serve para comparar nada.
+    """
+
+    def __init__(self, path: Path | None = None) -> None:
+        self._path = Path(path) if path else None
+        self._data: dict = {}
+        if self._path and self._path.exists():
+            try:
+                self._data = json.loads(self._path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                # Cache corrompido nao pode derrubar a bateria: no pior caso
+                # paga-se de novo, que e caro mas correto.
+                self._data = {}
+
+    def get(self, key: str) -> dict | None:
+        return self._data.get(key)
+
+    def put(self, key: str, judgment: dict) -> None:
+        self._data[key] = judgment
+        if self._path:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            self._path.write_text(
+                json.dumps(self._data, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+
+
+def pair_samples(samples: list[Sample], model_keys: list[str]) -> list[tuple[str, int, dict]]:
+    """Casa a amostra `i` de cada modelo, por caso.
+
+    Devolve `[(case_id, index, {model_key: texto}), ...]`, apenas para os pares
+    COMPLETOS — se um modelo falhou na amostra 2 daquele caso, o par 2 nao
+    existe e nao e julgado. Julgar contra texto vazio produziria uma vitoria
+    que mede falha de geracao, nao qualidade.
+    """
+    por_chave: dict[tuple[str, int], dict[str, str]] = {}
+    for s in samples:
+        if s.error or not s.text:
+            continue
+        por_chave.setdefault((s.case_id, s.index), {})[s.model_key] = s.text
+
+    completos = []
+    for (case_id, index), respostas in sorted(por_chave.items()):
+        if all(k in respostas for k in model_keys):
+            completos.append((case_id, index, respostas))
+    return completos
+
+
+async def judge(
+    store: RunStore,
+    protocol,
+    backends: dict[str, JudgeBackendLike],
+    *,
+    model_keys: list[str],
+    rubric_sha: str,
+    cache: VerdictCache | None = None,
+    concurrency: int = DEFAULT_CONCURRENCY,
+) -> AsyncIterator[dict]:
+    """Julga todos os pares completos do run e grava os vereditos.
+
+    `backends` mapeia chave de jurado -> backend. O protocolo marca cada
+    requisicao com `meta["juror"]`; o estagio so roteia.
+
+    Emite `{"type": "start"|"verdict"|"done", ...}`.
+    """
+    casos = {c.id: c for c in store.read_cases()}
+    pares = pair_samples(store.read_samples(), model_keys)
+
+    ja_julgados = {(v.case_id, v.sample_index) for v in store.read_verdicts()}
+    pendentes = [p for p in pares if (p[0], p[1]) not in ja_julgados]
+
+    yield {
+        "type": "start",
+        "total": len(pares),
+        "already_done": len(pares) - len(pendentes),
+        "protocol": protocol.name,
+        "jurors": sorted(backends),
+    }
+
+    limite = asyncio.Semaphore(max(1, concurrency))
+    feitos = 0
+
+    for case_id, index, respostas in pendentes:
+        case = casos.get(case_id)
+        if case is None:
+            continue
+
+        pedidos = protocol.render(case, respostas)
+        replies = await asyncio.gather(
+            *(_dispatch(p, backends, protocol.name, rubric_sha, cache, limite) for p in pedidos)
+        )
+
+        veredito: Verdict = protocol.aggregate(list(replies))
+        store.append_verdict(
+            VerdictRecord(
+                case_id=case_id,
+                sample_index=index,
+                protocol=protocol.name,
+                verdict=veredito.to_dict(),
+            )
+        )
+        feitos += 1
+
+        yield {
+            "type": "verdict",
+            "case_id": case_id,
+            "sample_index": index,
+            "winner": veredito.winner,
+            "position_consistent": veredito.position_consistent,
+            "done": feitos,
+            "total": len(pendentes),
+        }
+
+    yield {"type": "done", "judged": feitos, "total": len(pares)}
+
+
+async def _dispatch(
+    request: JudgeRequest,
+    backends: dict[str, JudgeBackendLike],
+    protocol_name: str,
+    rubric_sha: str,
+    cache: VerdictCache | None,
+    limite: asyncio.Semaphore,
+) -> JudgeReply:
+    """Uma requisicao: cache, depois provedor. Erro vira abstencao."""
+    juror = request.meta.get("juror", "default")
+    backend = backends.get(juror)
+    if backend is None:
+        return JudgeReply(request=request, error=f"Jurado '{juror}' sem backend registrado.")
+
+    chave = cache_key(request, backend.model, protocol_name, rubric_sha)
+    if cache is not None:
+        guardado = cache.get(chave)
+        if guardado is not None:
+            from delphi.judge_schema import Judgment
+
+            return JudgeReply(
+                request=request, judgment=Judgment.model_validate(guardado), from_cache=True
+            )
+
+    async with limite:
+        try:
+            # O backend e sincrono (SDK da Anthropic e httpx bloqueante); vai
+            # para thread para nao travar o loop enquanto os outros correm.
+            julgamento = await asyncio.to_thread(backend.judge, _payload(request))
+        except Exception as exc:  # noqa: BLE001 — erro do provedor vira abstencao
+            return JudgeReply(request=request, error=str(exc))
+
+    if cache is not None:
+        cache.put(chave, julgamento.model_dump())
+    return JudgeReply(request=request, judgment=julgamento)
+
+
+def _payload(request: JudgeRequest):
+    """Adapta a requisicao ao formato que os backends existentes esperam."""
+    from delphi.judge_schema import JudgePayload
+
+    return JudgePayload(system=request.system, user=request.user)
