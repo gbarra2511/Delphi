@@ -47,7 +47,25 @@ from delphi.run.schema import CaseRecord, ManifestIncomplete
 from delphi.run.store import RunStore
 from delphi.stages.analyze import QuickRunRefused, analyze, write_report
 from delphi.stages.generate import generate
+from delphi.protocols.pointwise import PointwiseProtocol
+from delphi.routing.loader import (
+    MissingStage,
+    samples_by_unit,
+    slm_confidences,
+    sufficiency_labels,
+    units_from_run,
+)
+from delphi.routing.policy import (
+    AlwaysLocal,
+    AlwaysRemote,
+    OraclePolicy,
+    RandomPolicy,
+    SlmConfidencePolicy,
+    apply,
+)
+from delphi.analysis.deferral import curve_points, deferral_curve, quality_at_budget
 from delphi.stages.judge import VerdictCache, judge
+from delphi.stages.remote import generate_remote
 
 DEFAULT_RUNS_DIR = Path("runs")
 DEFAULT_CACHE = Path(".judge-cache.json")
@@ -442,6 +460,34 @@ def build_parser() -> argparse.ArgumentParser:
     j.add_argument("--concurrency", type=int, default=4)
     j.set_defaults(func=cmd_judge)
 
+    lb = sub.add_parser("label", help="rotula suficiencia por mensagem (custa dinheiro)")
+    lb.add_argument("--run", required=True)
+    lb.add_argument("--profile", required=True)
+    lb.add_argument("--cache", default=str(DEFAULT_CACHE))
+    lb.add_argument("--concurrency", type=int, default=4)
+    lb.set_defaults(func=cmd_label)
+
+    rm = sub.add_parser("remote", help="gera as respostas remotas (custa dinheiro)")
+    rm.add_argument("--run", required=True)
+    rm.add_argument("--profile", required=True)
+    rm.add_argument("--concurrency", type=int, default=4)
+    rm.add_argument("--max-tokens", type=int, default=1024)
+    rm.add_argument(
+        "--system",
+        default="Responda a mensagem do cliente de forma objetiva e correta.",
+    )
+    rm.set_defaults(func=cmd_remote)
+
+    rt = sub.add_parser("route", help="a curva de deferral (nao custa nada)")
+    rt.add_argument("--run", required=True)
+    rt.add_argument("--profile", required=True)
+    rt.add_argument("--local", default=None, help="chave do modelo local; default o primeiro")
+    rt.add_argument("--budget", type=float, default=0.30, help="orcamento de escalacao")
+    rt.add_argument("--seed", type=int, default=20260824)
+    rt.add_argument("--iterations", type=int, default=2000)
+    rt.add_argument("--exploratory", action="store_true")
+    rt.set_defaults(func=cmd_route)
+
     a = sub.add_parser("analyze", help="produz o report.json (nao custa nada)")
     a.add_argument("--run", required=True)
     a.add_argument("--preregistration", default=None)
@@ -456,3 +502,241 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     return int(args.func(args))
+
+
+# ── label ────────────────────────────────────────────────────────────────
+
+
+def cmd_label(args) -> int:
+    """Rotula suficiencia de cada resposta, por mensagem e por modelo."""
+    from delphi.backends import detect_backend
+
+    try:
+        profile = load_profile(Path(args.profile))
+    except ProfileError as exc:
+        return _fail(str(exc))
+
+    if profile.sufficiency_rubric is None:
+        return _fail(
+            "O perfil nao traz `rubrica-suficiencia.yaml`.\n"
+            "Ela responde outra pergunta que a rubrica pareada — 'esta resposta "
+            "basta?' em vez de 'qual das duas e melhor?' —, e reusar a pareada "
+            "devolveria julgamento de outra coisa."
+        )
+
+    store = _open_run(args.run)
+    if store is None:
+        return 1
+
+    info = detect_backend()
+    if info.backend is None:
+        return _fail(info.reason or "Sem credencial para o juiz.")
+
+    modelos = list(profile.model_keys)
+    if profile.remote:
+        modelos.append(profile.remote.key)
+
+    protocolo = PointwiseProtocol(profile.sufficiency_rubric, juror="j1")
+    cache = VerdictCache(Path(args.cache))
+    print(f"Rotulando {store.root} — modelos: {', '.join(modelos)}")
+
+    async def rodar() -> None:
+        async for evento in judge(
+            store,
+            protocolo,
+            {"j1": info.backend},
+            model_keys=modelos,
+            rubric_sha=profile.sufficiency_rubric.sha256,
+            cache=cache,
+            concurrency=args.concurrency,
+        ):
+            _print_progress(evento)
+
+    asyncio.run(rodar())
+    print(f"\nPronto. Gere o remoto com:\n  delphi remote --run {store.root} --profile {args.profile}\n")
+    return 0
+
+
+# ── remote ───────────────────────────────────────────────────────────────
+
+
+def cmd_remote(args) -> int:
+    """Gera a resposta do destino remoto para cada mensagem."""
+    from delphi.backends import detect_backend
+
+    try:
+        profile = load_profile(Path(args.profile))
+    except ProfileError as exc:
+        return _fail(str(exc))
+
+    if profile.remote is None:
+        return _fail(
+            "O perfil nao declara `remote`. Sem destino remoto nao ha o que "
+            "rotear — e a tabela de preco dele e o que torna a economia "
+            "verificavel."
+        )
+
+    store = _open_run(args.run)
+    if store is None:
+        return 1
+
+    info = detect_backend()
+    if info.backend is None:
+        return _fail(info.reason or "Sem credencial para o destino remoto.")
+
+    sistema = profile.generation.get("system_prompt") or args.system
+    print(f"Gerando remoto ({profile.remote.model}) em {store.root}")
+
+    async def rodar() -> None:
+        async for evento in generate_remote(
+            store,
+            info.backend,
+            model_key=profile.remote.key,
+            system=sistema,
+            concurrency=args.concurrency,
+            max_tokens=args.max_tokens,
+        ):
+            _print_progress(evento)
+
+    asyncio.run(rodar())
+    print(f"\nPronto. Trace a curva com:\n  delphi route --run {store.root} --profile {args.profile}\n")
+    return 0
+
+
+# ── route ────────────────────────────────────────────────────────────────
+
+#: Limiares varridos para as politicas parametrizaveis. Denso o bastante para
+#: interpolar o desfecho primario sem inventar, esparso o bastante para o
+#: bootstrap nao virar minutos.
+SWEEP = [i / 20 for i in range(21)]
+
+
+def cmd_route(args) -> int:
+    """A curva de deferral com os baselines. Nao custa nada e e repetivel."""
+    try:
+        profile = load_profile(Path(args.profile))
+    except ProfileError as exc:
+        return _fail(str(exc))
+
+    store = _open_run(args.run)
+    if store is None:
+        return 1
+
+    try:
+        manifesto = store.read_manifest()
+    except FileNotFoundError as exc:
+        return _fail(f"{exc}\nEste run nao foi gerado por `delphi generate`.")
+    if manifesto.quick and not args.exploratory:
+        return _fail(
+            f"O run '{manifesto.run_id}' foi gerado no modo rapido e nao sustenta "
+            "tabela de artigo. Use --exploratory para um corte que NAO vai para o "
+            "artigo."
+        )
+
+    if profile.remote is None:
+        return _fail("O perfil nao declara `remote`.")
+
+    local_key = args.local or profile.model_keys[0]
+    remote_key = profile.remote.key
+
+    unidades = units_from_run(store)
+    rotulos = sufficiency_labels(store)
+
+    try:
+        _exigir_estagios(unidades, rotulos, local_key, remote_key, args)
+    except MissingStage as exc:
+        return _fail(str(exc))
+
+    amostras = samples_by_unit(store)
+    politicas = _politicas(rotulos, local_key, remote_key, store, args.seed)
+
+    resultado: dict = {"local": local_key, "remote": remote_key, "policies": {}}
+    for nome, (factory, limiares) in politicas.items():
+        curva = deferral_curve(
+            unidades, factory, limiares, rotulos,
+            local_key=local_key, remote_key=remote_key,
+            seed=args.seed, iterations=args.iterations,
+            samples_by_unit=amostras, remote_table=profile.remote.price,
+        )
+        if curva is None:
+            continue
+        resultado["policies"][nome] = curva
+        no_orcamento = quality_at_budget(curva, args.budget)
+        if no_orcamento:
+            resultado["policies"][nome]["at_budget"] = no_orcamento
+
+    if not resultado["policies"]:
+        return _fail(
+            "Nenhuma curva produzida. Com menos de duas conversas o bootstrap "
+            "nao tem o que reamostrar."
+        )
+
+    # As decisoes da configuracao REPORTADA — nao de cada ponto da varredura.
+    for nome, (factory, limiares) in politicas.items():
+        if nome in resultado["policies"]:
+            store.write_decisions(nome, apply(factory(limiares[0]), unidades))
+
+    _imprimir_curva(resultado, args.budget)
+    caminho = store.root / "deferral.json"
+    caminho.write_text(json.dumps(resultado, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\nCurva: {caminho}\n")
+    return 0
+
+
+def _exigir_estagios(unidades, rotulos, local_key, remote_key, args) -> None:
+    if not unidades:
+        raise MissingStage("Run sem casos congelados.")
+    if not rotulos:
+        raise MissingStage(
+            "Sem rotulos de suficiencia. Rode antes:\n"
+            f"  delphi label --run {args.run} --profile {args.profile}"
+        )
+    com_remoto = sum(1 for r in rotulos.values() if remote_key in r)
+    if com_remoto == 0:
+        raise MissingStage(
+            "Nenhuma mensagem tem rotulo do destino remoto. Sem ele, todo "
+            "baseline que escala fica sem resposta para entregar — e assumir "
+            "que o remoto sempre resolve inflaria a curva.\n"
+            f"  delphi remote --run {args.run} --profile {args.profile}\n"
+            f"  delphi label  --run {args.run} --profile {args.profile}"
+        )
+    com_local = sum(1 for r in rotulos.values() if local_key in r)
+    if com_local == 0:
+        raise MissingStage(f"Nenhuma mensagem tem rotulo do modelo local '{local_key}'.")
+
+
+def _politicas(rotulos, local_key, remote_key, store, seed) -> dict:
+    """As cinco politicas de baseline, com os limiares de cada uma."""
+    saida = {
+        "sempre-local": (lambda _t: AlwaysLocal(), [None]),
+        "sempre-remoto": (lambda _t: AlwaysRemote(), [None]),
+        "aleatorio": (lambda t: RandomPolicy(t, seed=seed), SWEEP),
+        "oraculo": (
+            lambda _t: OraclePolicy(rotulos, local=local_key, remote=remote_key),
+            [None],
+        ),
+    }
+    confiancas = slm_confidences(store, local_key)
+    if confiancas:
+        saida["confianca-slm"] = (
+            lambda t: SlmConfidencePolicy(confiancas, threshold=t),
+            SWEEP,
+        )
+    return saida
+
+
+def _imprimir_curva(resultado: dict, orcamento: float) -> None:
+    print(f"\n{'politica':<16} {'escala':>8} {'qualidade':>10} {'IC 95%':>18} {'US$':>9}")
+    for nome, curva in resultado["policies"].items():
+        no_orcamento = curva.get("at_budget")
+        if no_orcamento:
+            q = no_orcamento["quality"]
+            baixo, alto = no_orcamento["quality_ci_low"], no_orcamento["quality_ci_high"]
+            taxa = orcamento
+            dinheiro = no_orcamento["money"]
+        else:
+            p = curva["points"][0]
+            q, taxa, dinheiro = p["quality"], p["escalation_rate"], p["money"]
+            baixo, alto = p["quality_ci_low"], p["quality_ci_high"]
+        faixa = f"[{baixo:.3f}, {alto:.3f}]" if baixo is not None else "—"
+        print(f"{nome:<16} {taxa:>8.3f} {q:>10.3f} {faixa:>18} {dinheiro:>9.4f}")

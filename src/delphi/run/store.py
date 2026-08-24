@@ -22,6 +22,7 @@ CASES_FILE = "cases.jsonl"
 SAMPLES_FILE = "samples.jsonl"
 VERDICTS_FILE = "verdicts.jsonl"
 ANNOTATIONS_FILE = "annotations.jsonl"
+DECISIONS_FILE = "decisions.jsonl"
 MANIFEST_FILE = "manifest.json"
 REPORT_FILE = "report.json"
 
@@ -120,6 +121,30 @@ class RunStore:
         return [
             Annotation.from_dict(d) for d in _read_jsonl(self.data_dir / ANNOTATIONS_FILE)
         ]
+
+    # ── decisoes de roteamento ───────────────────────────────────────────
+
+    def write_decisions(self, policy: str, decisions: dict) -> None:
+        """Grava as decisoes da configuracao REPORTADA.
+
+        Nao de cada ponto da varredura: varrer o limiar produz centenas de
+        conjuntos de decisao e nenhum deles e o que se audita. O que se audita e
+        a politica no orcamento do desfecho primario.
+        """
+        caminho = self.data_dir / DECISIONS_FILE
+        for chave, decisao in sorted(decisions.items()):
+            _append_jsonl(
+                caminho,
+                {
+                    "policy": policy,
+                    "case_id": chave[0],
+                    "sample_index": chave[1],
+                    **decisao.to_dict(),
+                },
+            )
+
+    def read_decisions(self) -> list[dict]:
+        return _read_jsonl(self.data_dir / DECISIONS_FILE)
 
     # ── manifesto ────────────────────────────────────────────────────────
 

@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 #: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
-PIPELINE = ("generate", "judge", "analyze")
+PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route")
 
 
 def main() -> int:
