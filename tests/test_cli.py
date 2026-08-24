@@ -15,7 +15,7 @@ from delphi.run.provenance import build_manifest
 from delphi.run.schema import CaseRecord, ModelFingerprint, Sample, VerdictRecord
 from delphi.run.store import RunStore
 
-EXEMPLO = Path(__file__).resolve().parent.parent / "profiles" / "exemplo"
+EXEMPLO = Path(__file__).resolve().parent.parent / "profiles" / "delphi"
 
 
 # ── parser ───────────────────────────────────────────────────────────────

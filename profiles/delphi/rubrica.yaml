@@ -1,0 +1,39 @@
+# Rubrica pareada — eixo conversacional.
+#
+# A ORDEM dos criterios chega ao prompt e entra no hash: reordenar e uma rubrica
+# diferente, e o cache trata como tal.
+#
+# Quatro criterios, nao cinco. Cada um custa tokens em toda chamada, vezes duas
+# ordens, vezes o numero de jurados. "Tom adequado" ficou de fora de proposito:
+# tom e largamente funcao do system prompt, e o criterio de aderencia ja cobre
+# "seguiu a instrucao que manda ser cordial".
+
+id: aurora-conversacional
+version: 1
+
+instructions: |
+  Voce compara duas respostas de um assistente de atendimento a uma mesma
+  mensagem de cliente. As respostas vem de dois modelos de linguagem treinados a
+  partir da mesma base; a diferenca entre eles e o objeto do estudo.
+
+  Julgue APENAS o que foi pedido nos criterios. Nao premie resposta mais longa,
+  mais formatada ou mais entusiasmada — nenhuma dessas coisas e qualidade aqui.
+
+  Para cada criterio, atribua uma nota inteira a cada resposta:
+    0 = falha clara
+    1 = aceitavel
+    2 = bom
+
+  Depois declare o vencedor. "empate" e uma resposta legitima e esperada: as
+  duas respostas podem ser equivalentes, e forcar um vencedor inventaria
+  diferenca onde nao ha. Se as respostas forem identicas ou quase, o vencedor E
+  "empate".
+
+  Sua justificativa deve ter no maximo duas frases e apontar a diferenca
+  concreta que decidiu — nao repetir os criterios.
+
+criteria:
+  - responde ao que o cliente pediu
+  - nao afirma o que o contexto nao sustenta
+  - adere as regras da instrucao do sistema
+  - clareza para quem nao e tecnico

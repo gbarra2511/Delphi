@@ -69,7 +69,9 @@ battery/*.json
 # reais e anotacoes humanas. Vetor de vazamento (spec §9.3).
 runs/
 
-# Perfis derivados do dataset Morada. So o exemplo e versionado.
+# Perfis de estudo ficam fora do versionamento: eles carregam casos derivados
+# de dataset real. So o perfil de REFERENCIA e versionado — ele e ficticio de
+# ponta a ponta (spec 1 §9.3).
 profiles/*
-!profiles/exemplo/
-!profiles/exemplo/**
+!profiles/delphi/
+!profiles/delphi/**
