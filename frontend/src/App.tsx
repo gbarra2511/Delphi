@@ -341,7 +341,18 @@ export default function App() {
             className={`flex-none border-t border-gray-200 bg-white/90 pt-3 pb-4 backdrop-blur-md sm:pb-6 ${RAIL} dark:border-dark-border dark:bg-dark-500/90`}
           >
             <div className="mx-auto w-full min-w-0 max-w-3xl">
-              <div className="flex items-end gap-2 rounded-xl border border-gray-300 bg-white px-3 py-2 shadow-sm transition-all duration-200 focus-within:border-accent-500 focus-within:ring-4 focus-within:ring-accent-500/15 dark:border-dark-border dark:bg-dark-elevated dark:focus-within:border-accent-500">
+              {/*
+                Caixa preta arredondada, no mesmo vocabulario do balao de
+                pergunta e das pilulas de cenario: preto = superficie do
+                usuario.
+
+                Sem anel de foco no textarea. O `:focus-visible` global do
+                base.css desenha `ring-2` + `ring-offset-2`, e a caixa
+                desenhava outro anel por fora — os dois juntos viravam um
+                retangulo dentro do outro, que e ruido, nao affordance. Quem
+                comunica foco aqui e a propria caixa, clareando de leve.
+              */}
+              <div className="flex items-end gap-2 rounded-3xl bg-gray-900 px-4 py-2.5 shadow-sm transition-colors duration-200 focus-within:bg-gray-800 dark:bg-gray-100 dark:focus-within:bg-white">
                 <label htmlFor="arena-input" className="sr-only">
                   Mensagem
                 </label>
@@ -362,13 +373,13 @@ export default function App() {
                       e.currentTarget.form?.requestSubmit();
                     }
                   }}
-                  className="flex-1 min-w-0 max-h-40 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-gray-900 outline-none placeholder:text-gray-400 dark:text-gray-100 dark:placeholder:text-gray-500"
+                  className="flex-1 min-w-0 max-h-40 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-white outline-none placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 dark:text-gray-900 dark:placeholder:text-gray-500"
                 />
                 <button
                   type="submit"
                   disabled={busy || !input.trim()}
                   aria-label={busy ? "Gerando resposta" : "Enviar pergunta"}
-                  className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-accent-600 text-white shadow-sm transition-all duration-200 hover:bg-accent-700 hover:shadow-md active:scale-95 disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none dark:disabled:bg-dark-hover dark:disabled:text-gray-600"
+                  className="grid h-9 w-9 flex-none place-items-center rounded-full bg-white text-gray-900 transition-all duration-200 hover:bg-gray-200 active:scale-95 disabled:bg-white/20 disabled:text-white/40 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-gray-900 dark:text-white dark:hover:bg-gray-700 dark:disabled:bg-gray-900/20 dark:disabled:text-gray-900/40"
                 >
                   {busy ? (
                     <SpinnerIcon size={16} className="animate-spin" />

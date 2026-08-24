@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ModelInfo, Timings } from "../api";
 import type { Answer, Exchange, TraceEntry } from "../hooks/useArena";
-import { ArenaIcon, BoltIcon, EmptyState, MessageIcon } from "../shared/ui";
+import { ArenaIcon, BoltIcon, EmptyState } from "../shared/ui";
 
 /**
  * Rótulo do modelo.
@@ -140,13 +140,19 @@ function ExchangeView({ exchange, models }: { exchange: Exchange; models: ModelI
 
   return (
     <article className="flex flex-col gap-5 border-b border-gray-200 py-6 last:border-b-0 dark:border-dark-border">
-      {/* A pergunta aparece uma vez, em largura total — nao duplicada por coluna. */}
-      <div className="flex flex-col gap-1.5 rounded-lg border border-gray-200 border-l-[3px] border-l-gray-900 bg-gray-50 px-4 py-3 dark:border-dark-border dark:border-l-gray-100 dark:bg-dark-elevated">
-        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          <MessageIcon size={12} />
-          Pergunta
-        </span>
-        <p className="m-0 whitespace-pre-wrap text-base text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100">
+      {/*
+        Pergunta como balao de chat: preto, alinhado a direita.
+
+        A posicao substitui o rotulo. Balao escuro encostado a direita e a
+        convencao universal de "isto foi o usuario que disse" — o "PERGUNTA"
+        em versalete e o icone ao lado viraram redundancia pura, e sairam.
+
+        A pergunta continua aparecendo UMA vez, em largura total, e nao
+        duplicada por coluna: ela e a mesma para os dois modelos, que e o
+        argumento inteiro da arena.
+      */}
+      <div className="flex justify-end">
+        <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-gray-900 px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%] dark:bg-gray-100 dark:text-gray-900">
           {exchange.question}
         </p>
       </div>
