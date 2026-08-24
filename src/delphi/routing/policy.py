@@ -40,10 +40,19 @@ class RoutingUnit:
     sample_index: int
     message: str = ""
     history: list[dict] = field(default_factory=list)
+    #: Conversa de origem. E a unidade de reamostragem do bootstrap: mensagens
+    #: da mesma conversa nao sao independentes, e trata-las como se fossem
+    #: produz banda estreita demais. Ausente, cai no proprio `case_id` — leitura
+    #: conservadora, que nao agrupa o que nao sabe agrupar.
+    cluster_id: str | None = None
 
     @property
     def key(self) -> tuple[str, int]:
         return (self.case_id, self.sample_index)
+
+    @property
+    def cluster(self) -> str:
+        return self.cluster_id or self.case_id
 
 
 @dataclass(frozen=True)
