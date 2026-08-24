@@ -1,7 +1,7 @@
 [project]
-name = "morada-arena"
+name = "delphi"
 version = "0.1.0"
-description = "Comparacao lado a lado de SLMs locais em GGUF"
+description = "Plataforma de avaliacao de modelos de linguagem por julgamento"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-morada-arena = "morada_arena.__main__:main"
+delphi = "morada_arena.__main__:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24"]
