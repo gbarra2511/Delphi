@@ -196,7 +196,10 @@ def analyze(
         gold=gold or None,
     )
 
-    usando_gpu = bool((manifesto.acceleration or {}).get("using_gpu"))
+    # `None` e "nao medido", `False` e "rodou em CPU". Sao razoes diferentes
+    # para suprimir latencia, e confundi-las esconde qual das duas aconteceu.
+    aceleracao = (manifesto.acceleration or {}).get("using_gpu")
+    usando_gpu = aceleracao is True
 
     return {
         "run_id": manifesto.run_id,
@@ -244,17 +247,25 @@ def analyze(
                 if not usando_gpu
                 else {"note": "medir a partir de samples[].timings"}
             ),
-            "latency_suppressed_reason": (
-                None
-                if usando_gpu
-                else (
-                    "Run executado em CPU. O throughput cai ordens de grandeza e "
-                    "qualquer numero de latencia mentiria (R3)."
-                )
-            ),
+            "latency_suppressed_reason": _latency_reason(aceleracao),
         },
         "null_result_acceptable": preregistration.null_result_acceptable,
     }
+
+
+def _latency_reason(aceleracao) -> str | None:
+    """Por que a latencia foi suprimida — ou `None` se nao foi."""
+    if aceleracao is True:
+        return None
+    if aceleracao is False:
+        return (
+            "Run executado em CPU. O throughput cai ordens de grandeza e qualquer "
+            "numero de latencia mentiria (R3)."
+        )
+    return (
+        "Aceleracao nao determinada neste run. Latencia sem saber se houve GPU nao "
+        "e comparavel com nada."
+    )
 
 
 def write_report(store: RunStore, report: dict) -> None:

@@ -118,6 +118,16 @@ def cmd_generate(args) -> int:
     except (FileNotFoundError, ValueError) as exc:
         return _fail(str(exc))
 
+    # Os parametros de geracao vem do PERFIL, nao do models.yaml. O perfil
+    # descreve o estudo por completo (spec 1 §3), e o system prompt e parte do
+    # estudo — deixar o default do models.yaml prevalecer fazia o modelo
+    # responder como outra coisa e ninguem notava, porque o manifesto gravava
+    # o do perfil enquanto o runtime usava o outro.
+    try:
+        config = _config_com_perfil(config, profile)
+    except (TypeError, ValueError) as exc:
+        return _fail(f"Parametros de geracao invalidos no perfil: {exc}")
+
     # R9: os candidatos precisam diferir apenas pelo treino. Isto roda ANTES de
     # qualquer geracao porque um run com modelos incompativeis nao vale nada, e
     # descobrir isso depois custa a bateria inteira.
@@ -160,12 +170,12 @@ def cmd_generate(args) -> int:
 
     # Ambiente.
     runtime = OllamaRuntime()
+    # Antes de gerar, nenhum modelo esta carregado e `/api/ps` vem vazio — a
+    # deteccao devolve None, que significa "nao sei", nao "sem GPU". So avisa
+    # quando ja da para saber; a resposta definitiva vem depois da geracao.
     aceleracao = asyncio.run(_acceleration(runtime))
-    if not aceleracao.get("using_gpu"):
-        print(
-            f"  ! {aceleracao.get('warning') or 'Ollama sem GPU.'}",
-            file=sys.stderr,
-        )
+    if aceleracao.get("using_gpu") is False:
+        print(f"  ! {aceleracao.get('warning') or 'Ollama sem GPU.'}", file=sys.stderr)
 
     run_id = args.run_id or _now_id(profile.name)
     store = RunStore.create(Path(args.runs_dir), run_id)
@@ -198,7 +208,10 @@ def cmd_generate(args) -> int:
     print(f"  {len(registros)} casos · {args.n or profile.n_samples} amostras por modelo")
 
     registry = ToolRegistry()
-    orquestrador = Orchestrator(runtime, config.params, registry)
+    # `config`, nao `config.params`: o orquestrador resolve o modelo por chave
+    # (`by_key`), o que exige o AppConfig inteiro. Passar so os parametros de
+    # geracao rendia AttributeError na primeira mensagem.
+    orquestrador = Orchestrator(runtime, config, registry)
 
     async def rodar() -> None:
         async for evento in generate(
@@ -211,8 +224,38 @@ def cmd_generate(args) -> int:
             _print_progress(evento)
 
     asyncio.run(rodar())
+
+    # Agora os modelos estao carregados e a pergunta tem resposta. Reescreve o
+    # manifesto: gravar `using_gpu: None` faria a analise suprimir os desfechos
+    # de latencia como se fosse run em CPU — descartar dado bom em silencio.
+    definitiva = asyncio.run(_acceleration(runtime))
+    if definitiva.get("using_gpu") is not None:
+        manifesto.acceleration = definitiva
+        store.write_manifest(manifesto)
+        if definitiva["using_gpu"] is False:
+            print(f"  ! {definitiva.get('warning')}", file=sys.stderr)
+
     print(f"\nPronto. Julgue com:\n  delphi judge --run {store.root}\n")
     return 0
+
+
+def _config_com_perfil(config, profile):
+    """Sobrepoe os parametros do perfil sobre os do models.yaml.
+
+    O models.yaml aponta ARQUIVOS; o perfil descreve o ESTUDO. Quando os dois
+    falam de temperatura ou system prompt, o estudo manda — senao dois perfis
+    diferentes produziriam a mesma geracao e a comparacao entre eles nao
+    significaria nada.
+    """
+    from dataclasses import replace
+
+    if not profile.generation:
+        return config
+    conhecidos = {
+        c for c in ("temperature", "top_p", "top_k", "num_ctx", "seed", "system_prompt")
+    }
+    patch = {k: v for k, v in profile.generation.items() if k in conhecidos}
+    return replace(config, params=replace(config.params, **patch))
 
 
 def _cluster_of(case) -> str:

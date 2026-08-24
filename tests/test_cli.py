@@ -263,3 +263,60 @@ def test_a_run_without_manifest_is_actionable_too(tmp_path, capsys):
     )
     assert codigo == 1
     assert "delphi generate" in capsys.readouterr().err
+
+
+def test_generate_gives_the_orchestrator_the_full_config(monkeypatch, tmp_path):
+    """O orquestrador resolve modelo por chave (`by_key`), o que exige o
+    AppConfig inteiro.
+
+    Passar `config.params` rendia AttributeError na primeira mensagem — e o
+    erro so aparecia com Ollama rodando, porque ate ali nada tinha chamado
+    `run_turn`. Este teste o pega sem GPU.
+    """
+    import inspect
+
+    from arena.orchestrator import Orchestrator
+
+    fonte = inspect.getsource(__import__("arena.cli", fromlist=["cmd_generate"]).cmd_generate)
+    assert "Orchestrator(runtime, config, registry)" in fonte
+    # E o contrato do outro lado: o orquestrador anota AppConfig, nao params.
+    # A anotacao vem como STRING por causa de `from __future__ import annotations`.
+    anotacao = inspect.signature(Orchestrator.__init__).parameters["config"].annotation
+    assert str(anotacao) == "AppConfig"
+
+
+def test_the_profile_generation_params_override_models_yaml(tmp_path):
+    """O models.yaml aponta ARQUIVOS; o perfil descreve o ESTUDO.
+
+    Este bug so apareceu com modelo real: o manifesto gravava o system prompt
+    do perfil enquanto o runtime usava o do models.yaml, e o modelo respondia
+    como outra coisa sem ninguem notar.
+    """
+    from arena.cli import _config_com_perfil
+    from arena.config import AppConfig, GenerationParams, ModelSpec
+    from delphi.profile import load_profile
+
+    config = AppConfig(
+        models=[ModelSpec(key="a", label="A", ollama_name="a", gguf_path="/tmp/a")],
+        params=GenerationParams(temperature=0.1, system_prompt="do models.yaml"),
+    )
+    perfil = load_profile(EXEMPLO)
+    misturado = _config_com_perfil(config, perfil)
+
+    assert misturado.params.system_prompt != "do models.yaml"
+    assert "Aurora" in misturado.params.system_prompt
+    assert misturado.params.temperature == perfil.generation["temperature"]
+    # Os modelos continuam vindo do models.yaml — e o que ele existe para dizer.
+    assert misturado.models == config.models
+
+
+def test_a_profile_without_generation_params_leaves_the_config_alone(tmp_path):
+    from arena.cli import _config_com_perfil
+    from arena.config import AppConfig, GenerationParams
+    from delphi.profile import load_profile
+
+    raiz = tmp_path / "p"
+    raiz.mkdir()
+    (raiz / "profile.yaml").write_text("name: p\n", encoding="utf-8")
+    config = AppConfig(models=[], params=GenerationParams(system_prompt="original"))
+    assert _config_com_perfil(config, load_profile(raiz)).params.system_prompt == "original"
