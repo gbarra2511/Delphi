@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 from typing import AsyncIterator
 
 from morada_arena.config import AppConfig
-from morada_arena.eval.battery import Case
-from morada_arena.eval.backends import JudgeError
+from delphi.battery import Case
+from delphi.backends import JudgeError
 from morada_arena.eval.judge import JudgeCache, render_payload
-from morada_arena.eval.schema import Judgment
-from morada_arena.eval.objective import CheckResult, score_objective
+from delphi.judge_schema import Judgment
+from delphi.objective import CheckResult, score_objective
 from morada_arena.orchestrator import Orchestrator
 from morada_arena.runtime.base import DoneEvent, ErrorEvent, TokenEvent, ToolCallEvent
 

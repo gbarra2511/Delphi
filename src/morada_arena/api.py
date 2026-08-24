@@ -24,8 +24,8 @@ from morada_arena.runtime.base import (
     ToolResultEvent,
 )
 from morada_arena.scenarios import load_scenarios
-from morada_arena.eval.battery import load_battery
-from morada_arena.eval.backends import detect_backend
+from delphi.battery import load_battery
+from delphi.backends import detect_backend
 from morada_arena.eval.judge import JudgeCache, render_payload
 from morada_arena.eval.runner import DEFAULT_SEED, run_battery
 from morada_arena.sessions import SessionStore

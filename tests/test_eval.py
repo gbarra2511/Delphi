@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from morada_arena.eval.battery import Case, Expectation, load_battery
+from delphi.battery import Case, Expectation, load_battery
 from morada_arena.eval.judge import JudgeCache, render_payload
-from morada_arena.eval.schema import Judgment
-from morada_arena.eval.objective import score_objective
+from delphi.judge_schema import Judgment
+from delphi.objective import score_objective
 from morada_arena.eval.runner import Answer, CaseResult, summarize
 
 
@@ -192,7 +192,7 @@ def test_empate_do_juiz_e_contado_como_empate():
 
 # --- provedores do juiz -------------------------------------------------
 
-from morada_arena.eval.backends import detect_backend  # noqa: E402
+from delphi.backends import detect_backend  # noqa: E402
 
 _TODAS = [
     "ANTHROPIC_API_KEY",
@@ -289,7 +289,7 @@ def test_schema_endurecido_para_modo_strict():
     Provedores com `strict` exigem `additionalProperties: false` e todos os
     campos em `required` — o Pydantic nao emite assim por padrao.
     """
-    from morada_arena.eval.backends import _hardened_schema
+    from delphi.backends import _hardened_schema
 
     schema = _hardened_schema()
     assert schema["additionalProperties"] is False
@@ -306,7 +306,7 @@ def test_veredito_e_validado_no_cliente_nao_no_provedor(monkeypatch):
     """
     import httpx as _httpx
 
-    from morada_arena.eval.backends import JudgeError, OpenAICompatBackend
+    from delphi.backends import JudgeError, OpenAICompatBackend
 
     class _Resp:
         status_code = 200

@@ -19,13 +19,13 @@ import hashlib
 import json
 from pathlib import Path
 
-from morada_arena.eval.backends import (
+from delphi.backends import (
     BackendInfo,
     JudgeBackend,
     JudgeError,
     detect_backend,
 )
-from morada_arena.eval.schema import CriterionScore, Judgment, JudgePayload
+from delphi.judge_schema import CriterionScore, Judgment, JudgePayload
 
 #: Versao da rubrica. Entra na chave de cache: mudou a rubrica, os julgamentos
 #: anteriores deixam de valer e precisam ser refeitos.

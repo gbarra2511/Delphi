@@ -1,23 +1,35 @@
-"""Bateria de avaliacao: casos com gabarito + juiz opcional na nuvem."""
+"""Ponte de compatibilidade para o pacote `delphi`.
 
-from morada_arena.eval.battery import Case, Expectation, load_battery
-from morada_arena.eval.objective import CheckResult, score_objective
-from morada_arena.eval.backends import JudgeError, detect_backend
-from morada_arena.eval.judge import JudgeCache, JudgeUnavailable, judge_pair, render_payload
-from morada_arena.eval.schema import Judgment, JudgePayload
+Os modulos independentes de dominio migraram para `delphi` (spec §4.1). Este
+modulo reexporta o que a aplicacao ja consumia, para que a migracao nao
+obrigue a tocar em `api.py` e `runner.py` no mesmo commit.
+
+Codigo NOVO deve importar de `delphi` diretamente.
+"""
+
+from delphi.backends import JudgeError, detect_backend
+from delphi.battery import Case, Expectation, load_battery
+from delphi.judge_schema import JudgePayload, Judgment
+from delphi.objective import CheckResult, score_objective
+from morada_arena.eval.judge import (
+    JudgeCache,
+    JudgeUnavailable,
+    judge_pair,
+    render_payload,
+)
 
 __all__ = [
     "Case",
-    "Expectation",
-    "load_battery",
     "CheckResult",
-    "score_objective",
-    "JudgeUnavailable",
+    "Expectation",
+    "JudgeCache",
     "JudgeError",
     "JudgePayload",
-    "detect_backend",
-    "render_payload",
+    "JudgeUnavailable",
     "Judgment",
-    "JudgeCache",
+    "detect_backend",
     "judge_pair",
+    "load_battery",
+    "render_payload",
+    "score_objective",
 ]

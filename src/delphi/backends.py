@@ -24,7 +24,7 @@ from typing import Protocol
 
 import httpx
 
-from morada_arena.eval.schema import Judgment, JudgePayload
+from delphi.judge_schema import Judgment, JudgePayload
 
 #: Modelo padrao do backend Claude. Sobrescrevivel por `JUDGE_CLAUDE_MODEL`
 #: para trocar de juiz sem editar codigo — trocar o modelo invalida o cache por

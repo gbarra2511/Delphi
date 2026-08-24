@@ -11,7 +11,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from morada_arena.eval.battery import Case
+from delphi.battery import Case
 
 
 @dataclass(frozen=True)
