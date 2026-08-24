@@ -24,6 +24,8 @@ from typing import Protocol
 
 import httpx
 
+from pydantic import BaseModel
+
 from delphi.judge_schema import Judgment, JudgePayload
 
 #: Modelo padrao do backend Claude. Sobrescrevivel por `JUDGE_CLAUDE_MODEL`
@@ -64,7 +66,9 @@ class JudgeBackend(Protocol):
     label: str
     model: str
 
-    def judge(self, payload: JudgePayload) -> Judgment: ...
+    def judge(
+        self, payload: JudgePayload, schema: type[BaseModel] = Judgment
+    ) -> BaseModel: ...
 
 
 # ── Claude (Anthropic SDK) ───────────────────────────────────────────────
@@ -85,7 +89,9 @@ class ClaudeBackend:
     def label(self) -> str:
         return "Claude via Microsoft Foundry" if self.via_foundry else "Claude API"
 
-    def judge(self, payload: JudgePayload) -> Judgment:
+    def judge(
+        self, payload: JudgePayload, schema: type[BaseModel] = Judgment
+    ) -> BaseModel:
         try:
             import anthropic
         except ImportError as exc:  # pragma: no cover - depende do ambiente
@@ -110,7 +116,7 @@ class ClaudeBackend:
                     }
                 ],
                 messages=[{"role": "user", "content": payload.user}],
-                output_format=Judgment,
+                output_format=schema,
                 output_config={"effort": "medium"},
             )
         except anthropic.AuthenticationError as exc:
@@ -128,14 +134,18 @@ class ClaudeBackend:
 # ── Generico: qualquer `chat/completions` ────────────────────────────────
 
 
-def _hardened_schema() -> dict:
+def _hardened_schema(modelo: type[BaseModel] = Judgment) -> dict:
     """
     JSON Schema do veredito, endurecido para o modo `strict`.
 
     Provedores que suportam `strict` exigem `additionalProperties: false` e
     todos os campos em `required` — o Pydantic nao emite assim por padrao.
+
+    Recebe o MODELO por parametro porque `Judgment` nao e o unico formato de
+    saida: o protocolo pontual devolve `PointwiseJudgment`, e com o schema
+    cravado aqui nenhum protocolo alem do pareado conseguiria existir.
     """
-    schema = Judgment.model_json_schema()
+    schema = modelo.model_json_schema()
 
     def endurece(node: dict) -> None:
         if node.get("type") == "object" or "properties" in node:
@@ -182,7 +192,9 @@ class OpenAICompatBackend:
     def label(self) -> str:
         return f"{self.model} ({httpx.URL(self.base_url).host})"
 
-    def judge(self, payload: JudgePayload) -> Judgment:
+    def judge(
+        self, payload: JudgePayload, schema: type[BaseModel] = Judgment
+    ) -> BaseModel:
         corpo = {
             "model": self.model,
             "messages": [
@@ -194,8 +206,9 @@ class OpenAICompatBackend:
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "judgment",
-                    "schema": _hardened_schema(),
+                    # O nome vai para o provedor e aparece em log de erro dele.
+                    "name": schema.__name__.lower(),
+                    "schema": _hardened_schema(schema),
                     "strict": True,
                 },
             },
@@ -231,7 +244,7 @@ class OpenAICompatBackend:
             ) from exc
 
         try:
-            return Judgment.model_validate_json(conteudo)
+            return schema.model_validate_json(conteudo)
         except ValueError as exc:
             raise JudgeError(
                 f"{self.label}: o veredito nao seguiu o schema. "

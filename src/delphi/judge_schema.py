@@ -28,6 +28,37 @@ class Judgment(BaseModel):
         return sum(getattr(s, key) for s in self.scores)
 
 
+#: Vocabulario do rotulo pontual. Ternario de proposito: forcar binario em
+#: mensagem genuinamente indecidivel injeta ruido de rotulo, que e o pior insumo
+#: possivel para um classificador pequeno (spec de roteamento §6.1).
+POINTWISE_LABELS = ("suficiente", "insuficiente", "ambiguo")
+
+
+class PointwiseScore(BaseModel):
+    """Nota de um criterio para UMA resposta.
+
+    Sem os campos `a`/`b` do pareado: julgamento pontual olha uma resposta so, e
+    preencher o outro lado com valor inventado faria o inventado aparecer na
+    analise como se fosse dado.
+    """
+
+    criterion: str = Field(description="O criterio avaliado, copiado do enunciado")
+    score: int = Field(ge=0, le=2, description="Nota da resposta")
+
+
+class PointwiseJudgment(BaseModel):
+    """O veredito de suficiencia: esta resposta resolve esta mensagem?"""
+
+    scores: list[PointwiseScore]
+    label: str = Field(
+        description='"suficiente", "insuficiente" ou "ambiguo"'
+    )
+    rationale: str = Field(description="No maximo duas frases")
+
+    def total(self) -> int:
+        return sum(s.score for s in self.scores)
+
+
 @dataclass(frozen=True)
 class JudgePayload:
     """Exatamente o que sai da maquina. Existe para ser mostrado antes."""
