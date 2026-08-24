@@ -1,0 +1,57 @@
+[
+  {
+    "name": "discoverAvailableMedias",
+    "description": "Lista as midias disponiveis de um plano, com tipo, ordem e categoria.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Identificador do plano" }
+      },
+      "required": ["id"]
+    },
+    "mock_handler": "catalogo_de_midias",
+    "mock_result": "Nenhuma midia encontrada.",
+    "mock_data": {
+      "imoveis": {
+        "PLANO-600": {
+          "nome": "Plano Avancado 600 Mbps",
+          "midias": [
+            { "ordem": 1, "tipo": "foto", "categoria": "Roteador dual-band", "mime": "image/png", "arquivo": "roteador-dual.png" },
+            { "ordem": 2, "tipo": "grafico", "categoria": "Comparativo de velocidade", "mime": "image/png", "arquivo": "velocidades.png" },
+            { "ordem": 3, "tipo": "documento", "categoria": "Contrato modelo", "mime": "application/pdf", "arquivo": "contrato-600.pdf" }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "present_property",
+    "description": "Mostra ao cliente as midias escolhidas. `orders` sao as ordens (O) obtidas em discoverAvailableMedias.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "property_id": { "type": "string", "description": "Identificador do plano" },
+        "orders": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "description": "Ordens das midias a apresentar"
+        }
+      },
+      "required": ["property_id", "orders"]
+    },
+    "mock_handler": "apresentar_imovel",
+    "mock_result": {},
+    "mock_data": {
+      "imoveis": {
+        "PLANO-600": {
+          "nome": "Plano Avancado 600 Mbps",
+          "midias": [
+            { "ordem": 1, "tipo": "foto", "categoria": "Roteador dual-band", "mime": "image/png", "arquivo": "roteador-dual.png" },
+            { "ordem": 2, "tipo": "grafico", "categoria": "Comparativo de velocidade", "mime": "image/png", "arquivo": "velocidades.png" },
+            { "ordem": 3, "tipo": "documento", "categoria": "Contrato modelo", "mime": "application/pdf", "arquivo": "contrato-600.pdf" }
+          ]
+        }
+      }
+    }
+  }
+]

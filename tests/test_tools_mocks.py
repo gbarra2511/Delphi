@@ -211,3 +211,49 @@ def test_the_seeds_carry_no_real_client_domain():
     fonte = open(seeds.__file__, encoding="utf-8").read().lower()
     for termo in ("morada", "imobiliar", "corretor", "searchproperties"):
         assert termo not in fonte, f"dominio real vazando: {termo}"
+
+
+# ── materializacao a partir do perfil ────────────────────────────────────
+
+
+def test_the_registry_materialises_profile_tools():
+    from delphi.profile import load_profile
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parent.parent / "profiles" / "delphi"
+    reg = ToolRegistry.from_profile(load_profile(raiz).tools)
+
+    catalogo = reg.execute("discoverAvailableMedias", {"id": "PLANO-600"})
+    assert "Plano Avancado" in catalogo
+    assert "- T: documento, O: 3, C: Contrato modelo;" in catalogo
+
+
+def test_the_profile_pair_works_end_to_end():
+    """Catalogo -> escolha, com os dados vindos do perfil e nao do codigo."""
+    from delphi.profile import load_profile
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parent.parent / "profiles" / "delphi"
+    reg = ToolRegistry.from_profile(load_profile(raiz).tools)
+
+    escolha = reg.execute("present_property", {"property_id": "PLANO-600", "orders": [3]})
+    assert escolha["medias"][0]["type"] == "application/pdf"
+
+    erro = reg.execute("present_property", {"property_id": "PLANO-600", "orders": [9]})
+    assert erro["error"] == "invalid_order"
+
+
+def test_an_unknown_handler_fails_at_assembly_not_at_the_third_message():
+    """Conferir na montagem faz o erro aparecer ao subir, e nao no meio de uma
+    bateria de duas horas."""
+    with pytest.raises(ValueError, match="nao existe"):
+        ToolRegistry.from_profile(
+            [{"name": "x", "parameters": {}, "mock_handler": "inventado"}]
+        )
+
+
+def test_profile_tools_replace_the_seeds_entirely():
+    """Perfil que declara ferramentas nao herda as sementes — senao um estudo
+    carregaria as da Aurora junto com as suas."""
+    reg = ToolRegistry.from_profile([{"name": "unica", "parameters": {}}])
+    assert {t.name for t in reg.list()} == {"unica"}

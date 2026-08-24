@@ -221,3 +221,63 @@ def test_every_reference_case_declares_its_conversation():
 def test_the_sufficiency_rubric_serializes_into_the_profile_dict():
     d = load_profile(EXEMPLO).to_dict()
     assert d["sufficiency_rubric"]["id"] == "aurora-suficiencia"
+
+
+# ── ferramentas do perfil ────────────────────────────────────────────────
+
+
+def test_the_reference_profile_ships_the_two_stage_media_pair():
+    """O par catalogo -> escolha e o mais discriminante que existe: exige casar
+    semantica com indice."""
+    p = load_profile(EXEMPLO)
+    nomes = {t["name"] for t in p.tools}
+    assert nomes == {"discoverAvailableMedias", "present_property"}
+
+
+def test_profile_tools_are_raw_dicts_not_app_types():
+    """`ToolDefinition` vive em `arena`, e `delphi` nao pode importar a
+    aplicacao — e a fronteira que torna o nucleo reutilizavel. O perfil declara
+    dado; quem materializa e o app."""
+    for t in load_profile(EXEMPLO).tools:
+        assert isinstance(t, dict)
+
+
+def test_a_profile_without_tools_is_valid(tmp_path):
+    raiz = _escrever(tmp_path / "p", "name: p\n")
+    assert load_profile(raiz).tools == []
+
+
+def test_a_tool_without_parameters_is_refused(tmp_path):
+    """O schema e o que o modelo le para saber como chamar. Sem ele, a
+    ferramenta existe no registro e e inutilizavel."""
+    import json
+
+    raiz = _escrever(tmp_path / "p", "name: p\n")
+    (raiz / "ferramentas.json").write_text(
+        json.dumps([{"name": "x"}]), encoding="utf-8"
+    )
+    with pytest.raises(ProfileError, match="parameters"):
+        load_profile(raiz)
+
+
+def test_repeated_tool_names_are_refused(tmp_path):
+    """O registro perderia um deles em silencio."""
+    import json
+
+    raiz = _escrever(tmp_path / "p", "name: p\n")
+    (raiz / "ferramentas.json").write_text(
+        json.dumps([
+            {"name": "x", "parameters": {}},
+            {"name": "x", "parameters": {}},
+        ]),
+        encoding="utf-8",
+    )
+    with pytest.raises(ProfileError, match="repetidos"):
+        load_profile(raiz)
+
+
+def test_malformed_tools_json_is_actionable(tmp_path):
+    raiz = _escrever(tmp_path / "p", "name: p\n")
+    (raiz / "ferramentas.json").write_text("{nao e json", encoding="utf-8")
+    with pytest.raises(ProfileError, match="nao e JSON valido"):
+        load_profile(raiz)

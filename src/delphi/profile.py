@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import json
+
 import yaml
 
 from delphi.routing.cost import PriceTable
@@ -23,6 +25,7 @@ PROFILE_FILE = "profile.yaml"
 RUBRIC_FILE = "rubrica.yaml"
 SUFFICIENCY_RUBRIC_FILE = "rubrica-suficiencia.yaml"
 BATTERY_FILE = "bateria.json"
+TOOLS_FILE = "ferramentas.json"
 
 #: Nomes de arquivo que um perfil pode trazer. Serve à mensagem de erro.
 EXPECTED = (PROFILE_FILE, RUBRIC_FILE, BATTERY_FILE)
@@ -84,6 +87,12 @@ class Profile:
     sufficiency_rubric: Rubric | None = None
     #: Destino remoto. `None` quando o estudo nao faz roteamento.
     remote: RemoteTarget | None = None
+    #: Ferramentas do estudo, como DICIONARIOS crus.
+    #:
+    #: Cru e nao `ToolDefinition` de proposito: aquele tipo vive em `arena`, e
+    #: `delphi` nao pode importar a aplicacao — e a fronteira que torna o nucleo
+    #: reutilizavel. O perfil declara dado; quem materializa e o app.
+    tools: list[dict] = field(default_factory=list)
     jurors: list[Juror] = field(default_factory=list)
     #: Parâmetros de geração. Os defaults valem para os dois modelos, sempre —
     #: a paridade da §6 da spec v1 continua sendo a garantia central.
@@ -109,6 +118,7 @@ class Profile:
                 self.sufficiency_rubric.to_dict() if self.sufficiency_rubric else None
             ),
             "remote": self.remote.to_dict() if self.remote else None,
+            "tools": list(self.tools),
             "jurors": [j.to_dict() for j in self.jurors],
             "generation": self.generation,
             "model_keys": list(self.model_keys),
@@ -145,6 +155,7 @@ def load_profile(root: Path) -> Profile:
     suficiencia = load_rubric(caminho_suficiencia) if caminho_suficiencia.exists() else None
 
     remoto = _parse_remote(bruto.get("remote"))
+    ferramentas = _parse_tools(raiz / TOOLS_FILE)
 
     jurados = [
         Juror(
@@ -162,6 +173,7 @@ def load_profile(root: Path) -> Profile:
         rubric=rubrica,
         sufficiency_rubric=suficiencia,
         remote=remoto,
+        tools=ferramentas,
         jurors=jurados,
         generation=bruto.get("generation") or {},
         model_keys=list(bruto.get("model_keys") or ["a", "b"]),
@@ -171,6 +183,43 @@ def load_profile(root: Path) -> Profile:
         duplicate_threshold=float(bruto.get("duplicate_threshold", 0.8)),
         gold_fraction=float(bruto.get("gold_fraction", 0.25)),
     )
+
+
+def _parse_tools(caminho: Path) -> list[dict]:
+    """Le as ferramentas do perfil. Ausente devolve lista vazia.
+
+    Valida a FORMA aqui — nome, schema, unicidade —, mas nao o `mock_handler`:
+    conferir se ele existe exigiria importar os handlers, que vivem na
+    aplicacao. Essa checagem fica no app, no momento de montar o registro.
+    """
+    if not caminho.exists():
+        return []
+    try:
+        bruto = json.loads(caminho.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ProfileError(f"{caminho} nao e JSON valido: {exc}") from exc
+
+    if not isinstance(bruto, list):
+        raise ProfileError(f"{caminho} precisa ser uma LISTA de ferramentas.")
+
+    nomes: list[str] = []
+    for i, item in enumerate(bruto):
+        if not isinstance(item, dict) or not item.get("name"):
+            raise ProfileError(f"{caminho}: ferramenta {i} sem `name`.")
+        if not isinstance(item.get("parameters"), dict):
+            raise ProfileError(
+                f"{caminho}: ferramenta '{item['name']}' sem `parameters` — o "
+                "schema e o que o modelo le para saber como chamar."
+            )
+        nomes.append(item["name"])
+
+    repetidos = {n for n in nomes if nomes.count(n) > 1}
+    if repetidos:
+        raise ProfileError(
+            f"{caminho}: nomes de ferramenta repetidos, o registro perderia um "
+            f"deles em silencio: {', '.join(sorted(repetidos))}"
+        )
+    return bruto
 
 
 def _parse_remote(bruto) -> RemoteTarget | None:

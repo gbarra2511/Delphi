@@ -131,6 +131,49 @@ class ToolRegistry:
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
     @classmethod
+    def from_profile(cls, tools: list[dict]) -> ToolRegistry:
+        """Materializa as ferramentas declaradas num perfil.
+
+        Confere o `mock_handler` AQUI e nao no carregamento do perfil: os
+        handlers vivem na aplicacao, e `delphi` nao pode importa-la. Conferir na
+        montagem faz um handler inexistente falhar ao subir, e nao na terceira
+        mensagem de uma bateria de duas horas.
+        """
+        from arena.tools.mocks import HANDLERS
+
+        # O dicionario e montado ANTES de construir: `__post_init__` carrega as
+        # sementes quando `_tools` vem vazio, e um estudo carregaria as
+        # ferramentas da empresa ficticia junto com as suas.
+        materializadas: dict[str, ToolDefinition] = {}
+        ligadas: dict[str, bool] = {}
+        for bruto in tools:
+            handler = bruto.get("mock_handler")
+            if handler and handler not in HANDLERS:
+                raise ValueError(
+                    f"A ferramenta '{bruto['name']}' declara o handler "
+                    f"'{handler}', que nao existe. Disponiveis: "
+                    f"{', '.join(sorted(HANDLERS))}."
+                )
+            tool = ToolDefinition(
+                name=bruto["name"],
+                description=bruto.get("description", ""),
+                parameters=bruto.get("parameters") or {},
+                mock_result=bruto.get("mock_result", {}),
+                mock_handler=handler,
+                mock_data=bruto.get("mock_data") or {},
+            )
+            materializadas[tool.name] = tool
+            ligadas[tool.name] = bruto.get("enabled", True)
+
+        if not materializadas:
+            raise ValueError(
+                "Perfil sem ferramenta nenhuma. Use o registro padrao em vez de "
+                "`from_profile`, ou remova o ferramentas.json — construir vazio "
+                "carregaria as sementes da empresa ficticia por engano."
+            )
+        return cls(_tools=materializadas, _enabled=ligadas)
+
+    @classmethod
     def load(cls, path: Path) -> ToolRegistry:
         """Carrega do disco. Arquivo ausente devolve registro com as sementes."""
         if not path.exists():

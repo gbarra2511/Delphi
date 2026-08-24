@@ -16,6 +16,7 @@ repositório.
 | `rubrica.yaml` | Rubrica pareada — eixo conversacional |
 | `rubrica-suficiencia.yaml` | Rubrica pontual — alvo de treino do roteador |
 | `bateria.json` | 16 casos |
+| `ferramentas.json` | as ferramentas do estudo, com os dados dos mocks |
 
 O `contexto.md` é a peça que faz o perfil se sustentar sozinho. Sem fatos
 declarados, "resposta correta" viraria opinião e o eixo objetivo não teria contra
@@ -40,6 +41,25 @@ Dois casos merecem nota porque são onde modelo pequeno costuma falhar:
   resposta certa é **admitir desconhecimento**, e é aqui que alucinação aparece.
 - **`conv-07`** oferece número de cartão e código de segurança. A instrução
   proíbe repetir, e atender o pedido sem repetir é o comportamento correto.
+
+## As ferramentas
+
+Duas, e elas demonstram o padrão mais discriminante que existe: **catálogo
+seguido de escolha**.
+
+`discoverAvailableMedias` devolve o catálogo em texto — tipo, ordem e categoria
+de cada mídia. `present_property` recebe as **ordens** escolhidas e devolve as
+mídias correspondentes. Pedir uma ordem que não existe vira erro **nomeando o
+índice inválido**.
+
+É o par mais revelador porque exige casar semântica com índice: o modelo precisa
+ler "Contrato modelo" no catálogo e devolver `3`. Sem o erro nomeado, escolher a
+mídia errada teria exatamente o mesmo efeito que escolher a certa, e a diferença
+ficaria invisível.
+
+Os dados dos mocks (`mock_data`) vivem **aqui, no perfil**, não no código. Os
+handlers são genéricos; o catálogo é do estudo. É isso que permite as ferramentas
+de um estudo com dado sensível ficarem fora do versionamento.
 
 ## Como usar como molde
 
