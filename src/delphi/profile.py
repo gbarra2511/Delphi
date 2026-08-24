@@ -20,6 +20,7 @@ from delphi.rubric import DEFAULT_RUBRIC, Rubric, load_rubric
 
 PROFILE_FILE = "profile.yaml"
 RUBRIC_FILE = "rubrica.yaml"
+SUFFICIENCY_RUBRIC_FILE = "rubrica-suficiencia.yaml"
 BATTERY_FILE = "bateria.json"
 
 #: Nomes de arquivo que um perfil pode trazer. Serve à mensagem de erro.
@@ -53,6 +54,10 @@ class Profile:
     name: str
     root: Path
     rubric: Rubric
+    #: Rubrica do julgamento pontual de suficiencia, usada pelo roteamento.
+    #: `None` quando o estudo nao faz roteamento — arquivo separado justamente
+    #: para que editar uma nao invalide o cache da outra.
+    sufficiency_rubric: Rubric | None = None
     jurors: list[Juror] = field(default_factory=list)
     #: Parâmetros de geração. Os defaults valem para os dois modelos, sempre —
     #: a paridade da §6 da spec v1 continua sendo a garantia central.
@@ -74,6 +79,9 @@ class Profile:
         return {
             "name": self.name,
             "rubric": self.rubric.to_dict(),
+            "sufficiency_rubric": (
+                self.sufficiency_rubric.to_dict() if self.sufficiency_rubric else None
+            ),
             "jurors": [j.to_dict() for j in self.jurors],
             "generation": self.generation,
             "model_keys": list(self.model_keys),
@@ -106,6 +114,9 @@ def load_profile(root: Path) -> Profile:
     caminho_rubrica = raiz / RUBRIC_FILE
     rubrica = load_rubric(caminho_rubrica) if caminho_rubrica.exists() else DEFAULT_RUBRIC
 
+    caminho_suficiencia = raiz / SUFFICIENCY_RUBRIC_FILE
+    suficiencia = load_rubric(caminho_suficiencia) if caminho_suficiencia.exists() else None
+
     jurados = [
         Juror(
             key=j["key"],
@@ -120,6 +131,7 @@ def load_profile(root: Path) -> Profile:
         name=bruto.get("name") or raiz.name,
         root=raiz,
         rubric=rubrica,
+        sufficiency_rubric=suficiencia,
         jurors=jurados,
         generation=bruto.get("generation") or {},
         model_keys=list(bruto.get("model_keys") or ["a", "b"]),

@@ -101,3 +101,58 @@ def test_defaults_are_conservative(tmp_path):
     assert p.swap is True  # nunca desligado por omissao
     assert p.n_samples >= 2  # com n=1 o bootstrap perde um nivel
     assert 0.0 < p.duplicate_threshold <= 1.0
+
+
+# ── rubrica de suficiencia (roteamento) ──────────────────────────────────
+
+
+def test_the_example_profile_ships_a_sufficiency_rubric():
+    p = load_profile(EXEMPLO)
+    assert p.sufficiency_rubric is not None
+    assert p.sufficiency_rubric.id == "suficiencia"
+
+
+def test_the_two_rubrics_have_independent_hashes():
+    """Editar uma nao pode invalidar o cache da outra.
+
+    E o motivo de serem arquivos separados: num arquivo so com duas secoes,
+    mexer na pareada refaria todo o julgamento pontual sem necessidade.
+    """
+    p = load_profile(EXEMPLO)
+    assert p.rubric.sha256 != p.sufficiency_rubric.sha256
+
+
+def test_a_profile_without_a_sufficiency_rubric_is_valid(tmp_path):
+    """Estudo que nao faz roteamento nao precisa dela."""
+    raiz = _escrever(tmp_path / "p", "name: p\n")
+    assert load_profile(raiz).sufficiency_rubric is None
+
+
+def test_the_sufficiency_rubric_forbids_comparison():
+    """Sem essa instrucao o juiz compara com uma resposta imaginaria, e o
+    rotulo passa a medir a imaginacao dele — nao a suficiencia da resposta."""
+    p = load_profile(EXEMPLO)
+    texto = p.sufficiency_rubric.instructions.upper()
+    assert "NAO ESTA COMPARANDO" in texto
+
+
+def test_the_sufficiency_rubric_narrows_the_ambiguous_label():
+    """`ambiguo` para resposta mediana esvaziaria o treino do classificador.
+
+    A instrucao precisa dizer explicitamente que mediana que atende e
+    suficiente, senao a taxa de ambiguidade estoura e nao sobra sinal.
+    """
+    texto = load_profile(EXEMPLO).sufficiency_rubric.instructions.lower()
+    assert "mediana que atende e `suficiente`" in texto
+
+
+def test_the_sufficiency_rubric_is_domain_neutral():
+    """Ela vive no perfil, mas o EXEMPLO e publico e nao pode citar dominio."""
+    texto = load_profile(EXEMPLO).sufficiency_rubric.instructions.lower()
+    for termo in ("imobiliar", "imovel", "corretor", "apto"):
+        assert termo not in texto
+
+
+def test_the_sufficiency_rubric_serializes_into_the_profile_dict():
+    d = load_profile(EXEMPLO).to_dict()
+    assert d["sufficiency_rubric"]["id"] == "suficiencia"
