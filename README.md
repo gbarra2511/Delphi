@@ -1,12 +1,19 @@
 # Delphi - LLM Oracle
 
 Plataforma de avaliação de modelos de linguagem por julgamento — locais ou
-remotos. Coloca dois modelos lado a lado numa conversa ao vivo, e submete as
-respostas a um júri de modelos avaliadores com controle de viés e calibração
-contra julgamento humano.
+remotos.
 
-Nasceu para medir o efeito de *data augmentation* no fine-tune de um Qwen3-4B:
-dois modelos, o mesmo prompt, os mesmos parâmetros, duas colunas.
+O que a distingue de um framework de testes: **Delphi trata o juiz como
+instrumento de medida com erro conhecido.** Toda afirmação sai com intervalo de
+confiança, o viés do próprio juiz é medido e reportado, e a taxa observada é
+corrigida pela acurácia dele contra julgamento humano. Ferramentas de QA
+devolvem um número; esta devolve um número com barra de erro e o tamanho do erro
+que o instrumento estava introduzindo.
+
+Nasceu para medir o efeito de *data augmentation* no fine-tune de um Qwen3-4B —
+dois modelos, o mesmo prompt, os mesmos parâmetros, duas colunas — e o núcleo
+não sabe nada desse estudo: domínio, rubrica, casos e jurados vivem num perfil
+declarativo.
 
 ## O nome
 
@@ -28,47 +35,171 @@ eles é medida em vez de presumida.
 Um nome, as duas metades do problema: **quem dá o veredito**, e **como vários
 vereditos viram um só**.
 
-## Pré-requisitos
-
-- [Ollama](https://ollama.com/download) instalado e rodando (`ollama serve`).
-  Ele resolve a aceleração por plataforma: Metal no Apple Silicon, CUDA no
-  Windows e no Linux com GPU NVIDIA.
-- [uv](https://docs.astral.sh/uv/)
-- Python 3.12+
-- Seus arquivos `.gguf` — eles não acompanham este repositório.
-
-## Instalação
-
-```bash
-git clone <url-do-repo>
-cd delphi
-uv sync
-cp models.yaml.example models.yaml
-# edite models.yaml apontando para os seus .gguf
-uv run delphi
-```
-
-Abra <http://localhost:8000>.
-
-Funciona com **um modelo só** — `models.yaml` é declarativo, então adicionar o
-segundo modelo depois é uma entrada nova no arquivo, sem mexer no código.
+---
 
 ## Como funciona
 
+Três estágios, três comandos separados. A separação não é organizacional — é
+econômica: **os custos são diferentes**, e um comando único obrigaria a pagar os
+três para refazer o terceiro.
+
 ```
-UI web  →  FastAPI (paridade + fan-out + metricas)  →  Ollama  →  GPU
+delphi generate  →  GPU local, caro em tempo      →  samples.jsonl
+delphi judge     →  API, caro em dinheiro         →  verdicts.jsonl
+delphi analyze   →  não custa nada, recomputável  →  report.json
 ```
 
-O servidor monta **um** payload e o replica sem alteração para cada modelo. Essa
-é a garantia central do projeto: toda diferença visível entre as colunas vem do
-treino, nunca da configuração. O teste
-`test_parity_both_models_receive_identical_payload` existe para proteger
-exatamente isso.
+Cada execução produz um **run**: um diretório imutável com proveniência
+completa, a bateria congelada, as amostras cruas e os vereditos.
 
-## Modos
+```
+runs/2026-08-24T14-03-11--meu-estudo/
+  manifest.json     hashes dos GGUF, rubrica, jurados, git SHA, plataforma   ┐ publicável
+  report.json       os números, sempre recomputável                          ┘
+  data/
+    cases.jsonl     a bateria, copiada — não referenciada
+    samples.jsonl   n gerações por (caso, modelo)
+    verdicts.jsonl  os vereditos, com as respostas cruas do juiz
+```
 
-- **Modelo A** / **Modelo B** — um por vez, velocidade máxima.
-- **Ambos** — os dois em paralelo, dividindo a GPU.
+A divisão é estrutural, não convencional: **publicar é copiar a raiz**. `data/`
+nunca sai, porque carrega texto derivado do seu dataset.
+
+E como a análise só lê disco, refazer um corte estatístico custa segundos e zero
+dólares — meses depois, sem GPU e sem API.
+
+## Início rápido
+
+Pré-requisitos: [Ollama](https://ollama.com/download) rodando (`ollama serve`),
+[uv](https://docs.astral.sh/uv/), Python 3.12+, e seus arquivos `.gguf` — eles
+não acompanham este repositório.
+
+```bash
+git clone <url-do-repo> && cd delphi
+uv sync
+cp models.yaml.example models.yaml     # aponte para os seus .gguf
+```
+
+Um estudo inteiro, do zero ao relatório:
+
+```bash
+cp -r profiles/delphi profiles/meu-estudo    # o molde
+delphi generate --profile profiles/meu-estudo --training-ids treino.txt
+delphi judge    --run runs/<id> --profile profiles/meu-estudo
+delphi analyze  --run runs/<id> --preregistration plano.yaml
+```
+
+Ou, só para conversar com os modelos lado a lado:
+
+```bash
+uv run delphi      # sobe a arena em http://localhost:8000
+```
+
+## O perfil
+
+Um estudo se descreve por completo **sem código**. Estudo novo é diretório novo,
+não `if` novo.
+
+```
+profiles/meu-estudo/
+  profile.yaml               modelos, jurados, parâmetros, destino remoto
+  contexto.md                o system prompt e a fonte do gabarito
+  rubrica.yaml               critérios do julgamento pareado
+  rubrica-suficiencia.yaml   critérios do julgamento pontual (roteamento)
+  bateria.json               os casos
+  ferramentas.json           ferramentas e os dados dos mocks
+```
+
+O hash do perfil entra no manifesto: editar um critério produz um run
+**distinguível** do anterior, em vez de dois runs que se dizem iguais e não são.
+
+`profiles/delphi/` é o perfil de referência — a **Aurora Fibra**, um provedor de
+internet fictício. Ele é o único versionado; todo o resto de `profiles/` está no
+`.gitignore`, de modo que um estudo com dado sensível fica fora do repositório
+por construção, sem ninguém precisar lembrar.
+
+## Controle de viés
+
+**Toda bateria de resultado roda nas duas ordens de apresentação.** Não é
+configurável para baixo, e a razão cabe num teste:
+
+> Um juiz que sempre escolhe o primeiro apresentado produz `inconsistente` em
+> todos os pares. **Sem swap, esse mesmo juiz daria 100% de vitória a quem
+> calhasse de ocupar o primeiro assento** — um resultado limpo e completamente
+> falso.
+
+Do swap saem duas métricas que são diferentes e costumam ser confundidas: a
+**taxa de inconsistência** (em que fração dos pares as ordens discordam) e o
+**viés direcional** (se a primeira posição vence mais no agregado).
+
+O **júri** agrega jurados de famílias diferentes. A regra de composição é dura —
+nenhum jurado da mesma família dos candidatos, e famílias distintas entre si —
+porque erros correlacionados esvaziam o painel: a literatura mede ~2 votos
+efetivamente independentes num painel de nove.
+
+E o juiz vira objeto de medição, não só instrumento: correlação
+verbosidade×vitória, invariância a troca de idioma e concordância entre jurados
+entram no relatório.
+
+## Calibração humana
+
+Um gold set anotado às cegas responde três perguntas diferentes:
+
+| Pergunta | Medida |
+|---|---|
+| A rubrica é operacionalizável? | α de Krippendorff entre anotadores |
+| A tarefa tem teto? | confiabilidade intra-anotador, do reteste |
+| Quanto o juiz erra? | matriz de confusão → taxa corrigida |
+
+A tela de anotação é **cega duas vezes**. Quanto ao modelo, que é o óbvio. E
+quanto à **posição** — a ordem de apresentação é sorteada por anotador —, que é o
+esquecido: humano também tem viés de posição, e sem randomizar o κ herda esse
+viés e a correção do juiz aponta na direção do erro.
+
+## Estatística
+
+Os dados têm três níveis de variação aninhados, e tratá-los como independentes
+produz intervalo estreito e conclusão falsa:
+
+1. **Cluster de conversa** — vários casos saem da mesma conversa
+2. **Casos dentro do cluster**
+3. **As `n` gerações dentro do caso**
+
+Uma ferramenta só resolve os três: **bootstrap hierárquico**, reamostrando de
+fora para dentro. A correção do erro do juiz entra **dentro do laço** — a cada
+iteração o gold set também é reamostrado —, então o intervalo final carrega a
+incerteza do instrumento junto com a do experimento, sem álgebra de propagação.
+
+E como a reanálise é gratuita, ela exige **pré-registro**: o desfecho primário
+fica fixado antes de alguém ver o resultado, e toda execução de análise fica
+registrada no run.
+
+## Roteamento local↔remoto
+
+Um módulo mede se vale mandar ao modelo remoto só as mensagens que precisam — e,
+mais interessante para um estudo, **se o data augmentation muda a *roteabilidade*
+do modelo**. Modelo melhor escala menos, e isso se traduz direto em dinheiro.
+
+```bash
+delphi label  --run <id> --profile <p>   # suficiência, por mensagem e por modelo
+delphi remote --run <id> --profile <p>   # respostas do destino remoto
+delphi route  --run <id> --profile <p>   # a curva de deferral
+```
+
+A saída é uma **curva de deferral** — qualidade contra fração escalada — com
+banda de confiança, mais os baselines obrigatórios: sempre-local, sempre-remoto,
+**aleatório na mesma taxa** e oráculo. O aleatório é o que quase todo mundo
+esquece e o mais importante: se um roteador não bate o sorteio na mesma taxa de
+escalação, ele não aprendeu nada sobre dificuldade — só descobriu que escalar
+ajuda.
+
+`route` não chama backend nenhum. Com respostas e rótulos em disco, toda política
+é seleção sobre uma tabela — e é isso que permite varrer o orçamento à vontade.
+
+## A arena
+
+A interface web para conversar com os dois modelos lado a lado, em streaming,
+com métricas por resposta. Três modos: **Modelo A**, **Modelo B** ou **Ambos**.
 
 Medido em Apple M4 Pro / 24 GB com um Qwen3-4B Q4_K_M:
 
@@ -77,10 +208,6 @@ Medido em Apple M4 Pro / 24 GB com um Qwen3-4B Q4_K_M:
 | Solo | 73,0 |
 | Dual concorrente | 42,9 / 42,4 |
 
-O modo dual custa ~42 % da velocidade individual — a geração é limitada por
-banda de memória e cada modelo lê 2,32 GiB de pesos por token. Os dois casos
-ficam acima da velocidade de leitura humana (~10 tok/s).
-
 Para o modo dual, exporte antes de subir o Ollama:
 
 ```bash
@@ -88,75 +215,56 @@ export OLLAMA_MAX_LOADED_MODELS=2
 ollama serve
 ```
 
-## Modo dual e determinismo — leia antes de concluir qualquer coisa
+### Modo dual e determinismo — leia antes de concluir qualquer coisa
 
-Medido nesta máquina, com o **mesmo** modelo carregado nas duas colunas:
+Medido, com o **mesmo** modelo nas duas colunas:
 
-- **Modo single, sequencial, mesma seed** → saída idêntica byte a byte. Determinístico.
+- **Modo single, sequencial, mesma seed** → saída idêntica byte a byte.
 - **Modo dual, mesma seed** → as colunas podem divergir.
 
-A divergência no modo dual não vem da seed nem da configuração: vem da
-concorrência na GPU. Com dois modelos disputando os mesmos kernels, a ordem de
-redução em ponto flutuante muda entre execuções, e a diferença minúscula se
-amplifica ao longo da amostragem. Respostas curtas quase sempre coincidem;
-respostas longas e loops de ferramenta divergem com mais frequência.
+A divergência não vem da seed nem da configuração: vem da concorrência na GPU.
+Dois modelos disputando os mesmos kernels alteram a ordem de redução em ponto
+flutuante, e a diferença minúscula se amplifica ao longo da amostragem.
 
-O que isso significa na prática:
-
-- **Para a demo ao vivo**, o modo dual está certo. A diferença causada pelo
-  treino é muito maior que o ruído numérico, e ver as duas colunas correndo
-  lado a lado é o que comunica.
-- **Para afirmar que "o modelo B é melhor"**, use o modo single, uma coluna por
-  vez, com a mesma seed, e repita algumas vezes. Só assim a diferença observada
-  é atribuível ao treino.
-
-Não há como eliminar isso sem serializar a execução — o que anularia o próprio
-modo dual.
-
-## Contexto
-
-O contexto é fixado em **8192** tokens. Os GGUFs deste projeto declaram
-`context_length = 262144`; honrar esse valor faria o runtime tentar alocar cerca
-de 36 GiB de KV cache **por modelo** (144 KiB por token). A aba Orquestração
-mostra o custo estimado ao mexer nesse valor.
-
-## Abas
-
-- **Arena** — o chat comparativo, com cenários prontos e métricas por resposta
-  (tokens/s, latência até o primeiro token, total de tokens).
-- **Tools** — define ferramentas, ativa/desativa e observa qual delas cada modelo
-  chama, com quais argumentos. Os executores são mockados e determinísticos:
-  resultado variável invalidaria a comparação. Argumento malformado aparece cru
-  no trace, porque isso é dado de comparação, não bug da plataforma.
-- **Orquestração** — system prompt e parâmetros de sampling. Aplicar aos dois é o
-  único caminho; qualquer desvio do padrão acende um indicador visível.
+Para a **demo ao vivo**, o modo dual está certo — o efeito do treino supera o
+ruído numérico. Para **afirmar que um modelo é melhor**, use o pipeline: ele roda
+em modo single com seed fixa por amostra, e a variância entre gerações vira barra
+de erro em vez de problema escondido.
 
 ## Aviso de CPU
 
-Se o Ollama cair para CPU (sem GPU disponível, ou offload parcial), a interface
-mostra um banner destacado. Isso importa: em CPU o throughput cai em ordens de
-grandeza, e qualquer número de tokens/s exibido deixa de representar o
-desempenho real.
+Se o Ollama cair para CPU, a interface mostra um banner e o manifesto registra.
+Isso importa: em CPU o throughput cai ordens de grandeza, e **a análise se recusa
+a reportar os desfechos de latência** de um run assim. O relatório distingue
+"rodou em CPU" de "aceleração não determinada" — são razões diferentes para
+suprimir, e confundi-las esconderia qual das duas aconteceu.
 
-## Roadmap
+## Contexto
 
-A v2 transforma a plataforma num framework de LLM-as-a-Judge de grau de
-publicação — controle de viés de posição, júri de famílias diferentes,
-calibração contra anotação humana e intervalo de confiança em toda afirmação.
-Depois disso, um módulo de roteamento local↔remoto.
-
-As specs e planos ficam fora deste repositório, em `.superpowers/`.
+Fixado em **8192** tokens. Os GGUFs deste projeto declaram
+`context_length = 262144`; honrar esse valor faria o runtime tentar alocar cerca
+de 36 GiB de KV cache **por modelo** (144 KiB por token).
 
 ## O que não está aqui
 
-Nem os pesos dos modelos, nem os dados de treino. O dataset Morada/UFMG não é
-distribuído com este projeto.
+Nem os pesos dos modelos, nem dados de treino, nem perfil de estudo real. Runs
+também ficam fora do versionamento: eles contêm cópias de casos, texto gerado
+sobre conversas reais e anotações humanas.
+
+Também não estão: execução real de ferramentas (os mocks são determinísticos por
+requisito, não por simplificação), autenticação, e deploy em nuvem — Delphi é
+instrumento de estudo, não middleware de produção.
 
 ## Testes
 
 ```bash
 uv run pytest
 ```
+
+Nenhum teste toca GPU, rede ou relógio. Toda função estatística tem *golden
+test* contra valor conhecido, com a aritmética escrita no próprio teste — código
+estatístico sem isso é passivo: erra em silêncio e o erro vira resultado
+publicado.
 
 ## Licença
 
