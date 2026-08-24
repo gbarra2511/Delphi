@@ -165,3 +165,111 @@ def test_progress_reports_both_annotators_without_revealing_retests(client):
     corpo = client.get("/api/annotate/r1/progress").json()
     assert {a["annotator"] for a in corpo["annotators"]} == {"ana", "bob"}
     assert "retest" not in str(corpo).lower()
+
+
+def test_the_stored_scores_are_unswapped_along_with_the_winner(client, runs):
+    """Notas e vencedor tem que sair no MESMO espaco.
+
+    A tela pontua por posicao ("first"/"second"); o run guarda por modelo
+    ("a"/"b"). Se so o vencedor fosse desinvertido, o kappa por criterio
+    passaria a medir posicao em vez de qualidade.
+    """
+    corpo = client.get("/api/annotate/r1/next", params={"annotator": "ana"}).json()
+    aid = corpo["assignment"]["assignment_id"]
+    client.post(
+        "/api/annotate/r1/submit",
+        json={
+            "assignment_id": aid,
+            "winner": "first",
+            "scores": {"clareza": {"first": 2, "second": 0}},
+            "confidence": "alta",
+        },
+    )
+    anot = RunStore.open(runs / "r1").read_annotations()[0]
+    # Quem recebeu 2 e o mesmo modelo declarado vencedor.
+    vencedor = anot.winner
+    assert anot.scores["clareza"][vencedor] == 2
+    assert set(anot.scores["clareza"]) == {"a", "b"}
+
+
+def test_scores_in_the_reversed_order_are_flipped(client, runs):
+    """Percorre a fila ate achar uma atribuicao apresentada em ordem invertida
+    e confirma que a nota da PRIMEIRA posicao foi para o modelo B."""
+    vistos = 0
+    while vistos < 6:
+        corpo = client.get("/api/annotate/r1/next", params={"annotator": "ana"}).json()
+        if corpo.get("done"):
+            break
+        aid = corpo["assignment"]["assignment_id"]
+        client.post(
+            "/api/annotate/r1/submit",
+            json={
+                "assignment_id": aid,
+                "winner": "first",
+                "scores": {"clareza": {"first": 2, "second": 0}},
+            },
+        )
+        vistos += 1
+
+    anotacoes = RunStore.open(runs / "r1").read_annotations()
+    invertidas = [a for a in anotacoes if a.presented_order == "ba"]
+    assert invertidas, "a fila deveria conter ao menos uma ordem invertida"
+    for a in invertidas:
+        assert a.scores["clareza"]["b"] == 2  # a primeira posicao era o modelo B
+        assert a.winner == "b"
+
+
+def test_the_annotation_routes_are_mounted_on_the_real_app(tmp_path):
+    """Integracao: o router precisa estar no app que o servidor sobe.
+
+    Testar o router isolado passaria mesmo se ninguem o tivesse montado — e
+    esse e justamente o jeito de a tela subir quebrada em producao.
+    """
+    from morada_arena.api import create_app
+    from morada_arena.config import AppConfig, GenerationParams, ModelSpec
+    from morada_arena.tools.registry import ToolRegistry
+
+    app = create_app(
+        AppConfig(
+            models=[ModelSpec(key="a", label="A", ollama_name="a", gguf_path="/tmp/a")],
+            params=GenerationParams(),
+        ),
+        runtime=None,
+        registry=ToolRegistry(),
+        scenarios_path=tmp_path / "cenarios.json",
+        sessions_dir=tmp_path / "sessions",
+        runs_dir=tmp_path / "runs",
+    )
+    # Pelo schema OpenAPI, nao por app.routes: um router incluido aparece la
+    # como objeto sem `.path`, e o schema e o que o cliente de fato ve.
+    caminhos = set(app.openapi()["paths"])
+    assert "/api/annotate/runs" in caminhos
+    assert "/api/annotate/{run_id}/next" in caminhos
+    assert "/api/annotate/{run_id}/submit" in caminhos
+
+
+def test_any_annotator_name_is_accepted_by_default(tmp_path):
+    """Isto roda em localhost e a protecao que importa e o CEGAMENTO.
+
+    Travar a lista obrigaria a reiniciar o servidor para acrescentar alguem, e
+    o custo disso e a pessoa anotar numa planilha por fora — o pior resultado
+    possivel.
+    """
+    raiz = tmp_path / "runs"
+    store = RunStore.create(raiz, "r1")
+    store.freeze_cases(
+        [CaseRecord(id="c1", title="t", message="m", axis="conversational", cluster_id="k")]
+    )
+    for modelo in ("a", "b"):
+        store.append_sample(
+            Sample(case_id="c1", model_key=modelo, index=0, seed=1, text=f"resp {modelo}")
+        )
+
+    app = FastAPI()
+    app.include_router(
+        create_annotation_router(raiz, annotators=["*"], allow_any_annotator=True)
+    )
+    cliente = TestClient(app)
+    resp = cliente.get("/api/annotate/r1/next", params={"annotator": "quem-quiser"})
+    assert resp.status_code == 200
+    assert resp.json()["assignment"]["first"]

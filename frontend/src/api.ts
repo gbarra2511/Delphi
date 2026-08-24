@@ -64,6 +64,47 @@ const asJson = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+
+/* ── Anotacao humana ──────────────────────────────────────────────────────
+ * Note o que NAO existe nestes tipos: chave de modelo, veredito do juiz,
+ * marca de reteste. A tela fala em "primeira" e "segunda" porque e o que a
+ * pessoa ve; a traducao para modelo acontece no servidor.
+ */
+
+export type Assignment = {
+  assignment_id: string;
+  message: string;
+  first: string;
+  second: string;
+  criteria: string[];
+};
+
+export type NextAssignment =
+  | { done: true; completed: number; total: number }
+  | { done: false; completed: number; total: number; assignment: Assignment };
+
+export type ScreenWinner = "first" | "second" | "empate";
+export type Confidence = "baixa" | "media" | "alta";
+
+export type AnnotationPayload = {
+  assignment_id: string;
+  winner: ScreenWinner;
+  scores: Record<string, { first: number; second: number }>;
+  confidence: Confidence;
+  note?: string | null;
+};
+
+export type RunSummary = {
+  run_id: string;
+  created_at: string;
+  pairs: number;
+  quick: boolean;
+};
+
+export type AnnotationProgress = {
+  annotators: { annotator: string; completed: number; total: number }[];
+};
+
 export const api = {
   models: () => json<ModelInfo[]>("/api/models"),
   config: () => json<Config>("/api/config"),
@@ -88,6 +129,19 @@ export const api = {
 
   deleteTool: (name: string) =>
     json(`/api/tools/${encodeURIComponent(name)}`, { method: "DELETE" }),
+
+  annotationRuns: () => json<RunSummary[]>("/api/annotate/runs"),
+
+  nextAssignment: (runId: string, annotator: string) =>
+    json<NextAssignment>(
+      `/api/annotate/${encodeURIComponent(runId)}/next?annotator=${encodeURIComponent(annotator)}`
+    ),
+
+  submitAnnotation: (runId: string, body: AnnotationPayload) =>
+    json<{ ok: boolean }>(`/api/annotate/${encodeURIComponent(runId)}/submit`, asJson(body)),
+
+  annotationProgress: (runId: string) =>
+    json<AnnotationProgress>(`/api/annotate/${encodeURIComponent(runId)}/progress`),
 };
 
 /** Abre o stream de chat e entrega cada evento ao callback. */

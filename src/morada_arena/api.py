@@ -29,6 +29,7 @@ from delphi.backends import detect_backend
 from morada_arena.eval.judge import JudgeCache, render_payload
 from morada_arena.eval.runner import DEFAULT_SEED, run_battery
 from morada_arena.sessions import SessionStore
+from morada_arena.annotation_api import create_annotation_router
 from morada_arena.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -111,10 +112,26 @@ def create_app(
     sessions_dir: Path = Path("sessions"),
     battery_path: Path = Path("battery/example.json"),
     judge_cache_path: Path = Path(".judge-cache.json"),
+    runs_dir: Path = Path("runs"),
+    annotators: list[str] | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Morada Arena")
+    app = FastAPI(title="Delphi")
     state = {"config": config}
     store = SessionStore(sessions_dir)
+
+    # Rotas de anotacao em router proprio: a garantia que importa la e o que a
+    # resposta NAO carrega, e concentrar isso num arquivo pequeno torna a
+    # garantia auditavel de relance.
+    #
+    # `annotators` aberto por padrao: o nome digitado na tela define a fila, e
+    # travar a lista aqui obrigaria a reiniciar o servidor para acrescentar
+    # alguem. A protecao que importa e o cegamento, nao a autenticacao — isto
+    # roda em localhost.
+    app.include_router(
+        create_annotation_router(
+            runs_dir, annotators=annotators or ["*"], allow_any_annotator=annotators is None
+        )
+    )
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)

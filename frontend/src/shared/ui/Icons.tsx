@@ -16,6 +16,7 @@ export {
   Swords as ArenaIcon,
   Wrench as ToolsIcon,
   SlidersHorizontal as SlidersIcon,
+  ClipboardCheck as AnnotateIcon,
   ChevronRight as ChevronRightIcon,
   X as XIcon,
 } from "lucide-react";

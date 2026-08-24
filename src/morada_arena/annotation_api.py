@@ -47,14 +47,48 @@ class AnnotationSubmission(BaseModel):
 _SCREEN_TO_SEAT = {"first": "a", "second": "b", "empate": "empate"}
 
 
+def _unswap_scores(scores: dict, presented_order: str) -> dict:
+    """Desinverte as notas por criterio junto com o vencedor.
+
+    A tela pontua `{criterio: {"first": n, "second": n}}` porque a pessoa ve
+    posicao, nao modelo. Sem esta traducao o registro ficaria com o VENCEDOR no
+    espaco dos modelos e as NOTAS no espaco da tela — e o kappa por criterio
+    passaria a medir posicao.
+    """
+    saida: dict = {}
+    for criterio, valores in (scores or {}).items():
+        if not isinstance(valores, dict):
+            continue
+        primeira, segunda = valores.get("first"), valores.get("second")
+        if presented_order == "ab":
+            saida[criterio] = {"a": primeira, "b": segunda}
+        else:
+            saida[criterio] = {"a": segunda, "b": primeira}
+    return saida
+
+
 def create_annotation_router(
     runs_dir: Path,
     *,
     annotators: list[str],
     retest_fraction: float = 0.15,
     seed: int = 20260821,
+    allow_any_annotator: bool = False,
 ) -> APIRouter:
+    """`allow_any_annotator` libera nome livre.
+
+    Isto roda em localhost e a protecao que importa e o CEGAMENTO, nao
+    autenticacao. Travar a lista obrigaria a reiniciar o servidor para
+    acrescentar alguem — e o custo disso e alguem anotar numa planilha por
+    fora, que e o pior resultado possivel.
+    """
     router = APIRouter(prefix="/api/annotate")
+
+    def _fila_de(annotator: str) -> list[str]:
+        return [annotator] if allow_any_annotator else annotators
+
+    def _conhecido(annotator: str) -> bool:
+        return allow_any_annotator or annotator in annotators
 
     def _store(run_id: str) -> RunStore:
         caminho = Path(runs_dir) / run_id
@@ -62,23 +96,55 @@ def create_annotation_router(
             raise HTTPException(404, f"Run '{run_id}' nao encontrado.")
         return RunStore.open(caminho)
 
-    def _fila(run_id: str) -> list:
+    def _fila(run_id: str, quem: list[str] | None = None) -> list:
         """Reconstroi a fila. Deterministica, entao nao precisa ser persistida."""
         store = _store(run_id)
         casos = {c.id: c for c in store.read_cases()}
         pares = pair_samples(store.read_samples(), ["a", "b"])
         return build_assignments(
             pares,
-            annotators,
+            quem or annotators,
             retest_fraction=retest_fraction,
             seed=seed,
             message_of={cid: c.message for cid, c in casos.items()},
         )
 
+    @router.get("/runs")
+    def runs() -> list[dict]:
+        """Runs com pares completos para anotar.
+
+        `quick` vem junto: um run do modo rapido pode ser anotado para treinar
+        a mao, mas o relatorio recusa produzir tabela a partir dele — melhor a
+        pessoa saber antes de gastar tres horas.
+        """
+        raiz = Path(runs_dir)
+        if not raiz.is_dir():
+            return []
+
+        saida = []
+        for caminho in sorted(p for p in raiz.iterdir() if p.is_dir()):
+            try:
+                store = RunStore.open(caminho)
+                manifesto = store.read_manifest()
+                pares = pair_samples(store.read_samples(), ["a", "b"])
+            except (FileNotFoundError, OSError, KeyError):
+                continue  # diretorio incompleto nao derruba a listagem
+            if not pares:
+                continue
+            saida.append(
+                {
+                    "run_id": manifesto.run_id,
+                    "created_at": manifesto.created_at,
+                    "pairs": len(pares),
+                    "quick": manifesto.quick,
+                }
+            )
+        return saida
+
     @router.get("/{run_id}/next")
     def proximo(run_id: str, annotator: str) -> dict:
         """O proximo par ainda nao anotado por esta pessoa."""
-        if annotator not in annotators:
+        if not _conhecido(annotator):
             raise HTTPException(400, f"Anotador desconhecido: {annotator}")
 
         store = _store(run_id)
@@ -88,7 +154,7 @@ def create_annotation_router(
             if a.annotator == annotator
         }
 
-        fila = [a for a in _fila(run_id) if a.annotator == annotator]
+        fila = [a for a in _fila(run_id, _fila_de(annotator)) if a.annotator == annotator]
         pendentes = [
             a for a in fila if (a.case_id, a.sample_index, False) not in feitos
         ]
@@ -107,8 +173,16 @@ def create_annotation_router(
     def submeter(run_id: str, envio: AnnotationSubmission) -> dict:
         store = _store(run_id)
 
+        # O prefixo do assignment_id e o nome do anotador — e o que permite
+        # reconstruir a fila certa sem o cliente reenviar quem ele e.
+        quem = envio.assignment_id.rsplit(":", 1)[0]
         alvo = next(
-            (a for a in _fila(run_id) if a.assignment_id == envio.assignment_id), None
+            (
+                a
+                for a in _fila(run_id, _fila_de(quem))
+                if a.assignment_id == envio.assignment_id
+            ),
+            None,
         )
         if alvo is None:
             raise HTTPException(404, f"Atribuicao '{envio.assignment_id}' nao existe.")
@@ -134,7 +208,7 @@ def create_annotation_router(
                 sample_index=alvo.sample_index,
                 annotator=alvo.annotator,
                 winner=vencedor,
-                scores=envio.scores,
+                scores=_unswap_scores(envio.scores, alvo.presented_order),
                 confidence=envio.confidence,
                 presented_order=alvo.presented_order,
                 is_retest=False,

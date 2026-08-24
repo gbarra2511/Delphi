@@ -4,6 +4,7 @@ import { Arena } from "./components/Arena";
 import { OrchestrationPanel } from "./components/OrchestrationPanel";
 import { EvalPanel } from "./components/EvalPanel";
 import { ToolsPanel } from "./components/ToolsPanel";
+import { AnnotatePanel } from "./components/AnnotatePanel";
 import { useArena } from "./hooks/useArena";
 import {
   ActionButton,
@@ -12,6 +13,7 @@ import {
   ArenaIcon,
   ArenaSkeleton,
   GaugeIcon,
+  AnnotateIcon,
   SendIcon,
   SlidersIcon,
   SpinnerIcon,
@@ -20,7 +22,7 @@ import {
 } from "./shared/ui";
 import "./styles/base.css";
 
-type Tab = "arena" | "tools" | "orq" | "eval";
+type Tab = "arena" | "tools" | "orq" | "eval" | "anot";
 type Target = "a" | "b" | "both";
 
 const TABS: { id: Tab; label: string; icon: typeof ArenaIcon }[] = [
@@ -28,6 +30,7 @@ const TABS: { id: Tab; label: string; icon: typeof ArenaIcon }[] = [
   { id: "tools", label: "Tools", icon: ToolsIcon },
   { id: "orq", label: "Orquestracao", icon: SlidersIcon },
   { id: "eval", label: "Avaliacao", icon: GaugeIcon },
+  { id: "anot", label: "Anotacao", icon: AnnotateIcon },
 ];
 
 const DEFAULTS: Record<string, number> = {
@@ -425,6 +428,14 @@ export default function App() {
           className={tab === "eval" ? "flex-1 min-h-0 flex flex-col" : "hidden"}
         >
           {tab === "eval" && <EvalPanel rail={RAIL} />}
+        </section>
+
+        <section
+          role="tabpanel"
+          hidden={tab !== "anot"}
+          className={tab === "anot" ? "flex-1 min-h-0 flex flex-col" : "hidden"}
+        >
+          {tab === "anot" && <AnnotatePanel rail={RAIL} />}
         </section>
 
         {/* ── Orquestracao ── */}
