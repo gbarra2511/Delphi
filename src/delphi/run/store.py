@@ -21,6 +21,7 @@ from delphi.run.schema import CaseRecord, RunManifest, Sample, VerdictRecord
 CASES_FILE = "cases.jsonl"
 SAMPLES_FILE = "samples.jsonl"
 VERDICTS_FILE = "verdicts.jsonl"
+ANNOTATIONS_FILE = "annotations.jsonl"
 MANIFEST_FILE = "manifest.json"
 REPORT_FILE = "report.json"
 
@@ -101,6 +102,23 @@ class RunStore:
     def read_verdicts(self) -> list[VerdictRecord]:
         return [
             VerdictRecord.from_dict(d) for d in _read_jsonl(self.data_dir / VERDICTS_FILE)
+        ]
+
+    # ── anotacoes humanas ────────────────────────────────────────────────
+
+    def append_annotation(self, annotation) -> None:
+        """Grava DENTRO do run, nao em planilha a parte.
+
+        Juiz e humano precisam julgar exatamente o mesmo texto, senao a matriz
+        de confusao vira ficcao (spec §7).
+        """
+        _append_jsonl(self.data_dir / ANNOTATIONS_FILE, annotation.to_dict())
+
+    def read_annotations(self) -> list:
+        from delphi.annotation import Annotation
+
+        return [
+            Annotation.from_dict(d) for d in _read_jsonl(self.data_dir / ANNOTATIONS_FILE)
         ]
 
     # ── manifesto ────────────────────────────────────────────────────────
