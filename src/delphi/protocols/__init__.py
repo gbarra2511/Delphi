@@ -4,6 +4,7 @@ Trocar de protocolo e escolher outro, nao reescrever o juiz. O contrato esta
 em `base.JudgeProtocol`.
 """
 
+from delphi.protocols.pointwise import PointwiseProtocol
 from delphi.protocols.base import (
     INCONSISTENT,
     ORDER_AB,
@@ -21,6 +22,7 @@ from delphi.protocols.pairwise import PairwiseProtocol
 
 __all__ = [
     "INCONSISTENT",
+    "PointwiseProtocol",
     "ORDER_AB",
     "ORDER_BA",
     "TIE",
