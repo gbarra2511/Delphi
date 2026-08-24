@@ -16,6 +16,7 @@ from delphi.protocols.base import (
     JudgeRequest,
     Verdict,
 )
+from delphi.protocols.pairwise import PairwiseProtocol
 
 __all__ = [
     "INCONSISTENT",
@@ -27,5 +28,6 @@ __all__ = [
     "JudgeProtocol",
     "JudgeReply",
     "JudgeRequest",
+    "PairwiseProtocol",
     "Verdict",
 ]
