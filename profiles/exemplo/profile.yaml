@@ -1,0 +1,47 @@
+# Perfil de exemplo — publico, redigido a mao, sem derivar de dataset nenhum.
+#
+# Um perfil descreve um estudo comparativo por completo. Copie este diretorio
+# para profiles/<seu-estudo>/ e edite; `profiles/` inteiro esta no .gitignore
+# exceto este exemplo.
+
+name: exemplo
+
+# Chaves dos modelos comparados, na ordem dos assentos a e b. Precisam existir
+# em models.yaml.
+model_keys: [a, b]
+
+# Amostras por (caso, modelo). Mais de uma e o que torna a variancia de geracao
+# mensuravel em vez de invisivel — com n=1 o bootstrap perde um nivel inteiro.
+n_samples: 3
+
+# Fixa e arbitraria. O que importa e ser a MESMA entre execucoes.
+base_seed: 20260817
+
+# Swap de posicao. Deixar em false so faz sentido para iterar em rubrica: sem
+# ele, um juiz que sempre escolhe o primeiro apresentado produz 100% de vitoria
+# para quem calhar de ocupar o primeiro assento.
+swap: true
+
+# Parametros de geracao, aplicados IDENTICOS aos dois modelos. A paridade e a
+# garantia central do projeto: toda diferenca visivel vem do treino.
+generation:
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+  num_ctx: 8192
+
+# O juri. Duas regras duras da spec §6.2: nenhum jurado da mesma familia dos
+# candidatos, e familias diferentes entre si. Erros correlacionados esvaziam o
+# painel — nove juizes parecidos rendem ~2 votos efetivamente independentes.
+#
+# A CREDENCIAL sai do ambiente, nunca deste arquivo.
+jurors:
+  - key: j1
+    backend: anthropic
+
+# Limiar de quase-duplicata na checagem de contaminacao. Calibrar no piloto.
+duplicate_threshold: 0.8
+
+# Fracao das conversas reservada ao gold set. Gold set e bateria sao disjuntos
+# no nivel de CONVERSA, nao de caso.
+gold_fraction: 0.25

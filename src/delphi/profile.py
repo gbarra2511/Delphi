@@ -1,0 +1,148 @@
+"""Perfil: um estudo comparativo descrito por completo, sem código.
+
+É o que faz o núcleo ser reutilizável de verdade (spec §3). Rubrica, critérios,
+casos, jurados e parâmetros de geração vivem aqui; o framework só lê. Estudo
+novo é diretório novo, não `if` novo.
+
+O perfil também é o que entra no manifesto como `profile_sha256`, então editar
+um critério e re-rodar produz um run distinguível do anterior — em vez de dois
+runs que se dizem iguais e não são.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from delphi.rubric import DEFAULT_RUBRIC, Rubric, load_rubric
+
+PROFILE_FILE = "profile.yaml"
+RUBRIC_FILE = "rubrica.yaml"
+BATTERY_FILE = "bateria.json"
+
+#: Nomes de arquivo que um perfil pode trazer. Serve à mensagem de erro.
+EXPECTED = (PROFILE_FILE, RUBRIC_FILE, BATTERY_FILE)
+
+
+class ProfileError(RuntimeError):
+    """Perfil ausente ou malformado, com o caminho esperado na mensagem."""
+
+
+@dataclass(frozen=True)
+class Juror:
+    """Um assento do júri.
+
+    `backend` e `model` saem do perfil; a CREDENCIAL sai do ambiente e nunca
+    do arquivo — é o que permite versionar o perfil sem versionar segredo.
+    """
+
+    key: str
+    backend: str = "anthropic"
+    model: str | None = None
+
+    def to_dict(self) -> dict:
+        return {"key": self.key, "backend": self.backend, "model": self.model}
+
+
+@dataclass(frozen=True)
+class Profile:
+    """Tudo que define um estudo."""
+
+    name: str
+    root: Path
+    rubric: Rubric
+    jurors: list[Juror] = field(default_factory=list)
+    #: Parâmetros de geração. Os defaults valem para os dois modelos, sempre —
+    #: a paridade da §6 da spec v1 continua sendo a garantia central.
+    generation: dict = field(default_factory=dict)
+    #: Chaves dos modelos comparados, na ordem dos assentos `a` e `b`.
+    model_keys: list[str] = field(default_factory=lambda: ["a", "b"])
+    n_samples: int = 3
+    base_seed: int = 20260817
+    swap: bool = True
+    #: Limiar de quase-duplicata para a checagem de contaminação (§9.2).
+    duplicate_threshold: float = 0.8
+    gold_fraction: float = 0.25
+
+    @property
+    def battery_path(self) -> Path:
+        return self.root / BATTERY_FILE
+
+    def to_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "rubric": self.rubric.to_dict(),
+            "jurors": [j.to_dict() for j in self.jurors],
+            "generation": self.generation,
+            "model_keys": list(self.model_keys),
+            "n_samples": self.n_samples,
+            "base_seed": self.base_seed,
+            "swap": self.swap,
+            "duplicate_threshold": self.duplicate_threshold,
+            "gold_fraction": self.gold_fraction,
+        }
+
+
+def load_profile(root: Path) -> Profile:
+    """Carrega um perfil de um diretório.
+
+    Sem `profile.yaml` o perfil não existe — e a mensagem diz o que ele deveria
+    conter, porque o modo de falha mais provável aqui é alguém copiar o
+    diretório de exemplo e esquecer de renomear o arquivo.
+    """
+    raiz = Path(root)
+    caminho = raiz / PROFILE_FILE
+    if not caminho.exists():
+        raise ProfileError(
+            f"Perfil nao encontrado: {caminho}\n"
+            f"Um perfil e um diretorio com {', '.join(EXPECTED)}. "
+            "Copie profiles/exemplo/ como ponto de partida."
+        )
+
+    bruto = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
+
+    caminho_rubrica = raiz / RUBRIC_FILE
+    rubrica = load_rubric(caminho_rubrica) if caminho_rubrica.exists() else DEFAULT_RUBRIC
+
+    jurados = [
+        Juror(
+            key=j["key"],
+            backend=j.get("backend", "anthropic"),
+            model=j.get("model"),
+        )
+        for j in (bruto.get("jurors") or [])
+    ]
+    _validate_jurors(jurados)
+
+    return Profile(
+        name=bruto.get("name") or raiz.name,
+        root=raiz,
+        rubric=rubrica,
+        jurors=jurados,
+        generation=bruto.get("generation") or {},
+        model_keys=list(bruto.get("model_keys") or ["a", "b"]),
+        n_samples=int(bruto.get("n_samples", 3)),
+        base_seed=int(bruto.get("base_seed", 20260817)),
+        swap=bool(bruto.get("swap", True)),
+        duplicate_threshold=float(bruto.get("duplicate_threshold", 0.8)),
+        gold_fraction=float(bruto.get("gold_fraction", 0.25)),
+    )
+
+
+def _validate_jurors(jurados: list[Juror]) -> None:
+    """Chave repetida quebraria o roteamento das respostas por jurado.
+
+    Não validamos a REGRA de composição da §6.2 aqui — família diferente dos
+    candidatos e diferente entre si — porque ela depende de saber a família de
+    cada modelo, e um mapa hardcoded de modelo para família envelheceria em
+    semanas. A regra fica na spec e na revisão humana do perfil.
+    """
+    chaves = [j.key for j in jurados]
+    repetidas = {k for k in chaves if chaves.count(k) > 1}
+    if repetidas:
+        raise ProfileError(
+            "Chaves de jurado repetidas quebram o roteamento das respostas: "
+            + ", ".join(sorted(repetidas))
+        )

@@ -1,0 +1,265 @@
+"""O CLI. Sem ele nada do framework e executavel.
+
+Nenhum teste aqui toca GPU, rede ou API — o que se verifica e o PARSER, as
+recusas e o encaixe dos estagios. Executar `generate` de verdade exige Ollama e
+fica no smoke E2E, fora do CI.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from arena.cli import build_parser, cmd_analyze, cmd_judge
+from delphi.contamination import ContaminationReport
+from delphi.run.provenance import build_manifest
+from delphi.run.schema import CaseRecord, ModelFingerprint, Sample, VerdictRecord
+from delphi.run.store import RunStore
+
+EXEMPLO = Path(__file__).resolve().parent.parent / "profiles" / "exemplo"
+
+
+# ── parser ───────────────────────────────────────────────────────────────
+
+
+def test_the_three_stages_are_separate_commands():
+    """Custos diferentes: gerar custa GPU, julgar custa dinheiro, analisar nao
+    custa nada. Um comando unico obrigaria a pagar os tres para refazer o
+    terceiro."""
+    p = build_parser()
+    for cmd in ("generate", "judge", "analyze"):
+        assert p.parse_args([cmd, *_minimo(cmd)]).cmd == cmd
+
+
+def _minimo(cmd: str) -> list[str]:
+    return {
+        "generate": ["--profile", "p"],
+        "judge": ["--run", "r", "--profile", "p"],
+        "analyze": ["--run", "r"],
+    }[cmd]
+
+
+def test_a_command_is_required():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args([])
+
+
+def test_generate_requires_a_profile():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["generate"])
+
+
+def test_swap_is_not_a_cli_flag():
+    """Desligar swap e decisao de PERFIL, nao de linha de comando.
+
+    Como flag, alguem desliga para "rodar rapido" e o numero sai sem que o run
+    registre que saiu sem swap. No perfil, fica versionado e entra no hash.
+    """
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["generate", "--profile", "p", "--no-swap"])
+
+
+def test_quick_and_force_are_explicit_opt_ins():
+    args = build_parser().parse_args(["generate", "--profile", "p", "--quick", "--force"])
+    assert args.quick is True
+    assert args.force is True
+    padrao = build_parser().parse_args(["generate", "--profile", "p"])
+    assert padrao.quick is False
+    assert padrao.force is False
+
+
+def test_contamination_check_is_on_by_default():
+    """`--allow-uncontaminated` tem que ser pedido, nunca assumido."""
+    assert build_parser().parse_args(["generate", "--profile", "p"]).allow_uncontaminated is False
+
+
+# ── recusas ──────────────────────────────────────────────────────────────
+
+
+def _run_pronto(tmp_path, *, quick=False, com_vereditos=False) -> RunStore:
+    store = RunStore.create(tmp_path / "runs", "r1")
+    store.write_manifest(
+        build_manifest(
+            run_id="r1",
+            models=[
+                ModelFingerprint(
+                    key=k, label=k, ollama_name=k, gguf_path=f"/tmp/{k}",
+                    sha256=f"s{k}", architecture="qwen3", quantization="Q4_K_M",
+                    chat_template_sha256="t",
+                )
+                for k in ("a", "b")
+            ],
+            generation={"seed": 1, "n_samples": 1},
+            battery_sha256="b",
+            profile_sha256="p",
+            contamination=ContaminationReport(kept=4),
+            acceleration={"using_gpu": True, "warning": None},
+            repo=tmp_path,
+            quick=quick,
+        )
+    )
+    store.freeze_cases(
+        [
+            CaseRecord(
+                id=f"c{i}", title="t", message="m", axis="conversational",
+                cluster_id=f"conv-{i}",
+            )
+            for i in range(4)
+        ]
+    )
+    for i in range(4):
+        for modelo in ("a", "b"):
+            store.append_sample(
+                Sample(case_id=f"c{i}", model_key=modelo, index=0, seed=1, text=f"r{modelo}")
+            )
+        if com_vereditos:
+            store.append_verdict(
+                VerdictRecord(
+                    case_id=f"c{i}", sample_index=0, protocol="pairwise",
+                    verdict={"winner": "b" if i < 3 else "a", "position_consistent": True,
+                             "replies": []},
+                )
+            )
+    return store
+
+
+class _Args:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+def test_analyze_refuses_without_a_preregistration(tmp_path, capsys):
+    """O desfecho primario tem que estar fixado antes de ver o resultado."""
+    store = _run_pronto(tmp_path, com_vereditos=True)
+    codigo = cmd_analyze(
+        _Args(run=str(store.root), preregistration=None, exploratory=False,
+              seed=1, iterations=50)
+    )
+    assert codigo == 1
+    assert "--preregistration" in capsys.readouterr().err
+
+
+def test_analyze_accepts_an_explicitly_exploratory_cut(tmp_path):
+    """Corte exploratorio e legitimo — desde que se declare como tal."""
+    store = _run_pronto(tmp_path, com_vereditos=True)
+    codigo = cmd_analyze(
+        _Args(run=str(store.root), preregistration=None, exploratory=True,
+              seed=1, iterations=50)
+    )
+    assert codigo == 0
+    assert (store.root / "report.json").exists()
+
+
+def test_an_exploratory_run_is_marked_in_the_report(tmp_path):
+    store = _run_pronto(tmp_path, com_vereditos=True)
+    cmd_analyze(
+        _Args(run=str(store.root), preregistration=None, exploratory=True,
+              seed=1, iterations=50)
+    )
+    import json
+
+    relatorio = json.loads((store.root / "report.json").read_text(encoding="utf-8"))
+    assert "EXPLORATORIO" in relatorio["primary_endpoint"]["definition"]
+
+
+def test_every_analysis_run_is_logged(tmp_path):
+    """Se dez cortes foram rodados, os dez estao no run (spec §8.6)."""
+    from delphi.analysis.preregistration import read_analyses
+
+    store = _run_pronto(tmp_path, com_vereditos=True)
+    for seed in (1, 2, 3):
+        cmd_analyze(
+            _Args(run=str(store.root), preregistration=None, exploratory=True,
+                  seed=seed, iterations=50)
+        )
+    assert len(read_analyses(store)) == 3
+
+
+def test_analyze_refuses_a_quick_run(tmp_path, capsys):
+    """A recusa e testada, nao confiada a disciplina."""
+    store = _run_pronto(tmp_path, quick=True, com_vereditos=True)
+    codigo = cmd_analyze(
+        _Args(run=str(store.root), preregistration=None, exploratory=True,
+              seed=1, iterations=50)
+    )
+    assert codigo == 1
+    assert "modo rapido" in capsys.readouterr().err
+
+
+def test_judge_refuses_a_profile_without_jurors(tmp_path, capsys):
+    store = _run_pronto(tmp_path)
+    perfil = tmp_path / "perfil"
+    perfil.mkdir()
+    (perfil / "profile.yaml").write_text("name: sem-jurado\n", encoding="utf-8")
+
+    codigo = cmd_judge(
+        _Args(run=str(store.root), profile=str(perfil), cache=str(tmp_path / "c.json"),
+              concurrency=1)
+    )
+    assert codigo == 1
+    assert "jurado" in capsys.readouterr().err
+
+
+def test_judge_refuses_a_missing_profile(tmp_path, capsys):
+    store = _run_pronto(tmp_path)
+    codigo = cmd_judge(
+        _Args(run=str(store.root), profile=str(tmp_path / "nada"),
+              cache=str(tmp_path / "c.json"), concurrency=1)
+    )
+    assert codigo == 1
+    assert "Perfil nao encontrado" in capsys.readouterr().err
+
+
+# ── despacho do ponto de entrada ─────────────────────────────────────────
+
+
+def test_the_entry_point_still_serves_without_a_subcommand(monkeypatch):
+    """Quem so quer conversar com os modelos nao precisa saber de subcomando."""
+    import arena.__main__ as entrada
+
+    chamou = {"serve": False, "cli": False}
+    monkeypatch.setattr(entrada, "serve", lambda: chamou.__setitem__("serve", True) or 0)
+    monkeypatch.setattr(entrada.sys, "argv", ["delphi"])
+    entrada.main()
+    assert chamou["serve"] is True
+
+
+def test_the_entry_point_dispatches_pipeline_subcommands(monkeypatch):
+    import arena.__main__ as entrada
+    import arena.cli as cli
+
+    visto = {}
+    monkeypatch.setattr(cli, "main", lambda argv: visto.setdefault("argv", argv) or 0)
+    monkeypatch.setattr(entrada.sys, "argv", ["delphi", "analyze", "--run", "r1"])
+    entrada.main()
+    assert visto["argv"] == ["analyze", "--run", "r1"]
+
+
+def test_a_missing_run_is_an_actionable_message_not_a_stacktrace(tmp_path, capsys):
+    """Regra do projeto: toda falha resolve em mensagem acionavel.
+
+    Run inexistente e o erro mais provavel de quem digita o comando a mao, e
+    stacktrace ali nao diz o que fazer.
+    """
+    codigo = cmd_analyze(
+        _Args(run=str(tmp_path / "nao-existe"), preregistration=None,
+              exploratory=True, seed=1, iterations=10)
+    )
+    assert codigo == 1
+    erro = capsys.readouterr().err
+    assert "Run nao encontrado" in erro
+    assert "delphi generate" in erro  # diz o proximo passo
+
+
+def test_a_run_without_manifest_is_actionable_too(tmp_path, capsys):
+    """Diretorio existe mas nao e um run — acontece com pasta criada a mao."""
+    (tmp_path / "runs" / "meio-run").mkdir(parents=True)
+    perfil = tmp_path / "perfil"
+    perfil.mkdir()
+    (perfil / "profile.yaml").write_text("name: p\njurors:\n  - key: j1\n", encoding="utf-8")
+
+    codigo = cmd_judge(
+        _Args(run=str(tmp_path / "runs" / "meio-run"), profile=str(perfil),
+              cache=str(tmp_path / "c.json"), concurrency=1)
+    )
+    assert codigo == 1
+    assert "delphi generate" in capsys.readouterr().err

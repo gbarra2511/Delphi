@@ -1,4 +1,12 @@
-"""Ponto de entrada: `uv run morada-arena`."""
+"""Ponto de entrada.
+
+`delphi` sozinho sobe o servidor da arena — o comportamento que ja existia.
+`delphi generate|judge|analyze` roda o pipeline de avaliacao (ver `cli.py`).
+
+O despacho fica aqui e nao no `cli.py` para que subir a interface continue
+sendo o caminho de menor atrito: quem so quer conversar com os modelos nao
+precisa saber que existe subcomando.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +25,19 @@ from arena.tools.registry import ToolRegistry
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 
+#: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
+PIPELINE = ("generate", "judge", "analyze")
+
+
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] in PIPELINE:
+        from arena.cli import main as cli_main
+
+        return cli_main(sys.argv[1:])
+    return serve()
+
+
+def serve() -> int:
     config_path = ROOT / "models.yaml"
     try:
         config = load_config(config_path)
