@@ -1,4 +1,4 @@
-# Delphi
+# Delphi - LLM Oracle
 
 Plataforma de avaliação de modelos de linguagem por julgamento — locais ou
 remotos. Coloca dois modelos lado a lado numa conversa ao vivo, e submete as
