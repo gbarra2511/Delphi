@@ -90,18 +90,41 @@ class VerdictCache:
             )
 
 
-def pair_samples(samples: list[Sample], model_keys: list[str]) -> list[tuple[str, int, dict]]:
-    """Casa a amostra `i` de cada modelo, por caso.
+def group_samples(
+    samples: list[Sample], model_keys: list[str], *, arity: int = 2
+) -> list[tuple[str, int, dict]]:
+    """Agrupa amostras em unidades de julgamento.
 
-    Devolve `[(case_id, index, {model_key: texto}), ...]`, apenas para os pares
-    COMPLETOS — se um modelo falhou na amostra 2 daquele caso, o par 2 nao
-    existe e nao e julgado. Julgar contra texto vazio produziria uma vitoria
-    que mede falha de geracao, nao qualidade.
+    Devolve `[(case_id, index, {model_key: texto}), ...]`.
+
+    A ARIDADE vem do protocolo e muda o que e uma unidade:
+
+    - **2 (pareado):** uma unidade por `(caso, indice)`, com os dois modelos.
+      Apenas pares COMPLETOS — se um modelo falhou na amostra 2 daquele caso, o
+      par 2 nao existe. Julgar contra texto vazio produziria uma vitoria que
+      mede falha de geracao, nao qualidade.
+    - **1 (pontual):** uma unidade por amostra. Nao exige par: se um modelo
+      falhou, o outro continua rotulavel, e descartar a boa junto perderia
+      rotulo por nada.
+
+    A diferenca importa para roteamento, onde cada modelo — inclusive o remoto —
+    e rotulado separadamente.
     """
+    if arity not in (1, 2):
+        raise ValueError(f"arity deve ser 1 ou 2, veio {arity}")
+
+    validas = [s for s in samples if not s.error and s.text]
+
+    if arity == 1:
+        interessa = set(model_keys)
+        return [
+            (s.case_id, s.index, {s.model_key: s.text})
+            for s in sorted(validas, key=lambda x: (x.case_id, x.index, x.model_key))
+            if s.model_key in interessa
+        ]
+
     por_chave: dict[tuple[str, int], dict[str, str]] = {}
-    for s in samples:
-        if s.error or not s.text:
-            continue
+    for s in validas:
         por_chave.setdefault((s.case_id, s.index), {})[s.model_key] = s.text
 
     completos = []
@@ -109,6 +132,34 @@ def pair_samples(samples: list[Sample], model_keys: list[str]) -> list[tuple[str
         if all(k in respostas for k in model_keys):
             completos.append((case_id, index, respostas))
     return completos
+
+
+def pair_samples(samples: list[Sample], model_keys: list[str]) -> list[tuple[str, int, dict]]:
+    """Alias historico de `group_samples(..., arity=2)`.
+
+    O nome esta em uso na aplicacao e nas rotas de anotacao; mante-lo evita
+    tocar em codigo que nao mudou de comportamento.
+    """
+    return group_samples(samples, model_keys, arity=2)
+
+
+def _chave_do_veredito(registro, aridade: int) -> tuple:
+    """A chave de retomada de um veredito ja gravado.
+
+    Com aridade 1 o modelo entra na chave, e ele e lido do `meta` da primeira
+    reply — nao de `scores`. `scores` fica VAZIO numa abstencao, e ler dali
+    levantaria `StopIteration` exatamente no caso em que o julgamento falhou.
+    """
+    if aridade != 1:
+        return (registro.case_id, registro.sample_index)
+
+    for reply in (registro.verdict or {}).get("replies", []):
+        modelo = (reply.get("request", {}).get("meta") or {}).get("model")
+        if modelo:
+            return (registro.case_id, registro.sample_index, modelo)
+    # Veredito sem meta nao e retomavel; deixar fora faz o estagio rejulgar,
+    # que e caro mas correto — o contrario perderia o rotulo em silencio.
+    return (registro.case_id, registro.sample_index, None)
 
 
 async def judge(
@@ -129,10 +180,23 @@ async def judge(
     Emite `{"type": "start"|"verdict"|"done", ...}`.
     """
     casos = {c.id: c for c in store.read_cases()}
-    pares = pair_samples(store.read_samples(), model_keys)
+    # A aridade vem do protocolo; 2 e o default para todo protocolo que nao a
+    # declara, que e o comportamento anterior.
+    aridade = int(getattr(protocol, "arity", 2))
+    pares = group_samples(store.read_samples(), model_keys, arity=aridade)
 
-    ja_julgados = {(v.case_id, v.sample_index) for v in store.read_verdicts()}
-    pendentes = [p for p in pares if (p[0], p[1]) not in ja_julgados]
+    # Com aridade 1, duas unidades compartilham `(caso, indice)` e diferem
+    # apenas pelo modelo. Sem o modelo na chave, a segunda pareceria ja julgada
+    # e o run sairia com metade dos rotulos — silenciosamente.
+    def _chave_da_unidade(case_id: str, index: int, respostas: dict) -> tuple:
+        if aridade == 1:
+            return (case_id, index, next(iter(respostas)))
+        return (case_id, index)
+
+    ja_julgados = {
+        _chave_do_veredito(v, aridade) for v in store.read_verdicts()
+    }
+    pendentes = [p for p in pares if _chave_da_unidade(*p) not in ja_julgados]
 
     yield {
         "type": "start",

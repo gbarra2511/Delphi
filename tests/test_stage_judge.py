@@ -284,3 +284,163 @@ async def test_the_start_event_reports_what_is_already_done(tmp_path):
         judge(store, FakeProtocol(), {"j1": FakeBackend()}, model_keys=["a", "b"], rubric_sha="s")
     )
     assert eventos[0]["already_done"] == 2
+
+
+# ── aridade ──────────────────────────────────────────────────────────────
+
+
+def test_arity_two_is_the_existing_pairing():
+    amostras = [
+        Sample(case_id="m1", model_key="a", index=0, seed=0, text="A"),
+        Sample(case_id="m1", model_key="b", index=0, seed=0, text="B"),
+    ]
+    from delphi.stages.judge import group_samples
+
+    assert group_samples(amostras, ["a", "b"], arity=2) == [("m1", 0, {"a": "A", "b": "B"})]
+
+
+def test_arity_one_makes_each_sample_its_own_unit():
+    from delphi.stages.judge import group_samples
+
+    amostras = [
+        Sample(case_id="m1", model_key="a", index=0, seed=0, text="A"),
+        Sample(case_id="m1", model_key="b", index=0, seed=0, text="B"),
+    ]
+    unidades = group_samples(amostras, ["a", "b"], arity=1)
+    assert len(unidades) == 2
+    assert {next(iter(u[2])) for u in unidades} == {"a", "b"}
+
+
+def test_arity_one_does_not_require_a_complete_pair():
+    """Se um modelo falhou, o outro ainda e rotulavel.
+
+    Com aridade 2 o par inteiro sai; com aridade 1 so a amostra que falhou.
+    Descartar a boa junto perderia rotulo por nada.
+    """
+    from delphi.stages.judge import group_samples
+
+    amostras = [
+        Sample(case_id="m1", model_key="a", index=0, seed=0, text="A"),
+        Sample(case_id="m1", model_key="b", index=0, seed=0, text="", error="timeout"),
+    ]
+    assert len(group_samples(amostras, ["a", "b"], arity=1)) == 1
+    assert group_samples(amostras, ["a", "b"], arity=2) == []
+
+
+def test_arity_one_ignores_models_outside_the_list():
+    from delphi.stages.judge import group_samples
+
+    amostras = [
+        Sample(case_id="m1", model_key="a", index=0, seed=0, text="A"),
+        Sample(case_id="m1", model_key="intruso", index=0, seed=0, text="X"),
+    ]
+    assert len(group_samples(amostras, ["a"], arity=1)) == 1
+
+
+def test_pair_samples_still_matches_group_samples():
+    """O nome esta em uso; o comportamento nao muda."""
+    from delphi.stages.judge import group_samples, pair_samples
+
+    amostras = [
+        Sample(case_id="m1", model_key="a", index=0, seed=0, text="A"),
+        Sample(case_id="m1", model_key="b", index=0, seed=0, text="B"),
+    ]
+    assert pair_samples(amostras, ["a", "b"]) == group_samples(amostras, ["a", "b"], arity=2)
+
+
+def test_an_invalid_arity_is_refused():
+    from delphi.stages.judge import group_samples
+
+    import pytest
+
+    with pytest.raises(ValueError, match="arity"):
+        group_samples([], ["a"], arity=3)
+
+
+@dataclass
+class FakePointwiseProtocol:
+    """Protocolo pontual minimo, para exercitar a aridade no estagio."""
+
+    name: str = "pointwise-fake"
+    arity: int = 1
+    juror: str = "j1"
+
+    def render(self, case, responses):
+        modelo = next(iter(responses))
+        return [
+            JudgeRequest(
+                system="s",
+                user=f"{case.id}|{responses[modelo]}",
+                meta={"order": "unica", "juror": self.juror, "model": modelo},
+            )
+        ]
+
+    def aggregate(self, replies):
+        abstencoes = sum(1 for r in replies if r.abstained)
+        return Verdict(
+            winner="suficiente" if not abstencoes else "",
+            position_consistent=True,
+            abstentions=abstencoes,
+            replies=list(replies),
+        )
+
+
+async def test_the_stage_reads_the_arity_from_the_protocol(tmp_path):
+    """Protocolo pontual num run de dois modelos produz DOIS vereditos por
+    mensagem, nao um."""
+    store = _store_com_amostras(tmp_path, n_casos=2, n_amostras=1)
+    await _drain(
+        judge(
+            store,
+            FakePointwiseProtocol(),
+            {"j1": FakeBackend()},
+            model_keys=["a", "b"],
+            rubric_sha="sha",
+        )
+    )
+    assert len(store.read_verdicts()) == 4  # 2 mensagens x 2 modelos
+
+
+async def test_pointwise_resume_does_not_lose_half_the_labels(tmp_path):
+    """Sem o modelo na chave de retomada, a segunda amostra da mesma mensagem
+    pareceria ja julgada e o run sairia com metade dos rotulos."""
+    store = _store_com_amostras(tmp_path, n_casos=1, n_amostras=1)
+    backend = FakeBackend()
+    await _drain(
+        judge(store, FakePointwiseProtocol(), {"j1": backend}, model_keys=["a", "b"],
+              rubric_sha="s")
+    )
+    assert len(store.read_verdicts()) == 2
+
+    eventos = await _drain(
+        judge(store, FakePointwiseProtocol(), {"j1": backend}, model_keys=["a", "b"],
+              rubric_sha="s")
+    )
+    assert eventos[0]["already_done"] == 2
+    assert len(store.read_verdicts()) == 2  # nada duplicado
+
+
+async def test_an_abstained_pointwise_verdict_does_not_crash_resume(tmp_path):
+    """`scores` fica VAZIO numa abstencao. Ler o modelo dali levantaria
+    StopIteration exatamente no caso em que o julgamento falhou."""
+    store = _store_com_amostras(tmp_path, n_casos=1, n_amostras=1)
+    await _drain(
+        judge(
+            store,
+            FakePointwiseProtocol(),
+            {"j1": FakeBackend(explode="limite")},
+            model_keys=["a", "b"],
+            rubric_sha="s",
+        )
+    )
+    # Segunda passada nao pode estourar.
+    eventos = await _drain(
+        judge(
+            store,
+            FakePointwiseProtocol(),
+            {"j1": FakeBackend(explode="limite")},
+            model_keys=["a", "b"],
+            rubric_sha="s",
+        )
+    )
+    assert eventos[-1]["type"] == "done"
