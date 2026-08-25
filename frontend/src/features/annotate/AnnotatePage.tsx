@@ -35,7 +35,7 @@ const LABEL =
   "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
 
 const CAMPO =
-  "mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15 dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100";
+  "mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 focus:border-accent dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100";
 
 export function AnnotatePage() {
   const { runId } = useParams();

@@ -1,0 +1,25 @@
+/* Motion. Short, flat, no bounce.
+ *
+ * 200ms is the house transition for every hover, background and border
+ * change. `--ease-fluid` is the one expressive curve — a fast-out, long-settle
+ * used for panels arriving and for the streaming dot. Nothing overshoots:
+ * an interface reporting measurements should not spring.
+ */
+:root {
+  --duration-instant: 100ms; /* @kind other */
+  --duration-fast: 150ms; /* @kind other */
+  --duration-base: 200ms; /* @kind other */
+  --duration-slow: 350ms; /* @kind other */
+  --duration-slower: 600ms; /* @kind other */
+  --duration-skeleton: 1500ms; /* @kind other */
+
+  --ease-out: cubic-bezier(0, 0, 0.2, 1); /* @kind other */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* @kind other */
+  /* The signature curve: `slide-up`, panel entrances, `pulse-dot`. */
+  --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1); /* @kind other */
+
+  --transition-colors: color var(--duration-base) var(--ease-in-out),
+    background-color var(--duration-base) var(--ease-in-out),
+    border-color var(--duration-base) var(--ease-in-out);
+  --transition-all: all var(--duration-base) var(--ease-in-out);
+}

@@ -54,7 +54,7 @@ const KV_BYTES_PER_TOKEN = 147456;
 const LABEL =
   "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
 const INPUT =
-  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-gray-900 transition-colors duration-200 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-border dark:bg-dark-500 dark:text-gray-100";
+  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-gray-900 transition-colors duration-200 focus:border-accent dark:border-dark-border dark:bg-dark-500 dark:text-gray-100";
 
 export function SettingsPage() {
   const recurso = useResource(() => platformApi.config(), []);

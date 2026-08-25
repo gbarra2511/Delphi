@@ -67,7 +67,7 @@ function Segmento({
       aria-pressed={ativo}
       className={`relative flex-1 min-h-[44px] rounded-md px-3 py-2 text-sm font-semibold transition-colors duration-200 touch-manipulation ${
         ativo
-          ? "bg-accent-600 text-white dark:bg-gray-100 dark:text-gray-900"
+          ? "bg-action text-action-fg"
           : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-hover"
       }`}
     >
@@ -141,7 +141,7 @@ function Resposta({
                       aria-label={`${criterio}: nota ${n}`}
                       className={`grid h-8 w-8 place-items-center rounded-md font-mono text-sm font-semibold tabular-nums transition-colors duration-200 ${
                         ativo
-                          ? "bg-accent-600 text-white dark:bg-gray-100 dark:text-gray-900"
+                          ? "bg-action text-action-fg"
                           : "bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-dark-hover dark:text-gray-400 dark:hover:bg-dark-border"
                       }`}
                     >
@@ -264,7 +264,7 @@ export function Annotate({
             aria-valuemax={100}
           >
             <div
-              className="h-full rounded-full bg-accent-600 transition-all duration-200 dark:bg-gray-100"
+              className="h-full rounded-full bg-action transition-all duration-200"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -365,7 +365,7 @@ export function Annotate({
                   value={a.note}
                   onChange={(e) => a.setNote(e.target.value)}
                   placeholder="Só se algo na rubrica não deu conta deste par."
-                  className="mt-2 w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 placeholder:text-gray-400 focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15 dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100 dark:placeholder:text-gray-500"
+                  className="mt-2 w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 placeholder:text-gray-400 focus:border-accent dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100 dark:placeholder:text-gray-500"
                 />
               </div>
 

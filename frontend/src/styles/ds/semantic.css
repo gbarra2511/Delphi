@@ -1,0 +1,158 @@
+/* Semantic aliases. Components reference these, never the raw scales — so a
+ * repaint happens here and nowhere else. */
+:root {
+  /* Text */
+  --text-primary: var(--grey-900);
+  --text-secondary: var(--grey-500);
+  --text-tertiary: var(--grey-400);
+  --text-muted: var(--grey-300);   /* the `—` of an absent measurement */
+  --text-inverse: var(--white);
+  --text-link: var(--violet-600);
+  --text-link-hover: var(--violet-700);
+
+  /* Surfaces */
+  --surface-page: var(--white);
+  --surface-card: var(--white);
+  --surface-sunken: var(--grey-50);   /* recess: sidebar, table zebra, code */
+  --surface-hover: var(--grey-50);
+  --surface-active: var(--grey-100);
+  --surface-inverse: var(--ink-600);  /* the composer, primary action */
+  --surface-accent-soft: var(--violet-50);
+
+  /* Borders */
+  --border-subtle: var(--grey-100);
+  --border-default: var(--grey-200);
+  --border-strong: var(--grey-300);
+  --border-inverse: var(--dark-border);
+  --border-accent: var(--violet-300);
+
+  /* Primary action stays achromatic — the brand black. Violet is detail. */
+  --action-primary-bg: var(--ink-600);
+  --action-primary-bg-hover: var(--ink-700);
+  --action-primary-bg-active: var(--ink-800);
+  --action-primary-fg: var(--white);
+  --action-secondary-bg: var(--grey-100);
+  --action-secondary-bg-hover: var(--grey-200);
+  --action-secondary-bg-active: var(--grey-300);
+  --action-secondary-fg: var(--grey-700);
+  --action-ghost-fg: var(--grey-600);
+  --action-danger-fg: var(--red-600);
+  --action-disabled-opacity: 0.4; /* @kind other */
+
+  /* Accent — focus, active nav, selection, links, AI affordances. */
+  --accent: var(--violet-500);
+  --accent-strong: var(--violet-600);
+  --accent-soft: var(--violet-50);
+  --accent-line: var(--violet-500);
+  --accent-on-soft: var(--violet-700);
+
+  /* Epistemic state. Names say the MEANING, never the colour. */
+  --state-decisive-fg: var(--green-800);
+  --state-decisive-bg: var(--green-100);
+  --state-decisive-border: var(--green-300);
+  --state-decisive-dot: var(--green-600);
+
+  --state-inconclusive-fg: var(--grey-500);
+  --state-inconclusive-bg: var(--grey-100);
+  --state-inconclusive-border: var(--grey-300);
+  --state-inconclusive-dot: var(--grey-400);
+
+  --state-degraded-fg: var(--amber-900);
+  --state-degraded-bg: var(--amber-100);
+  --state-degraded-border: var(--amber-300);
+  --state-degraded-dot: var(--amber-500);
+
+  --state-invalid-fg: var(--red-800);
+  --state-invalid-bg: var(--red-100);
+  --state-invalid-border: var(--red-300);
+  --state-invalid-dot: var(--red-600);
+
+  --state-data-fg: var(--grey-700);
+  --state-data-bg: var(--grey-100);
+  --state-data-border: var(--grey-200);
+  --state-data-dot: var(--grey-400);
+
+  /* Model identity. Shape does the separating; these are the marks it uses. */
+  --model-a: var(--ink-600);
+  --model-a-soft: rgb(14 19 31 / 0.05);
+  --model-a-line: rgb(14 19 31 / 0.55);
+  --model-b: var(--slate-500);
+  --model-b-soft: rgb(107 118 133 / 0.07);
+  --model-b-line: rgb(107 118 133 / 0.55);
+
+  /* Skeleton */
+  --skeleton-base: var(--grey-200);
+  --skeleton-highlight: var(--grey-100);
+}
+
+.dark {
+  --text-primary: var(--grey-100);
+  --text-secondary: var(--grey-300);
+  --text-tertiary: var(--grey-500);
+  --text-muted: var(--grey-600);
+  --text-inverse: var(--ink-600);
+  --text-link: var(--violet-300);
+  --text-link-hover: var(--violet-200);
+
+  --surface-page: var(--dark-base);
+  --surface-card: var(--dark-elevated);
+  --surface-sunken: var(--dark-base);
+  --surface-hover: var(--dark-hover);
+  --surface-active: var(--dark-border);
+  --surface-inverse: var(--grey-100);
+  --surface-accent-soft: rgb(124 86 255 / 0.14);
+
+  --border-subtle: rgb(44 52 70 / 0.5);
+  --border-default: var(--dark-border);
+  --border-strong: var(--dark-hover);
+  --border-accent: var(--violet-700);
+
+  --action-primary-bg: var(--grey-100);
+  --action-primary-bg-hover: var(--white);
+  --action-primary-bg-active: var(--grey-200);
+  --action-primary-fg: var(--ink-600);
+  --action-secondary-bg: var(--dark-hover);
+  --action-secondary-bg-hover: var(--dark-border);
+  --action-secondary-fg: var(--grey-200);
+  --action-ghost-fg: var(--grey-400);
+
+  --accent: var(--violet-400);
+  --accent-strong: var(--violet-300);
+  --accent-soft: rgb(124 86 255 / 0.14);
+  --accent-on-soft: var(--violet-200);
+
+  --state-decisive-fg: #86efac;
+  --state-decisive-bg: rgb(22 101 52 / 0.3);
+  --state-decisive-border: #166534;
+  --state-decisive-dot: #4ade80;
+
+  --state-inconclusive-fg: var(--grey-400);
+  --state-inconclusive-bg: var(--dark-hover);
+  --state-inconclusive-border: var(--dark-border);
+
+  --state-degraded-fg: #fef08a;
+  --state-degraded-bg: rgb(113 63 18 / 0.3);
+  --state-degraded-border: #854d0e;
+  --state-degraded-dot: var(--amber-300);
+
+  --state-invalid-fg: var(--red-300);
+  --state-invalid-bg: rgb(153 27 27 / 0.3);
+  --state-invalid-border: var(--red-800);
+  --state-invalid-dot: var(--red-500);
+
+  --state-data-fg: var(--grey-300);
+  --state-data-bg: var(--dark-hover);
+  --state-data-border: var(--dark-border);
+
+  --model-a: var(--white);
+  --model-a-soft: rgb(255 255 255 / 0.08);
+  --model-a-line: rgb(255 255 255 / 0.5);
+  --model-b: var(--slate-300);
+  --model-b-soft: rgb(180 188 198 / 0.07);
+  --model-b-line: rgb(180 188 198 / 0.42);
+
+  --skeleton-base: var(--dark-hover);
+  --skeleton-highlight: var(--dark-border);
+
+  --ring-focus: 0 0 0 2px var(--dark-base), 0 0 0 4px var(--violet-400);
+}

@@ -1,0 +1,47 @@
+/* Type. Two families and one rule that matters more than either: every number
+ * that gets compared is `tabular-nums`. */
+:root {
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-heading: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+
+  /* Sizes. `--text-2xs` is the meta line: nav group labels, run ids, keycaps. */
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-xs: 0.75rem;    /* 12px */
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 1rem;     /* 16px */
+  --text-lg: 1.125rem;   /* 18px */
+  --text-xl: 1.25rem;    /* 20px */
+  --text-2xl: 1.5rem;    /* 24px */
+  --text-3xl: 1.875rem;  /* 30px */
+  --text-4xl: 2.25rem;   /* 36px */
+  --text-5xl: 3rem;      /* 48px */
+
+  --leading-none: 1;
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.025em;
+  --tracking-wider: 0.05em;
+
+  /* Semantic type roles */
+  --type-display: var(--weight-bold) var(--text-4xl) / var(--leading-tight) var(--font-heading);
+  --type-metric: var(--weight-bold) var(--text-3xl) / var(--leading-tight) var(--font-heading);
+  --type-page-title: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-heading);
+  --type-card-title: var(--weight-semibold) var(--text-lg) / var(--leading-snug) var(--font-heading);
+  --type-body: var(--weight-normal) var(--text-sm) / var(--leading-relaxed) var(--font-body);
+  --type-meta: var(--weight-normal) var(--text-xs) / var(--leading-snug) var(--font-body);
+  /* Every uppercase micro-label in the product: metric labels, table heads,
+   * nav group titles. Always paired with `--tracking-wide`. */
+  --type-label: var(--weight-semibold) var(--text-xs) / var(--leading-none) var(--font-body);
+  --type-mono: var(--weight-normal) var(--text-xs) / var(--leading-normal) var(--font-mono);
+}

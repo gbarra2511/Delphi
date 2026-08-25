@@ -22,12 +22,15 @@
  * ────────────────────────────────────────────────────────────── */
 const palette = {
   /**
-   * Escala neutra. O `#0E131F` fica no 600 — degrau que a convenção usa em
-   * ação primária —, então o botão principal é o preto exato. Os degraus
-   * abaixo dele são pretos progressivamente mais densos; os acima são os
-   * cinzas que carregam estado e superfície.
+   * Escala neutra da marca. O `#0E131F` fica no 600.
+   *
+   * Chamava-se `accent` e virou `ink` quando o violeta entrou. A renomeacao
+   * foi deliberada e nao mecanica: `accent` agora e o violeta, e deixar o
+   * nome antigo apontando para o preto faria `focus:ring-accent-500` (que
+   * DEVE ser violeta) e `bg-accent-600` (que deve continuar preto) resolverem
+   * para a mesma cor em silencio. Renomear forcou cada uso a se declarar.
    */
-  accent: {
+  ink: {
     50: '#f7f8f9',
     100: '#eceef1',
     200: '#d8dce1',
@@ -99,9 +102,130 @@ const palette = {
     900: '#0E131F',
   },
 
+  /**
+   * Violeta — o ACENTO DE INTERFACE, e a unica cor de marca que existe.
+   *
+   * Cinco lugares, e nenhum a mais: anel de foco, filete do item ativo da
+   * navegacao, link e selecao, cursor de streaming, e UM botao agentico por
+   * tela. Violeta ao lado de um numero e bug — cor aqui carrega estado
+   * epistemico, e o acento nao e estado epistemico nenhum.
+   *
+   * Note que `accent` NAO aponta para ca. A acao primaria continua preta.
+   */
+  violet: {
+    50: '#f6f4ff',
+    100: '#ece7ff',
+    200: '#dbd2ff',
+    300: '#bfaeff',
+    400: '#9d84ff',
+    500: '#7c56ff',
+    600: '#6a3df0',
+    700: '#5729cc',
+    800: '#431f9e',
+    900: '#2f1670',
+  },
+
   skeleton: {
     DEFAULT: 'rgb(var(--skeleton-base) / <alpha-value>)',
     dark: 'rgb(var(--skeleton-base) / <alpha-value>)',
+  },
+};
+
+/**
+ * A camada SEMANTICA, como utilitarios que apontam para as vars de `ds/`.
+ *
+ * As escalas acima sao primitivas e ficam em hex, porque o modificador de alfa
+ * do Tailwind (`bg-red-900/20`) nao funciona sobre `var(--x)` quando a
+ * variavel guarda um hex — e ha dezenas desses usos no codigo.
+ *
+ * Separado POR EIXO, e nao num mapa unico de `colors`, de proposito: uma
+ * chave `primary` em `colors` geraria `bg-primary` valendo a cor de TEXTO
+ * primaria. Utilitario que existe e nao quer dizer nada e pior que utilitario
+ * que falta — alguem vai usa-lo.
+ */
+
+/** Texto. `muted` e o `—` de uma medida ausente: le como buraco, nao valor. */
+const textoSemantico = {
+  primary: 'var(--text-primary)',
+  secondary: 'var(--text-secondary)',
+  tertiary: 'var(--text-tertiary)',
+  muted: 'var(--text-muted)',
+  inverse: 'var(--text-inverse)',
+  link: 'var(--text-link)',
+};
+
+/** Superficies. Numa pagina branca a elevacao vem de borda + sombra. */
+const superficieSemantica = {
+  page: 'var(--surface-page)',
+  card: 'var(--surface-card)',
+  sunken: 'var(--surface-sunken)',
+  raised: 'var(--surface-hover)',
+  pressed: 'var(--surface-active)',
+  inverse: 'var(--surface-inverse)',
+};
+
+const bordaSemantica = {
+  subtle: 'var(--border-subtle)',
+  default: 'var(--border-default)',
+  strong: 'var(--border-strong)',
+  accent: 'var(--border-accent)',
+};
+
+/**
+ * O que atravessa os tres eixos: estado epistemico, identidade de modelo, e o
+ * acento de interface. Esses sim entram em `colors`, porque um veredito
+ * decisivo precisa de fundo, texto e borda da mesma familia.
+ *
+ * `accent` aqui e o VIOLETA. A acao primaria continua preta e sai de
+ * `--action-primary-bg` — sao tokens separados de proposito, e confundi-los
+ * pintaria de violeta todo botao da aplicacao.
+ */
+const transversal = {
+  accent: {
+    DEFAULT: 'var(--accent)',
+    strong: 'var(--accent-strong)',
+    soft: 'var(--accent-soft)',
+    on: 'var(--accent-on-soft)',
+  },
+  action: {
+    DEFAULT: 'var(--action-primary-bg)',
+    hover: 'var(--action-primary-bg-hover)',
+    active: 'var(--action-primary-bg-active)',
+    fg: 'var(--action-primary-fg)',
+  },
+  decisive: {
+    fg: 'var(--state-decisive-fg)',
+    bg: 'var(--state-decisive-bg)',
+    border: 'var(--state-decisive-border)',
+    dot: 'var(--state-decisive-dot)',
+  },
+  inconclusive: {
+    fg: 'var(--state-inconclusive-fg)',
+    bg: 'var(--state-inconclusive-bg)',
+    border: 'var(--state-inconclusive-border)',
+    dot: 'var(--state-inconclusive-dot)',
+  },
+  degraded: {
+    fg: 'var(--state-degraded-fg)',
+    bg: 'var(--state-degraded-bg)',
+    border: 'var(--state-degraded-border)',
+    dot: 'var(--state-degraded-dot)',
+  },
+  invalid: {
+    fg: 'var(--state-invalid-fg)',
+    bg: 'var(--state-invalid-bg)',
+    border: 'var(--state-invalid-border)',
+    dot: 'var(--state-invalid-dot)',
+  },
+  datum: {
+    fg: 'var(--state-data-fg)',
+    bg: 'var(--state-data-bg)',
+    border: 'var(--state-data-border)',
+    dot: 'var(--state-data-dot)',
+  },
+  model: {
+    a: 'var(--model-a)',
+    b: 'var(--model-b)',
   },
 };
 
@@ -112,11 +236,31 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
-      colors: palette,
+      colors: { ...palette, ...transversal },
+      textColor: textoSemantico,
+      backgroundColor: superficieSemantica,
+      borderColor: bordaSemantica,
 
       /** 375px: o iPhone mini/SE, onde as telas quebram primeiro. */
       screens: {
         xs: '375px',
+      },
+
+      /**
+       * O degrau de 11px. E a linha de META do produto: titulo de grupo da
+       * navegacao, id de run, tecla. Abaixo de `xs` do Tailwind, que e 12.
+       */
+      fontSize: {
+        '2xs': ['0.6875rem', { lineHeight: '1.375' }],
+      },
+
+      /**
+       * `fluid` e a curva-assinatura: rapida na saida, longa no assentamento.
+       * Nada ultrapassa e nada quica — uma ferramenta que reporta medicao nao
+       * deve saltar.
+       */
+      transitionTimingFunction: {
+        fluid: 'cubic-bezier(0.32, 0.72, 0, 1)',
       },
 
       fontFamily: {
@@ -145,6 +289,11 @@ export default {
        * `dark:shadow-dark-md` seja substituição direta de `shadow-md`.
        */
       boxShadow: {
+        /* O anel de foco duplo, e o halo suave do acento. Ficam como sombra
+         * nomeada porque alfa sobre `var(--x)` em hex nao funciona no
+         * Tailwind — e o violeta do foco precisa de alfa. */
+        focus: 'var(--ring-focus)',
+        'accent-soft': 'var(--ring-accent-soft)',
         'dark-sm': '0 1px 2px 0 rgba(42, 47, 63, 0.3)',
         'dark-DEFAULT': '0 1px 3px 0 rgba(42, 47, 63, 0.4), 0 1px 2px -1px rgba(42, 47, 63, 0.4)',
         'dark-md': '0 4px 6px -1px rgba(42, 47, 63, 0.4), 0 2px 4px -2px rgba(42, 47, 63, 0.4)',

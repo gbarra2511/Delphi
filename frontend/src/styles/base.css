@@ -1,17 +1,25 @@
 /*
- * Delphi — camada base do design system `gustavo-frontend`.
+ * Delphi — camada base.
  *
- * Preto e branco. `#0E131F` no texto e na ação, branco no fundo. Sem cor de
- * marca: a hierarquia vem de peso, tamanho, densidade de cinza e FORMA.
+ * Os VALORES vivem em `ds/`, copiados do design system. Este arquivo não
+ * declara cor, tamanho nem duração: ele aplica os tokens e guarda os poucos
+ * efeitos que não cabem numa variável — identidade por forma, o cursor de
+ * streaming, o esqueleto, as barras de rolagem.
  *
- * O padrão agora é CLARO: o `<html>` sobe sem classe. O tema escuro continua
- * inteiro e válido — basta pôr `class="dark"` — e as superfícies dele saem do
- * mesmo `#0E131F`.
+ * A ordem dos imports importa: os tokens precisam existir antes de qualquer
+ * `var()` que os consuma.
  *
- * Numa página branca a elevação não pode vir de fundo mais claro (não existe
- * mais claro que branco): quem carrega o degrau é a borda + `shadow-sm` do
- * card, e o recuo vem de `bg-gray-50`.
+ * O padrão é CLARO: o `<html>` sobe sem classe. O tema escuro está inteiro em
+ * `ds/semantic.css`, sob `.dark`.
  */
+
+@import "./ds/colors.css";
+@import "./ds/typography.css";
+@import "./ds/spacing.css";
+@import "./ds/radius.css";
+@import "./ds/elevation.css";
+@import "./ds/motion.css";
+@import "./ds/semantic.css";
 
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -20,37 +28,9 @@
 @tailwind utilities;
 
 @layer base {
-  /*
-   * PALETA — o bloco de cor deste arquivo.
-   * O resto consome estas variáveis e os tokens do preset.
-   */
-  :root {
-    /* SF Pro via pilha do sistema — ver o comentário no preset. */
-    --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
-    --font-heading: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, 'Segoe UI', Roboto, sans-serif;
-
-    --color-bg-primary: 255, 255, 255;   /* branco */
-    --color-bg-secondary: 249, 250, 251;
-    --color-text-primary: 14, 19, 31;    /* #0E131F */
-    --color-text-secondary: 107, 114, 128;
-    --color-border: 229, 231, 235;
-
-    --skeleton-base: 229, 231, 235;
-    --skeleton-highlight: 243, 244, 246;
-  }
-
-  .dark {
-    --color-bg-primary: 14, 19, 31;   /* #0E131F */
-    --color-bg-secondary: 23, 29, 43; /* #171D2B — elevated */
-    --color-text-primary: 243, 244, 246;
-    --color-text-secondary: 209, 213, 219;
-    --color-border: 44, 52, 70;       /* #2C3446 */
-
-    --skeleton-base: 33, 40, 56;      /* dark-hover */
-    --skeleton-highlight: 44, 52, 70; /* dark-border */
-  }
-
-  html, body, #root {
+  html,
+  body,
+  #root {
     margin: 0;
     padding: 0;
     width: 100%;
@@ -58,47 +38,81 @@
 
   /*
    * A arena não rola a página: ela é uma coluna de altura fixa com um único
-   * scroller interno (a lista de trocas). Por isso `height`, não `min-height`.
+   * scroller interno. Por isso `height`, não `min-height`.
    */
-  html, body, #root {
+  html,
+  body,
+  #root {
     height: 100vh;
   }
 
   body {
-    font-family: var(--font-body);
+    font: var(--type-body);
+    color: var(--text-primary);
+    background: var(--surface-page);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    @apply bg-white text-gray-900 dark:bg-dark-500 dark:text-gray-100;
   }
 
   #root {
-    @apply flex flex-col min-h-0;
+    @apply flex min-h-0 flex-col;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-heading);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
+    margin: 0;
   }
 
-  button, a, input[type="button"], input[type="submit"] {
+  /* Cor de link é decidida por componente: o violeta é permitido em cinco
+     lugares e um `a` genérico não é um deles. */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button,
+  a,
+  input[type="button"],
+  input[type="submit"] {
     touch-action: manipulation;
   }
 
-  button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
+  button {
+    cursor: pointer;
+    font: inherit;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
 
+  /*
+   * Foco: o anel duplo violeta, igual em toda parte. É o único lugar onde o
+   * acento é inegociável — ele precisa ser achável tanto sobre a ação preta
+   * quanto sobre superfície branca.
+   */
   :focus-visible {
-    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-white dark:ring-offset-dark-500;
+    outline: none;
+    box-shadow: var(--ring-focus);
   }
 
   /* iOS: fonte < 16px em campo dispara zoom ao focar. */
-  input[type="text"], input[type="number"], textarea {
-    font-size: 16px;
+  input[type="text"],
+  input[type="number"],
+  textarea {
+    font-size: var(--text-base);
   }
 
   @media screen and (min-width: 768px) {
-    input[type="text"], input[type="number"], textarea {
-      font-size: 0.8125rem;
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      font-size: var(--text-sm);
     }
   }
 }
@@ -108,62 +122,69 @@
  * Sem isto o compositor fica atrás dela. Reaponta uma vez, aqui.
  */
 @supports (height: 100dvh) {
-  html, body, #root { height: 100dvh; }
-  .min-h-screen { min-height: 100dvh; }
-  .h-screen { height: 100dvh; }
-  .max-h-screen { max-height: 100dvh; }
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+  .h-screen {
+    height: 100dvh;
+  }
+  .max-h-screen {
+    max-height: 100dvh;
+  }
 }
 
 @layer components {
-  .touch-manipulation { touch-action: manipulation; }
+  .touch-manipulation {
+    touch-action: manipulation;
+  }
+
+  /* Todo número que se compara. Não é opcional. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
 
   /*
-   * Identidade por coluna. Cada modelo carrega `data-model`, e os filhos leem
-   * `--m` / `--m-soft` / `--m-line` — ponto, cursor, seta do trace, borda da
-   * coluna e realce da métrica mais rápida.
+   * ── Identidade por FORMA, nunca por matiz ──────────────────────────────
    *
-   * As duas cores são as DUAS cores de marca: roxo para A, azul para B —
-   * matizes distintos, que é o que faz a segunda série existir. A primeira
-   * versão distinguia só por saturação e a coluna B não tinha identidade
-   * nenhuma: o cinza lia como "texto", não como "modelo B".
+   * A carrega ponto sólido e filete contínuo; B, ponto vazado e filete
+   * tracejado. Cinza contra preto não bastaria: empilhado a 375px, o cinza lê
+   * como "texto secundário", não como "modelo B". A forma sobrevive ao
+   * empilhamento.
+   *
+   * Tudo amarrado a uma variável só, para que a coluna B não possa ser sólida
+   * num componente e tracejada em outro.
    */
   [data-model="a"] {
-    --m: theme('colors.accent.600');   /* preto */
-    --m-soft: rgb(14 19 31 / 0.05);
-    --m-line: rgb(14 19 31 / 0.55);
+    --m: var(--model-a);
+    --m-soft: var(--model-a-soft);
+    --m-line: var(--model-a-line);
     --m-dash: solid;
   }
 
   [data-model="b"] {
-    --m: theme('colors.sky.500');      /* cinza medio */
-    --m-soft: rgb(107 118 133 / 0.07);
-    --m-line: rgb(107 118 133 / 0.55);
+    --m: var(--model-b);
+    --m-soft: var(--model-b-soft);
+    --m-line: var(--model-b-line);
     --m-dash: dashed;
   }
 
-  .dark [data-model="a"] {
-    --m: #ffffff;
-    --m-soft: rgb(255 255 255 / 0.08);
-    --m-line: rgb(255 255 255 / 0.5);
-  }
-
-  .dark [data-model="b"] {
-    --m: theme('colors.sky.300');
-    --m-soft: rgb(180 188 198 / 0.07);
-    --m-line: rgb(180 188 198 / 0.42);
-  }
-
-  /*
-   * Em preto e branco nao existe matiz para separar as duas series, entao
-   * quem separa e a FORMA: A leva ponto solido e filete cheio; B, ponto
-   * vazado e filete tracejado. Cinza contra preto sozinho nao bastaria — a
-   * 375px, com as colunas empilhadas, os dois leriam como "texto".
-   */
   .rail-model {
-    border-left-style: var(--m-dash, solid);
+    border-left: 2px var(--m-dash, solid) var(--m-line);
   }
 
   .dot-model {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
     background: var(--m);
   }
 
@@ -175,37 +196,46 @@
   /*
    * Grid das colunas de resposta.
    *
-   * Começa em UMA coluna e só vira N a partir de `md`. O CSS antigo tinha um
-   * bloco `@media (max-width: 860px)` mirando `#columns`/`.column` — seletores
-   * que não existiam mais nos componentes —, então o grid nunca colapsava: a
-   * 375px as duas respostas dividiam ~170px cada e o texto virava uma tira.
-   *
-   * Empilhado, a coluna perde o cabeçalho fixo que a identificava; por isso
-   * cada resposta carrega o próprio rótulo de modelo abaixo de `md`.
+   * Começa em UMA coluna e só vira N a partir de `md`. Empilhado, a coluna
+   * perde o cabeçalho fixo que a identificava; por isso cada resposta carrega
+   * o próprio rótulo de modelo abaixo de `md`.
    */
   .answers-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   @media (min-width: 768px) {
     .answers-grid {
       grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
-      gap: 1.5rem;
+      gap: var(--space-6);
     }
   }
 
-  /*
-   * Tecla. Existia em dois lugares com dois desenhos: chip cinza no estado
-   * vazio, texto mono cru na dica do compositor. Um só, aqui.
-   */
+  /* Tecla. Um desenho, aqui. */
   kbd {
-    @apply inline-block rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-[0.6875rem] leading-none text-gray-700;
-    @apply dark:border-dark-border dark:bg-dark-hover dark:text-gray-300;
+    display: inline-block;
+    border: 1px solid var(--border-strong);
+    background: var(--grey-100);
+    border-radius: var(--radius-sm);
+    padding: 2px 6px;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    line-height: 1;
+    color: var(--grey-700);
   }
 
-  /* Cursor de digitação enquanto o modelo transmite. */
+  .dark kbd {
+    border-color: var(--dark-border);
+    background: var(--dark-hover);
+    color: var(--grey-300);
+  }
+
+  /*
+   * ── Streaming ─────────────────────────────────────────────────────────
+   * O cursor é o quarto dos cinco lugares onde o violeta entra.
+   */
   .cursor-stream {
     display: inline-block;
     width: 3px;
@@ -213,73 +243,177 @@
     margin-left: 3px;
     vertical-align: text-bottom;
     border-radius: 2px;
-    background: var(--m);
+    background: var(--accent);
     animation: blink 1s steps(2, start) infinite;
   }
 
-  @keyframes blink { to { opacity: 0; } }
+  @keyframes blink {
+    to {
+      opacity: 0;
+    }
+  }
 
-  .dot-stream { animation: pulse-dot 1.2s cubic-bezier(0.32, 0.72, 0, 1) infinite; }
-  @keyframes pulse-dot { 50% { opacity: 0.35; } }
+  .dot-stream {
+    animation: pulse-dot 1.2s var(--ease-fluid) infinite;
+  }
+
+  @keyframes pulse-dot {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  /*
+   * ── Entrada ───────────────────────────────────────────────────────────
+   *
+   * Nada ultrapassa e nada quica: uma ferramenta que reporta medição não deve
+   * saltar. `--ease-fluid` é rápida na saída e longa no assentamento.
+   */
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .anim-fade-in {
+    animation: fade-in var(--duration-slower) var(--ease-out);
+  }
+
+  .anim-slide-up {
+    animation: slide-up var(--duration-slow) var(--ease-fluid) both;
+  }
+
+  /*
+   * Escalonamento de entrada, para lista curta — cartões de rodada, grupo de
+   * métricas. O passo para no oitavo item: acima disso o último demora demais
+   * a chegar, e a espera passa a parecer lentidão em vez de fluidez.
+   */
+  .anim-stagger > * {
+    animation: slide-up var(--duration-slow) var(--ease-fluid) both;
+  }
+  .anim-stagger > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .anim-stagger > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .anim-stagger > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .anim-stagger > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .anim-stagger > *:nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .anim-stagger > *:nth-child(6) {
+    animation-delay: 200ms;
+  }
+  .anim-stagger > *:nth-child(7) {
+    animation-delay: 240ms;
+  }
+  .anim-stagger > *:nth-child(n + 8) {
+    animation-delay: 280ms;
+  }
 
   /* `details` do trace: sem o triângulo nativo. */
-  .trace-summary { list-style: none; }
-  .trace-summary::-webkit-details-marker { display: none; }
+  .trace-summary {
+    list-style: none;
+  }
+  .trace-summary::-webkit-details-marker {
+    display: none;
+  }
 
   /* Desvanece a faixa de cenários na borda em vez de cortar a pílula ao meio. */
   @supports (mask-image: linear-gradient(black, black)) {
     .fade-edges-x {
       mask-image: linear-gradient(
-        to right, transparent 0, black 1rem,
-        black calc(100% - 2rem), transparent 100%
+        to right,
+        transparent 0,
+        black 1rem,
+        black calc(100% - 2rem),
+        transparent 100%
       );
     }
   }
 
-  .scrollbar-hide { scrollbar-width: none; -ms-overflow-style: none; }
-  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
 
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: rgba(107, 114, 128, 0.28) transparent;
+    scrollbar-color: rgb(107 114 128 / 0.28) transparent;
   }
-  .scrollbar-thin::-webkit-scrollbar { width: 10px; height: 10px; }
-  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(107, 114, 128, 0.28);
+    background: rgb(107 114 128 / 0.28);
     border: 3px solid transparent;
     background-clip: content-box;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
   }
   .dark .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(209, 213, 219, 0.16);
+    background: rgb(209 213 219 / 0.16);
     border: 3px solid transparent;
     background-clip: content-box;
   }
 }
 
-/* ---- Skeleton (animação canônica: wave, 1.5s) ---- */
+/* ── Esqueleto: a forma da caixa real, ondulando. Nunca spinner centrado. ── */
 @keyframes skeleton-wave {
-  0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 .skeleton-wave {
   background: linear-gradient(
     90deg,
-    rgb(var(--skeleton-base)) 0%,
-    rgb(var(--skeleton-highlight)) 50%,
-    rgb(var(--skeleton-base)) 100%
+    var(--skeleton-base) 0%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 100%
   );
   background-size: 200% 100%;
-  animation: skeleton-wave 1.5s ease-in-out infinite;
+  animation: skeleton-wave var(--duration-skeleton) var(--ease-in-out) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .cursor-stream { animation: none; opacity: 1; }
+  .cursor-stream {
+    animation: none;
+    opacity: 1;
+  }
 }

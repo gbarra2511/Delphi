@@ -1,0 +1,85 @@
+/* Delphi palette — base values.
+ *
+ * Two rules govern colour here, and they come from the product, not taste:
+ *
+ * 1. ACHROMATIC CARRIES DATA. Models, runs, counts, hashes and text are black
+ *    on white. Hue applied to identity ("model A is blue") is the bias the
+ *    platform exists to measure.
+ * 2. CHROMATIC CARRIES EPISTEMIC STATE. Green = the interval excludes the
+ *    null. Amber = the instrument is degraded. Red = the run supports no
+ *    claim. Grey = inconclusive, the honest default.
+ *
+ * Violet is the one addition to the source palette: an INTERFACE accent, not
+ * a data colour. It marks focus, the active nav item, links, selection and the
+ * agentic/streaming surfaces. It never encodes a measurement, and it never
+ * distinguishes model A from model B. See readme.md → "Violet, and why it is
+ * allowed".
+ */
+:root {
+  /* Ink — the near-black scale. 600 is the brand black, #0E131F. */
+  --ink-50: #f7f8f9;
+  --ink-100: #eceef1;
+  --ink-200: #d8dce1;
+  --ink-300: #b4bcc6;
+  --ink-400: #7b8798;
+  --ink-500: #3f4856;
+  --ink-600: #0e131f;
+  --ink-700: #0a0e17;
+  --ink-800: #070a10;
+  --ink-900: #04060a;
+
+  /* Grey — surfaces, borders, secondary text. 900 is the brand black. */
+  --grey-50: #f9fafb;
+  --grey-100: #f3f4f6;
+  --grey-200: #e5e7eb;
+  --grey-300: #d1d5db;
+  --grey-400: #9ca3af;
+  --grey-500: #6b7280;
+  --grey-600: #4b5563;
+  --grey-700: #374151;
+  --grey-800: #1f2937;
+  --grey-900: #0e131f;
+  --white: #ffffff;
+
+  /* Slate — the second neutral series (source `sky` scale). Used for the
+   * model-B rail where shape alone needs a supporting density. */
+  --slate-300: #b4bcc6;
+  --slate-400: #8b95a3;
+  --slate-500: #6b7685;
+  --slate-600: #525b68;
+
+  /* Violet — interface accent. Detail only. */
+  --violet-50: #f6f4ff;
+  --violet-100: #ece7ff;
+  --violet-200: #dbd2ff;
+  --violet-300: #bfaeff;
+  --violet-400: #9d84ff;
+  --violet-500: #7c56ff;
+  --violet-600: #6a3df0;
+  --violet-700: #5729cc;
+  --violet-800: #431f9e;
+  --violet-900: #2f1670;
+
+  /* Epistemic state. Tailwind's semantic defaults on purpose: universal
+   * convention, not brand identity. */
+  --green-100: #dcfce7;
+  --green-300: #86efac;
+  --green-600: #16a34a;
+  --green-800: #166534;
+  --amber-100: #fef9c3;
+  --amber-300: #fde047;
+  --amber-500: #eab308;
+  --amber-900: #713f12;
+  --red-50: #fef2f2;
+  --red-100: #fee2e2;
+  --red-300: #fca5a5;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --red-800: #991b1b;
+
+  /* Dark-theme surfaces, anchored on the brand black. */
+  --dark-base: #0e131f;
+  --dark-elevated: #171d2b;
+  --dark-hover: #212838;
+  --dark-border: #2c3446;
+}

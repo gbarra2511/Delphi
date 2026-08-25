@@ -1,0 +1,26 @@
+/* Elevation.
+ *
+ * On a white page there is nothing lighter than white, so a card cannot rise
+ * by getting brighter: the step is carried by BORDER + `--shadow-sm`, and
+ * recess is carried by `--grey-50`. Shadows are barely there by design.
+ *
+ * In the dark theme a black shadow is invisible, so the dark scale mirrors the
+ * light one using the border colour at higher opacity.
+ */
+:root {
+  --shadow-sm: 0 1px 2px 0 rgb(14 19 31 / 0.05);
+  --shadow-default: 0 1px 3px 0 rgb(14 19 31 / 0.1), 0 1px 2px -1px rgb(14 19 31 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(14 19 31 / 0.1), 0 2px 4px -2px rgb(14 19 31 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(14 19 31 / 0.1), 0 4px 6px -4px rgb(14 19 31 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(14 19 31 / 0.1), 0 8px 10px -6px rgb(14 19 31 / 0.1);
+
+  --shadow-dark-sm: 0 1px 2px 0 rgb(42 47 63 / 0.3);
+  --shadow-dark-md: 0 4px 6px -1px rgb(42 47 63 / 0.4), 0 2px 4px -2px rgb(42 47 63 / 0.4);
+  --shadow-dark-lg: 0 10px 15px -3px rgb(42 47 63 / 0.4), 0 4px 6px -4px rgb(42 47 63 / 0.4);
+
+  /* Focus. The one place violet is non-negotiable — it has to be findable
+   * against both black actions and white surfaces. */
+  --ring-focus: 0 0 0 2px var(--white), 0 0 0 4px var(--violet-500);
+  --ring-focus-inset: inset 0 0 0 1px var(--violet-400);
+  --ring-accent-soft: 0 0 0 3px rgb(124 86 255 / 0.16);
+}
