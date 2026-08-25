@@ -57,7 +57,7 @@ export function EntradaPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin">
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16 sm:px-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-16 sm:px-10">
         <div className="anim-fade-in space-y-10">
           <header className="space-y-5">
             <span className="inline-flex items-center gap-2.5">
@@ -74,7 +74,7 @@ export function EntradaPage() {
               </span>
             </span>
 
-            <h1 className="max-w-[18ch] text-4xl font-semibold leading-[1.1] tracking-tight text-primary sm:text-5xl">
+            <h1 className="balance max-w-[18ch] text-4xl font-semibold leading-[1.1] tracking-tight text-primary sm:text-5xl">
               Qual dos dois modelos é melhor
             </h1>
 
@@ -153,7 +153,7 @@ export function EntradaPage() {
             única parte que precisa de gente: a anotação às cegas.
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

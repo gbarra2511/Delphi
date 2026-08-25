@@ -108,6 +108,19 @@ export function AppShell() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {/*
+        Pular a navegação. A barra lateral tem sete destinos, cada um com uma
+        linha de dica — quem navega por teclado atravessaria os catorze focos a
+        cada troca de tela. Invisível até receber foco, e aí vira o primeiro
+        elemento visível da página.
+      */}
+      <a
+        href="#conteudo"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-action focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-action-fg"
+      >
+        Pular para o conteúdo
+      </a>
+
       <header className="flex flex-none items-center gap-3 border-b border-default bg-page/85 px-4 py-2.5 backdrop-blur-md sm:px-5">
         <button
           type="button"
@@ -177,7 +190,11 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <main
+          id="conteudo"
+          tabIndex={-1}
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+        >
           <Outlet />
         </main>
       </div>

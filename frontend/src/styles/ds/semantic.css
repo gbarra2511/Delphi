@@ -1,11 +1,27 @@
 /* Semantic aliases. Components reference these, never the raw scales — so a
  * repaint happens here and nowhere else. */
 :root {
-  /* Text */
+  /* Text
+   *
+   * CORRIGIDO NO CONSUMO, e a divergencia do design system e deliberada.
+   *
+   * O original punha secondary em grey-500 e tertiary em grey-400. Medido
+   * sobre branco: tertiary dava 2,54:1 e muted 1,47:1 — os dois reprovam o
+   * minimo de 4,5:1 da WCAG AA. E nao era decoracao: `text-tertiary` carrega
+   * as dicas da navegacao ("rotular a mao para medir o quanto o juiz erra"),
+   * os resumos dos passos do onboarding e as linhas de meta. Texto de verdade,
+   * ilegivel para quem tem baixa visao.
+   *
+   * A escala desceu um degrau e os tres niveis continuam distintos:
+   *   primary  18,56:1    secondary  7,56:1    tertiary  4,83:1
+   *
+   * `muted` fica em 3,03:1 de proposito. Ele e o `—` de uma medida ausente, e
+   * precisa ler como buraco e nao como valor — mas 1,47:1 o tornava invisivel,
+   * e "nao medido" e informacao. 3:1 e o piso de componente grafico. */
   --text-primary: var(--grey-900);
-  --text-secondary: var(--grey-500);
-  --text-tertiary: var(--grey-400);
-  --text-muted: var(--grey-300);   /* the `—` of an absent measurement */
+  --text-secondary: var(--grey-600);
+  --text-tertiary: var(--grey-500);
+  --text-muted: var(--slate-400);  /* the `—` of an absent measurement */
   --text-inverse: var(--white);
   --text-link: var(--violet-600);
   --text-link-hover: var(--violet-700);
@@ -86,10 +102,12 @@
 }
 
 .dark {
+  /* No escuro tertiary subiu de grey-500 (4,4:1) para grey-400 (7,31:1), para
+   * manter o mesmo degrau de hierarquia dos dois lados. */
   --text-primary: var(--grey-100);
   --text-secondary: var(--grey-300);
-  --text-tertiary: var(--grey-500);
-  --text-muted: var(--grey-600);
+  --text-tertiary: var(--grey-400);
+  --text-muted: var(--grey-500);
   --text-inverse: var(--ink-600);
   --text-link: var(--violet-300);
   --text-link-hover: var(--violet-200);

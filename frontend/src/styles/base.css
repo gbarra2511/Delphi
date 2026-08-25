@@ -143,6 +143,18 @@
     touch-action: manipulation;
   }
 
+  /*
+   * Equilibra as linhas de um título curto de várias linhas. Heurística
+   * progressiva: onde não houver suporte, a quebra natural continua valendo.
+   *
+   * Só faz sentido com a medida limitada — daí o `max-w-[Nch]` que acompanha
+   * todo uso. Nunca com `<br>` cravado: a quebra certa depende da largura, da
+   * fonte e do idioma.
+   */
+  .balance {
+    text-wrap: balance;
+  }
+
   /* Todo número que se compara. Não é opcional. */
   .tabular {
     font-variant-numeric: tabular-nums;

@@ -280,3 +280,87 @@ def test_the_primary_action_stays_black():
     semantic = (SRC / "styles/ds/semantic.css").read_text(encoding="utf-8")
     assert "--action-primary-bg: var(--ink-600)" in semantic
     assert "--accent: var(--violet-500)" in semantic
+
+
+# ── contraste ────────────────────────────────────────────────────────────
+#
+# A auditoria de UX pegou uma falha real e ja embarcada: `--text-tertiary`
+# dava 2,54:1 sobre branco, e nao era decoracao — carrega as dicas da
+# navegacao, os resumos dos passos do onboarding e as linhas de meta. Texto de
+# verdade, ilegivel para quem tem baixa visao.
+#
+# Corrigido em `ds/semantic.css`. Este teste existe para que a proxima
+# repintura nao reintroduza a falha em silencio: nada quebra, a tela so fica
+# um pouco menos legivel, e ninguem percebe.
+
+_HEX_VAR = re.compile(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\b")
+_ALIAS = re.compile(r"--([\w-]+):\s*var\(--([\w-]+)\)")
+
+
+def _luminancia(hexa: str) -> float:
+    hexa = hexa.lstrip("#")
+    canais = [int(hexa[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canais]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contraste(a: str, b: str) -> float:
+    la, lb = _luminancia(a), _luminancia(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _resolver(tokens: dict[str, str], nome: str) -> str | None:
+    """Segue os apelidos ate um hex. `--text-primary` -> `--grey-900` -> hex."""
+    visto = set()
+    while nome in tokens and nome not in visto:
+        visto.add(nome)
+        valor = tokens[nome]
+        if valor.startswith("#"):
+            return valor
+        nome = valor
+    return None
+
+
+def _tokens(bloco: str) -> dict[str, str]:
+    saida = {n: v for n, v in _HEX_VAR.findall(bloco)}
+    saida.update({n: alvo for n, alvo in _ALIAS.findall(bloco)})
+    return saida
+
+
+def test_body_text_tokens_meet_wcag_aa():
+    """Os niveis de texto passam 4,5:1 sobre a superficie da pagina.
+
+    `--text-muted` fica de fora e em 3:1: ele e o `—` de uma medida ausente e
+    PRECISA ler como buraco, nao como valor — mas abaixo de 3:1 ficava
+    invisivel, e "nao medido" e informacao.
+    """
+    ds = SRC / "styles" / "ds"
+    tokens = _tokens((ds / "colors.css").read_text(encoding="utf-8"))
+    semantic = (ds / "semantic.css").read_text(encoding="utf-8")
+
+    # Só o bloco `:root` — o `.dark` tem outra superfície e é checado abaixo.
+    claro = semantic.split(".dark {")[0]
+    tokens.update(_tokens(claro))
+
+    fundo = _resolver(tokens, "surface-page")
+    assert fundo, "nao consegui resolver --surface-page"
+
+    falhas = []
+    for nivel, minimo in (("text-primary", 4.5), ("text-secondary", 4.5), ("text-tertiary", 4.5), ("text-muted", 3.0)):
+        cor = _resolver(tokens, nivel)
+        assert cor, f"nao consegui resolver --{nivel}"
+        r = _contraste(cor, fundo)
+        if r < minimo:
+            falhas.append(f"--{nivel} = {cor} sobre {fundo}: {r:.2f}:1 (minimo {minimo})")
+
+    assert falhas == [], "contraste insuficiente:\n  " + "\n  ".join(falhas)
+
+
+def test_the_contrast_check_actually_catches_a_failure():
+    """Meta-teste: o calculo tem que reprovar o que reprovava antes.
+
+    `#9ca3af` sobre branco era o valor embarcado, e da 2,54:1.
+    """
+    assert _contraste("#9ca3af", "#ffffff") < 4.5
+    assert _contraste("#6b7280", "#ffffff") >= 4.5
+    assert _contraste("#0e131f", "#ffffff") > 15

@@ -55,7 +55,7 @@ export function PassoTese() {
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Passo 1 de 5
         </p>
-        <h1 className="max-w-[20ch] text-3xl font-semibold leading-tight tracking-tight text-primary sm:text-4xl">
+        <h1 className="balance max-w-[20ch] text-3xl font-semibold leading-tight tracking-tight text-primary sm:text-4xl">
           Qual dos dois modelos é melhor — e o quanto dá para acreditar nisso
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">

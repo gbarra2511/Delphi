@@ -67,6 +67,7 @@ function Trilho({
           <li key={p.id}>
             <button
               type="button"
+              aria-current={ativo ? "step" : undefined}
               onClick={() => onIr(i)}
               className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-200 ${
                 ativo ? "bg-pressed" : "hover:bg-raised"
