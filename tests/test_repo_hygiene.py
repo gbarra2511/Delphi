@@ -172,3 +172,90 @@ def test_every_source_file_is_tracked():
     assert faltando == [], (
         "codigo-fonte fora do versionamento:\n  " + "\n  ".join(faltando)
     )
+
+
+# ── o README nao pode citar o que nao existe ─────────────────────────────
+#
+# Ele mandava `delphi analyze --preregistration plano.yaml`, e `plano.yaml`
+# nunca existiu. Quem seguiu o passo a passo bateu num erro na ultima etapa,
+# depois de ja ter pago GPU e API. Documentacao apodrece em silencio porque
+# nada a executa — entao estes testes a executam.
+
+import re
+
+
+def _readme() -> str:
+    return (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_every_repo_file_the_readme_cites_exists():
+    """Caminhos citados em crase ou em link markdown precisam existir.
+
+    So checamos o que PARECE caminho deste repositorio — com barra ou com
+    extensao conhecida. `qwen3:4b` e `models.yaml` do exemplo de outra maquina
+    ficam de fora por construcao.
+    """
+    texto = _readme()
+
+    candidatos: set[str] = set()
+    # `caminho/arquivo.ext` em crase
+    candidatos.update(re.findall(r"`([\w./-]+\.(?:yaml|json|md|py|ts|tsx|txt))`", texto))
+    # links markdown relativos
+    candidatos.update(re.findall(r"\]\((?!https?:)([\w./-]+)\)", texto))
+
+    ignorar = {
+        # Arquivos que o USUARIO cria seguindo o passo a passo, nao o repo.
+        "models.yaml", "preregistro.yaml", "treino.txt", "tools.json",
+        "bateria.json", "profile.yaml", "contexto.md", "rubrica.yaml",
+        "rubrica-suficiencia.yaml", "ferramentas.json",
+        # Saidas de run.
+        "report.json", "manifest.json", "cases.jsonl", "samples.jsonl",
+        "verdicts.jsonl", "annotations.jsonl",
+    }
+
+    faltando = sorted(
+        c for c in candidatos if c not in ignorar and not (ROOT / c).exists()
+    )
+    assert faltando == [], (
+        "o README cita arquivos que nao existem:\n  " + "\n  ".join(faltando)
+    )
+
+
+def test_every_cli_subcommand_the_readme_shows_is_real():
+    """`delphi <sub>` no README tem que ser um subcomando de verdade."""
+    from delphi_app.__main__ import PIPELINE
+
+    # Posicao de COMANDO, nao qualquer ocorrencia da palavra: `delphi (\w+)`
+    # solto casava `cp -r profiles/delphi profiles/meu-estudo` e acusava um
+    # subcomando chamado "profiles".
+    citados = set(
+        re.findall(r"(?:^|\n)\s*(?:uv run )?delphi (\w+)", _readme())
+    )
+
+    desconhecidos = sorted(c for c in citados if c not in PIPELINE)
+    assert desconhecidos == [], (
+        f"subcomandos citados que nao existem: {desconhecidos}. "
+        f"Reais: {sorted(PIPELINE)}"
+    )
+
+
+def test_the_example_preregistration_actually_loads():
+    """O passo a passo manda copiar este arquivo — ele precisa carregar.
+
+    Sem isto, um campo renomeado no `Preregistration` deixaria o exemplo
+    invalido e ninguem saberia ate alguem tentar usa-lo.
+    """
+    from delphi.analysis.preregistration import load_preregistration
+
+    prereg = load_preregistration(ROOT / "preregistro.example.yaml")
+    assert prereg.primary_endpoint.strip(), "o exemplo precisa de desfecho primario"
+    assert prereg.sha256
+
+
+def test_every_npm_script_the_readme_shows_exists():
+    import json as _json
+
+    pkg = _json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))
+    citados = set(re.findall(r"npm --prefix frontend run ([\w:]+)", _readme()))
+    faltando = sorted(c for c in citados if c not in pkg.get("scripts", {}))
+    assert faltando == [], f"scripts npm citados que nao existem: {faltando}"

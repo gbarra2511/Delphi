@@ -1,0 +1,66 @@
+# Plano de análise — copie para `preregistro.yaml` e edite.
+#
+# COMMITE ESTE ARQUIVO ANTES DE RODAR A BATERIA COMPLETA.
+#
+# Não é burocracia. A análise do Delphi é gratuita e recomputável: dá para
+# refazer o corte estatístico quantas vezes se quiser, de graça, olhando o
+# resultado a cada vez. Isso é exatamente a condição em que "testar até achar"
+# acontece sem ninguém ter má intenção — você experimenta uma convenção de
+# empate, depois outra, e para quando o número fica bonito.
+#
+# Fixar o desfecho antes de ver o resultado é o que separa medir de procurar.
+# O hash deste arquivo entra no relatório, então um plano reescrito depois
+# produz um relatório distinguível do anterior.
+
+# ── O desfecho primário ──────────────────────────────────────────────────
+#
+# UM só. Um desfecho único dispensa correção para comparações múltiplas, e é
+# mais honesto que corrigir depois. Tudo o mais é exploratório e sai marcado
+# como tal no relatório.
+primary_endpoint: >-
+  Taxa de vitória do modelo B (com data augmentation) contra o modelo A
+  (sem), julgada por júri pareado com swap de posição, sobre o eixo
+  conversacional da bateria.
+
+# ── O que fazer com empate ───────────────────────────────────────────────
+#
+# Decidir DEPOIS de ver os dados é onde o resultado escorrega, porque as três
+# convenções movem a taxa em direções diferentes:
+#
+#   excluir            empate sai da conta. A taxa fica sobre os decididos.
+#   meio-ponto         empate conta meio para cada lado. Puxa tudo para 0,5.
+#   categoria-propria  empate é um terceiro resultado, reportado à parte.
+tie_handling: excluir
+
+# ── Critérios de exclusão ────────────────────────────────────────────────
+#
+# Texto, para o leitor — o código não os aplica. Escrever aqui é o que impede
+# que uma exclusão conveniente apareça depois com cara de sempre ter existido.
+exclusions:
+  - Casos cuja conversa de origem aparece no conjunto de treino de qualquer
+    um dos dois modelos.
+  - Casos em que os dois modelos falharam por erro de execução, não por
+    qualidade da resposta.
+
+# ── Desfechos secundários ────────────────────────────────────────────────
+#
+# Todos marcados EXPLORATÓRIO no relatório. Servem para gerar hipótese, não
+# para sustentar afirmação.
+secondary_endpoints:
+  - Latência por token, quando o run tiver rodado em GPU.
+  - Taxa de chamada correta de ferramenta no eixo objetivo.
+  - Curva de deferral do roteamento local↔remoto.
+
+# ── Resultado nulo é aceitável ───────────────────────────────────────────
+#
+# Declarar isto antes remove a pressão que produz análise torturada. Com dois
+# fine-tunes da mesma base, "não deu para distinguir" é um desfecho
+# perfeitamente plausível — e um intervalo que atravessa o nulo com n
+# suficiente é informação, não fracasso.
+null_result_acceptable: true
+
+notes: >-
+  Piloto com n=3 amostras por (caso, modelo). O tamanho do gold set humano é
+  definido pela fração declarada no perfil, e a adjudicação dos desacordos
+  acontece em sessão conjunta, depois de os dois anotadores terminarem as
+  próprias filas — nunca durante.
