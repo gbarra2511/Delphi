@@ -87,10 +87,17 @@ export function EntradaPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin bg-sunken">
-      <main className="mx-auto w-full max-w-4xl px-6 py-12 sm:px-10 sm:py-16">
-        <div className="anim-fade-in space-y-10">
-          {/* ── marca ─────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-3">
+      <main className="mx-auto w-full max-w-3xl px-6 py-14 sm:px-10 sm:py-20">
+        <div className="anim-fade-in space-y-12">
+          {/*
+            O bloco de abertura é CENTRADO; os cartões de passo, não.
+            
+            A diferença é deliberada. Marca, título e ação são um endereço —
+            centrar é o que dá a eles o peso de "aqui começa". Os passos são
+            leitura, e texto corrido centrado obriga o olho a procurar o
+            começo de cada linha.
+          */}
+          <div className="flex flex-col items-center gap-3 text-center">
             <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-action font-heading text-lg font-bold text-action-fg shadow-sm">
               D
             </span>
@@ -105,11 +112,11 @@ export function EntradaPage() {
           </div>
 
           {/* ── título e descrição ────────────────────────────────────── */}
-          <header className="space-y-4">
-            <h1 className="balance max-w-[16ch] text-4xl font-semibold leading-[1.08] tracking-tight text-primary sm:text-5xl">
+          <header className="space-y-4 text-center">
+            <h1 className="balance mx-auto max-w-[16ch] text-4xl font-semibold leading-[1.08] tracking-tight text-primary sm:text-5xl">
               Qual dos dois modelos é melhor
             </h1>
-            <p className="max-w-[58ch] text-lg leading-relaxed text-secondary">
+            <p className="mx-auto max-w-[54ch] text-lg leading-relaxed text-secondary">
               E o quanto dá para acreditar nisso. Ferramentas de avaliação
               devolvem um número; o Delphi devolve um número{" "}
               <strong className="font-semibold text-primary">
@@ -119,7 +126,36 @@ export function EntradaPage() {
             </p>
           </header>
 
-          {/* ── o passo a passo, aqui ─────────────────────────────────── */}
+          {/*
+            A ação vem LOGO depois da descrição, e não no fim da página. Quem
+            já entendeu não precisa rolar os quatro passos para poder começar —
+            e quem não entendeu tem os passos logo abaixo.
+          */}
+          <div className="flex flex-col items-center gap-3">
+            {recurso.status === "loading" ? (
+              <Skeleton className="h-12 w-48 rounded-xl" />
+            ) : (
+              <>
+                <ActionButton
+                  variant="accent"
+                  size="lg"
+                  iconAfter={<ChevronRightIcon size={16} />}
+                  onClick={() => navegar(pronto ? "/runs" : "/start")}
+                >
+                  {pronto ? "Entrar na plataforma" : "Começar"}
+                </ActionButton>
+                <button
+                  type="button"
+                  onClick={() => navegar("/start")}
+                  className="text-sm font-medium text-tertiary transition-colors duration-200 hover:text-primary"
+                >
+                  {pronto ? "rever a configuração" : "ver os primeiros passos"}
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* ── o passo a passo ───────────────────────────────────────── */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h2 className="text-sm font-semibold text-primary">
@@ -199,32 +235,7 @@ export function EntradaPage() {
             </p>
           </section>
 
-          {/* ── a ação ────────────────────────────────────────────────── */}
-          <div className="flex flex-wrap items-center gap-4 border-t border-default pt-8">
-            {recurso.status === "loading" ? (
-              <Skeleton className="h-11 w-44 rounded-xl" />
-            ) : (
-              <>
-                <ActionButton
-                  variant="accent"
-                  size="lg"
-                  iconAfter={<ChevronRightIcon size={16} />}
-                  onClick={() => navegar(pronto ? "/runs" : "/start")}
-                >
-                  {pronto ? "Entrar na plataforma" : "Começar"}
-                </ActionButton>
-                <button
-                  type="button"
-                  onClick={() => navegar("/start")}
-                  className="text-sm font-medium text-tertiary transition-colors duration-200 hover:text-primary"
-                >
-                  {pronto ? "rever a configuração" : "ver os primeiros passos"}
-                </button>
-              </>
-            )}
-          </div>
-
-          <p className="max-w-[58ch] text-xs leading-relaxed text-tertiary">
+          <p className="mx-auto max-w-[56ch] text-center text-xs leading-relaxed text-tertiary">
             Gerar, julgar e analisar acontecem na linha de comando — é lá que a
             proveniência existe. Esta interface lê o que eles produzem, e faz a
             única parte que precisa de gente.

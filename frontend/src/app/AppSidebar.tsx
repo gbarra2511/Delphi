@@ -226,6 +226,31 @@ function Ambiente({
   );
 }
 
+function AmbientePonto({
+  status,
+  erro,
+}: {
+  status: SetupStatus | null;
+  erro: string | null;
+}) {
+  const problema = Boolean(erro) || !status?.ollama.available || !status?.ready;
+  return (
+    <div className="p-2">
+      <NavLink
+        to={problema ? "/start" : "/config"}
+        title={problema ? "Ambiente com problema" : "Ambiente pronto"}
+        className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-black/[0.04]"
+      >
+        <span
+          className={`h-2 w-2 rounded-full ${
+            problema ? "bg-invalid-dot" : "bg-datum-dot"
+          }`}
+        />
+      </NavLink>
+    </div>
+  );
+}
+
 export function AppSidebar({
   status,
   contagens = null,
@@ -259,7 +284,16 @@ export function AppSidebar({
         ))}
       </div>
 
-      {!compacto && <Ambiente status={status} erro={erro} />}
+      {compacto ? (
+        /*
+          Recolhida, o ambiente vira um ponto. O sinal sobrevive e o texto não:
+          esconder o estado junto com a largura faria a barra recolhida mentir
+          por omissão — o Ollama pode cair enquanto ela está fechada.
+        */
+        <AmbientePonto status={status} erro={erro} />
+      ) : (
+        <Ambiente status={status} erro={erro} />
+      )}
     </nav>
   );
 }

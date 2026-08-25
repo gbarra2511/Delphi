@@ -5,7 +5,13 @@ import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
 import { listarRuns } from "../shared/lib/runs";
 import type { ContagensDaNavegacao } from "./AppSidebar";
-import { ChevronRightIcon, MenuIcon, SearchIcon, XIcon } from "../shared/ui";
+import {
+  ChevronRightIcon,
+  MenuIcon,
+  PanelLeftIcon,
+  SearchIcon,
+  XIcon,
+} from "../shared/ui";
 import "../styles/base.css";
 
 /**
@@ -83,6 +89,37 @@ export function AppShell() {
   const [contagens, setContagens] = useState<ContagensDaNavegacao | null>(null);
   const [erroAmbiente, setErroAmbiente] = useState<string | null>(null);
   const [menuAberto, setMenuAberto] = useState(false);
+
+  /*
+   * Recolhida ou não — e a escolha sobrevive ao recarregamento.
+   *
+   * Quem recolhe a barra fez isso para dar largura à arena, e reabri-la a cada
+   * navegação desfaria a decisão a cada clique. É preferência de layout, não
+   * estado de tela: `localStorage` é o lugar certo, e falhar na leitura (modo
+   * privado, storage cheio) só significa começar aberta.
+   */
+  const [recolhida, setRecolhida] = useState(() => {
+    try {
+      return window.localStorage.getItem("delphi:barra") === "recolhida";
+    } catch {
+      return false;
+    }
+  });
+
+  function alternarBarra() {
+    setRecolhida((v) => {
+      const proximo = !v;
+      try {
+        window.localStorage.setItem(
+          "delphi:barra",
+          proximo ? "recolhida" : "aberta"
+        );
+      } catch {
+        /* preferência não persistida não impede de usar */
+      }
+      return proximo;
+    });
+  }
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -143,12 +180,24 @@ export function AppShell() {
       {/* Barra fixa a partir de `lg`. Abaixo disso vira gaveta: 240px numa
           tela de 375px não deixam conteúdo nenhum. */}
       <div className="hidden flex-none flex-col lg:flex">
-        <Marca />
+        <Marca compacto={recolhida} aoAlternar={alternarBarra} />
+        {recolhida && (
+          <button
+            type="button"
+            onClick={alternarBarra}
+            aria-label="Expandir navegação"
+            aria-expanded={false}
+            className="mx-auto mb-1 grid h-8 w-8 flex-none place-items-center rounded-lg text-tertiary transition-colors duration-200 hover:bg-raised hover:text-primary"
+          >
+            <PanelLeftIcon size={16} />
+          </button>
+        )}
         <div className="min-h-0 flex-1">
           <AppSidebar
             status={status}
             contagens={contagens}
             erro={erroAmbiente}
+            compacto={recolhida}
           />
         </div>
       </div>
@@ -229,25 +278,47 @@ export function AppShell() {
   );
 }
 
-/** A marca vive no topo da barra, e não numa faixa própria (ref 1). */
-function Marca({ aoFechar }: { aoFechar?: () => void }) {
+/**
+ * A marca vive no topo da barra, e não numa faixa própria.
+ *
+ * A seta que recolhe mora aqui porque é onde ela é procurada — no canto da
+ * coisa que ela encolhe. Recolhida, a barra vira um trilho de 64px e a arena
+ * ganha a largura de volta, que é o motivo de a seta existir.
+ */
+function Marca({
+  compacto = false,
+  aoAlternar,
+  aoFechar,
+}: {
+  compacto?: boolean;
+  aoAlternar?: () => void;
+  aoFechar?: () => void;
+}) {
   return (
-    <div className="flex flex-none items-center justify-between gap-2 px-4 py-4">
+    <div
+      className={`flex flex-none items-center gap-2 py-4 ${
+        compacto ? "justify-center px-2" : "justify-between px-4"
+      }`}
+    >
       <NavLink
         to="/"
         onClick={aoFechar}
+        title={compacto ? "Delphi" : undefined}
         className="flex min-w-0 items-center gap-2.5"
       >
         <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-action font-heading text-sm font-bold text-action-fg">
           D
         </span>
-        <span className="min-w-0">
-          <span className="block font-heading text-sm font-semibold tracking-tight text-primary">
-            Delphi
+        {!compacto && (
+          <span className="min-w-0">
+            <span className="block font-heading text-sm font-semibold tracking-tight text-primary">
+              Delphi
+            </span>
+            <span className="block text-2xs text-tertiary">LLM Oracle</span>
           </span>
-          <span className="block text-2xs text-tertiary">LLM Oracle</span>
-        </span>
+        )}
       </NavLink>
+
       {aoFechar && (
         <button
           type="button"
@@ -256,6 +327,18 @@ function Marca({ aoFechar }: { aoFechar?: () => void }) {
           className="grid h-8 w-8 place-items-center rounded-lg text-tertiary hover:bg-raised"
         >
           <XIcon size={16} />
+        </button>
+      )}
+
+      {aoAlternar && !compacto && (
+        <button
+          type="button"
+          onClick={aoAlternar}
+          aria-label="Recolher navegação"
+          aria-expanded={!compacto}
+          className="grid h-8 w-8 flex-none place-items-center rounded-lg text-tertiary transition-colors duration-200 hover:bg-raised hover:text-primary"
+        >
+          <PanelLeftIcon size={16} />
         </button>
       )}
     </div>

@@ -21,6 +21,7 @@ export {
   Compass as HomeIcon,
   Settings2 as SettingsIcon,
   Menu as MenuIcon,
+  PanelLeft as PanelLeftIcon,
   Download as DownloadIcon,
   HardDrive as DiskIcon,
   FolderSearch as FileIcon,
