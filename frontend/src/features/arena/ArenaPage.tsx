@@ -7,10 +7,12 @@ import { platformApi } from "../../shared/lib/platform";
 import { useResource } from "../../shared/lib/useResource";
 import type { Config, ModelInfo } from "../../shared/lib/domain";
 import {
-  ActionButton,
   ArenaSkeleton,
+  ChevronRightIcon,
   ErrorState,
+  IconButton,
   RAIL,
+  SegmentedControl,
   SendIcon,
   SpinnerIcon,
   TrashIcon,
@@ -25,17 +27,6 @@ const DEFAULTS: Record<string, number> = {
   top_k: 20,
   num_ctx: 8192,
 };
-
-/** Pílula de um grupo segmentado. Mesmo desenho da navegação do shell. */
-function segmentClasses(active: boolean) {
-  return [
-    "inline-flex items-center gap-2 rounded-md px-3 py-1.5 min-h-[36px] text-sm font-medium",
-    "transition-all duration-200 touch-manipulation disabled:opacity-30 disabled:cursor-not-allowed",
-    active
-      ? "bg-gray-900 text-white shadow-sm dark:bg-gray-100 dark:text-gray-900"
-      : "text-gray-500 hover:bg-gray-200/60 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-hover dark:hover:text-gray-100",
-  ].join(" ");
-}
 
 /**
  * A arena: dois modelos lado a lado, em streaming.
@@ -99,125 +90,139 @@ export function ArenaPage() {
     );
   }
 
+  const vazio = exchanges.length === 0;
+
   return (
     <section className="flex min-h-0 flex-1 flex-col">
+      {/*
+        UMA linha de controle, de 32px.
+        
+        Eram três coisas em pesos diferentes espalhadas por duas linhas: o
+        seletor de modelo em pílulas grossas, os parâmetros soltos em mono sem
+        contêiner, e "Limpar" flutuando na direita. Num chat, controle é
+        chrome — ele recua para o conteúdo aparecer.
+      */}
       <div
-        className={`flex flex-none flex-wrap items-center gap-3 pb-3 pt-2 ${RAIL}`}
+        className={`flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
       >
-        <div
-          role="group"
-          aria-label="Modelos alvo"
-          className="inline-flex gap-0.5 rounded-lg bg-gray-100 p-1 dark:bg-dark-elevated"
-        >
-          {(["a", "b", "both"] as Target[]).map((t) => (
-            <button
-              key={t}
-              aria-pressed={target === t}
-              disabled={t !== "both" && !models.some((m) => m.key === t)}
-              className={segmentClasses(target === t)}
-              onClick={() => setTarget(t)}
-            >
-              {/* A 375px, "Modelo A | Modelo B | Ambos" ocupa a linha inteira.
-                  A palavra "Modelo" é redundante: o grupo já se anuncia. */}
-              {t === "both" ? (
-                "Ambos"
-              ) : (
-                <>
-                  <span className="hidden sm:inline">Modelo </span>
-                  {t.toUpperCase()}
-                </>
-              )}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          ariaLabel="Modelos alvo"
+          value={target}
+          onChange={(v) => setTarget(v as Target)}
+          options={[
+            {
+              value: "a",
+              label: "A",
+              disabled: !models.some((m) => m.key === "a"),
+            },
+            {
+              value: "b",
+              label: "B",
+              disabled: !models.some((m) => m.key === "b"),
+            },
+            {
+              value: "both",
+              label: "Ambos",
+              // O aviso do R8 vira `title` em vez de parágrafo de largura
+              // inteira. Ele importa, mas só quando este modo é escolhido — e
+              // um bloco de texto permanente vira mobília que ninguém lê.
+              hint: "As colunas podem divergir com a mesma seed: dois modelos disputando a GPU alteram a ordem de redução em ponto flutuante. Para afirmar que um é melhor, rode uma coluna por vez.",
+            },
+          ]}
+        />
 
         {config && (
           <Link
-            to="/settings"
+            to="/config/params"
             title="Parâmetros ativos, idênticos para os dois modelos. Clique para editar."
-            className="order-3 inline-flex flex-wrap items-center gap-3 rounded-md border border-transparent px-3 py-1.5 font-mono text-xs text-gray-500 transition-colors duration-200 hover:border-gray-200 hover:bg-gray-100 sm:order-2 dark:text-gray-400 dark:hover:border-dark-border dark:hover:bg-dark-elevated"
+            className="mono hidden items-center gap-2.5 rounded-lg px-2.5 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
           >
-            {(["temperature", "top_p", "top_k", "num_ctx"] as const).map(
-              (k) => (
-                <span key={k}>
-                  {k === "num_ctx" ? "ctx" : k === "temperature" ? "temp" : k}{" "}
-                  <b className="font-medium text-gray-700 dark:text-gray-200">
-                    {config[k]}
-                  </b>
-                </span>
-              )
-            )}
+            <span>temp {config.temperature}</span>
+            <span>top_p {config.top_p}</span>
+            <span>ctx {config.num_ctx}</span>
             {drifted.length > 0 && (
-              <span className="rounded bg-yellow-100 px-2 py-0.5 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300">
-                alterado: {drifted.join(", ")}
+              <span className="rounded bg-degraded-bg px-1.5 text-degraded-fg">
+                alterado
               </span>
             )}
           </Link>
         )}
 
-        {/* No mobile, `Limpar` sobe para a linha do seletor e o leitor de
-            parâmetros desce: duas linhas de controle em vez de três. */}
-        <div className="order-2 ml-auto sm:order-3">
-          <ActionButton
-            variant="ghost"
+        <div className="ml-auto">
+          <IconButton
+            icon={<TrashIcon size={15} />}
             size="sm"
-            icon={<TrashIcon size={14} />}
+            aria-label="Limpar a conversa"
+            title="Limpar a conversa"
             onClick={reset}
-            disabled={exchanges.length === 0 || busy}
-          >
-            Limpar
-          </ActionButton>
+            disabled={vazio || busy}
+            className={vazio || busy ? "pointer-events-none opacity-30" : ""}
+          />
         </div>
       </div>
 
       {(warning || error) && (
-        <div className={`flex-none space-y-2 pb-3 ${RAIL}`}>
+        <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
           {warning && <Banner kind="warning">{warning}</Banner>}
           {error && <Banner kind="error">{error}</Banner>}
-        </div>
-      )}
-
-      {/* R8: no modo Ambos a concorrência na GPU altera a ordem de redução em
-          ponto flutuante, e as colunas podem divergir com a MESMA seed. */}
-      {target === "both" && models.length > 1 && (
-        <p
-          className={`flex-none pb-3 text-xs text-gray-500 dark:text-gray-400 ${RAIL}`}
-        >
-          <span className="font-medium text-gray-700 dark:text-gray-300">
-            Modo Ambos:
-          </span>{" "}
-          diferença entre colunas pode vir da disputa pela GPU, não do treino.
-          Para afirmar que um modelo é melhor, use uma coluna por vez com seed
-          fixa.
-        </p>
-      )}
-
-      {scenarios.length > 0 && (
-        <div
-          aria-label="Cenarios prontos"
-          className={`fade-edges-x scrollbar-hide flex flex-none gap-2 overflow-x-auto pb-3 ${RAIL}`}
-        >
-          {scenarios.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              title={s.message}
-              disabled={busy}
-              onClick={() => {
-                setError(null);
-                send(s.message, targetKeys, s.history);
-              }}
-              className="min-h-[36px] flex-none touch-manipulation whitespace-nowrap rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white transition-all duration-200 hover:bg-gray-700 active:scale-[0.98] disabled:opacity-40 disabled:hover:bg-gray-900 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300 dark:disabled:hover:bg-gray-100"
-            >
-              {s.title}
-            </button>
-          ))}
         </div>
       )}
 
       {base.status === "loading" ? (
         <div className="min-h-0 flex-1 overflow-y-auto pt-6">
           <ArenaSkeleton columns={2} />
+        </div>
+      ) : vazio ? (
+        /*
+          Os cenários moram DENTRO do estado vazio.
+          
+          Eram uma faixa permanente de pílulas pretas no topo — a coisa mais
+          pesada da tela, e ela é só um atalho para começar. Aqui eles são a
+          própria ação do estado vazio, e somem assim que há conversa. Quem
+          quiser outro cenário limpa e escolhe de novo.
+        */
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-6">
+          <div className="w-full max-w-xl space-y-6 text-center">
+            <div className="space-y-2">
+              <h2 className="text-xl font-semibold tracking-tight text-primary">
+                A mesma pergunta, dois modelos
+              </h2>
+              <p className="mx-auto max-w-[46ch] text-sm leading-relaxed text-secondary">
+                Os parâmetros são idênticos nas duas colunas — a diferença que
+                você vir vem do treino.
+              </p>
+            </div>
+
+            {scenarios.length > 0 && (
+              <div className="space-y-2 text-left">
+                <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
+                  Comece por um cenário
+                </p>
+                <div className="grid gap-1.5">
+                  {scenarios.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setError(null);
+                        send(s.message, targetKeys, s.history);
+                      }}
+                      className="group flex w-full items-center gap-2.5 rounded-xl bg-card px-3.5 py-2.5 text-left shadow-sm ring-1 ring-black/[0.04] transition-shadow duration-200 hover:shadow-md disabled:opacity-40"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-sm text-primary">
+                        {s.title}
+                      </span>
+                      <ChevronRightIcon
+                        size={14}
+                        className="flex-none text-tertiary"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <Arena models={activeModels} exchanges={exchanges} busy={busy} />
@@ -232,14 +237,13 @@ export function ArenaPage() {
           setInput("");
           send(value, targetKeys);
         }}
-        className={`flex-none border-t border-gray-200 bg-white/90 pb-4 pt-3 backdrop-blur-md sm:pb-6 ${RAIL} dark:border-dark-border dark:bg-dark-500/90`}
+        className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
       >
         <div className="mx-auto w-full min-w-0 max-w-3xl">
           {/* Sem anel de foco no textarea: o `:focus-visible` global já desenha
               um, e a caixa desenhava outro por fora — dois retângulos
-              concêntricos são ruído, não affordance. Quem comunica foco é a
-              própria caixa, clareando de leve. */}
-          <div className="flex items-end gap-2 rounded-3xl bg-gray-900 px-4 py-2.5 shadow-sm transition-colors duration-200 focus-within:bg-gray-800 dark:bg-gray-100 dark:focus-within:bg-white">
+              concêntricos são ruído, não affordance. */}
+          <div className="flex items-end gap-2 rounded-2xl bg-surface-inverse px-4 py-2.5 shadow-sm transition-colors duration-200 focus-within:shadow-md">
             <label htmlFor="arena-input" className="sr-only">
               Mensagem
             </label>
@@ -260,13 +264,13 @@ export function ArenaPage() {
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
-              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-white outline-none placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 dark:text-gray-900 dark:placeholder:text-gray-500"
+              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-tertiary focus-visible:ring-0 focus-visible:ring-offset-0"
             />
             <button
               type="submit"
               disabled={busy || !input.trim()}
               aria-label={busy ? "Gerando resposta" : "Enviar pergunta"}
-              className="grid h-9 w-9 flex-none place-items-center rounded-full bg-white text-gray-900 transition-all duration-200 hover:bg-gray-200 active:scale-95 disabled:bg-white/20 disabled:text-white/40 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-gray-900 dark:text-white dark:hover:bg-gray-700 dark:disabled:bg-gray-900/20 dark:disabled:text-gray-900/40"
+              className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               {busy ? (
                 <SpinnerIcon size={16} className="animate-spin" />
@@ -276,21 +280,14 @@ export function ArenaPage() {
             </button>
           </div>
 
-          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-gray-400 dark:text-gray-500">
-            <span className="inline-flex items-center gap-1.5">
-              <kbd>Enter</kbd> envia
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd>Shift</kbd>
-              <kbd>Enter</kbd> nova linha
-            </span>
-            {models.length > 1 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>mesmos parâmetros nas duas colunas</span>
-              </>
-            )}
+          {/*
+            UM fato, não três. A linha dizia "Enter envia · Shift Enter nova
+            linha · mesmos parâmetros nas duas colunas" — a terceira já está no
+            leitor de parâmetros acima, e a segunda é convenção universal que
+            ninguém precisa aprender aqui.
+          */}
+          <p className="mt-2 text-center text-2xs text-tertiary">
+            <kbd>Enter</kbd> envia
           </p>
         </div>
       </form>

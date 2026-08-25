@@ -2,16 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { carregarPanorama, contagemPorEstagio } from "../home/panorama";
 import { concluido } from "../onboarding/passos";
 import { useResource } from "../../shared/lib/useResource";
-import { contagem } from "../../shared/lib/format";
-import {
-  ActionButton,
-  AnnotateIcon,
-  ChevronRightIcon,
-  JudgeIcon,
-  RunsIcon,
-  Skeleton,
-  TerminalIcon,
-} from "../../shared/ui";
+import { ActionButton, ChevronRightIcon, Skeleton } from "../../shared/ui";
 
 /**
  * A tela inicial.
@@ -26,13 +17,24 @@ import {
  * vem do servidor, nunca de uma marca de "já visitou".
  */
 
+/**
+ * Um passo do método.
+ *
+ * Perdeu quatro campos, e cada um por um motivo:
+ *
+ * - **o ícone** repetia o nome ao lado dele;
+ * - **"custa X"** virava 11px de cinza que ninguém lê antes de começar;
+ * - **"no terminal"** era dito em três cartões, no meta do cabeçalho E no
+ *   parágrafo do rodapé — quatro vezes o mesmo fato. Sobrou uma marca no
+ *   único passo que é diferente: o que acontece aqui na tela;
+ * - **"4 feito"** era igual nos quatro, então não distinguia nada.
+ */
 type Passo = {
   n: number;
   nome: string;
   texto: string;
-  custo: string;
-  onde: "cli" | "web";
-  icon: typeof RunsIcon;
+  /** O único que acontece na interface. Os outros três são de terminal. */
+  aqui?: boolean;
 };
 
 const PASSOS: Passo[] = [
@@ -40,35 +42,23 @@ const PASSOS: Passo[] = [
     n: 1,
     nome: "Gerar",
     texto: "Os dois modelos respondem à mesma bateria de casos.",
-    custo: "GPU e tempo",
-    onde: "cli",
-    icon: TerminalIcon,
   },
   {
     n: 2,
     nome: "Julgar",
     texto: "Um júri de LLMs compara as respostas, aos pares e nas duas ordens.",
-    custo: "dinheiro de API",
-    onde: "cli",
-    icon: JudgeIcon,
   },
   {
     n: 3,
     nome: "Anotar",
     texto:
       "Você rotula uma amostra à mão, sem saber qual modelo é qual. É o que mede o quanto o juiz erra.",
-    custo: "a sua hora",
-    onde: "web",
-    icon: AnnotateIcon,
+    aqui: true,
   },
   {
     n: 4,
     nome: "Analisar",
-    texto:
-      "Sai o número, com intervalo — e corrigido pela taxa de erro do passo 3.",
-    custo: "nada, e é recomputável",
-    onde: "cli",
-    icon: RunsIcon,
+    texto: "Sai o número, com intervalo — e corrigido pelo erro do passo 3.",
   },
 ];
 
@@ -155,63 +145,41 @@ export function EntradaPage() {
             )}
           </div>
 
-          {/* ── o passo a passo ───────────────────────────────────────── */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 className="text-sm font-semibold text-primary">
-                Como funciona
-              </h2>
-              <p className="text-xs text-tertiary">
-                quatro passos · três na linha de comando, um aqui
-              </p>
-            </div>
+          <section className="space-y-2.5">
+            <h2 className="text-center text-sm font-semibold text-primary">
+              Como funciona
+            </h2>
 
-            <ol className="anim-stagger grid gap-2.5 sm:grid-cols-2">
+            <ol className="anim-stagger grid gap-2 sm:grid-cols-2">
               {PASSOS.map((p, i) => {
-                const Icon = p.icon;
-                const n = feitos[i];
-                const feito = n > 0;
+                const feito = feitos[i] > 0;
                 return (
                   <li
                     key={p.n}
-                    className="rounded-2xl bg-card p-4 shadow-sm ring-1 ring-black/[0.04]"
+                    className="flex items-start gap-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-black/[0.04]"
                   >
-                    <div className="flex items-start gap-3">
-                      <span
-                        className={`grid h-8 w-8 flex-none place-items-center rounded-xl text-xs font-bold tabular-nums ${
-                          feito
-                            ? "bg-action text-action-fg"
-                            : "bg-sunken text-tertiary"
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {p.n}
-                      </span>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-primary">
-                            {p.nome}
+                    <span
+                      className={`grid h-7 w-7 flex-none place-items-center rounded-lg text-2xs font-bold tabular-nums ${
+                        feito
+                          ? "bg-action text-action-fg"
+                          : "bg-sunken text-tertiary"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {p.n}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-primary">
+                        {p.nome}
+                        {p.aqui && (
+                          <span className="rounded-full bg-accent-soft px-1.5 py-px text-2xs font-medium text-accent-on">
+                            aqui
                           </span>
-                          <Icon
-                            size={13}
-                            className="flex-none text-tertiary"
-                            aria-hidden="true"
-                          />
-                          <span className="ml-auto text-2xs tabular-nums text-tertiary">
-                            {/* Zero não vira "0 rodadas": ausência de trabalho
-                                não é uma medida de zero. */}
-                            {feito ? `${contagem(n)} feito` : "—"}
-                          </span>
-                        </div>
-                        <p className="text-xs leading-relaxed text-secondary">
-                          {p.texto}
-                        </p>
-                        <p className="text-2xs text-tertiary">
-                          custa {p.custo} ·{" "}
-                          {p.onde === "web" ? "aqui na tela" : "no terminal"}
-                        </p>
-                      </div>
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-secondary">
+                        {p.texto}
+                      </p>
                     </div>
                   </li>
                 );
@@ -220,26 +188,17 @@ export function EntradaPage() {
 
             {/*
               O passo 3 parece trabalho manual opcional e é o oposto: é o que
-              separa um número de uma medição. Dizer isso na entrada evita que
-              alguém pule a anotação e conclua que a plataforma é um chat com
-              placar.
+              separa um número de uma medição.
             */}
-            <p className="max-w-[62ch] rounded-2xl bg-card p-4 text-xs leading-relaxed text-secondary shadow-sm ring-1 ring-black/[0.04]">
-              <strong className="font-semibold text-primary">
-                O passo 3 é o que não é óbvio.
+            <p className="mx-auto max-w-[62ch] pt-1 text-center text-xs leading-relaxed text-tertiary">
+              <strong className="font-semibold text-secondary">
+                O passo 3 é o que não é óbvio:
               </strong>{" "}
-              Quem julga no passo 2 é um LLM — e LLM erra, prefere resposta
-              longa e prefere quem aparece primeiro. Sem rotular à mão, o
-              resultado é a opinião de um modelo sobre outro modelo, sem ninguém
-              ter verificado se ela vale alguma coisa.
+              quem julga no passo 2 é um LLM, e LLM erra. Sem rotular à mão, o
+              resultado é a opinião de um modelo sobre outro — sem ninguém ter
+              verificado se ela vale alguma coisa.
             </p>
           </section>
-
-          <p className="mx-auto max-w-[56ch] text-center text-xs leading-relaxed text-tertiary">
-            Gerar, julgar e analisar acontecem na linha de comando — é lá que a
-            proveniência existe. Esta interface lê o que eles produzem, e faz a
-            única parte que precisa de gente.
-          </p>
         </div>
       </main>
     </div>
