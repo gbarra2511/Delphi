@@ -31,6 +31,7 @@ from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
+from delphi_app.setup_api import create_setup_router
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -120,6 +121,7 @@ def create_app(
     battery_path: Path = Path("battery/example.json"),
     judge_cache_path: Path = Path(".judge-cache.json"),
     runs_dir: Path = Path("runs"),
+    models_yaml: Path = Path("models.yaml"),
     annotators: list[str] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Delphi")
@@ -144,6 +146,12 @@ def create_app(
     # a propriedade a preservar e o que NAO sai (nada de `data/` alem de
     # contagem), e ela fica auditavel num arquivo pequeno.
     app.include_router(create_runs_router(runs_dir))
+
+    # Configuracao. Unico router que escreve fora de `runs/` — grava
+    # `models.yaml` —, e a excecao esta limitada a esse arquivo. Sobe SEMPRE,
+    # inclusive quando nao ha modelo nenhum: e a tela que resolve exatamente
+    # esse estado.
+    app.include_router(create_setup_router(models_yaml, runtime))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)

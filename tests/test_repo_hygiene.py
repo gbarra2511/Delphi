@@ -93,3 +93,82 @@ def test_no_real_client_api_surface_in_the_tree():
         if out.stdout.strip():
             achados.append(f"{termo}: {out.stdout.strip()}")
     assert achados == [], "superficie de API de cliente na arvore: " + "; ".join(achados)
+
+
+# ── o inverso: o que DEVERIA estar versionado e nao esta ─────────────────
+#
+# Os testes acima impedem vazamento. Este impede o erro oposto, que e mais
+# silencioso: uma regra do .gitignore engolir codigo-fonte.
+#
+# Aconteceu de verdade. A linha `runs/`, sem barra inicial, casa com qualquer
+# diretorio chamado `runs` em QUALQUER profundidade — e levou junto a feature
+# `frontend/src/features/runs/` inteira. O `git add -A` a pulou sem dizer nada,
+# os commits pareciam completos, e quem clonou recebeu um `routes.tsx`
+# importando arquivos inexistentes.
+#
+# Nada local acusa: os arquivos estao no disco, entao `tsc`, `pytest` e
+# `npm run build` passam. So um clone limpo revelaria — ou este teste.
+
+#: Onde mora codigo-fonte. Diretorios de build e dependencia ficam de fora.
+_FONTES = ("src", "frontend/src", "tests", "scripts")
+_EXTENSOES = (".py", ".ts", ".tsx", ".css", ".js")
+_IGNORADOS_DE_PROPOSITO = ("node_modules", "__pycache__", "dist", ".venv")
+
+
+def _arquivos_de_fonte() -> list[Path]:
+    saida: list[Path] = []
+    for raiz in _FONTES:
+        base = ROOT / raiz
+        if not base.is_dir():
+            continue
+        for caminho in base.rglob("*"):
+            if caminho.suffix not in _EXTENSOES or not caminho.is_file():
+                continue
+            if any(parte in _IGNORADOS_DE_PROPOSITO for parte in caminho.parts):
+                continue
+            saida.append(caminho)
+    return saida
+
+
+def test_no_source_file_is_swallowed_by_gitignore():
+    """Uma regra de ignore nao pode comer codigo-fonte.
+
+    O modo de falha e pior que um erro: e a AUSENCIA de um erro. Tudo passa
+    localmente, e o repositorio publicado nao compila.
+    """
+    fontes = _arquivos_de_fonte()
+    assert fontes, "nao achei fonte nenhuma — o teste esta olhando no lugar errado"
+
+    relativos = [str(p.relative_to(ROOT)) for p in fontes]
+    out = subprocess.run(
+        ["git", "check-ignore", "--stdin"],
+        cwd=ROOT,
+        input="\n".join(relativos),
+        capture_output=True,
+        text=True,
+    )
+    engolidos = [linha for linha in out.stdout.splitlines() if linha.strip()]
+    assert engolidos == [], (
+        "arquivos de codigo ignorados pelo .gitignore:\n  "
+        + "\n  ".join(engolidos)
+        + "\n\nProvavelmente uma regra sem barra inicial casando em profundidade. "
+        "Ancore a regra na raiz (`/runs/` em vez de `runs/`)."
+    )
+
+
+def test_every_source_file_is_tracked():
+    """Ignorado e uma causa; nao-rastreado e o sintoma que chega ao GitHub.
+
+    Um arquivo pode escapar do `.gitignore` e mesmo assim nunca ter sido
+    adicionado. Este teste falha com o nome dele em vez de deixar a descoberta
+    para o proximo `git clone`.
+    """
+    rastreados = set(_tracked_files())
+    faltando = sorted(
+        str(p.relative_to(ROOT))
+        for p in _arquivos_de_fonte()
+        if str(p.relative_to(ROOT)) not in rastreados
+    )
+    assert faltando == [], (
+        "codigo-fonte fora do versionamento:\n  " + "\n  ".join(faltando)
+    )

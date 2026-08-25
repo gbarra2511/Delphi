@@ -8,6 +8,7 @@ import { ArenaPage } from "../features/arena/ArenaPage";
 import { EvalPage } from "../features/eval/EvalPage";
 import { ToolsPage } from "../features/tools/ToolsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { SetupPage } from "../features/setup/SetupPage";
 
 /**
  * O mapa de rotas, e nada mais.
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
       { path: "eval", element: <EvalPage /> },
       { path: "tools", element: <ToolsPage /> },
       { path: "settings", element: <SettingsPage /> },
+      { path: "setup", element: <SetupPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },

@@ -1,0 +1,240 @@
+"""O passo zero: colocar um modelo para rodar.
+
+O que se afirma aqui e a CONVERGENCIA — as tres origens de modelo (ja no
+Ollama, baixado do registry, arquivo local) terminam todas num caminho de
+`.gguf` no disco. Sem isso, um modelo baixado entraria no estudo sem
+impressao digital, e a checagem R9 nao teria como recusar uma comparacao
+invalida.
+
+Nenhum teste toca a rede nem o Ollama.
+"""
+
+import json
+
+import pytest
+import yaml
+
+from delphi_app.setup import (
+    Slot,
+    compare_slots,
+    inspect_gguf,
+    models_root,
+    resolve_gguf_path,
+    save_models_yaml,
+)
+
+
+def _gguf_falso(caminho, *, arquitetura=b"qwen3", quantizacao=15) -> None:
+    """Um GGUF minimo com os campos que o header reader procura.
+
+    Escrito a mao em vez de baixado: o teste precisa de um arquivo com header
+    valido e alguns bytes, nao de dois gigabytes.
+    """
+    import struct
+
+    def string(s: bytes) -> bytes:
+        return struct.pack("<Q", len(s)) + s
+
+    kvs = b""
+    n = 0
+
+    kvs += string(b"general.architecture") + struct.pack("<I", 8) + string(arquitetura)
+    n += 1
+    kvs += string(b"general.file_type") + struct.pack("<I", 4) + struct.pack("<I", quantizacao)
+    n += 1
+
+    cabecalho = b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", n)
+    caminho.write_bytes(cabecalho + kvs)
+
+
+# ── resolucao do blob ────────────────────────────────────────────────────
+
+
+def _monta_ollama(raiz, nome: str, tag: str = "latest") -> "object":
+    """Reproduz o layout de `~/.ollama/models` para um modelo."""
+    digest = "sha256:" + "ab" * 32
+    blob = raiz / "blobs" / digest.replace(":", "-", 1)
+    blob.parent.mkdir(parents=True, exist_ok=True)
+    _gguf_falso(blob)
+
+    manifesto = raiz / "manifests" / "registry.ollama.ai" / "library" / nome / tag
+    manifesto.parent.mkdir(parents=True, exist_ok=True)
+    manifesto.write_text(
+        json.dumps(
+            {
+                "layers": [
+                    {"mediaType": "application/vnd.ollama.image.params", "digest": "sha256:" + "cd" * 32},
+                    {"mediaType": "application/vnd.ollama.image.model", "digest": digest},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    return blob
+
+
+def test_a_pulled_model_resolves_to_a_real_gguf(tmp_path):
+    """E o teste que sustenta o download como caminho de primeira classe.
+
+    `fingerprint_model` exige o arquivo para calcular sha256 e ler o header.
+    Se um modelo baixado nao resolvesse, ele serviria para conversar e nao
+    para o estudo — e a tela teria prometido algo que o pipeline recusa.
+    """
+    blob = _monta_ollama(tmp_path, "qwen3", "4b")
+    assert resolve_gguf_path("qwen3:4b", tmp_path) == blob
+
+
+def test_a_model_without_a_tag_defaults_to_latest(tmp_path):
+    blob = _monta_ollama(tmp_path, "morada-base")
+    assert resolve_gguf_path("morada-base", tmp_path) == blob
+
+
+def test_an_unknown_model_resolves_to_none_instead_of_raising(tmp_path):
+    """Um registro estranho entre vinte bons nao pode derrubar a listagem."""
+    assert resolve_gguf_path("nao-existe:latest", tmp_path) is None
+
+
+def test_a_manifest_without_a_model_layer_resolves_to_none(tmp_path):
+    manifesto = tmp_path / "manifests" / "registry.ollama.ai" / "library" / "torto" / "latest"
+    manifesto.parent.mkdir(parents=True)
+    manifesto.write_text(json.dumps({"layers": [{"mediaType": "outra-coisa"}]}), encoding="utf-8")
+    assert resolve_gguf_path("torto", tmp_path) is None
+
+
+def test_a_corrupt_manifest_resolves_to_none(tmp_path):
+    manifesto = tmp_path / "manifests" / "registry.ollama.ai" / "library" / "quebrado" / "latest"
+    manifesto.parent.mkdir(parents=True)
+    manifesto.write_text("{ isto nao e json", encoding="utf-8")
+    assert resolve_gguf_path("quebrado", tmp_path) is None
+
+
+def test_the_models_root_honours_the_ollama_env_var(monkeypatch, tmp_path):
+    monkeypatch.setenv("OLLAMA_MODELS", str(tmp_path / "outro-lugar"))
+    assert models_root() == tmp_path / "outro-lugar"
+
+
+# ── inspecao do arquivo ──────────────────────────────────────────────────
+
+
+def test_inspecting_a_gguf_reports_architecture_and_quantization(tmp_path):
+    """A tela mostra isto ANTES de aceitar o arquivo.
+
+    Arquitetura e quantizacao divergentes entre os assentos invalidam a
+    comparacao (R9), e descobrir na configuracao custa um clique — descobrir em
+    `delphi generate` custa a bateria inteira.
+    """
+    caminho = tmp_path / "modelo.gguf"
+    _gguf_falso(caminho)
+    insp = inspect_gguf(str(caminho))
+    assert insp.error is None
+    assert insp.architecture == "qwen3"
+    assert insp.quantization == "Q4_K_M"
+    assert insp.size_bytes > 0
+
+
+def test_a_missing_file_reports_the_path_instead_of_raising(tmp_path):
+    insp = inspect_gguf(str(tmp_path / "nao-existe.gguf"))
+    assert insp.exists is False
+    assert "nao-existe.gguf" in insp.error
+
+
+def test_a_file_that_is_not_a_gguf_says_so(tmp_path):
+    """Erro comum: apontar para o `.safetensors` ou para um zip."""
+    caminho = tmp_path / "impostor.gguf"
+    caminho.write_bytes(b"PK\x03\x04 isto e um zip")
+    insp = inspect_gguf(str(caminho))
+    assert insp.exists is True
+    assert insp.architecture is None
+    assert "GGUF" in insp.error
+
+
+# ── comparacao entre assentos (R9) ───────────────────────────────────────
+
+
+def test_two_identical_models_produce_no_warning(tmp_path):
+    a, b = tmp_path / "a.gguf", tmp_path / "b.gguf"
+    _gguf_falso(a)
+    _gguf_falso(b)
+    slots = [Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))]
+    assert compare_slots(slots) == []
+
+
+def test_different_architectures_are_flagged(tmp_path):
+    """A diferenca observada nao seria atribuivel ao treino."""
+    a, b = tmp_path / "a.gguf", tmp_path / "b.gguf"
+    _gguf_falso(a, arquitetura=b"qwen3")
+    _gguf_falso(b, arquitetura=b"llama")
+    avisos = compare_slots([Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))])
+    assert any("Arquiteturas diferentes" in x for x in avisos)
+
+
+def test_different_quantizations_are_flagged(tmp_path):
+    """Quantizacao muda a saida por si so, sem treino nenhum no meio."""
+    a, b = tmp_path / "a.gguf", tmp_path / "b.gguf"
+    _gguf_falso(a, quantizacao=15)  # Q4_K_M
+    _gguf_falso(b, quantizacao=7)  # Q8_0
+    avisos = compare_slots([Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))])
+    assert any("Quantizacoes diferentes" in x for x in avisos)
+
+
+def test_a_single_slot_has_nothing_to_compare(tmp_path):
+    a = tmp_path / "a.gguf"
+    _gguf_falso(a)
+    assert compare_slots([Slot("a", "A", "m-a", str(a))]) == []
+
+
+# ── escrita do models.yaml ───────────────────────────────────────────────
+
+
+def test_saving_writes_a_loadable_config(tmp_path):
+    from delphi_app.config import load_config
+
+    gguf = tmp_path / "m.gguf"
+    _gguf_falso(gguf)
+    destino = tmp_path / "models.yaml"
+
+    save_models_yaml([Slot("a", "Base", "delphi-a", str(gguf))], destino)
+
+    cfg = load_config(destino)
+    assert [m.key for m in cfg.models] == ["a"]
+    assert cfg.models[0].gguf_path == str(gguf)
+
+
+def test_saving_preserves_generation_params(tmp_path):
+    """Trocar de modelo nao pode zerar a temperatura junto.
+
+    Quem ajustou os parametros de geracao e depois trocou um modelo nao pediu
+    para perder o ajuste, e perder em silencio e o pior modo de falha: o run
+    seguinte roda com outros parametros e o manifesto registra os novos.
+    """
+    gguf = tmp_path / "m.gguf"
+    _gguf_falso(gguf)
+    destino = tmp_path / "models.yaml"
+    destino.write_text(
+        yaml.safe_dump({"models": [], "params": {"temperature": 0.2, "num_ctx": 4096}}),
+        encoding="utf-8",
+    )
+
+    save_models_yaml([Slot("a", "Base", "delphi-a", str(gguf))], destino)
+
+    corpo = yaml.safe_load(destino.read_text(encoding="utf-8"))
+    assert corpo["params"] == {"temperature": 0.2, "num_ctx": 4096}
+
+
+def test_saving_over_a_corrupt_file_still_works(tmp_path):
+    """YAML quebrado nao pode prender a pessoa fora da propria configuracao."""
+    gguf = tmp_path / "m.gguf"
+    _gguf_falso(gguf)
+    destino = tmp_path / "models.yaml"
+    destino.write_text("isto: [nao e: yaml valido", encoding="utf-8")
+
+    save_models_yaml([Slot("a", "Base", "delphi-a", str(gguf))], destino)
+    assert yaml.safe_load(destino.read_text(encoding="utf-8"))["models"][0]["key"] == "a"
+
+
+def test_the_written_file_says_where_it_came_from(tmp_path):
+    gguf = tmp_path / "m.gguf"
+    _gguf_falso(gguf)
+    destino = tmp_path / "models.yaml"
+    save_models_yaml([Slot("a", "Base", "delphi-a", str(gguf))], destino)
+    assert "Configuracao do Delphi" in destino.read_text(encoding="utf-8")

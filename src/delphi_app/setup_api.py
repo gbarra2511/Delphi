@@ -1,0 +1,194 @@
+"""Rotas da tela de Configuracao — o passo zero.
+
+Este e o unico router que ESCREVE fora de `runs/`: ele grava `models.yaml`. A
+excecao e deliberada e limitada a um arquivo, que aponta para caminhos da
+maquina local e ja esta no `.gitignore`. Nao ha aqui nada que dispare geracao,
+julgamento ou analise — esses continuam na CLI, porque e la que a proveniencia
+existe.
+
+O que este modulo NAO faz, e por que:
+
+- **Nao navega no sistema de arquivos.** Um endpoint que lista diretorios
+  arbitrarios e uma porta aberta para ler o disco inteiro, e a plataforma nao
+  precisa disso: o caminho do `.gguf` e digitado ou colado, e a validacao le o
+  header daquele arquivo especifico.
+- **Nao apaga modelo do Ollama.** Destruir dado de fora do proprio artefato nao
+  cabe numa tela de configuracao.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from delphi_app.setup import (
+    SUGESTOES,
+    Slot,
+    compare_slots,
+    inspect_gguf,
+    list_local_models,
+    pull_model,
+    save_models_yaml,
+)
+
+
+class SlotIn(BaseModel):
+    key: str = Field(min_length=1, max_length=16)
+    label: str = Field(min_length=1, max_length=120)
+    ollama_name: str = Field(min_length=1, max_length=200)
+    gguf_path: str = Field(min_length=1)
+
+
+class SalvarModelos(BaseModel):
+    slots: list[SlotIn] = Field(min_length=1)
+
+
+class InspecionarPedido(BaseModel):
+    path: str = Field(min_length=1)
+
+
+class BaixarPedido(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
+    router = APIRouter(prefix="/api/setup")
+
+    @router.get("/status")
+    async def status() -> dict:
+        """Onde a configuracao esta — e o que falta para ela ficar pronta.
+
+        O Ollama e checado a cada chamada, e nao no boot: quem esta nesta tela
+        acabou de rodar `ollama serve` no outro terminal, e um estado em cache
+        diria que continua parado.
+        """
+        ollama_ok, ollama_erro = True, None
+        try:
+            await runtime.health_check()
+        except Exception as exc:  # noqa: BLE001 — vira mensagem, nao stacktrace
+            ollama_ok, ollama_erro = False, str(exc)
+
+        configurados: list[dict] = []
+        problemas: list[str] = []
+        if models_yaml.exists():
+            from delphi_app.config import load_config
+
+            try:
+                cfg = load_config(models_yaml)
+                for m in cfg.models:
+                    insp = inspect_gguf(m.gguf_path)
+                    configurados.append(
+                        {
+                            "key": m.key,
+                            "label": m.label,
+                            "ollama_name": m.ollama_name,
+                            "gguf_path": m.gguf_path,
+                            "gguf_ok": insp.error is None,
+                            "architecture": insp.architecture,
+                            "quantization": insp.quantization,
+                        }
+                    )
+                problemas = compare_slots(
+                    [
+                        Slot(m.key, m.label, m.ollama_name, m.gguf_path)
+                        for m in cfg.models
+                    ]
+                )
+            except (FileNotFoundError, ValueError) as exc:
+                problemas = [str(exc)]
+
+        arquivos_ok = bool(configurados) and all(m["gguf_ok"] for m in configurados)
+        return {
+            "ollama": {"available": ollama_ok, "error": ollama_erro},
+            "models_yaml": str(models_yaml),
+            "models_yaml_exists": models_yaml.exists(),
+            "configured": configurados,
+            "warnings": problemas,
+            # `ready` e a mesma condicao que o servidor exige para subir: sem
+            # isto a tela poderia dizer "pronto" e o boot seguinte recusar.
+            "ready": ollama_ok and arquivos_ok,
+        }
+
+    @router.get("/ollama-models")
+    async def modelos_locais() -> list[dict]:
+        try:
+            modelos = await list_local_models()
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(503, f"Nao consegui listar os modelos do Ollama: {exc}") from exc
+        return [m.to_dict() for m in modelos]
+
+    @router.get("/suggestions")
+    def sugestoes() -> list[dict]:
+        """Sugestao, nunca restricao — qualquer nome do registry funciona."""
+        return [
+            {"name": s.name, "label": s.label, "size_hint": s.size_hint, "note": s.note}
+            for s in SUGESTOES
+        ]
+
+    @router.post("/inspect")
+    def inspecionar(pedido: InspecionarPedido) -> dict:
+        """Le o header de um `.gguf` para a tela poder mostrar o que e.
+
+        Antes de aceitar o arquivo, e nao depois: arquitetura e quantizacao
+        divergentes entre os assentos invalidam a comparacao (R9), e descobrir
+        isso na configuracao custa um clique.
+        """
+        return inspect_gguf(pedido.path).to_dict()
+
+    @router.post("/pull")
+    async def baixar(pedido: BaixarPedido) -> StreamingResponse:
+        """Baixa um modelo do registry, transmitindo o progresso como SSE.
+
+        Streaming e obrigatorio aqui: sao gigabytes, e uma requisicao que fica
+        muda por dez minutos e indistinguivel de uma que travou.
+        """
+
+        async def stream():
+            async for evento in pull_model(pedido.name):
+                yield f"data: {json.dumps(evento, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @router.put("/models")
+    def salvar(pedido: SalvarModelos) -> dict:
+        """Grava `models.yaml`. Valida os arquivos ANTES de escrever.
+
+        Escrever primeiro e validar depois deixaria a plataforma num estado em
+        que ela recusa subir e a tela que corrige e a mesma que quebrou.
+        """
+        chaves = [s.key for s in pedido.slots]
+        if len(set(chaves)) != len(chaves):
+            raise HTTPException(422, f"Chaves de modelo repetidas: {chaves}")
+
+        for s in pedido.slots:
+            insp = inspect_gguf(s.gguf_path)
+            if insp.error:
+                raise HTTPException(422, f"Modelo '{s.key}': {insp.error}")
+
+        slots = [Slot(s.key, s.label, s.ollama_name, s.gguf_path) for s in pedido.slots]
+        avisos = compare_slots(slots)
+
+        try:
+            save_models_yaml(slots, models_yaml)
+        except OSError as exc:
+            raise HTTPException(500, f"Nao consegui escrever {models_yaml}: {exc}") from exc
+
+        return {
+            "ok": True,
+            "models_yaml": str(models_yaml),
+            "warnings": avisos,
+            # O servidor le `models.yaml` no boot. Trocar de modelo em memoria
+            # exigiria recarregar o runtime inteiro, e mentir dizendo que ja
+            # valeu seria pior que pedir o restart.
+            "restart_required": True,
+        }
+
+    return router

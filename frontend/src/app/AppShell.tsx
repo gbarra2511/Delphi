@@ -1,84 +1,69 @@
-import { NavLink, Outlet } from "react-router-dom";
-import {
-  AnnotateIcon,
-  ArenaIcon,
-  GaugeIcon,
-  RunsIcon,
-  SlidersIcon,
-  ToolsIcon,
-} from "../shared/ui";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Toaster } from "sonner";
+import { AppSidebar } from "./AppSidebar";
+import { setupApi, type SetupStatus } from "../features/setup/api";
+import { MenuIcon, RunsIcon, XIcon } from "../shared/ui";
 import "../styles/base.css";
 
 /**
- * O shell: marca, navegação e o `<Outlet />`. Nada mais.
+ * O shell: marca, barra lateral e o `<Outlet />`.
  *
- * A ordem das seções não é histórica, é editorial — ela diz o que a
- * plataforma é. Runs vem primeiro porque o produto do Delphi é a medição; a
- * arena, que era a porta de entrada da v1, é agora uma seção entre outras. Uma
- * navegação que abre na conversa anuncia um brinquedo de chat.
+ * A navegação era uma fileira de seis chips iguais no topo. Ela dizia três
+ * coisas erradas ao mesmo tempo — que tudo tem a mesma importância, que não há
+ * ordem entre as coisas, e que as telas do pipeline e as de exploração são
+ * irmãs. A barra lateral agrupa pelo método e sobra espaço para cada item
+ * dizer para que serve, que era a informação que faltava.
  *
- * As seções estão em dois grupos separados por um filete: as três que
- * produzem conhecimento (runs, anotação, arena) e as três de apoio (bateria,
- * ferramentas, parâmetros). Proximidade define grupo — sem a divisão, seis
- * chips equidistantes dizem que tudo tem a mesma importância.
+ * O estado do ambiente é buscado AQUI, uma vez, e desce para a barra: ele
+ * governa a navegação inteira. Se não há modelo configurado, quase nada da
+ * plataforma funciona, e isso precisa estar visível de qualquer tela em vez de
+ * aparecer como uma tela vazia três cliques adiante.
  */
-
-type Secao = {
-  to: string;
-  label: string;
-  icon: typeof RunsIcon;
-  end?: boolean;
-};
-
-const PRINCIPAIS: Secao[] = [
-  { to: "/runs", label: "Runs", icon: RunsIcon },
-  { to: "/annotate", label: "Anotação", icon: AnnotateIcon },
-  { to: "/arena", label: "Arena", icon: ArenaIcon },
-];
-
-const APOIO: Secao[] = [
-  { to: "/eval", label: "Bateria", icon: GaugeIcon },
-  { to: "/tools", label: "Ferramentas", icon: ToolsIcon },
-  { to: "/settings", label: "Parâmetros", icon: SlidersIcon },
-];
-
-function chipClasses(ativo: boolean) {
-  return [
-    "inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 min-h-[36px] text-sm font-medium",
-    "transition-all duration-200 touch-manipulation",
-    // Chip ativo: preto sólido com texto branco. Num fundo branco é o maior
-    // contraste disponível, então o olho acha o item ativo de longe.
-    ativo
-      ? "bg-gray-900 text-white shadow-sm dark:bg-gray-100 dark:text-gray-900"
-      : "text-gray-500 hover:bg-gray-200/60 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-hover dark:hover:text-gray-100",
-  ].join(" ");
-}
-
-function Chip({ secao }: { secao: Secao }) {
-  const Icon = secao.icon;
-  return (
-    <NavLink
-      to={secao.to}
-      end={secao.end}
-      className={({ isActive }) => chipClasses(isActive)}
-      title={secao.label}
-    >
-      <Icon size={16} className="flex-shrink-0" />
-      {/* Rótulos só a partir de `lg`: seis chips com texto não cabem numa
-          janela de 1024px ao lado da marca, e o ícone sozinho já orienta
-          quem usa a aplicação todo dia. */}
-      <span className="hidden lg:inline">{secao.label}</span>
-    </NavLink>
-  );
-}
-
 export function AppShell() {
+  const [status, setStatus] = useState<SetupStatus | null>(null);
+  const [erroAmbiente, setErroAmbiente] = useState<string | null>(null);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    let vivo = true;
+    // Falhar aqui não derruba a navegação — as telas continuam alcançáveis —,
+    // mas TAMBÉM não some: a barra mostra o que aconteceu. Engolir deixaria o
+    // rodapé num esqueleto eterno, indistinguível de "ainda carregando".
+    setupApi
+      .status()
+      .then((s) => {
+        if (!vivo) return;
+        setStatus(s);
+        setErroAmbiente(null);
+      })
+      .catch((e: unknown) => {
+        if (vivo) setErroAmbiente(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [pathname]);
+
+  // Navegar fecha a gaveta no celular. Sem isto, tocar num item leva para a
+  // tela nova com o menu ainda por cima dela.
+  useEffect(() => setMenuAberto(false), [pathname]);
+
   return (
-    <>
-      <header className="flex flex-none items-center justify-between gap-4 border-b border-gray-200 bg-white/80 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8 dark:border-dark-border dark:bg-dark-500/80">
-        <NavLink to="/runs" className="flex min-w-0 items-center gap-3">
-          {/* A marca é o único lugar do cabeçalho que carrega o acento — que
-              nesta aplicação é quase preto (`DESIGN.md` §2). */}
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex flex-none items-center gap-3 border-b border-gray-200 bg-white/80 px-4 py-3 backdrop-blur-md sm:px-6 dark:border-dark-border dark:bg-dark-500/80">
+        <button
+          type="button"
+          onClick={() => setMenuAberto((v) => !v)}
+          aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
+          aria-expanded={menuAberto}
+          className="grid h-9 w-9 flex-none place-items-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-gray-100 lg:hidden dark:text-gray-300 dark:hover:bg-dark-hover"
+        >
+          {menuAberto ? <MenuIcon size={18} /> : <MenuIcon size={18} />}
+        </button>
+
+        <NavLink to="/" className="flex min-w-0 items-center gap-3">
           <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-gray-900 shadow-sm dark:bg-gray-100">
             <RunsIcon
               size={15}
@@ -93,29 +78,49 @@ export function AppShell() {
             oráculo de teste para linguagem natural
           </span>
         </NavLink>
-
-        <nav aria-label="Seções" className="flex items-center gap-1">
-          <div className="flex gap-0.5 rounded-lg bg-gray-100 p-1 dark:bg-dark-elevated">
-            {PRINCIPAIS.map((s) => (
-              <Chip key={s.to} secao={s} />
-            ))}
-          </div>
-          <span
-            className="mx-1 hidden h-6 w-px bg-gray-200 sm:block dark:bg-dark-border"
-            aria-hidden="true"
-          />
-          <div className="flex gap-0.5 rounded-lg bg-gray-100 p-1 dark:bg-dark-elevated">
-            {APOIO.map((s) => (
-              <Chip key={s.to} secao={s} />
-            ))}
-          </div>
-        </nav>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col">
-        <Outlet />
-      </main>
-    </>
+      <div className="flex min-h-0 flex-1">
+        {/* Barra fixa a partir de `lg`. Abaixo disso ela vira gaveta: 256px de
+            menu numa tela de 375px não deixam conteúdo nenhum. */}
+        <div className="hidden flex-none lg:block">
+          <AppSidebar status={status} erro={erroAmbiente} />
+        </div>
+
+        {menuAberto && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <button
+              type="button"
+              aria-label="Fechar menu"
+              onClick={() => setMenuAberto(false)}
+              className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
+            />
+            <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl dark:bg-dark-500">
+              <div className="flex items-center justify-end p-2">
+                <button
+                  type="button"
+                  onClick={() => setMenuAberto(false)}
+                  aria-label="Fechar menu"
+                  className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-hover"
+                >
+                  <XIcon size={18} />
+                </button>
+              </div>
+              <AppSidebar status={status} erro={erroAmbiente} />
+            </div>
+          </div>
+        )}
+
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Sem toast, a única forma de dizer "salvo" era um texto que some no
+          scroll. `richColors` respeita a lei de cor: erro em vermelho, aviso em
+          âmbar — os dois significados que o `DESIGN.md` já reserva. */}
+      <Toaster position="bottom-right" richColors closeButton />
+    </div>
   );
 }
 

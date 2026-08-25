@@ -30,15 +30,15 @@ credentials.*
 # Dados Morada/UFMG — nunca versionar
 *.jsonl
 data/
-scenarios/*.json
-!scenarios/example.json
+/scenarios/*.json
+!/scenarios/example.json
 
 # Config local (aponta para caminhos da maquina)
-models.yaml
+/models.yaml
 
 # Sessoes gravadas
-sessions/
-tools.json
+/sessions/
+/tools.json
 
 # Python
 __pycache__/
@@ -46,7 +46,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
-build/
+/build/
 uv.lock
 
 .DS_Store
@@ -58,20 +58,33 @@ node_modules/
 # plataforma nao precisa ter Node instalado.
 !frontend/dist/
 
+# Cache incremental do tsc. E saida de build e mudava a cada `tsc -b`,
+# entrando como ruido em todo commit.
+/frontend/tsconfig.tsbuildinfo
+
 # Bateria de avaliacao — os casos uteis derivam do dataset Morada (spec §10).
 # So o exemplo redigido a mao e versionado.
-battery/*.json
-!battery/example.json
+/battery/*.json
+!/battery/example.json
 # Cache de julgamentos do juiz na nuvem.
-.judge-cache.json
+/.judge-cache.json
 
 # Artefatos de run: contem copias de casos, texto gerado sobre conversas
 # reais e anotacoes humanas. Vetor de vazamento (spec §9.3).
-runs/
+#
+# A BARRA INICIAL NAO E DETALHE. Sem ela, `runs/` casa com qualquer diretorio
+# chamado `runs` em QUALQUER profundidade — e foi o que aconteceu: a feature
+# `frontend/src/features/runs/` inteira ficou fora do versionamento, o
+# `git add -A` a pulou em silencio, e quem clonou o repositorio recebeu um
+# `routes.tsx` importando arquivos que nao existiam. Nada local acusa isso: os
+# arquivos estao no disco, entao `tsc` e `npm run build` passam.
+#
+# `tests/test_repo_hygiene.py` agora falha se algum fonte estiver ignorado.
+/runs/
 
 # Perfis de estudo ficam fora do versionamento: eles carregam casos derivados
 # de dataset real. So o perfil de REFERENCIA e versionado — ele e ficticio de
 # ponta a ponta (spec 1 §9.3).
-profiles/*
-!profiles/delphi/
-!profiles/delphi/**
+/profiles/*
+!/profiles/delphi/
+!/profiles/delphi/**
