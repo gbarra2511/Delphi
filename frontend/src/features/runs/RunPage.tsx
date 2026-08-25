@@ -17,14 +17,12 @@ import {
   valorP,
 } from "../../shared/lib/format";
 import {
-  AnnotatorsIcon,
   DataCard,
-  DataCardHeader,
+  Secao,
   EmptyState,
   ErrorState,
   GaugeIcon,
   Hash,
-  JudgeIcon,
   KeyValue,
   Metric,
   PageContainer,
@@ -44,30 +42,30 @@ const LIMIAR_KAPPA = 0.6;
 const LIMIAR_VERBOSIDADE = 0.3; // |tau_b| a partir do qual o tamanho explica o voto
 const LIMIAR_P = 0.05;
 
+/**
+ * Um recorte do relatório.
+ *
+ * Deixou de ser `DataCard`: a tela tinha oito cartões empilhados, todos com a
+ * mesma borda e a mesma sombra, e quando tudo é cartão nada está elevado.
+ * "Saúde do juiz" não é um objeto que se clica ou se remove — é um recorte do
+ * mesmo relatório, e agrupá-lo com título e filete já separa.
+ *
+ * O ladrilho do ícone também saiu. Ele repetia em preto sólido o que o título
+ * já dizia em palavras, quatro vezes na mesma tela.
+ */
 function EnvelopeDeSecao({
   titulo,
   subtitulo,
-  icone,
   children,
 }: {
   titulo: string;
   subtitulo?: React.ReactNode;
-  icone: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <DataCard padding="lg" className="space-y-5">
-      <DataCardHeader
-        title={titulo}
-        subtitle={subtitulo}
-        action={
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-gray-900 dark:bg-gray-100">
-            <span className="text-white dark:text-gray-900">{icone}</span>
-          </span>
-        }
-      />
+    <Secao titulo={titulo} descricao={subtitulo}>
       {children}
-    </DataCard>
+    </Secao>
   );
 }
 
@@ -117,7 +115,6 @@ function SaudeDoJuiz({ report }: { report: RunReport }) {
     <EnvelopeDeSecao
       titulo="Saúde do juiz"
       subtitulo="O instrumento também é medido — estas três métricas dizem o quanto confiar no número acima"
-      icone={<JudgeIcon size={18} strokeWidth={2} />}
     >
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
         <Metric
@@ -182,7 +179,7 @@ function SaudeDoJuiz({ report }: { report: RunReport }) {
       </div>
 
       <div className="space-y-3 border-t border-gray-100 pt-5 dark:border-dark-border/60">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Auditoria do swap
         </p>
         <OrderTable ordens={order_table} />
@@ -200,7 +197,6 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
       <EnvelopeDeSecao
         titulo="Calibração humana"
         subtitulo="Sem gold set não há como saber o quanto o juiz erra"
-        icone={<AnnotatorsIcon size={18} strokeWidth={2} />}
       >
         <EmptyState
           title="Ninguém anotou este run"
@@ -225,7 +221,6 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
     <EnvelopeDeSecao
       titulo="Calibração humana"
       subtitulo={`${contagem(cal.annotators)} anotador(es) · ${contagem(cal.adjudicated)} pares adjudicados`}
-      icone={<AnnotatorsIcon size={18} strokeWidth={2} />}
     >
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
         <Metric
@@ -285,7 +280,7 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
 
       {matriz && (
         <div className="space-y-3 border-t border-gray-100 pt-5 dark:border-dark-border/60">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
             Matriz de confusão do juiz · positivo = modelo{" "}
             {matriz.positive.toUpperCase()}
           </p>
@@ -309,7 +304,7 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
               hint="pares com juiz e consenso"
             />
           </div>
-          <p className="font-mono text-xs tabular-nums text-gray-500 dark:text-gray-400">
+          <p className="font-mono text-xs tabular-nums text-secondary">
             vp {matriz.counts.tp} · fn {matriz.counts.fn} · fp{" "}
             {matriz.counts.fp} · vn {matriz.counts.tn}
           </p>
@@ -325,8 +320,8 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
 
   return (
     <aside className="space-y-4 lg:sticky lg:top-6">
-      <DataCard padding="lg" className="space-y-5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="space-y-5">
+        <p className="border-b border-default pb-2 text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Proveniência
         </p>
 
@@ -382,10 +377,10 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
             </span>
           </KeyValue>
         </div>
-      </DataCard>
+      </div>
 
-      <DataCard padding="lg" className="space-y-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="space-y-4">
+        <p className="border-b border-default pb-2 text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Modelos
         </p>
         {/* A identidade real é o SHA-256 do GGUF; o resto do cabeçalho serve ao
@@ -397,7 +392,7 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
             data-model={modelo.key}
             className="min-w-0 space-y-1.5"
           >
-            <p className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+            <p className="flex items-center gap-2 text-sm font-medium text-primary">
               <span
                 className="dot-model h-2.5 w-2.5 flex-none rounded-full"
                 aria-hidden="true"
@@ -414,7 +409,7 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
             </p>
           </div>
         ))}
-      </DataCard>
+      </div>
     </aside>
   );
 }
@@ -514,11 +509,22 @@ export function RunPage() {
             </DataCard>
           ) : (
             <>
-              <DataCard padding="lg" className="space-y-5">
-                <DataCardHeader
-                  title="Desfecho primário"
-                  subtitle={report.primary_endpoint.definition}
-                />
+              {/*
+                O desfecho primário é o herói da tela, e o tratamento diz isso:
+                superfície recuada, borda, e nenhum outro bloco da página com o
+                mesmo desenho. Quando ele era mais um `DataCard` entre oito, a
+                única coisa que o distinguia era a ordem — e ordem sozinha não
+                sobrevive a uma rolagem.
+              */}
+              <div className="space-y-5 rounded-xl border border-default bg-sunken p-5 sm:p-6">
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold tracking-tight text-primary">
+                    Desfecho primário
+                  </h2>
+                  <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
+                    {report.primary_endpoint.definition}
+                  </p>
+                </div>
                 <IntervalBar
                   label={`Taxa de vitória do modelo ${report.primary_endpoint.positive_model.toUpperCase()}`}
                   ponto={
@@ -539,7 +545,7 @@ export function RunPage() {
                   }
                 />
                 {bootstrap && (
-                  <p className="max-w-[66ch] border-t border-gray-100 pt-4 text-xs leading-relaxed text-gray-500 dark:border-dark-border/60 dark:text-gray-400">
+                  <p className="max-w-[66ch] border-t border-default pt-4 text-xs leading-relaxed text-secondary">
                     Reamostragem hierárquica de fora para dentro —{" "}
                     {contagem(bootstrap.clusters)} clusters de conversa,{" "}
                     {contagem(bootstrap.decided)} pares decididos de{" "}
@@ -552,29 +558,26 @@ export function RunPage() {
                   </p>
                 )}
                 {!bootstrap && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-secondary">
                     Sem intervalo: o bootstrap exige um mínimo de clusters de
                     conversa distintos. A taxa observada foi{" "}
-                    <strong className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                    <strong className="font-semibold tabular-nums text-primary">
                       {percentual(report.primary_endpoint.observed)}
                     </strong>{" "}
                     — um ponto sem intervalo não sustenta afirmação.
                   </p>
                 )}
-              </DataCard>
+              </div>
 
               <SaudeDoJuiz report={report} />
               <CalibracaoHumana report={report} />
 
               {report.secondary_endpoints.latency_suppressed_reason && (
-                <DataCard padding="lg" className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    Latência suprimida
-                  </p>
-                  <p className="max-w-[66ch] text-sm text-gray-600 dark:text-gray-300">
+                <Secao titulo="Latência suprimida">
+                  <p className="max-w-[66ch] text-sm text-secondary">
                     {report.secondary_endpoints.latency_suppressed_reason}
                   </p>
-                </DataCard>
+                </Secao>
               )}
             </>
           )}

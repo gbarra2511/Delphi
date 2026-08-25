@@ -2,7 +2,6 @@ import { NavLink } from "react-router-dom";
 import {
   AnnotateIcon,
   ArenaIcon,
-  CheckCircleIcon,
   GaugeIcon,
   LayersIcon,
   RunsIcon,
@@ -11,128 +10,115 @@ import {
 import type { SetupStatus } from "../features/setup/api";
 
 /**
- * Navegação lateral, agrupada pelo MÉTODO — não por tipo de tela.
+ * Navegação lateral, agrupada pelo método.
  *
- * A versão anterior era uma fileira de seis chips iguais no topo. Isso dizia
- * três coisas erradas ao mesmo tempo: que tudo tem a mesma importância, que não
- * há ordem entre as coisas, e que "Bateria" e "Runs" são irmãs. Não são —
- * Runs é o pipeline com rigor (swap, júri, bootstrap, artefato publicável) e a
- * Sondagem é uma rodada rápida que não produz artefato nenhum.
+ * **Cada item carregava uma linha de dica, e agora não carrega.** A mudança
+ * parece regressão e é o contrário: as dicas existiam porque nada mais
+ * ensinava, e por isso a barra virou um muro de dezoito linhas de cinza claro
+ * competindo com o conteúdo em toda tela. Quem ensina agora é o onboarding, uma
+ * vez, com espaço para explicar de verdade — e a navegação pode voltar a ser
+ * navegação.
  *
- * Cada item carrega uma linha dizendo **para que serve**. Não é enfeite: quem
- * abre a plataforma pela primeira vez não sabe o que é "anotar", e um menu que
- * só diz o substantivo transfere para a pessoa o trabalho de adivinhar.
+ * O que sobrou por item: um glifo, um rótulo, e um número quando ele significa
+ * trabalho parado. Nada mais cabe numa coluna de 224px sem virar leitura.
  */
 
 type Item = {
   to: string;
   label: string;
-  hint: string;
   icon: typeof RunsIcon;
-  /** `/` casa com tudo sem isto — todo item ficaria ativo o tempo todo. */
-  exact?: boolean;
+  /** Quantas pendências há aqui. Zero não desenha nada. */
+  contagem?: number;
 };
 
-type Grupo = { titulo: string; nota?: string; itens: Item[] };
+type Grupo = { titulo: string; itens: Item[] };
 
-const GRUPOS: Grupo[] = [
-  {
-    titulo: "Estudo",
-    nota: "o caminho com rigor — é daqui que sai número publicável",
-    itens: [
-      {
-        to: "/runs",
-        label: "Rodadas",
-        hint: "qual modelo venceu, com barra de erro",
-        icon: RunsIcon,
-      },
-      {
-        to: "/annotate",
-        label: "Anotação",
-        hint: "rotular à mão para medir o quanto o juiz erra",
-        icon: AnnotateIcon,
-      },
-      {
-        to: "/routing",
-        label: "Roteamento",
-        hint: "vale mandar ao remoto só o que precisa?",
-        icon: LayersIcon,
-      },
-    ],
-  },
-  {
-    titulo: "Explorar",
-    nota: "sem rigor — serve para tatear, não vira resultado",
-    itens: [
-      {
-        to: "/arena",
-        label: "Arena",
-        hint: "conversar com os dois modelos lado a lado",
-        icon: ArenaIcon,
-      },
-      {
-        to: "/probe",
-        label: "Sondagem",
-        hint: "rodada rápida na memória, sem artefato",
-        icon: GaugeIcon,
-      },
-    ],
-  },
-  {
-    titulo: "Preparo",
-    itens: [
-      {
-        to: "/config",
-        label: "Configuração",
-        hint: "modelos, juiz, ferramentas e parâmetros",
-        icon: SettingsIcon,
-      },
-    ],
-  },
-];
+export type ContagensDaNavegacao = {
+  /** Rodadas julgadas sem relatório — o passo que falta com mais frequência. */
+  semAnalise: number;
+  /** Rodadas julgadas sem nenhuma anotação humana. */
+  semGoldSet: number;
+};
+
+function grupos(c: ContagensDaNavegacao | null): Grupo[] {
+  return [
+    {
+      titulo: "Estudo",
+      itens: [
+        {
+          to: "/runs",
+          label: "Rodadas",
+          icon: RunsIcon,
+          contagem: c?.semAnalise,
+        },
+        {
+          to: "/annotate",
+          label: "Anotação",
+          icon: AnnotateIcon,
+          contagem: c?.semGoldSet,
+        },
+        { to: "/routing", label: "Roteamento", icon: LayersIcon },
+      ],
+    },
+    {
+      titulo: "Explorar",
+      itens: [
+        { to: "/arena", label: "Arena", icon: ArenaIcon },
+        { to: "/probe", label: "Sondagem", icon: GaugeIcon },
+      ],
+    },
+    {
+      titulo: "Preparo",
+      itens: [{ to: "/config", label: "Configuração", icon: SettingsIcon }],
+    },
+  ];
+}
 
 function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
   const Icon = item.icon;
   return (
     <NavLink
       to={item.to}
-      end={item.exact}
-      title={compacto ? `${item.label} — ${item.hint}` : undefined}
+      title={compacto ? item.label : undefined}
       className={({ isActive }) =>
         [
-          "group relative flex items-start gap-2.5 rounded-lg py-2 pl-3 pr-2.5",
+          "group relative flex items-center gap-2.5 rounded-md py-1.5 pl-3 pr-2",
           "transition-colors duration-200",
-          // Item ativo: superfície recuada + FILETE VIOLETA à esquerda. É o
-          // segundo dos cinco lugares onde o acento é permitido — chrome de
-          // navegação, nunca dado.
           isActive
-            ? "bg-pressed before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-accent before:content-['']"
+            ? "bg-pressed before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-accent before:content-['']"
             : "hover:bg-raised",
         ].join(" ")
       }
     >
       {({ isActive }) => (
         <>
-          <span
-            className={`mt-0.5 flex-none ${
-              isActive ? "text-primary" : "text-tertiary"
-            }`}
-          >
-            <Icon size={16} strokeWidth={isActive ? 2.25 : 2} />
-          </span>
+          <Icon
+            size={16}
+            strokeWidth={isActive ? 2.25 : 2}
+            className={`flex-none ${isActive ? "text-primary" : "text-tertiary"}`}
+          />
           {!compacto && (
-            <span className="min-w-0">
+            <>
               <span
-                className={`block text-sm font-medium leading-tight ${
-                  isActive ? "text-primary" : "text-secondary"
+                className={`min-w-0 flex-1 truncate text-sm ${
+                  isActive
+                    ? "font-medium text-primary"
+                    : "font-normal text-secondary"
                 }`}
               >
                 {item.label}
               </span>
-              <span className="mt-0.5 block text-2xs leading-snug text-tertiary">
-                {item.hint}
-              </span>
-            </span>
+              {/*
+                O número é trabalho parado, não estatística. Por isso só aparece
+                acima de zero: um "0" ao lado de cada item seria ruído com
+                aparência de dado.
+              */}
+              {item.contagem !== undefined && item.contagem > 0 && (
+                <span className="tabular flex-none rounded-full bg-datum-bg px-1.5 text-2xs font-semibold text-datum-fg">
+                  {item.contagem}
+                </span>
+              )}
+            </>
           )}
         </>
       )}
@@ -141,12 +127,11 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
 }
 
 /**
- * Estado do ambiente, fixo no rodapé da barra.
+ * Estado do ambiente, no pé da barra.
  *
- * Estava enterrado: se o Ollama caísse ou o `models.yaml` apontasse para um
- * arquivo que sumiu, a primeira notícia vinha de uma tela vazia três cliques
- * adiante. Aqui é vermelho quando impede de trabalhar, e discreto quando está
- * tudo certo — a regra de cor do `DESIGN.md` vale também para o chrome.
+ * Vermelho quando impede de trabalhar, uma linha discreta quando está tudo
+ * certo. A regra de cor vale também no chrome: cromático é afirmação sobre a
+ * validade do que está na tela.
  */
 function Ambiente({
   status,
@@ -155,27 +140,25 @@ function Ambiente({
   status: SetupStatus | null;
   erro: string | null;
 }) {
+  const base = "block border-t border-default px-3 py-2.5";
+
   if (erro) {
     return (
-      <div className="border-t border-default px-3 py-3">
-        <span className="flex items-start gap-2">
-          <span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-red-700 dark:text-red-400">
-              Não consegui checar o ambiente
-            </span>
-            <span className="block text-xs text-gray-500 dark:text-gray-400">
-              o servidor respondeu com erro
-            </span>
+      <div className={base}>
+        <span className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 flex-none rounded-full bg-invalid-dot" />
+          <span className="truncate text-2xs font-medium text-invalid-fg">
+            Ambiente não verificado
           </span>
         </span>
       </div>
     );
   }
+
   if (!status) {
     return (
-      <div className="border-t border-default px-3 py-3">
-        <div className="skeleton-wave h-8 rounded-md" />
+      <div className={base}>
+        <div className="skeleton-wave h-4 rounded" />
       </div>
     );
   }
@@ -183,53 +166,41 @@ function Ambiente({
   const problema = !status.ollama.available
     ? "Ollama parado"
     : !status.ready
-      ? "Nenhum modelo configurado"
+      ? "Sem modelo"
       : null;
 
   return (
     <NavLink
       to={problema ? "/start" : "/config"}
-      className="block border-t border-default px-3 py-3 transition-colors duration-200 hover:bg-raised"
+      className={`${base} transition-colors duration-200 hover:bg-raised`}
     >
-      {problema ? (
-        <span className="flex items-start gap-2">
-          <span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold text-red-700 dark:text-red-400">
-              {problema}
-            </span>
-            <span className="block text-xs text-gray-500 dark:text-gray-400">
-              clique para resolver
-            </span>
-          </span>
+      <span className="flex items-center gap-2">
+        <span
+          className={`h-1.5 w-1.5 flex-none rounded-full ${
+            problema ? "bg-invalid-dot" : "bg-datum-dot"
+          }`}
+        />
+        <span
+          className={`truncate text-2xs ${
+            problema ? "font-medium text-invalid-fg" : "text-tertiary"
+          }`}
+        >
+          {problema ??
+            `${status.configured.map((m) => m.key.toUpperCase()).join(" · ")} · ollama ativo`}
         </span>
-      ) : (
-        <span className="flex items-start gap-2">
-          <CheckCircleIcon
-            size={13}
-            className="mt-0.5 flex-none text-gray-400 dark:text-gray-500"
-          />
-          <span className="min-w-0">
-            <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">
-              {status.configured.length} modelo
-              {status.configured.length === 1 ? "" : "s"}
-            </span>
-            <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
-              {status.configured.map((m) => m.key.toUpperCase()).join(" · ")}
-            </span>
-          </span>
-        </span>
-      )}
+      </span>
     </NavLink>
   );
 }
 
 export function AppSidebar({
   status,
+  contagens = null,
   erro = null,
   compacto = false,
 }: {
   status: SetupStatus | null;
+  contagens?: ContagensDaNavegacao | null;
   erro?: string | null;
   compacto?: boolean;
 }) {
@@ -237,25 +208,18 @@ export function AppSidebar({
     <nav
       aria-label="Seções"
       className={`flex h-full flex-col border-r border-default bg-sunken ${
-        compacto ? "w-14" : "w-64"
+        compacto ? "w-14" : "w-56"
       }`}
     >
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin px-2 py-3">
-        {GRUPOS.map((grupo, i) => (
-          <div key={grupo.titulo} className={i > 0 ? "mt-5" : ""}>
+        {grupos(contagens).map((grupo, i) => (
+          <div key={grupo.titulo} className={i > 0 ? "mt-6" : ""}>
             {!compacto && (
-              <div className="px-2.5 pb-1.5">
-                <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-                  {grupo.titulo}
-                </p>
-                {grupo.nota && (
-                  <p className="mt-0.5 text-2xs leading-snug text-tertiary">
-                    {grupo.nota}
-                  </p>
-                )}
-              </div>
+              <p className="px-3 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-tertiary">
+                {grupo.titulo}
+              </p>
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-px">
               {grupo.itens.map((item) => (
                 <ItemLink key={item.to} item={item} compacto={compacto} />
               ))}

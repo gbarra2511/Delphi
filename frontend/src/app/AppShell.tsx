@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
+import { listarRuns } from "../shared/lib/runs";
+import type { ContagensDaNavegacao } from "./AppSidebar";
 import { ChevronRightIcon, MenuIcon, XIcon } from "../shared/ui";
 import "../styles/base.css";
 
@@ -78,6 +80,7 @@ function Trilha() {
 
 export function AppShell() {
   const [status, setStatus] = useState<SetupStatus | null>(null);
+  const [contagens, setContagens] = useState<ContagensDaNavegacao | null>(null);
   const [erroAmbiente, setErroAmbiente] = useState<string | null>(null);
   const [menuAberto, setMenuAberto] = useState(false);
   const { pathname } = useLocation();
@@ -97,6 +100,24 @@ export function AppShell() {
       .catch((e: unknown) => {
         if (vivo) setErroAmbiente(e instanceof Error ? e.message : String(e));
       });
+    /*
+     * As contagens da navegação. Falham em silêncio de propósito, e a exceção
+     * é nomeada: um selo de pendência ausente não impede ninguém de trabalhar,
+     * e derrubar a barra inteira porque a contagem falhou seria trocar um
+     * detalhe por um bloqueio.
+     */
+    listarRuns()
+      .then((runs) => {
+        if (!vivo) return;
+        setContagens({
+          semAnalise: runs.filter((r) => r.stage === "judged").length,
+          semGoldSet: runs.filter(
+            (r) => r.stage === "judged" && r.counts.annotations === 0
+          ).length,
+        });
+      })
+      .catch(() => undefined);
+
     return () => {
       vivo = false;
     };
@@ -163,7 +184,11 @@ export function AppShell() {
         {/* Barra fixa a partir de `lg`. Abaixo disso ela vira gaveta: 256px de
             menu numa tela de 375px não deixam conteúdo nenhum. */}
         <div className="hidden flex-none lg:block">
-          <AppSidebar status={status} erro={erroAmbiente} />
+          <AppSidebar
+            status={status}
+            contagens={contagens}
+            erro={erroAmbiente}
+          />
         </div>
 
         {menuAberto && (
@@ -185,7 +210,11 @@ export function AppShell() {
                   <XIcon size={18} />
                 </button>
               </div>
-              <AppSidebar status={status} erro={erroAmbiente} />
+              <AppSidebar
+                status={status}
+                contagens={contagens}
+                erro={erroAmbiente}
+              />
             </div>
           </div>
         )}

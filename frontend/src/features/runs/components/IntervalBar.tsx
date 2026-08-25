@@ -131,14 +131,26 @@ export function IntervalBar({
         )}
       </div>
 
-      {/* O ponto e os limites são UM objeto (`DESIGN.md` §4). O `baseline`
-          alinhado e o gap curto os mantêm lidos como uma coisa só. */}
-      <p className="flex flex-wrap items-baseline gap-x-2 text-primary">
-        <span className="text-3xl font-bold tabular-nums sm:text-4xl">
+      {/*
+        A LEITURA DE MEDIÇÃO — a assinatura tipográfica do produto.
+
+        O ponto vai na face de título, grande e romano; o intervalo vai em
+        MONO, no mesmo baseline. A mistura não é enfeite: ela diz duas coisas
+        diferentes com dois tipos diferentes. O número é a afirmação; o
+        colchete é o instrumento reportando sua própria imprecisão, e mono é a
+        face que este produto já usa para tudo que é medido — hash, seed,
+        parâmetro.
+
+        Os dois juntos são UM objeto (`DESIGN.md` §4) e nunca se citam
+        separados: `62%` sozinho é exatamente o hábito que a plataforma existe
+        para combater.
+      */}
+      <p className="flex flex-wrap items-baseline gap-x-2.5 text-primary">
+        <span className="font-heading text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">
           {percentual(ponto, n)}
         </span>
         {temIntervalo && (
-          <span className="text-base font-medium tabular-nums text-secondary">
+          <span className="mono text-base font-medium text-secondary sm:text-lg">
             [{percentual(baixo, n)}–{percentual(alto, n)}]
           </span>
         )}

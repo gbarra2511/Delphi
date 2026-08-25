@@ -131,7 +131,15 @@ def test_no_screen_swallows_an_error_silently():
     aceleracao —, cuja ausencia nao impede conversar. Eles ficam nomeados aqui
     para que a lista seja uma decisao, e nao um efeito colateral.
     """
-    permitidos = {"features/arena/ArenaPage.tsx"}
+    permitidos = {
+        # Cenarios e aviso de aceleracao: a ausencia nao impede conversar.
+        "features/arena/ArenaPage.tsx",
+        # As contagens de pendencia da navegacao. Um selo ausente nao impede
+        # ninguem de trabalhar; derrubar a barra por causa dele trocaria um
+        # detalhe por um bloqueio. O ERRO DE AMBIENTE, que importa, continua
+        # sendo tratado e exibido no rodape da barra.
+        "app/AppShell.tsx",
+    }
     ofensores = {
         str(arquivo.relative_to(SRC))
         for arquivo in _fontes("features") + _fontes("app")
