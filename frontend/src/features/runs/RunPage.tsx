@@ -404,12 +404,12 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
               />
               <span className="truncate">{modelo.label}</span>
             </p>
-            <p className="pl-[18px] text-xs text-gray-500 dark:text-gray-400">
+            <p className="pl-4 text-xs text-secondary">
               {[modelo.architecture, modelo.quantization]
                 .filter(Boolean)
                 .join(" · ") || AUSENTE}
             </p>
-            <p className="pl-[18px]" title={modelo.sha256}>
+            <p className="pl-4" title={modelo.sha256}>
               <Hash value={hashCurto(modelo.sha256)} />
             </p>
           </div>
@@ -425,7 +425,7 @@ export function RunPage() {
 
   if (recurso.status === "loading") {
     return (
-      <PageContainer maxWidth="xl">
+      <PageContainer maxWidth="wide">
         <Skeleton className="h-10 w-72 rounded-lg" />
         <Skeleton className="h-56 rounded-lg" />
         <Skeleton className="h-72 rounded-lg" />
@@ -435,7 +435,7 @@ export function RunPage() {
 
   if (recurso.status === "error") {
     return (
-      <PageContainer maxWidth="lg">
+      <PageContainer maxWidth="wide">
         <PageHeader title="Run" backTo="/runs" backLabel="Todos os runs" />
         <ErrorState error={recurso.error} retry={recurso.retry} />
       </PageContainer>
@@ -448,7 +448,7 @@ export function RunPage() {
   const bootstrap = report?.primary_endpoint.bootstrap ?? null;
 
   return (
-    <PageContainer maxWidth="xl">
+    <PageContainer maxWidth="wide">
       <PageHeader
         eyebrow="Run"
         title={summary.run_id}
@@ -509,7 +509,7 @@ export function RunPage() {
                   </>
                 }
               >
-                <Comando>{`delphi analyze --run runs/${summary.run_id} --preregistration plano.yaml`}</Comando>
+                <Comando>{`delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`}</Comando>
               </EmptyState>
             </DataCard>
           ) : (

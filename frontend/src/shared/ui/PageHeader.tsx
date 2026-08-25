@@ -13,6 +13,8 @@ import { BackIcon } from "./Icons";
 export function PageHeader({
   title,
   subtitle,
+  description,
+  meta,
   actions,
   backTo,
   backLabel = "Voltar",
@@ -20,6 +22,16 @@ export function PageHeader({
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
+  /**
+   * Uma linha dizendo para que a tela SERVE.
+   *
+   * Não é enfeite e não é opcional por preguiça: você abriu a plataforma e não
+   * soube o que Rodadas, Anotação e Sondagem faziam. Um título que imprime só
+   * o substantivo entrega ao leitor o trabalho de adivinhar.
+   */
+  description?: ReactNode;
+  /** Selos e chips de proveniência, abaixo do bloco de título. */
+  meta?: ReactNode;
   actions?: ReactNode;
   backTo?: string;
   backLabel?: string;
@@ -41,17 +53,20 @@ export function PageHeader({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           {eyebrow && (
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <p className="mb-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
               {eyebrow}
             </p>
           )}
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-gray-100">
+          <h1 className="text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
             {title}
           </h1>
           {subtitle && (
-            <div className="mt-1.5 text-sm text-gray-500 dark:text-gray-400">
-              {subtitle}
-            </div>
+            <div className="mt-1.5 text-sm text-secondary">{subtitle}</div>
+          )}
+          {description && (
+            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-secondary">
+              {description}
+            </p>
           )}
         </div>
 
@@ -61,6 +76,8 @@ export function PageHeader({
           </div>
         )}
       </div>
+
+      {meta && <div className="flex flex-wrap items-center gap-2">{meta}</div>}
     </header>
   );
 }

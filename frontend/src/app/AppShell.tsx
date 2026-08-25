@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
-import { MenuIcon, RunsIcon, XIcon } from "../shared/ui";
+import { ChevronRightIcon, MenuIcon, XIcon } from "../shared/ui";
 import "../styles/base.css";
 
 /**
@@ -20,6 +20,62 @@ import "../styles/base.css";
  * plataforma funciona, e isso precisa estar visível de qualquer tela em vez de
  * aparecer como uma tela vazia três cliques adiante.
  */
+/**
+ * A trilha lê a rota, e só ela.
+ *
+ * Não recebe título por prop: uma tela que precisa registrar o próprio nome no
+ * shell esquece de fazê-lo, e o rastro fica errado sem ninguém notar. Ler a
+ * URL é a única fonte que não pode divergir do que está na tela.
+ */
+const NOMES: Record<string, string> = {
+  runs: "Rodadas",
+  annotate: "Anotação",
+  arena: "Arena",
+  eval: "Sondagem",
+  setup: "Modelos",
+  tools: "Ferramentas",
+  settings: "Parâmetros",
+};
+
+function Trilha() {
+  const { pathname } = useLocation();
+  const partes = pathname.split("/").filter(Boolean);
+  if (partes.length === 0) return null;
+
+  const trilha = partes.map((p, i) => ({
+    // O segundo segmento de `/runs/<id>` é o identificador, que já é legível.
+    rotulo: i === 0 ? (NOMES[p] ?? p) : decodeURIComponent(p),
+    to: "/" + partes.slice(0, i + 1).join("/"),
+  }));
+
+  return (
+    <nav
+      aria-label="Trilha"
+      className="hidden min-w-0 items-center gap-2 text-xs text-secondary sm:flex"
+    >
+      <span className="text-tertiary" aria-hidden="true">
+        /
+      </span>
+      {trilha.map((b, i) => (
+        <span key={b.to} className="flex min-w-0 items-center gap-2">
+          {i > 0 && (
+            <ChevronRightIcon size={12} className="flex-none text-muted" />
+          )}
+          {i === trilha.length - 1 ? (
+            <span className="truncate font-medium text-primary">
+              {b.rotulo}
+            </span>
+          ) : (
+            <NavLink to={b.to} className="truncate hover:text-primary">
+              {b.rotulo}
+            </NavLink>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
 export function AppShell() {
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [erroAmbiente, setErroAmbiente] = useState<string | null>(null);
@@ -52,32 +108,42 @@ export function AppShell() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-none items-center gap-3 border-b border-gray-200 bg-white/80 px-4 py-3 backdrop-blur-md sm:px-6 dark:border-dark-border dark:bg-dark-500/80">
+      <header className="flex flex-none items-center gap-3 border-b border-default bg-page/85 px-4 py-2.5 backdrop-blur-md sm:px-5">
         <button
           type="button"
           onClick={() => setMenuAberto((v) => !v)}
           aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
           aria-expanded={menuAberto}
-          className="grid h-9 w-9 flex-none place-items-center rounded-lg text-gray-600 transition-colors duration-200 hover:bg-gray-100 lg:hidden dark:text-gray-300 dark:hover:bg-dark-hover"
+          className="grid h-9 w-9 flex-none place-items-center rounded-lg text-secondary transition-colors duration-200 hover:bg-raised lg:hidden"
         >
-          {menuAberto ? <MenuIcon size={18} /> : <MenuIcon size={18} />}
+          <MenuIcon size={18} />
         </button>
 
-        <NavLink to="/" className="flex min-w-0 items-center gap-3">
-          <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-gray-900 shadow-sm dark:bg-gray-100">
-            <RunsIcon
-              size={15}
-              className="text-white dark:text-gray-900"
-              strokeWidth={2.25}
-            />
+        {/*
+          A marca: `D` em ladrilho ink. Não existe logotipo — nenhum arquivo de
+          marca acompanha o projeto —, e desenhar um para preencher a lacuna
+          poria no sistema um ativo que nada sustenta.
+        */}
+        <NavLink to="/" className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-action font-heading text-sm font-bold text-action-fg">
+            D
           </span>
-          <span className="whitespace-nowrap text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
-            Delphi
-          </span>
-          <span className="hidden whitespace-nowrap text-xs text-gray-500 sm:inline dark:text-gray-400">
-            oráculo de teste para linguagem natural
+          <span className="min-w-0">
+            <span className="block whitespace-nowrap font-heading text-sm font-semibold tracking-tight text-primary">
+              Delphi
+            </span>
+            <span className="block whitespace-nowrap text-2xs text-tertiary">
+              LLM Oracle · local
+            </span>
           </span>
         </NavLink>
+
+        {/*
+          Trilha. A aplicação passou a ter URLs coláveis e profundidade
+          (`/runs/<id>`), e sem ela não há noção de onde você está dentro de
+          uma rodada — só o botão "voltar" da página, que não diz de onde.
+        */}
+        <Trilha />
       </header>
 
       <div className="flex min-h-0 flex-1">

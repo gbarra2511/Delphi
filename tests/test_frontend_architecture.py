@@ -160,3 +160,120 @@ def test_the_swallow_detector_survives_reformatting():
 def test_the_legacy_vanilla_frontend_is_gone():
     """`web/` servia a aplicacao ERRADA quando `dist/` faltava."""
     assert not (ROOT / "web").exists()
+
+
+# ── aderencia ao design system ───────────────────────────────────────────
+#
+# O zip do design system traz `_adherence.oxlintrc.json`, que proibe hex cru e
+# px cru. Em vez de acrescentar o oxlint ao projeto, a regra vira teste — que e
+# o mecanismo que este repositorio ja usa para tudo que a documentacao afirma.
+#
+# O que se protege aqui e a camada semantica. Um `#0E131F` escrito a mao numa
+# tela sobrevive a qualquer repintura de `ds/semantic.css`, e a divergencia e
+# silenciosa: nada quebra, a tela so fica um pouco errada.
+
+#: Hex de tres a oito digitos.
+_HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+
+#: `12px` cru. A grade e de 4px e vive em `ds/spacing.css`.
+_PX = re.compile(r"\b\d+px\b")
+
+#: Valores em px que o Tailwind exige na propria sintaxe, ou que sao limites
+#: fisicos e nao degraus de uma escala.
+_PX_PERMITIDOS = re.compile(
+    r"""
+    min-h-\[\d+px\]        # alvo de toque: 32/40/44 sao minimos, nao escala
+    | max-h-\[\d+px\]
+    | w-\[\d+px\]          # filete de 3px, selo de 15px
+    | h-\[\d+px\]
+    | \(min-width:\s*\d+px\)   # media query
+    | \d+px\s+solid            # borda declarada inline
+    # Gradiente: `2px 6px` da hachura e a ESPECIFICACAO de um padrao — a
+    # largura do traco e do vao —, nao um degrau de espacamento.
+    | gradient\(
+    | currentColor\s+0\s+\d+px
+    | transparent\s+\d+px
+    """,
+    re.X,
+)
+
+
+def _sem_comentario(fonte: str) -> str:
+    """Sem comentario e sem template literal.
+
+    A DOCUMENTACAO cita hex — `accent-600` = `#0E131F` aparece explicado em
+    varios lugares — e acusa-la seria o incentivo errado: ninguem escreveria a
+    explicacao.
+    """
+    return _COMENTARIO.sub("", fonte)
+
+
+def test_no_screen_hardcodes_a_hex_colour():
+    """Cor vem de token. Sempre.
+
+    Um hex cru numa tela sobrevive a qualquer repintura de `ds/semantic.css`,
+    e sobrevive em silencio.
+    """
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        for achado in _HEX.findall(_sem_comentario(arquivo.read_text(encoding="utf-8"))):
+            ofensores.append(f"{arquivo.relative_to(SRC)}: {achado}")
+    assert ofensores == [], (
+        "hex cru fora dos tokens:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nUse um apelido semantico (`text-primary`, `bg-decisive-bg`) ou, "
+        "se o valor e novo, acrescente-o a `styles/ds/`."
+    )
+
+
+def test_no_screen_hardcodes_a_pixel_step():
+    """Espaco vem da grade de 4px.
+
+    A excecao sao os minimos fisicos — 44px de alvo de toque, 3px de filete —,
+    que nao sao degraus de escala e ficam listados em `_PX_PERMITIDOS`.
+    """
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        texto = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for m in _PX.finditer(texto):
+            janela = texto[max(0, m.start() - 20) : m.end() + 12]
+            if _PX_PERMITIDOS.search(janela):
+                continue
+            ofensores.append(f"{arquivo.relative_to(SRC)}: {m.group()}")
+    assert ofensores == [], (
+        "px cru fora da grade:\n  " + "\n  ".join(ofensores)
+    )
+
+
+def test_violet_never_touches_a_number():
+    """O acento e chrome de interface, nunca medida.
+
+    Cinco lugares e nenhum a mais: anel de foco, filete do item ativo, link e
+    selecao, cursor de streaming, e um botao agentico por tela. Violeta ao lado
+    de um numero diria "este valor e especial" — e nesta aplicacao cor ao lado
+    de numero significa estado epistemico, que o acento nao e.
+    """
+    # `IntervalBar`, `Metric` e `OrderTable` sao os componentes que desenham
+    # numero comparavel. Nenhum deles pode citar o acento.
+    numericos = [
+        SRC / "features/runs/components/IntervalBar.tsx",
+        SRC / "features/runs/components/OrderTable.tsx",
+        SRC / "shared/ui/Metric.tsx",
+    ]
+    ofensores = [
+        str(p.relative_to(SRC))
+        for p in numericos
+        if p.exists() and "accent" in _sem_comentario(p.read_text(encoding="utf-8"))
+    ]
+    assert ofensores == [], f"acento encostando em numero: {ofensores}"
+
+
+def test_the_primary_action_stays_black():
+    """`--accent` (violeta) e `--action-primary-bg` (preto) sao tokens
+    separados, e confundi-los pintaria de violeta todo botao da aplicacao.
+
+    Este teste le o token, nao a classe: e a fronteira que importa.
+    """
+    semantic = (SRC / "styles/ds/semantic.css").read_text(encoding="utf-8")
+    assert "--action-primary-bg: var(--ink-600)" in semantic
+    assert "--accent: var(--violet-500)" in semantic

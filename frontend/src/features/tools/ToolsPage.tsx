@@ -128,7 +128,7 @@ export function ToolsPage() {
 
   if (recurso.status === "loading") {
     return (
-      <PageContainer maxWidth="md">
+      <PageContainer maxWidth="prose">
         <Skeleton className="h-10 w-56 rounded-lg" />
         <Skeleton className="h-64 rounded-lg" />
       </PageContainer>
@@ -136,7 +136,7 @@ export function ToolsPage() {
   }
   if (recurso.status === "error") {
     return (
-      <PageContainer maxWidth="md">
+      <PageContainer maxWidth="prose">
         <ErrorState error={recurso.error} retry={recurso.retry} />
       </PageContainer>
     );
@@ -189,7 +189,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   }
 
   return (
-    <PageContainer maxWidth="md">
+    <PageContainer maxWidth="prose">
       <PageHeader
         title="Ferramentas"
         subtitle={

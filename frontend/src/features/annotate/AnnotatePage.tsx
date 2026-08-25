@@ -84,7 +84,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
 
   if (recurso.status === "loading") {
     return (
-      <PageContainer maxWidth="sm">
+      <PageContainer maxWidth="narrow">
         {cabecalho}
         <Skeleton className="h-64 rounded-lg" />
       </PageContainer>
@@ -93,7 +93,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
 
   if (recurso.status === "error") {
     return (
-      <PageContainer maxWidth="sm">
+      <PageContainer maxWidth="narrow">
         {cabecalho}
         <ErrorState error={recurso.error} retry={recurso.retry} />
       </PageContainer>
@@ -103,7 +103,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
   const runs = recurso.data;
   if (runs.length === 0) {
     return (
-      <PageContainer maxWidth="sm">
+      <PageContainer maxWidth="narrow">
         {cabecalho}
         <DataCard padding="none">
           <EmptyState
@@ -128,7 +128,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
   const escolhido = runs.find((r) => r.run_id === selecionado);
 
   return (
-    <PageContainer maxWidth="sm">
+    <PageContainer maxWidth="narrow">
       {cabecalho}
 
       <DataCard padding="lg" className="space-y-5">

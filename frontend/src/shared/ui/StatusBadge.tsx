@@ -26,24 +26,31 @@ export type Status =
   /** Dado, sem juízo de valor. Acromático. */
   | "dado";
 
+/*
+ * Os tons saem dos apelidos semânticos, nunca das escalas cruas. O nome do
+ * token diz o SIGNIFICADO — `decisive`, `degraded` —, então o tema escuro
+ * inverte sozinho e repintar é editar `ds/semantic.css` e mais nada.
+ */
 const tons: Record<Status, string> = {
-  decisivo:
-    "bg-green-100 text-green-800 border-green-300 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800",
+  decisivo: "bg-decisive-bg text-decisive-fg border-decisive-border",
   inconclusivo:
-    "bg-gray-100 text-gray-600 border-gray-300 dark:bg-dark-hover dark:text-gray-400 dark:border-dark-border",
-  degradado:
-    "bg-yellow-100 text-yellow-900 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-200 dark:border-yellow-800",
-  invalido:
-    "bg-red-100 text-red-800 border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800",
-  dado: "bg-gray-100 text-gray-700 border-gray-200 dark:bg-dark-hover dark:text-gray-300 dark:border-dark-border",
+    "bg-inconclusive-bg text-inconclusive-fg border-inconclusive-border",
+  degradado: "bg-degraded-bg text-degraded-fg border-degraded-border",
+  invalido: "bg-invalid-bg text-invalid-fg border-invalid-border",
+  dado: "bg-datum-bg text-datum-fg border-datum-border",
 };
 
 const pontos: Record<Status, string> = {
-  decisivo: "bg-green-600 dark:bg-green-400",
-  inconclusivo: "bg-gray-400 dark:bg-gray-500",
-  degradado: "bg-yellow-500 dark:bg-yellow-400",
-  invalido: "bg-red-600 dark:bg-red-400",
-  dado: "bg-gray-400 dark:bg-gray-500",
+  decisivo: "bg-decisive-dot",
+  inconclusivo: "bg-inconclusive-dot",
+  degradado: "bg-degraded-dot",
+  invalido: "bg-invalid-dot",
+  dado: "bg-datum-dot",
+};
+
+const tamanhos = {
+  sm: "px-2 py-0.5 text-2xs",
+  md: "px-2.5 py-0.5 text-xs",
 };
 
 /**
@@ -56,17 +63,19 @@ export function StatusBadge({
   status,
   children,
   title,
+  size = "md",
   className = "",
 }: {
   status: Status;
   children: ReactNode;
   title?: string;
+  size?: "sm" | "md";
   className?: string;
 }) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tons[status]} ${className}`.trim()}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border font-semibold ${tons[status]} ${tamanhos[size]} ${className}`.trim()}
     >
       <span
         className={`h-1.5 w-1.5 flex-none rounded-full ${pontos[status]}`}

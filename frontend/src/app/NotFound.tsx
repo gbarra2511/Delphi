@@ -16,7 +16,7 @@ export function NotFound() {
   const navegar = useNavigate();
 
   return (
-    <PageContainer maxWidth="sm">
+    <PageContainer maxWidth="narrow">
       <DataCard padding="none">
         <EmptyState
           icon={

@@ -27,17 +27,22 @@ import type { ReactNode } from "react";
  */
 export const RAIL = "px-4 sm:px-6 lg:px-8";
 
+/**
+ * `narrow` para formulário, `prose` para leitura, `wide` para painel.
+ *
+ * Os nomes dizem o USO, não o tamanho: `md` não informava nada sobre quando
+ * escolhê-lo, e a tela seguinte chutava.
+ */
 const larguras = {
-  sm: "max-w-2xl",
-  md: "max-w-3xl",
-  lg: "max-w-5xl",
-  xl: "max-w-7xl",
+  narrow: "max-w-2xl",
+  prose: "max-w-3xl",
+  wide: "max-w-6xl",
   full: "max-w-none",
 };
 
 export function PageContainer({
   children,
-  maxWidth = "lg",
+  maxWidth = "prose",
   className = "",
 }: {
   children: ReactNode;

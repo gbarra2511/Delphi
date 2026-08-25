@@ -51,8 +51,8 @@ function Faixa({
       <div
         className={`absolute top-1/2 -translate-y-1/2 rounded-full ${altura} ${
           decisivo
-            ? "bg-gray-900 dark:bg-gray-100"
-            : "text-gray-400 ring-1 ring-inset ring-gray-300 dark:text-gray-500 dark:ring-dark-border"
+            ? "bg-action"
+            : "text-inconclusive-dot ring-1 ring-inset ring-inconclusive-border"
         }`}
         style={{
           left: pct(baixo),
@@ -64,9 +64,7 @@ function Faixa({
           continuar visível quando o intervalo é estreito e a faixa some. */}
       <div
         className={`absolute top-1/2 h-5 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full ${
-          decisivo
-            ? "bg-green-600 dark:bg-green-400"
-            : "bg-gray-600 dark:bg-gray-300"
+          decisivo ? "bg-decisive-dot" : "bg-inconclusive-fg"
         }`}
         style={{ left: pct(ponto) }}
       />
@@ -109,7 +107,7 @@ export function IntervalBar({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
           {label}
         </p>
         {temIntervalo ? (
@@ -135,12 +133,12 @@ export function IntervalBar({
 
       {/* O ponto e os limites são UM objeto (`DESIGN.md` §4). O `baseline`
           alinhado e o gap curto os mantêm lidos como uma coisa só. */}
-      <p className="flex flex-wrap items-baseline gap-x-2 text-gray-900 dark:text-gray-100">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-primary">
         <span className="text-3xl font-bold tabular-nums sm:text-4xl">
           {percentual(ponto, n)}
         </span>
         {temIntervalo && (
-          <span className="text-base font-medium tabular-nums text-gray-500 dark:text-gray-400">
+          <span className="text-base font-medium tabular-nums text-secondary">
             [{percentual(baixo, n)}–{percentual(alto, n)}]
           </span>
         )}
@@ -154,10 +152,10 @@ export function IntervalBar({
         >
           <div className="relative h-7">
             {/* trilho */}
-            <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-gray-200 dark:bg-dark-border" />
+            <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--border-default)]" />
             {/* linha do nulo — pontilhada, e ela atravessa tudo */}
             <div
-              className="absolute inset-y-0 w-0 border-l border-dashed border-gray-400 dark:border-gray-500"
+              className="absolute inset-y-0 w-0 border-l border-dashed border-strong"
               style={{ left: pct(nulo) }}
               aria-hidden="true"
             />
@@ -172,9 +170,9 @@ export function IntervalBar({
           {corrigido && corrigido.baixo !== null && corrigido.alto !== null && (
             <div className="space-y-1">
               <div className="relative h-6">
-                <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-gray-200 dark:bg-dark-border" />
+                <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--border-default)]" />
                 <div
-                  className="absolute inset-y-0 w-0 border-l border-dashed border-gray-400 dark:border-gray-500"
+                  className="absolute inset-y-0 w-0 border-l border-dashed border-strong"
                   style={{ left: pct(nulo) }}
                   aria-hidden="true"
                 />
@@ -191,7 +189,7 @@ export function IntervalBar({
               {/* O deslocamento entre as duas faixas É o argumento da
                   plataforma: o instrumento errava, e o quanto ele errava
                   entrou na conta. */}
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-secondary">
                 corrigido pelo erro do juiz ·{" "}
                 <span className="tabular-nums">
                   {percentual(corrigido.ponto, n)} [
@@ -203,7 +201,7 @@ export function IntervalBar({
           )}
 
           {/* eixo */}
-          <div className="relative h-4 text-xs tabular-nums text-gray-400 dark:text-gray-500">
+          <div className="relative h-4 text-2xs tabular-nums text-tertiary">
             <span className="absolute left-0">0%</span>
             <span
               className="absolute -translate-x-1/2"
@@ -217,7 +215,7 @@ export function IntervalBar({
       )}
 
       {confianca !== undefined && temIntervalo && (
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-secondary">
           intervalo de {percentual(confianca)} por bootstrap hierárquico
           {n !== undefined && ` · ${n} pares decididos`}
         </p>

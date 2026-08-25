@@ -41,4 +41,27 @@ export function ArenaSkeleton({ columns = 2 }: { columns?: number }) {
   );
 }
 
+/** Bloco de texto: linhas de larguras diferentes, como parágrafo real. */
+export function SkeletonText({ lines = 3 }: { lines?: number }) {
+  const larguras = ["w-full", "w-11/12", "w-4/5", "w-10/12", "w-3/5"];
+  return (
+    <div className="space-y-2" aria-hidden="true">
+      {Array.from({ length: lines }).map((_, i) => (
+        <Skeleton key={i} className={`h-4 ${larguras[i % larguras.length]}`} />
+      ))}
+    </div>
+  );
+}
+
+/** A forma de um KPI: rótulo curto em cima, número grande embaixo. */
+export function SkeletonMetric() {
+  return (
+    <div className="space-y-2" aria-hidden="true">
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-8 w-32" />
+      <Skeleton className="h-3 w-40" />
+    </div>
+  );
+}
+
 export default Skeleton;

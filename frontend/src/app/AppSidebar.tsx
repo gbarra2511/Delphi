@@ -104,13 +104,14 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
       title={compacto ? `${item.label} — ${item.hint}` : undefined}
       className={({ isActive }) =>
         [
-          "group flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors duration-200",
+          "group relative flex items-start gap-2.5 rounded-lg py-2 pl-3 pr-2.5",
+          "transition-colors duration-200",
+          // Item ativo: superfície recuada + FILETE VIOLETA à esquerda. É o
+          // segundo dos cinco lugares onde o acento é permitido — chrome de
+          // navegação, nunca dado.
           isActive
-            ? // Item ativo: fundo tingido + filete à esquerda. É onde o olho
-              // deve pousar, e num sistema acromático quem marca isso é a
-              // superfície e a forma, não a cor.
-              "bg-gray-100 dark:bg-dark-hover"
-            : "hover:bg-gray-50 dark:hover:bg-dark-hover/60",
+            ? "bg-pressed before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-accent before:content-['']"
+            : "hover:bg-raised",
         ].join(" ")
       }
     >
@@ -118,9 +119,7 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
         <>
           <span
             className={`mt-0.5 flex-none ${
-              isActive
-                ? "text-gray-900 dark:text-gray-100"
-                : "text-gray-400 dark:text-gray-500"
+              isActive ? "text-primary" : "text-tertiary"
             }`}
           >
             <Icon size={16} strokeWidth={isActive ? 2.25 : 2} />
@@ -129,14 +128,12 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
             <span className="min-w-0">
               <span
                 className={`block text-sm font-medium leading-tight ${
-                  isActive
-                    ? "text-gray-900 dark:text-gray-100"
-                    : "text-gray-600 dark:text-gray-300"
+                  isActive ? "text-primary" : "text-secondary"
                 }`}
               >
                 {item.label}
               </span>
-              <span className="mt-0.5 block text-xs leading-snug text-gray-500 dark:text-gray-400">
+              <span className="mt-0.5 block text-2xs leading-snug text-tertiary">
                 {item.hint}
               </span>
             </span>
@@ -164,7 +161,7 @@ function Ambiente({
 }) {
   if (erro) {
     return (
-      <div className="border-t border-gray-200 px-3 py-3 dark:border-dark-border">
+      <div className="border-t border-default px-3 py-3">
         <span className="flex items-start gap-2">
           <span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />
           <span className="min-w-0">
@@ -181,7 +178,7 @@ function Ambiente({
   }
   if (!status) {
     return (
-      <div className="border-t border-gray-200 px-3 py-3 dark:border-dark-border">
+      <div className="border-t border-default px-3 py-3">
         <div className="skeleton-wave h-8 rounded-md" />
       </div>
     );
@@ -196,7 +193,7 @@ function Ambiente({
   return (
     <NavLink
       to="/setup"
-      className="block border-t border-gray-200 px-3 py-3 transition-colors duration-200 hover:bg-gray-50 dark:border-dark-border dark:hover:bg-dark-hover/60"
+      className="block border-t border-default px-3 py-3 transition-colors duration-200 hover:bg-raised"
     >
       {problema ? (
         <span className="flex items-start gap-2">
@@ -243,7 +240,7 @@ export function AppSidebar({
   return (
     <nav
       aria-label="Seções"
-      className={`flex h-full flex-col border-r border-gray-200 bg-gray-50/60 dark:border-dark-border dark:bg-dark-500 ${
+      className={`flex h-full flex-col border-r border-default bg-sunken ${
         compacto ? "w-14" : "w-64"
       }`}
     >
@@ -252,11 +249,11 @@ export function AppSidebar({
           <div key={grupo.titulo} className={i > 0 ? "mt-5" : ""}>
             {!compacto && (
               <div className="px-2.5 pb-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
                   {grupo.titulo}
                 </p>
                 {grupo.nota && (
-                  <p className="mt-0.5 text-[11px] leading-snug text-gray-400 dark:text-gray-500">
+                  <p className="mt-0.5 text-2xs leading-snug text-tertiary">
                     {grupo.nota}
                   </p>
                 )}

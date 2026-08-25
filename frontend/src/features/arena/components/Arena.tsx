@@ -135,7 +135,7 @@ function Trace({ entry }: { entry: TraceEntry }) {
 function AnswerView({ answer, best }: { answer: Answer; best: boolean }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 whitespace-pre-wrap text-[17px] leading-[1.68] text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100">
+      <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
         {answer.text}
         {answer.streaming && (
           <span className="cursor-stream" aria-hidden="true" />

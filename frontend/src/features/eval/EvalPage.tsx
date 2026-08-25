@@ -267,7 +267,7 @@ export function EvalPage() {
   const conversacionais = (battery?.cases.length ?? 0) - objetivos;
 
   return (
-    <PageContainer maxWidth="md">
+    <PageContainer maxWidth="prose">
       <PageHeader
         title="Bateria"
         subtitle={

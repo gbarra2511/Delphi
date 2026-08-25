@@ -59,4 +59,46 @@ export function ModelDot({
   );
 }
 
+/**
+ * Cabeçalho de coluna com o filete de identidade.
+ *
+ * O padrão estava repetido inline na arena e na anotação. Extraído, não
+ * inventado — e extrair importa aqui mais que em outro lugar: se a coluna B
+ * for tracejada num componente e sólida em outro, a identidade por forma para
+ * de funcionar, e ela é o único canal que separa os dois modelos.
+ */
+export function ModelRail({
+  modelKey,
+  label,
+  meta,
+  children,
+  className = "",
+}: {
+  modelKey: string;
+  label?: React.ReactNode;
+  meta?: React.ReactNode;
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      data-model={modelKey}
+      className={`rail-model min-w-0 border-l-2 border-[color:var(--m-line)] pl-4 md:pl-5 ${className}`.trim()}
+    >
+      {(label || meta) && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <ModelSeal modelKey={modelKey} size={16} />
+          {label && (
+            <span className="truncate text-sm font-medium text-primary">
+              {label}
+            </span>
+          )}
+          {meta && <span className="mono text-2xs text-tertiary">{meta}</span>}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
 export default ModelSeal;

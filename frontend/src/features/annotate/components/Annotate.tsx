@@ -111,7 +111,7 @@ function Resposta({
         </h3>
       </div>
 
-      <p className="m-0 flex-1 whitespace-pre-wrap px-4 py-4 text-[15px] leading-relaxed text-gray-800 [overflow-wrap:anywhere] dark:text-gray-200">
+      <p className="m-0 flex-1 whitespace-pre-wrap px-4 py-4 text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
         {texto}
       </p>
 

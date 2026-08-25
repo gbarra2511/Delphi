@@ -61,7 +61,7 @@ export function SettingsPage() {
 
   if (recurso.status === "loading") {
     return (
-      <PageContainer maxWidth="md">
+      <PageContainer maxWidth="prose">
         <Skeleton className="h-10 w-64 rounded-lg" />
         <Skeleton className="h-80 rounded-lg" />
       </PageContainer>
@@ -69,7 +69,7 @@ export function SettingsPage() {
   }
   if (recurso.status === "error") {
     return (
-      <PageContainer maxWidth="md">
+      <PageContainer maxWidth="prose">
         <ErrorState error={recurso.error} retry={recurso.retry} />
       </PageContainer>
     );
@@ -119,7 +119,7 @@ function Formulario({
   }
 
   return (
-    <PageContainer maxWidth="md">
+    <PageContainer maxWidth="prose">
       <PageHeader
         title="Parâmetros"
         subtitle={

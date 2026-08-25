@@ -708,7 +708,7 @@ export function SetupPage() {
 
   if (status.status === "loading") {
     return (
-      <PageContainer maxWidth="md">
+      <PageContainer maxWidth="prose">
         <Skeleton className="h-10 w-72 rounded-lg" />
         <Skeleton className="h-28 rounded-lg" />
         <Skeleton className="h-80 rounded-lg" />
@@ -717,7 +717,7 @@ export function SetupPage() {
   }
   if (status.status === "error") {
     return (
-      <PageContainer maxWidth="md">
+      <PageContainer maxWidth="prose">
         <ErrorState error={status.error} retry={status.retry} />
       </PageContainer>
     );
@@ -754,7 +754,7 @@ export function SetupPage() {
   }
 
   return (
-    <PageContainer maxWidth="md">
+    <PageContainer maxWidth="prose">
       <PageHeader
         title="Modelos"
         subtitle="Quais modelos entram na comparação — e como colocá-los para rodar"
