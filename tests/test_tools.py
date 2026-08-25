@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from arena.tools.registry import (
+from delphi_app.tools.registry import (
     MAX_TOOL_ITERATIONS,
     ToolDefinition,
     ToolRegistry,
 )
-from arena.tools.seeds import SEED_TOOLS
+from delphi_app.tools.seeds import SEED_TOOLS
 
 
 def test_max_iterations_is_three():

@@ -235,7 +235,7 @@ def test_the_reference_profile_ships_the_two_stage_media_pair():
 
 
 def test_profile_tools_are_raw_dicts_not_app_types():
-    """`ToolDefinition` vive em `arena`, e `delphi` nao pode importar a
+    """`ToolDefinition` vive em `delphi_app`, e `delphi` nao pode importar a
     aplicacao — e a fronteira que torna o nucleo reutilizavel. O perfil declara
     dado; quem materializa e o app."""
     for t in load_profile(EXEMPLO).tools:

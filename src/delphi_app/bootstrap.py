@@ -6,8 +6,8 @@ import platform
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from arena.config import AppConfig
-from arena.runtime.ollama import OllamaUnavailable
+from delphi_app.config import AppConfig
+from delphi_app.runtime.ollama import OllamaUnavailable
 
 
 def install_hint() -> str:

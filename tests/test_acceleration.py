@@ -1,6 +1,6 @@
 import httpx
 
-from arena.runtime.ollama import OllamaRuntime
+from delphi_app.runtime.ollama import OllamaRuntime
 
 
 def _runtime(handler) -> OllamaRuntime:

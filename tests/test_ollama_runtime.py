@@ -3,9 +3,9 @@ import json
 import httpx
 import pytest
 
-from arena.config import GenerationParams, ModelSpec
-from arena.runtime.base import DoneEvent, ErrorEvent, RuntimeAdapter, TokenEvent, ToolCallEvent
-from arena.runtime.ollama import OllamaRuntime, OllamaUnavailable
+from delphi_app.config import GenerationParams, ModelSpec
+from delphi_app.runtime.base import DoneEvent, ErrorEvent, RuntimeAdapter, TokenEvent, ToolCallEvent
+from delphi_app.runtime.ollama import OllamaRuntime, OllamaUnavailable
 
 SPEC = ModelSpec(key="a", label="A", ollama_name="morada-base", gguf_path="/tmp/a.gguf")
 

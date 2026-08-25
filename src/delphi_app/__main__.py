@@ -16,11 +16,11 @@ from pathlib import Path
 
 import uvicorn
 
-from arena.api import create_app
-from arena.bootstrap import check_environment
-from arena.config import load_config
-from arena.runtime.ollama import OllamaRuntime
-from arena.tools.registry import ToolRegistry
+from delphi_app.api import create_app
+from delphi_app.bootstrap import check_environment
+from delphi_app.config import load_config
+from delphi_app.runtime.ollama import OllamaRuntime
+from delphi_app.tools.registry import ToolRegistry
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -31,7 +31,7 @@ PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route")
 
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] in PIPELINE:
-        from arena.cli import main as cli_main
+        from delphi_app.cli import main as cli_main
 
         return cli_main(sys.argv[1:])
     return serve()

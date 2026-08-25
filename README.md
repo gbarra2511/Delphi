@@ -104,10 +104,10 @@ delphi judge    --run runs/<id> --profile profiles/meu-estudo
 delphi analyze  --run runs/<id> --preregistration plano.yaml
 ```
 
-Ou, só para conversar com os modelos lado a lado:
+Ou a interface web, para ler os runs e anotar:
 
 ```bash
-uv run delphi      # sobe a arena em http://localhost:8000
+uv run delphi      # http://localhost:8000
 ```
 
 ## O perfil
@@ -289,6 +289,22 @@ sobre conversas reais e anotações humanas.
 Também não estão: execução real de ferramentas (os mocks são determinísticos por
 requisito, não por simplificação), autenticação, e deploy em nuvem — Delphi é
 instrumento de estudo, não middleware de produção.
+
+## Os dois pacotes
+
+```
+src/delphi/       o método   — schema, store, protocolos, estágios, estatística
+src/delphi_app/   a máquina  — CLI, servidor HTTP, adaptador do Ollama, ferramentas
+```
+
+`delphi` não sabe que `delphi_app` existe, e um teste lê o AST de todo o núcleo
+para garantir. É a fronteira que torna o núcleo reutilizável: um `import` na
+direção errada faria o framework carregar servidor web e cliente de Ollama
+junto, e o próximo projeto que tentasse usar só o método descobriria isso tarde.
+
+Os dois são irmãos no topo de propósito. Aninhar a aplicação como `delphi.app`
+namespacearia melhor, mas enfraqueceria a parede: `from delphi.app import x`
+dentro do núcleo pareceria local e inocente numa revisão de código.
 
 ## Testes
 

@@ -3,12 +3,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from arena.api import create_app, event_to_sse
-from arena.config import AppConfig, GenerationParams, ModelSpec
-from arena.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
-from arena.runtime.ollama import AccelerationReport
-from arena.sessions import SessionStore
-from arena.tools.registry import ToolRegistry
+from delphi_app.api import create_app, event_to_sse
+from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
+from delphi_app.runtime.ollama import AccelerationReport
+from delphi_app.sessions import SessionStore
+from delphi_app.tools.registry import ToolRegistry
 from tests.fakes import FakeRuntime
 
 MODEL_A = ModelSpec(key="a", label="Sem aug", ollama_name="m-a", gguf_path="/tmp/a.gguf")

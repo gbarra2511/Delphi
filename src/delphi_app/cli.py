@@ -103,10 +103,10 @@ def _open_run(caminho: str) -> RunStore | None:
 
 
 def cmd_generate(args) -> int:
-    from arena.config import load_config
-    from arena.orchestrator import Orchestrator
-    from arena.runtime.ollama import OllamaRuntime
-    from arena.tools.registry import ToolRegistry
+    from delphi_app.config import load_config
+    from delphi_app.orchestrator import Orchestrator
+    from delphi_app.runtime.ollama import OllamaRuntime
+    from delphi_app.tools.registry import ToolRegistry
 
     try:
         profile = load_profile(Path(args.profile))

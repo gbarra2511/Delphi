@@ -13,14 +13,14 @@ import time
 from dataclasses import dataclass, field
 from typing import AsyncIterator
 
-from arena.config import AppConfig
+from delphi_app.config import AppConfig
 from delphi.battery import Case
 from delphi.backends import JudgeError
-from arena.eval.judge import JudgeCache, render_payload
+from delphi_app.eval.judge import JudgeCache, render_payload
 from delphi.judge_schema import Judgment
 from delphi.objective import CheckResult, score_objective
-from arena.orchestrator import Orchestrator
-from arena.runtime.base import DoneEvent, ErrorEvent, TokenEvent, ToolCallEvent
+from delphi_app.orchestrator import Orchestrator
+from delphi_app.runtime.base import DoneEvent, ErrorEvent, TokenEvent, ToolCallEvent
 
 #: Seed padrao da bateria. Fixa e arbitraria: o que importa e ser a MESMA em
 #: todas as execucoes e em todos os modelos.
@@ -158,7 +158,7 @@ async def run_battery(
 
 def _judge(payload, cache) -> tuple[Judgment, bool]:
     """Isolado para o teste poder substituir sem tocar em rede."""
-    from arena.eval.judge import judge_pair
+    from delphi_app.eval.judge import judge_pair
 
     return judge_pair(payload, cache)
 

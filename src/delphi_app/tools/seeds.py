@@ -12,7 +12,7 @@ seguido de escolha.
 
 from __future__ import annotations
 
-from arena.tools.registry import ToolDefinition
+from delphi_app.tools.registry import ToolDefinition
 
 #: Catalogo de midias da Aurora. Duas etapas: `discoverAvailableMedias` lista, e
 #: `present_property` recebe as ordens escolhidas. E o padrao mais discriminante

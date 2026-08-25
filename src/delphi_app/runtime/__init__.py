@@ -1,4 +1,4 @@
-from arena.runtime.base import (
+from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
     RuntimeAdapter,

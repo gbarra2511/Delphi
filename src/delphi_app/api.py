@@ -13,9 +13,9 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from arena.config import AppConfig
-from arena.orchestrator import Orchestrator
-from arena.runtime.base import (
+from delphi_app.config import AppConfig
+from delphi_app.orchestrator import Orchestrator
+from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
     StreamEvent,
@@ -23,15 +23,15 @@ from arena.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from arena.scenarios import load_scenarios
+from delphi_app.scenarios import load_scenarios
 from delphi.battery import load_battery
 from delphi.backends import detect_backend
-from arena.eval.judge import JudgeCache, render_payload
-from arena.eval.runner import DEFAULT_SEED, run_battery
-from arena.sessions import SessionStore
-from arena.annotation_api import create_annotation_router
-from arena.runs_api import create_runs_router
-from arena.tools.registry import ToolDefinition, ToolRegistry
+from delphi_app.eval.judge import JudgeCache, render_payload
+from delphi_app.eval.runner import DEFAULT_SEED, run_battery
+from delphi_app.sessions import SessionStore
+from delphi_app.annotation_api import create_annotation_router
+from delphi_app.runs_api import create_runs_router
+from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 

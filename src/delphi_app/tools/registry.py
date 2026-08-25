@@ -52,7 +52,7 @@ class ToolRegistry:
 
     def __post_init__(self) -> None:
         if not self._tools:
-            from arena.tools.seeds import SEED_TOOLS
+            from delphi_app.tools.seeds import SEED_TOOLS
 
             for tool in SEED_TOOLS:
                 self._tools[tool.name] = tool
@@ -107,7 +107,7 @@ class ToolRegistry:
 
         tool = self._tools[name]
         if tool.mock_handler:
-            from arena.tools.mocks import HANDLERS
+            from delphi_app.tools.mocks import HANDLERS
 
             handler = HANDLERS.get(tool.mock_handler)
             if handler is None:
@@ -139,7 +139,7 @@ class ToolRegistry:
         montagem faz um handler inexistente falhar ao subir, e nao na terceira
         mensagem de uma bateria de duas horas.
         """
-        from arena.tools.mocks import HANDLERS
+        from delphi_app.tools.mocks import HANDLERS
 
         # O dicionario e montado ANTES de construir: `__post_init__` carrega as
         # sementes quando `_tools` vem vazio, e um estudo carregaria as

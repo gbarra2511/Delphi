@@ -6,8 +6,8 @@ import asyncio
 import json
 from typing import AsyncIterator
 
-from arena.config import AppConfig, GenerationParams, ModelSpec
-from arena.runtime.base import (
+from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
     RuntimeAdapter,
@@ -15,7 +15,7 @@ from arena.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from arena.tools.registry import MAX_TOOL_ITERATIONS, ToolRegistry
+from delphi_app.tools.registry import MAX_TOOL_ITERATIONS, ToolRegistry
 
 _SENTINEL = object()
 

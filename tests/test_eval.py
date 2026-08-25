@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 
 from delphi.battery import Case, Expectation, load_battery
-from arena.eval.judge import JudgeCache, render_payload
+from delphi_app.eval.judge import JudgeCache, render_payload
 from delphi.judge_schema import Judgment
 from delphi.objective import score_objective
-from arena.eval.runner import Answer, CaseResult, summarize
+from delphi_app.eval.runner import Answer, CaseResult, summarize
 
 
 def _caso(**kw) -> Case:
@@ -325,7 +325,7 @@ def test_modelo_entra_na_chave_de_cache():
     Sem isso, trocar de juiz devolveria em silencio os julgamentos do juiz
     anterior — e o relatorio afirmaria uma comparacao que nunca aconteceu.
     """
-    from arena.eval.judge import _cache_key
+    from delphi_app.eval.judge import _cache_key
 
     p = render_payload("t", "m", "a", "b", ["c"])
     assert _cache_key(p, "claude-opus-5") != _cache_key(p, "mistral-large-2411")

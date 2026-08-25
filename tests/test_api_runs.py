@@ -20,7 +20,7 @@ from delphi.run.schema import (
     VerdictRecord,
 )
 from delphi.run.store import RunStore
-from arena.runs_api import create_runs_router
+from delphi_app.runs_api import create_runs_router
 
 SEGREDO_CASO = "TEXTO_DO_CASO_QUE_VEIO_DO_DATASET"
 SEGREDO_GERADO = "TEXTO_GERADO_SOBRE_CONVERSA_REAL"

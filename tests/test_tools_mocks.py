@@ -8,8 +8,8 @@ discriminacao recuperada.
 
 import pytest
 
-from arena.tools.mocks import HANDLERS, apresentar_imovel, buscar, catalogo_de_midias
-from arena.tools.registry import ToolDefinition, ToolRegistry
+from delphi_app.tools.mocks import HANDLERS, apresentar_imovel, buscar, catalogo_de_midias
+from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 CATALOGO = {
     "imoveis": {
@@ -206,7 +206,7 @@ def test_every_declared_handler_exists():
 def test_the_seeds_carry_no_real_client_domain():
     """Este arquivo e VERSIONADO. Schema de API de cliente nao pertence a ele —
     ferramentas de estudo real vivem no perfil, fora do git."""
-    from arena.tools import seeds
+    from delphi_app.tools import seeds
 
     fonte = open(seeds.__file__, encoding="utf-8").read().lower()
     for termo in ("morada", "imobiliar", "corretor", "searchproperties"):

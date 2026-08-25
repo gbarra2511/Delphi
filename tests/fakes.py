@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import AsyncIterator
 
-from arena.config import GenerationParams, ModelSpec
-from arena.runtime.base import (
+from delphi_app.config import GenerationParams, ModelSpec
+from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
     StreamEvent,

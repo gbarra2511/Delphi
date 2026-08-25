@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from arena.cli import build_parser, cmd_analyze, cmd_judge
+from delphi_app.cli import build_parser, cmd_analyze, cmd_judge
 from delphi.contamination import ContaminationReport
 from delphi.run.provenance import build_manifest
 from delphi.run.schema import CaseRecord, ModelFingerprint, Sample, VerdictRecord
@@ -214,7 +214,7 @@ def test_judge_refuses_a_missing_profile(tmp_path, capsys):
 
 def test_the_entry_point_still_serves_without_a_subcommand(monkeypatch):
     """Quem so quer conversar com os modelos nao precisa saber de subcomando."""
-    import arena.__main__ as entrada
+    import delphi_app.__main__ as entrada
 
     chamou = {"serve": False, "cli": False}
     monkeypatch.setattr(entrada, "serve", lambda: chamou.__setitem__("serve", True) or 0)
@@ -224,8 +224,8 @@ def test_the_entry_point_still_serves_without_a_subcommand(monkeypatch):
 
 
 def test_the_entry_point_dispatches_pipeline_subcommands(monkeypatch):
-    import arena.__main__ as entrada
-    import arena.cli as cli
+    import delphi_app.__main__ as entrada
+    import delphi_app.cli as cli
 
     visto = {}
     monkeypatch.setattr(cli, "main", lambda argv: visto.setdefault("argv", argv) or 0)
@@ -275,9 +275,11 @@ def test_generate_gives_the_orchestrator_the_full_config(monkeypatch, tmp_path):
     """
     import inspect
 
-    from arena.orchestrator import Orchestrator
+    from delphi_app.orchestrator import Orchestrator
 
-    fonte = inspect.getsource(__import__("arena.cli", fromlist=["cmd_generate"]).cmd_generate)
+    from delphi_app.cli import cmd_generate
+
+    fonte = inspect.getsource(cmd_generate)
     assert "Orchestrator(runtime, config, registry)" in fonte
     # E o contrato do outro lado: o orquestrador anota AppConfig, nao params.
     # A anotacao vem como STRING por causa de `from __future__ import annotations`.
@@ -292,8 +294,8 @@ def test_the_profile_generation_params_override_models_yaml(tmp_path):
     do perfil enquanto o runtime usava o do models.yaml, e o modelo respondia
     como outra coisa sem ninguem notar.
     """
-    from arena.cli import _config_com_perfil
-    from arena.config import AppConfig, GenerationParams, ModelSpec
+    from delphi_app.cli import _config_com_perfil
+    from delphi_app.config import AppConfig, GenerationParams, ModelSpec
     from delphi.profile import load_profile
 
     config = AppConfig(
@@ -311,8 +313,8 @@ def test_the_profile_generation_params_override_models_yaml(tmp_path):
 
 
 def test_a_profile_without_generation_params_leaves_the_config_alone(tmp_path):
-    from arena.cli import _config_com_perfil
-    from arena.config import AppConfig, GenerationParams
+    from delphi_app.cli import _config_com_perfil
+    from delphi_app.config import AppConfig, GenerationParams
     from delphi.profile import load_profile
 
     raiz = tmp_path / "p"

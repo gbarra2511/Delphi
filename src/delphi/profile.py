@@ -89,7 +89,7 @@ class Profile:
     remote: RemoteTarget | None = None
     #: Ferramentas do estudo, como DICIONARIOS crus.
     #:
-    #: Cru e nao `ToolDefinition` de proposito: aquele tipo vive em `arena`, e
+    #: Cru e nao `ToolDefinition` de proposito: aquele tipo vive em `delphi_app`, e
     #: `delphi` nao pode importar a aplicacao — e a fronteira que torna o nucleo
     #: reutilizavel. O perfil declara dado; quem materializa e o app.
     tools: list[dict] = field(default_factory=list)

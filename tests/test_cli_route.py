@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from arena.cli import build_parser, cmd_label, cmd_remote, cmd_route
+from delphi_app.cli import build_parser, cmd_label, cmd_remote, cmd_route
 from delphi.contamination import ContaminationReport
 from delphi.protocols.base import JudgeRequest
 from delphi.run.provenance import build_manifest

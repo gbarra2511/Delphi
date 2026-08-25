@@ -1,7 +1,7 @@
 import pytest
 
-from arena.config import GenerationParams, ModelSpec
-from arena.runtime.base import (
+from delphi_app.config import GenerationParams, ModelSpec
+from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
     Timings,

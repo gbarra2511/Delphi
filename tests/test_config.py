@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from arena.config import GenerationParams, load_config
+from delphi_app.config import GenerationParams, load_config
 
 
 def test_generation_params_defaults_match_gguf():

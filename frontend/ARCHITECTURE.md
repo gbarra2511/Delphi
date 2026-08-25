@@ -201,7 +201,7 @@ caixa real, `EmptyState` com uma ação, `ErrorState` com o `retry` que o
 
 ## 6. O servidor
 
-O bundle compilado é servido pelo próprio FastAPI (`arena/api.py`), montado em
+O bundle compilado é servido pelo próprio FastAPI (`delphi_app/api.py`), montado em
 `/static`, com fallback de SPA para `index.html`.
 
 Em desenvolvimento, `npm run dev` sobe o Vite em `:5173` com proxy de `/api`

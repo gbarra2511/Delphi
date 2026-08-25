@@ -1,9 +1,9 @@
 """O nucleo nao pode conhecer a aplicacao.
 
 Esta e a fronteira que torna `delphi` reutilizavel (spec §3, §4.1). Um import
-de `arena` dentro de `delphi` faria o framework carregar o dominio
-imobiliario junto, e o proximo projeto que tentasse usa-lo descobriria isso
-tarde.
+de `delphi_app` dentro de `delphi` faria o framework carregar a aplicacao
+junto — servidor HTTP, adaptador do Ollama, registro de ferramentas —, e o
+proximo projeto que tentasse usar so o nucleo descobriria isso tarde.
 
 O teste le o FONTE em vez de importar: um import que funciona nao prova
 ausencia de dependencia, prova so que ela resolveu.
@@ -26,11 +26,11 @@ def _imported_modules(source: str) -> set[str]:
     return nomes
 
 
-def test_delphi_never_imports_arena():
+def test_delphi_never_imports_the_application():
     ofensores: list[str] = []
     for arquivo in DELPHI.rglob("*.py"):
         importados = _imported_modules(arquivo.read_text(encoding="utf-8"))
-        if any(m == "arena" or m.startswith("arena.") for m in importados):
+        if any(m == "delphi_app" or m.startswith("delphi_app.") for m in importados):
             ofensores.append(str(arquivo.relative_to(DELPHI.parent.parent)))
     assert ofensores == [], f"delphi importando a aplicacao: {ofensores}"
 

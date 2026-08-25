@@ -1,8 +1,8 @@
 import pytest
 
-from arena.config import AppConfig, GenerationParams, ModelSpec
-from arena.orchestrator import Orchestrator, build_messages
-from arena.runtime.base import (
+from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+from delphi_app.orchestrator import Orchestrator, build_messages
+from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
     Timings,
@@ -10,7 +10,7 @@ from arena.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from arena.tools.registry import ToolRegistry
+from delphi_app.tools.registry import ToolRegistry
 from tests.fakes import FakeRuntime, RecordedCall
 
 MODEL_A = ModelSpec(key="a", label="A", ollama_name="morada-base", gguf_path="/tmp/a.gguf")

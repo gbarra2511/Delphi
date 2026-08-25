@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from delphi.run.schema import CaseRecord, Sample, VerdictRecord
 from delphi.run.store import RunStore
-from arena.annotation_api import create_annotation_router
+from delphi_app.annotation_api import create_annotation_router
 
 ANOTADORES = ["ana", "bob"]
 
@@ -225,9 +225,9 @@ def test_the_annotation_routes_are_mounted_on_the_real_app(tmp_path):
     Testar o router isolado passaria mesmo se ninguem o tivesse montado — e
     esse e justamente o jeito de a tela subir quebrada em producao.
     """
-    from arena.api import create_app
-    from arena.config import AppConfig, GenerationParams, ModelSpec
-    from arena.tools.registry import ToolRegistry
+    from delphi_app.api import create_app
+    from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+    from delphi_app.tools.registry import ToolRegistry
 
     app = create_app(
         AppConfig(
