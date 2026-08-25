@@ -27,11 +27,10 @@ import {
 } from "../../shared/ui";
 
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+  "block text-xs font-semibold uppercase tracking-wide text-secondary";
 
 function Nota({ value }: { value: number | null }) {
-  if (value === null)
-    return <span className="text-gray-400 dark:text-gray-500">—</span>;
+  if (value === null) return <span className="text-tertiary">—</span>;
   const pct = Math.round(value * 100);
   return (
     <span
@@ -40,7 +39,7 @@ function Nota({ value }: { value: number | null }) {
           ? "text-green-700 dark:text-green-400"
           : pct === 0
             ? "text-red-700 dark:text-red-400"
-            : "text-gray-900 dark:text-gray-100"
+            : "text-primary"
       }`}
     >
       {pct}%
@@ -58,17 +57,17 @@ function LinhaCaso({
   const objetivo = result.case.axis === "objective";
 
   return (
-    <details className="group border-b border-gray-200 last:border-b-0 dark:border-dark-border">
-      <summary className="trace-summary flex cursor-pointer select-none items-center gap-3 px-4 py-3 transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-dark-hover">
+    <details className="group border-b border-default last:border-b-0">
+      <summary className="trace-summary flex cursor-pointer select-none items-center gap-3 px-4 py-3 transition-colors duration-200 hover:bg-raised">
         <ChevronRightIcon
           size={14}
-          className="flex-none text-gray-400 transition-transform duration-200 group-open:rotate-90"
+          className="flex-none text-tertiary transition-transform duration-200 group-open:rotate-90"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+          <p className="truncate text-sm font-medium text-primary">
             {result.case.title}
           </p>
-          <p className="mt-0.5 font-mono text-xs text-gray-400 dark:text-gray-500">
+          <p className="mt-0.5 font-mono text-xs text-tertiary">
             {result.case.id}
           </p>
         </div>
@@ -83,22 +82,20 @@ function LinhaCaso({
             ))}
           </div>
         ) : result.judgment ? (
-          <span className="flex-none rounded-full bg-gray-900 px-2.5 py-0.5 text-xs font-medium text-white dark:bg-gray-100 dark:text-gray-900">
+          <span className="flex-none rounded-full bg-action px-2.5 py-0.5 text-xs font-medium text-white">
             {result.judgment.winner === "empate"
               ? "empate"
               : `vence ${result.judgment.winner.toUpperCase()}`}
           </span>
         ) : (
-          <span className="flex-none text-xs text-gray-400 dark:text-gray-500">
+          <span className="flex-none text-xs text-tertiary">
             {result.judge_error ? "juiz indisponivel" : "nao julgado"}
           </span>
         )}
       </summary>
 
-      <div className="space-y-4 bg-gray-50 px-4 pb-4 pt-1 dark:bg-dark-hover/30">
-        <p className="text-sm italic text-gray-600 dark:text-gray-300">
-          “{result.case.message}”
-        </p>
+      <div className="space-y-4 bg-sunken px-4 pb-4 pt-1">
+        <p className="text-sm italic text-secondary">“{result.case.message}”</p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {models.map((k) => {
@@ -109,13 +106,13 @@ function LinhaCaso({
                 <div className="flex items-center gap-2">
                   <ModelSeal modelKey={k} size={18} />
                   {a.tokens_per_second !== null && (
-                    <span className="font-mono text-xs tabular-nums text-gray-400 dark:text-gray-500">
+                    <span className="font-mono text-xs tabular-nums text-tertiary">
                       {a.tokens_per_second} tok/s
                     </span>
                   )}
                 </div>
 
-                <p className="whitespace-pre-wrap text-sm text-gray-800 [overflow-wrap:anywhere] dark:text-gray-200">
+                <p className="whitespace-pre-wrap text-sm text-primary [overflow-wrap:anywhere]">
                   {a.error ? (
                     <span className="text-red-600 dark:text-red-400">
                       {a.error}
@@ -128,10 +125,7 @@ function LinhaCaso({
                 {a.tool_calls.length > 0 && (
                   <ul className="space-y-1">
                     {a.tool_calls.map((c, i) => (
-                      <li
-                        key={i}
-                        className="font-mono text-xs text-gray-500 dark:text-gray-400"
-                      >
+                      <li key={i} className="font-mono text-xs text-secondary">
                         → {c.tool}({JSON.stringify(c.arguments)})
                       </li>
                     ))}
@@ -156,10 +150,10 @@ function LinhaCaso({
                             className="mt-0.5 flex-none text-red-600 dark:text-red-400"
                           />
                         )}
-                        <span className="font-mono text-gray-600 dark:text-gray-400">
+                        <span className="font-mono text-secondary">
                           {c.name}
                           {!c.passed && (
-                            <span className="text-gray-400 dark:text-gray-500">
+                            <span className="text-tertiary">
                               {" "}
                               — esperado {JSON.stringify(c.expected)}, veio{" "}
                               {JSON.stringify(c.got)}
@@ -176,11 +170,11 @@ function LinhaCaso({
         </div>
 
         {result.judgment && (
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-border dark:bg-dark-elevated">
+          <div className="rounded-lg border border-default bg-card p-4">
             <div className="flex items-center gap-2">
               <p className={LABEL}>Juiz</p>
               {result.judged_from_cache && (
-                <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 dark:bg-dark-hover dark:text-gray-400">
+                <span className="rounded bg-sunken px-1.5 py-0.5 text-xs text-secondary">
                   do cache
                 </span>
               )}
@@ -189,9 +183,7 @@ function LinhaCaso({
               <tbody>
                 {result.judgment.scores.map((s) => (
                   <tr key={s.criterion}>
-                    <td className="py-1 pr-4 text-gray-600 dark:text-gray-300">
-                      {s.criterion}
-                    </td>
+                    <td className="py-1 pr-4 text-secondary">{s.criterion}</td>
                     <td className="w-10 py-1 text-right font-mono tabular-nums font-semibold">
                       {s.a}
                     </td>
@@ -202,7 +194,7 @@ function LinhaCaso({
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            <p className="mt-2 text-sm text-secondary">
               {result.judgment.rationale}
             </p>
           </div>
@@ -277,9 +269,9 @@ export function EvalPage() {
         }
       />
 
-      <p className="max-w-[66ch] text-base leading-relaxed text-gray-600 dark:text-gray-300">
+      <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
         Cada caso roda em{" "}
-        <strong className="font-semibold text-gray-900 dark:text-gray-100">
+        <strong className="font-semibold text-primary">
           modo single, um modelo por vez, com seed fixa
         </strong>{" "}
         — o procedimento que o R8 exige de qualquer afirmação avaliativa. No
@@ -317,25 +309,25 @@ export function EvalPage() {
             desligado, diz qual modelo recebe, e da para inspecionar o payload
             ANTES de enviar.
           */}
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-border dark:bg-dark-hover/40">
+        <div className="rounded-lg border border-default bg-sunken p-4">
           <label className="flex min-h-[44px] cursor-pointer select-none items-start gap-3">
             <input
               type="checkbox"
               checked={useJudge}
               disabled={!battery?.judge.available}
               onChange={(e) => setUseJudge(e.target.checked)}
-              className="mt-0.5 h-4 w-4 flex-none cursor-pointer accent-gray-900 disabled:cursor-not-allowed dark:accent-gray-100"
+              className="mt-0.5 h-4 w-4 flex-none cursor-pointer accent-ink-600 disabled:cursor-not-allowed"
             />
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">
+              <span className="block text-sm font-medium text-primary">
                 Usar juiz na nuvem para o eixo conversacional
               </span>
-              <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+              <span className="mt-0.5 block text-xs text-secondary">
                 {battery?.judge.available ? (
                   <>
                     Envia caso e respostas para{" "}
                     <code className="font-mono">{battery.judge.model}</code> via{" "}
-                    <span className="font-medium text-gray-700 dark:text-gray-300">
+                    <span className="font-medium text-secondary">
                       {battery.judge.provider_label}
                     </span>
                     . O eixo objetivo nunca sai da maquina.
@@ -353,7 +345,7 @@ export function EvalPage() {
           </label>
 
           {battery && (
-            <div className="mt-4 border-t border-gray-200 pt-4 dark:border-dark-border">
+            <div className="mt-4 border-t border-default pt-4">
               <JudgeProviders judge={battery.judge} />
             </div>
           )}
@@ -378,12 +370,12 @@ export function EvalPage() {
                         .then(setPreview)
                         .catch((e) => setError((e as Error).message))
                 }
-                className="text-xs font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
+                className="text-xs font-medium text-secondary underline underline-offset-2 hover:text-primary"
               >
                 {preview ? "Esconder" : "Ver exatamente o que sai da maquina"}
               </button>
               {preview?.payload && (
-                <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-white p-3 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-500 dark:text-gray-400">
+                <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-card p-3 font-mono text-xs leading-relaxed text-secondary">
                   {preview.payload.system}
                   {"\n\n---\n\n"}
                   {preview.payload.user}
@@ -403,7 +395,7 @@ export function EvalPage() {
             Rodar bateria
           </ActionButton>
           {running && progress && (
-            <span className="inline-flex items-center gap-2 text-sm tabular-nums text-gray-500 dark:text-gray-400">
+            <span className="inline-flex items-center gap-2 text-sm tabular-nums text-secondary">
               <SpinnerIcon size={14} className="animate-spin" />
               {progress.done} de {progress.total}
             </span>
@@ -415,14 +407,14 @@ export function EvalPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <DataCard padding="lg">
             <div className="mb-3 flex items-center gap-2">
-              <GaugeIcon size={16} className="text-gray-400" />
+              <GaugeIcon size={16} className="text-tertiary" />
               <p className={LABEL}>Eixo objetivo</p>
             </div>
             <div className="space-y-2">
               {models.map((k) => (
                 <div key={k} className="flex items-center gap-3">
                   <ModelSeal modelKey={k} />
-                  <span className="text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                  <span className="text-2xl font-bold tabular-nums text-primary">
                     {summary.objective.mean_score[k] !== null &&
                     summary.objective.mean_score[k] !== undefined
                       ? `${Math.round((summary.objective.mean_score[k] as number) * 100)}%`
@@ -431,18 +423,18 @@ export function EvalPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-2 text-xs text-secondary">
               media em {summary.objective.cases} casos com gabarito
             </p>
           </DataCard>
 
           <DataCard padding="lg">
             <div className="mb-3 flex items-center gap-2">
-              <BoltIcon size={16} className="text-gray-400" />
+              <BoltIcon size={16} className="text-tertiary" />
               <p className={LABEL}>Eixo conversacional</p>
             </div>
             {summary.conversational.judged === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-secondary">
                 Nenhum caso julgado — o juiz estava desligado.
               </p>
             ) : (
@@ -451,16 +443,14 @@ export function EvalPage() {
                   {models.map((k) => (
                     <div key={k} className="flex items-center gap-3">
                       <ModelSeal modelKey={k} />
-                      <span className="text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                      <span className="text-2xl font-bold tabular-nums text-primary">
                         {summary.conversational.wins[k] ?? 0}
                       </span>
-                      <span className="text-sm text-gray-500 dark:text-gray-400">
-                        vitorias
-                      </span>
+                      <span className="text-sm text-secondary">vitorias</span>
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-2 text-xs text-secondary">
                   {summary.conversational.ties} empate(s) em{" "}
                   {summary.conversational.judged} julgados
                 </p>
@@ -480,15 +470,7 @@ export function EvalPage() {
         !running && (
           <DataCard padding="none">
             <EmptyState
-              icon={
-                <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-                  <GaugeIcon
-                    size={28}
-                    strokeWidth={1.75}
-                    className="text-white dark:text-gray-900"
-                  />
-                </div>
-              }
+              icon={<GaugeIcon size={24} strokeWidth={1.75} />}
               title="Bateria nao executada"
               description="Rode para comparar os dois modelos caso a caso, com gabarito no eixo objetivo."
             />

@@ -43,7 +43,7 @@ export function PageHeader({
       {backTo && (
         <Link
           to={backTo}
-          className="inline-flex min-h-[32px] items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors duration-200 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+          className="inline-flex min-h-[32px] items-center gap-1.5 text-sm font-medium text-secondary transition-colors duration-200 hover:text-primary"
         >
           <BackIcon size={15} className="flex-none" />
           {backLabel}

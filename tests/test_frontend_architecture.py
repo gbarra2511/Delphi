@@ -372,3 +372,46 @@ def test_the_contrast_check_actually_catches_a_failure():
     assert _contraste("#9ca3af", "#ffffff") < 4.5
     assert _contraste("#6b7280", "#ffffff") >= 4.5
     assert _contraste("#0e131f", "#ffffff") > 15
+
+
+def test_no_screen_uses_a_raw_grey_class():
+    """Tela usa APELIDO semantico, nunca a escala crua.
+
+    Eram 439 ocorrencias de `text-gray-500 dark:text-gray-400` e parecidas
+    espalhadas por quinze arquivos. O custo nao e estetico: cada uma e um lugar
+    que `ds/semantic.css` NAO alcanca, entao repintar a aplicacao passava a
+    exigir varrer arquivo por arquivo — e a varredura sempre esquece um.
+
+    As primitivas continuam validas onde precisam de alfa (`bg-red-900/20`) ou
+    onde a cor e semantica do Tailwind por convencao (verde, ambar, vermelho).
+    O que esta proibido e o CINZA, porque e exatamente o que a camada semantica
+    cobre.
+    """
+    _CINZA = re.compile(r"\b(?:dark:)?(?:[a-z-]+:)?(?:bg|text|border|ring|divide|accent)-gray-\d+")
+
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        for achado in _CINZA.findall(_sem_comentario(arquivo.read_text(encoding="utf-8"))):
+            ofensores.append(f"{arquivo.relative_to(SRC)}: {achado}")
+
+    assert ofensores == [], (
+        "escala de cinza crua numa tela:\n  "
+        + "\n  ".join(sorted(set(ofensores)))
+        + "\n\nUse o apelido semantico — `text-secondary`, `bg-card`, "
+        "`border-default`. A lista esta em `styles/ds/semantic.css`."
+    )
+
+
+def test_the_empty_state_tile_is_not_hand_rolled():
+    """`EmptyState` desenha o proprio ladrilho de icone.
+
+    As mesmas seis classes estavam copiadas em OITO telas. E o tipo de
+    duplicacao que faz uma delas ficar com outro raio na primeira vez que
+    alguem ajusta, e ninguem percebe porque as oito nunca aparecem juntas.
+    """
+    ofensores = [
+        str(arquivo.relative_to(SRC))
+        for arquivo in _fontes("features") + _fontes("app")
+        if "shadow-gray-900/20" in arquivo.read_text(encoding="utf-8")
+    ]
+    assert ofensores == [], f"ladrilho desenhado a mao em: {ofensores}"

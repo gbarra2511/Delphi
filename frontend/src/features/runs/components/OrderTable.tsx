@@ -71,9 +71,9 @@ const CATEGORIAS: Categoria[] = [
 
 /** Preenchimento por grupo — acordo é dado, o resto é instrumento degradado. */
 const PREENCHIMENTO: Record<Categoria["grupo"], string> = {
-  acordo: "bg-gray-900 dark:bg-gray-100",
+  acordo: "bg-action",
   contradicao: "bg-yellow-500 dark:bg-yellow-400",
-  misto: "bg-gray-300 dark:bg-dark-border",
+  misto: "bg-inconclusive-border",
 };
 
 export function OrderTable({ ordens }: { ordens: Ordens }) {
@@ -87,7 +87,7 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
 
   if (total === 0) {
     return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="text-sm text-secondary">
         Nenhum par foi julgado nas duas ordens — sem swap não há o que auditar.
       </p>
     );
@@ -105,7 +105,7 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
       <div
         role="img"
         aria-label={`De ${total} pares: ${porGrupo.acordo} em acordo, ${porGrupo.contradicao} em contradição, ${porGrupo.misto} mistos.`}
-        className="flex h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-dark-hover"
+        className="flex h-3 w-full overflow-hidden rounded-full bg-sunken"
       >
         {(["acordo", "contradicao", "misto"] as const).map((grupo) =>
           porGrupo[grupo] > 0 ? (
@@ -121,14 +121,14 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[26rem] text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left dark:border-dark-border">
-              <th className="pb-2 pr-4 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <tr className="border-b border-default text-left">
+              <th className="pb-2 pr-4 text-xs font-semibold uppercase tracking-wide text-secondary">
                 Categoria
               </th>
-              <th className="pb-2 pr-4 text-right text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <th className="pb-2 pr-4 text-right text-xs font-semibold uppercase tracking-wide text-secondary">
                 Pares
               </th>
-              <th className="pb-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <th className="pb-2 text-right text-xs font-semibold uppercase tracking-wide text-secondary">
                 Fração
               </th>
             </tr>
@@ -139,7 +139,7 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
               return (
                 <tr
                   key={c.chave}
-                  className="border-b border-gray-100 last:border-b-0 dark:border-dark-border/50"
+                  className="border-b border-subtle last:border-b-0"
                 >
                   <td className="py-2 pr-4">
                     <span className="flex items-center gap-2">
@@ -148,19 +148,19 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
                         aria-hidden="true"
                       />
                       <span className="min-w-0">
-                        <span className="block font-medium text-gray-900 dark:text-gray-100">
+                        <span className="block font-medium text-primary">
                           {c.rotulo}
                         </span>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400">
+                        <span className="block text-xs text-secondary">
                           {c.leitura}
                         </span>
                       </span>
                     </span>
                   </td>
-                  <td className="py-2 pr-4 text-right font-mono tabular-nums text-gray-900 dark:text-gray-100">
+                  <td className="py-2 pr-4 text-right font-mono tabular-nums text-primary">
                     {contagem(n)}
                   </td>
-                  <td className="py-2 text-right font-mono tabular-nums text-gray-500 dark:text-gray-400">
+                  <td className="py-2 text-right font-mono tabular-nums text-secondary">
                     {percentual(n / total, total)}
                   </td>
                 </tr>

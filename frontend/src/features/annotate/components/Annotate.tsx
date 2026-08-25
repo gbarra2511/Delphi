@@ -44,10 +44,10 @@ const NOTAS = [0, 1, 2];
 
 /** Superfície elevada canônica do projeto. */
 const SUPERFICIE =
-  "bg-white dark:bg-dark-elevated rounded-lg shadow-sm dark:shadow-dark-sm border border-gray-200 dark:border-dark-border";
+  "bg-card rounded-lg shadow-sm dark:shadow-dark-sm border border-default";
 
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+  "block text-xs font-semibold uppercase tracking-wide text-secondary";
 
 function Segmento({
   ativo,
@@ -66,18 +66,14 @@ function Segmento({
       onClick={onClick}
       aria-pressed={ativo}
       className={`relative flex-1 min-h-[44px] rounded-md px-3 py-2 text-sm font-semibold transition-colors duration-200 touch-manipulation ${
-        ativo
-          ? "bg-action text-action-fg"
-          : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-hover"
+        ativo ? "bg-action text-action-fg" : "text-secondary hover:bg-sunken"
       }`}
     >
       {children}
       {tecla && (
         <kbd
           className={`ml-2 hidden rounded px-1 font-mono text-[10px] sm:inline ${
-            ativo
-              ? "bg-white/20 text-white dark:bg-gray-900/15 dark:text-gray-900"
-              : "bg-gray-100 text-gray-400 dark:bg-dark-hover dark:text-gray-500"
+            ativo ? "bg-card/20 text-white" : "bg-sunken text-tertiary"
           }`}
         >
           {tecla}
@@ -105,10 +101,8 @@ function Resposta({
 
   return (
     <div className={`flex min-w-0 flex-col ${SUPERFICIE}`}>
-      <div className="flex-none border-b border-gray-200 px-4 py-3 dark:border-dark-border">
-        <h3 className="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">
-          {titulo}
-        </h3>
+      <div className="flex-none border-b border-default px-4 py-3">
+        <h3 className="m-0 text-sm font-semibold text-primary">{titulo}</h3>
       </div>
 
       <p className="m-0 flex-1 whitespace-pre-wrap px-4 py-4 text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
@@ -116,13 +110,13 @@ function Resposta({
       </p>
 
       {criterios.length > 0 && (
-        <div className="flex-none space-y-3 border-t border-gray-200 px-4 py-4 dark:border-dark-border">
+        <div className="flex-none space-y-3 border-t border-default px-4 py-4">
           {criterios.map((criterio) => (
             <div
               key={criterio}
               className="flex flex-wrap items-center justify-between gap-2"
             >
-              <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-400">
+              <span className="min-w-0 flex-1 text-xs text-secondary">
                 {criterio}
               </span>
               <div
@@ -142,7 +136,7 @@ function Resposta({
                       className={`grid h-8 w-8 place-items-center rounded-md font-mono text-sm font-semibold tabular-nums transition-colors duration-200 ${
                         ativo
                           ? "bg-action text-action-fg"
-                          : "bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-dark-hover dark:text-gray-400 dark:hover:bg-dark-border"
+                          : "bg-sunken text-secondary hover:bg-pressed"
                       }`}
                     >
                       {n}
@@ -243,21 +237,19 @@ export function Annotate({
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${RAIL}`}>
       {/* Progresso: filete fino, não card. É informação de canto de olho. */}
-      <div className="flex-none border-b border-gray-200 pb-3 pt-4 dark:border-dark-border">
+      <div className="flex-none border-b border-default pb-3 pt-4">
         <div className="mx-auto w-full min-w-0 max-w-6xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className={LABEL}>
               Anotando como{" "}
-              <span className="normal-case text-gray-900 dark:text-gray-100">
-                {annotator}
-              </span>
+              <span className="normal-case text-primary">{annotator}</span>
             </span>
-            <span className="font-mono text-xs tabular-nums text-gray-500 dark:text-gray-400">
+            <span className="font-mono text-xs tabular-nums text-secondary">
               {a.completed} / {a.total}
             </span>
           </div>
           <div
-            className="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-hover"
+            className="h-1 w-full overflow-hidden rounded-full bg-pressed"
             role="progressbar"
             aria-valuenow={pct}
             aria-valuemin={0}
@@ -276,7 +268,7 @@ export function Annotate({
           {/* A mensagem do cliente, no mesmo vocabulário da arena: balão
               escuro alinhado à direita = foi o usuário que disse. */}
           <div className="flex justify-end">
-            <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-gray-900 px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%] dark:bg-gray-100 dark:text-gray-900">
+            <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%]">
               {assignment.message}
             </p>
           </div>
@@ -305,7 +297,7 @@ export function Annotate({
             <div className="space-y-5">
               <div>
                 <span className={LABEL}>Qual respondeu melhor?</span>
-                <div className="mt-2 flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-dark-500">
+                <div className="mt-2 flex gap-1 rounded-lg bg-sunken p-1">
                   {/* "Empate" no CENTRO: alinhado com o que significa, e a
                       rubrica trata empate como resposta esperada, não como
                       recurso de última instância. */}
@@ -335,7 +327,7 @@ export function Annotate({
 
               <div>
                 <span className={LABEL}>Quanta confiança nessa escolha?</span>
-                <div className="mt-2 flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-dark-500">
+                <div className="mt-2 flex gap-1 rounded-lg bg-sunken p-1">
                   {CONFIANCAS.map((c) => (
                     <Segmento
                       key={c.id}
@@ -347,7 +339,7 @@ export function Annotate({
                     </Segmento>
                   ))}
                 </div>
-                <p className="mt-2 max-w-[66ch] text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-2 max-w-[66ch] text-xs text-secondary">
                   Marcar <strong>baixa</strong> não é fraqueza: é o que permite
                   refazer a análise sem os casos duvidosos e mostrar que a
                   conclusão não depende deles.
@@ -365,7 +357,7 @@ export function Annotate({
                   value={a.note}
                   onChange={(e) => a.setNote(e.target.value)}
                   placeholder="Só se algo na rubrica não deu conta deste par."
-                  className="mt-2 w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 placeholder:text-gray-400 focus:border-accent dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100 dark:placeholder:text-gray-500"
+                  className="mt-2 w-full resize-none rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 placeholder:text-tertiary focus:border-accent"
                 />
               </div>
 
@@ -376,31 +368,17 @@ export function Annotate({
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4 dark:border-dark-border">
-                <span className="text-xs text-gray-500 dark:text-gray-400">
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    1
-                  </kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    2
-                  </kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    3
-                  </kbd>{" "}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
+                <span className="text-xs text-secondary">
+                  <kbd className="rounded bg-sunken px-1 font-mono">1</kbd>{" "}
+                  <kbd className="rounded bg-sunken px-1 font-mono">2</kbd>{" "}
+                  <kbd className="rounded bg-sunken px-1 font-mono">3</kbd>{" "}
                   escolhe ·{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    Q
-                  </kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    W
-                  </kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    E
-                  </kbd>{" "}
+                  <kbd className="rounded bg-sunken px-1 font-mono">Q</kbd>{" "}
+                  <kbd className="rounded bg-sunken px-1 font-mono">W</kbd>{" "}
+                  <kbd className="rounded bg-sunken px-1 font-mono">E</kbd>{" "}
                   confiança ·{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
-                    Enter
-                  </kbd>{" "}
+                  <kbd className="rounded bg-sunken px-1 font-mono">Enter</kbd>{" "}
                   envia
                 </span>
                 <ActionButton

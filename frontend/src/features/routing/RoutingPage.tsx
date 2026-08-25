@@ -69,15 +69,7 @@ export function RoutingPage() {
       {comCurva.length === 0 ? (
         <DataCard padding="none">
           <EmptyState
-            icon={
-              <div className="rounded-xl bg-action p-3.5 shadow-lg shadow-gray-900/20">
-                <LayersIcon
-                  size={26}
-                  strokeWidth={1.75}
-                  className="text-action-fg"
-                />
-              </div>
-            }
+            icon={<LayersIcon size={24} strokeWidth={1.75} />}
             title="Nenhuma curva ainda"
             description={
               <>

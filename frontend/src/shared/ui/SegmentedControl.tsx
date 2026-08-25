@@ -34,7 +34,7 @@ export function SegmentedControl({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex gap-0.5 rounded-lg bg-gray-100 p-1 dark:bg-dark-elevated ${className}`.trim()}
+      className={`inline-flex gap-0.5 rounded-lg bg-sunken p-1 ${className}`.trim()}
     >
       {options.map((o) => {
         const ativo = o.value === value;
@@ -51,7 +51,7 @@ export function SegmentedControl({
               "transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
               ativo
                 ? "bg-action text-action-fg shadow-sm"
-                : "text-gray-500 hover:bg-gray-200/60 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-hover dark:hover:text-gray-100",
+                : "text-secondary hover:bg-pressed/60 hover:text-primary",
             ].join(" ")}
           >
             {o.label}

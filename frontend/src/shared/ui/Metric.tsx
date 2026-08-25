@@ -32,7 +32,7 @@ export function Metric({
   return (
     <div className={`min-w-0 space-y-1 ${className}`.trim()}>
       <div className="flex items-center gap-2">
-        <p className="truncate text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="truncate text-xs font-semibold uppercase tracking-wide text-secondary">
           {label}
         </p>
         {status}
@@ -42,15 +42,13 @@ export function Metric({
           // Ausente em cinza claro: `—` no mesmo peso do número mediria a
           // atenção do leitor errado. Ele precisa ler como buraco, não como
           // resultado.
-          ausente
-            ? "text-gray-300 dark:text-gray-600"
-            : "text-gray-900 dark:text-gray-100"
+          ausente ? "text-muted" : "text-primary"
         }`}
       >
         {value}
       </p>
       {hint && (
-        <p className="max-w-[46ch] text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+        <p className="max-w-[46ch] text-xs leading-relaxed text-secondary">
           {hint}
         </p>
       )}
@@ -67,9 +65,7 @@ export function Hash({
   className?: string;
 }) {
   return (
-    <span
-      className={`font-mono text-xs text-gray-600 dark:text-gray-400 ${className}`.trim()}
-    >
+    <span className={`font-mono text-xs text-secondary ${className}`.trim()}>
       {value}
     </span>
   );
@@ -93,12 +89,10 @@ export function KeyValue({
 }) {
   return (
     <div className={`min-w-0 space-y-1 ${className}`.trim()}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
         {label}
       </p>
-      <div className="min-w-0 break-words text-sm text-gray-900 dark:text-gray-100">
-        {children}
-      </div>
+      <div className="min-w-0 break-words text-sm text-primary">{children}</div>
     </div>
   );
 }

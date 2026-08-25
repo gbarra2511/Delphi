@@ -25,8 +25,8 @@ export function ModelSeal({
       data-model={modelKey}
       className={`grid flex-none place-items-center rounded font-bold ${
         preenchido
-          ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900"
-          : "border-2 border-gray-900 text-gray-900 dark:border-gray-100 dark:text-gray-100"
+          ? "bg-action text-action-fg"
+          : "border-2 border-[color:var(--text-primary)] text-primary"
       } ${className}`.trim()}
       style={{ width: size, height: size, fontSize: size * 0.5 }}
       aria-hidden="true"

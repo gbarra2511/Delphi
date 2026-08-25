@@ -45,16 +45,14 @@ export function StageRail({
             <span
               title={feito ? etapa.rotulo : `Falta: ${etapa.comando}`}
               className={`h-1.5 w-6 flex-none rounded-full sm:w-8 ${
-                feito
-                  ? "bg-gray-900 dark:bg-gray-100"
-                  : "bg-gray-200 dark:bg-dark-border"
+                feito ? "bg-action" : "bg-pressed"
               }`}
             />
             {/* Só o último degrau atingido leva nome: quatro rótulos numa
                 linha de cartão viram ruído, e o que se quer saber é onde
                 parou, não a lista de etapas. */}
             {i === atingido && (
-              <span className="truncate text-xs font-medium text-gray-700 dark:text-gray-300">
+              <span className="truncate text-xs font-medium text-secondary">
                 {etapa.rotulo}
               </span>
             )}

@@ -24,7 +24,7 @@ import {
 /** Um comando copiável — o estado vazio desta plataforma quase sempre é um. */
 export function Comando({ children }: { children: string }) {
   return (
-    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-gray-700 dark:text-gray-300">
+    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-secondary">
       {children}
     </code>
   );
@@ -277,15 +277,7 @@ export function RunsPage() {
         (total === 0 ? (
           <DataCard padding="none">
             <EmptyState
-              icon={
-                <div className="rounded-xl bg-action p-3.5 shadow-lg shadow-gray-900/20">
-                  <RunsIcon
-                    size={26}
-                    strokeWidth={1.75}
-                    className="text-action-fg"
-                  />
-                </div>
-              }
+              icon={<RunsIcon size={24} strokeWidth={1.75} />}
               title="Nenhuma rodada ainda"
               description="Uma rodada nasce na linha de comando, e não aqui: é lá que a proveniência existe — SHA do git, plataforma, impressão digital dos GGUF."
             >

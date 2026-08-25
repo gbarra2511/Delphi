@@ -19,23 +19,12 @@ export function NotFound() {
     <PageContainer maxWidth="narrow">
       <DataCard padding="none">
         <EmptyState
-          icon={
-            <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-              <RunsIcon
-                size={28}
-                strokeWidth={1.75}
-                className="text-white dark:text-gray-900"
-              />
-            </div>
-          }
+          icon={<RunsIcon size={24} strokeWidth={1.75} />}
           title="Esta página não existe"
           description={
             <>
               Nada responde por{" "}
-              <code className="font-mono text-gray-700 dark:text-gray-300">
-                {pathname}
-              </code>
-              .
+              <code className="font-mono text-secondary">{pathname}</code>.
             </>
           }
         >

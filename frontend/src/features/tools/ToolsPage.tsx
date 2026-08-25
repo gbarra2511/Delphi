@@ -27,9 +27,9 @@ const BLANK = {
 };
 
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+  "block text-xs font-semibold uppercase tracking-wide text-secondary";
 const INPUT =
-  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 transition-colors duration-200 focus:border-accent dark:border-dark-border dark:bg-dark-500 dark:text-gray-100";
+  "w-full rounded-md border border-strong bg-card px-3 py-2 font-mono text-sm text-primary transition-colors duration-200 focus:border-accent";
 
 function StatusLine({ status }: { status: { text: string; ok: boolean } }) {
   return (
@@ -71,14 +71,14 @@ function Contrato({
   mock: unknown;
 }) {
   return (
-    <details className="group overflow-hidden rounded-md bg-gray-50 dark:bg-dark-hover/40">
-      <summary className="trace-summary flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-xs font-medium text-gray-600 transition-colors duration-200 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-hover">
+    <details className="group overflow-hidden rounded-md bg-sunken">
+      <summary className="trace-summary flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-sunken">
         <ChevronRightIcon
           size={14}
           className="flex-none transition-transform duration-200 group-open:rotate-90"
         />
         Contrato
-        <code className="ml-auto truncate font-mono text-gray-400 dark:text-gray-500">
+        <code className="ml-auto truncate font-mono text-tertiary">
           {Object.keys(
             (parameters as Record<string, unknown>)?.properties ?? {}
           ).join(", ") || "sem parametros"}
@@ -95,7 +95,7 @@ function Contrato({
             rows={5}
             readOnly
             value={JSON.stringify(parameters, null, 2)}
-            className={`${INPUT} mt-2 resize-y text-gray-500 dark:text-gray-400`}
+            className={`${INPUT} mt-2 resize-y text-secondary`}
           />
         </div>
         <div>
@@ -107,7 +107,7 @@ function Contrato({
             rows={5}
             readOnly
             value={JSON.stringify(mock, null, 2)}
-            className={`${INPUT} mt-2 resize-y text-gray-500 dark:text-gray-400`}
+            className={`${INPUT} mt-2 resize-y text-secondary`}
           />
         </div>
       </div>
@@ -211,7 +211,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
         }
       />
 
-      <p className="max-w-[66ch] text-base leading-relaxed text-gray-600 dark:text-gray-300">
+      <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
         O conjunto ativo é sempre idêntico entre os modelos comparados. Os
         executores são mockados e determinísticos — resultado variável
         invalidaria a comparação. O que se observa aqui é <em>qual</em>
@@ -221,15 +221,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
       {tools.length === 0 ? (
         <DataCard padding="none">
           <EmptyState
-            icon={
-              <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-                <ToolsIcon
-                  size={28}
-                  strokeWidth={1.75}
-                  className="text-white dark:text-gray-900"
-                />
-              </div>
-            }
+            icon={<ToolsIcon size={24} strokeWidth={1.75} />}
             title="Nenhuma ferramenta registrada"
             description="Sem ferramentas, os modelos respondem so com o que sabem. Cadastre a primeira no formulario abaixo."
           />
@@ -247,16 +239,16 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
               {/* O nome domina; descrição e ações vêm depois. */}
               <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-mono text-base font-semibold text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100">
+                  <h3 className="font-mono text-base font-semibold text-primary [overflow-wrap:anywhere]">
                     {tool.name}
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
+                  <p className="mt-1 line-clamp-2 text-sm text-secondary">
                     {tool.description}
                   </p>
                 </div>
 
                 <div className="flex flex-none items-center gap-1">
-                  <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 px-2 text-xs text-gray-500 dark:text-gray-400">
+                  <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 px-2 text-xs text-secondary">
                     <input
                       type="checkbox"
                       checked={tool.enabled}

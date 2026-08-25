@@ -23,7 +23,7 @@ function RotuloModelo({
   return (
     <span className={`inline-flex min-w-0 items-baseline gap-1.5 ${className}`}>
       <span className="truncate">{m[1]}</span>
-      <span className="flex-none text-xs font-normal text-gray-400 dark:text-gray-500">
+      <span className="flex-none text-xs font-normal text-tertiary">
         {m[2]}
       </span>
     </span>
@@ -36,37 +36,27 @@ function Metrics({ t, best }: { t: Timings; best: boolean }) {
       className={`flex w-fit flex-wrap items-center gap-4 rounded-md px-3 py-1.5 font-mono text-xs tabular-nums ${
         best
           ? "bg-[color:var(--m-soft)] text-[color:var(--m)] ring-1 ring-[color:var(--m-line)]"
-          : "bg-gray-100 text-gray-500 dark:bg-dark-elevated dark:text-gray-400"
+          : "bg-sunken text-secondary"
       }`}
       title={best ? "Mais rapido do turno" : undefined}
     >
       <span className="inline-flex items-center gap-1.5">
         {best && <BoltIcon size={12} className="flex-none" />}
-        <b
-          className={
-            best
-              ? "font-semibold"
-              : "font-semibold text-gray-900 dark:text-gray-100"
-          }
-        >
+        <b className={best ? "font-semibold" : "font-semibold text-primary"}>
           {t.tokens_per_second}
         </b>{" "}
         tok/s
       </span>
       <span>
-        <b className="font-semibold text-gray-900 dark:text-gray-100">
-          {Math.round(t.ttft_ms)}ms
-        </b>{" "}
+        <b className="font-semibold text-primary">{Math.round(t.ttft_ms)}ms</b>{" "}
         ate o 1º
       </span>
       <span>
-        <b className="font-semibold text-gray-900 dark:text-gray-100">
-          {t.tokens_generated}
-        </b>{" "}
+        <b className="font-semibold text-primary">{t.tokens_generated}</b>{" "}
         tokens
       </span>
       <span>
-        <b className="font-semibold text-gray-900 dark:text-gray-100">
+        <b className="font-semibold text-primary">
           {(t.total_ms / 1000).toFixed(1)}s
         </b>
       </span>
@@ -102,16 +92,14 @@ function Trace({ entry }: { entry: TraceEntry }) {
   return (
     <details
       className={`group overflow-hidden rounded-lg ${
-        isError
-          ? "bg-red-50 dark:bg-red-900/20"
-          : "bg-gray-100 dark:bg-dark-elevated"
+        isError ? "bg-red-50 dark:bg-red-900/20" : "bg-sunken"
       }`}
     >
       <summary
         className={`trace-summary flex cursor-pointer select-none items-center gap-2 px-4 py-3 font-mono text-xs transition-colors duration-200 ${
           isError
             ? "text-red-700 dark:text-red-300"
-            : "text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-dark-hover"
+            : "text-secondary hover:bg-pressed"
         }`}
       >
         <span
@@ -121,11 +109,11 @@ function Trace({ entry }: { entry: TraceEntry }) {
           {arrow}
         </span>
         <span className="flex-none">{label}</span>
-        <code className="min-w-0 flex-1 truncate text-right text-gray-400 group-open:hidden dark:text-gray-500">
+        <code className="min-w-0 flex-1 truncate text-right text-tertiary group-open:hidden">
           {summarize(entry.payload)}
         </code>
       </summary>
-      <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+      <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs leading-relaxed text-secondary">
         {JSON.stringify(entry.payload, null, 2)}
       </pre>
     </details>
@@ -174,7 +162,7 @@ function ExchangeView({
       : null;
 
   return (
-    <article className="flex flex-col gap-5 border-b border-gray-200 py-6 last:border-b-0 dark:border-dark-border">
+    <article className="flex flex-col gap-5 border-b border-default py-6 last:border-b-0">
       {/*
         Pergunta como balao de chat: preto, alinhado a direita.
 
@@ -187,7 +175,7 @@ function ExchangeView({
         argumento inteiro da arena.
       */}
       <div className="flex justify-end">
-        <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-gray-900 px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%] dark:bg-gray-100 dark:text-gray-900">
+        <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%]">
           {exchange.question}
         </p>
       </div>
@@ -214,8 +202,8 @@ function ExchangeView({
                 <span
                   className={`grid h-5 w-5 flex-none place-items-center rounded text-[0.625rem] font-bold ${
                     m.key === "a"
-                      ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900"
-                      : "border-2 border-gray-900 text-gray-900 dark:border-gray-100 dark:text-gray-100"
+                      ? "bg-action text-action-fg"
+                      : "border-2 border-[color:var(--text-primary)] text-primary"
                   }`}
                   aria-hidden="true"
                 >
@@ -223,14 +211,14 @@ function ExchangeView({
                 </span>
                 <RotuloModelo
                   label={m.label}
-                  className="text-xs font-semibold text-gray-700 dark:text-gray-300"
+                  className="text-xs font-semibold text-secondary"
                 />
               </div>
 
               {answer ? (
                 <AnswerView answer={answer} best={best} />
               ) : (
-                <p className="m-0 text-sm italic text-gray-400 dark:text-gray-500">
+                <p className="m-0 text-sm italic text-tertiary">
                   Nao participou deste turno.
                 </p>
               )}
@@ -267,7 +255,7 @@ export function Arena({
     >
       {/* Cabecalhos grudam no topo — a coluna continua identificada ao rolar. */}
       <div
-        className="answers-grid sticky top-0 z-10 hidden border-b border-gray-200 bg-white pb-3 pt-1 md:grid dark:border-dark-border dark:bg-dark-500"
+        className="answers-grid sticky top-0 z-10 hidden border-b border-default bg-card pb-3 pt-1 md:grid"
         style={{ "--columns": models.length } as React.CSSProperties}
       >
         {models.map((m) => {
@@ -276,7 +264,7 @@ export function Arena({
             <div
               key={m.key}
               data-model={m.key}
-              className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2.5 shadow-sm dark:border-dark-border dark:bg-dark-elevated dark:shadow-dark-sm"
+              className="flex min-w-0 items-center gap-3 rounded-lg border border-default bg-card px-3 py-2.5 shadow-sm dark:shadow-dark-sm"
             >
               {/*
                 Selo A/B. Em preto e branco a letra é o identificador mais
@@ -287,8 +275,8 @@ export function Arena({
               <span
                 className={`grid h-7 w-7 flex-none place-items-center rounded-md text-xs font-bold ${
                   m.key === "a"
-                    ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900"
-                    : "border-2 border-gray-900 text-gray-900 dark:border-gray-100 dark:text-gray-100"
+                    ? "bg-action text-action-fg"
+                    : "border-2 border-[color:var(--text-primary)] text-primary"
                 } ${streaming ? "dot-stream" : ""}`}
                 aria-hidden="true"
               >
@@ -303,15 +291,15 @@ export function Arena({
               <div className="min-w-0 flex-1">
                 <RotuloModelo
                   label={m.label}
-                  className="block text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100"
+                  className="block text-sm font-semibold leading-tight text-primary"
                 />
-                <code className="mt-0.5 block truncate font-mono text-xs leading-tight text-gray-400 dark:text-gray-500">
+                <code className="mt-0.5 block truncate font-mono text-xs leading-tight text-tertiary">
                   {m.ollama_name}
                 </code>
               </div>
 
               {streaming && (
-                <span className="flex-none whitespace-nowrap rounded-full bg-gray-900 px-2 py-0.5 text-xs font-medium text-white dark:bg-gray-100 dark:text-gray-900">
+                <span className="flex-none whitespace-nowrap rounded-full bg-action px-2 py-0.5 text-xs font-medium text-white">
                   gerando…
                 </span>
               )}
@@ -324,15 +312,7 @@ export function Arena({
         // `m-auto` centra o vazio no scroller; com trocas, a lista manda no fluxo.
         <EmptyState
           className="m-auto"
-          icon={
-            <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-              <ArenaIcon
-                size={28}
-                strokeWidth={1.75}
-                className="text-white dark:text-gray-900"
-              />
-            </div>
-          }
+          icon={<ArenaIcon size={24} strokeWidth={1.75} />}
           title={
             models.length > 1
               ? "A mesma pergunta, dois modelos"

@@ -32,10 +32,10 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
           Provedores de juiz
         </p>
-        <p className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
+        <p className="text-xs tabular-nums text-secondary">
           {configurados} de {judge.providers.length} com credencial
         </p>
       </div>
@@ -56,20 +56,17 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
         </p>
       )}
 
-      <ul className="divide-y divide-gray-100 dark:divide-dark-border/60">
+      <ul className="divide-y divide-subtle">
         {judge.providers.map((p) => (
           <li
             key={p.name}
             className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
           >
             {p.configured ? (
-              <CheckCircleIcon
-                size={15}
-                className="flex-none text-gray-900 dark:text-gray-100"
-              />
+              <CheckCircleIcon size={15} className="flex-none text-primary" />
             ) : (
               <span
-                className="h-[15px] w-[15px] flex-none rounded-full border border-dashed border-gray-300 dark:border-dark-border"
+                className="h-[15px] w-[15px] flex-none rounded-full border border-dashed border-strong"
                 aria-hidden="true"
               />
             )}
@@ -77,21 +74,19 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
             <span className="min-w-0 flex-1">
               <span
                 className={`block text-sm font-medium ${
-                  p.configured
-                    ? "text-gray-900 dark:text-gray-100"
-                    : "text-gray-400 dark:text-gray-500"
+                  p.configured ? "text-primary" : "text-tertiary"
                 }`}
               >
                 {p.label}
-                <span className="ml-2 text-xs font-normal text-gray-400 dark:text-gray-500">
+                <span className="ml-2 text-xs font-normal text-tertiary">
                   família {p.family}
                 </span>
               </span>
-              <span className="block font-mono text-xs text-gray-500 dark:text-gray-400">
+              <span className="block font-mono text-xs text-secondary">
                 {p.configured ? (
                   <>
                     {p.default_model}
-                    <span className="text-gray-400 dark:text-gray-500">
+                    <span className="text-tertiary">
                       {" "}
                       · troque com {p.model_env}
                     </span>
@@ -115,7 +110,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
       </ul>
 
       {configurados > 1 && (
-        <p className="max-w-[66ch] text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+        <p className="max-w-[66ch] text-xs leading-relaxed text-secondary">
           Com mais de um configurado, a precedência escolhe — e{" "}
           <code className="font-mono">JUDGE_PROVIDER</code> tem a palavra final.
           Para o júri, o assento manda: cada jurado do perfil declara o próprio

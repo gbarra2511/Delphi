@@ -44,10 +44,10 @@ import {
  */
 
 const CAMPO =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 focus:border-accent dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100";
+  "w-full rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 focus:border-accent";
 
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+  "block text-xs font-semibold uppercase tracking-wide text-secondary";
 
 export type Origem = "instalado" | "baixar" | "arquivo";
 
@@ -72,7 +72,7 @@ function PassoOllama({ status }: { status: SetupStatus }) {
         <Numero n={1} feito={ok} />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h3 className="text-lg font-semibold text-primary">
               O Ollama está rodando
             </h3>
             {ok ? (
@@ -83,17 +83,17 @@ function PassoOllama({ status }: { status: SetupStatus }) {
           </div>
 
           {ok ? (
-            <p className="max-w-[66ch] text-sm text-gray-500 dark:text-gray-400">
+            <p className="max-w-[66ch] text-sm text-secondary">
               É o Ollama que carrega os modelos e gera as respostas. A
               plataforma nunca fala direto com a GPU.
             </p>
           ) : (
             <div className="space-y-2">
-              <p className="max-w-[66ch] text-sm text-gray-600 dark:text-gray-300">
+              <p className="max-w-[66ch] text-sm text-secondary">
                 {status.ollama.error ??
                   "Não consegui falar com o Ollama em localhost:11434."}
               </p>
-              <p className="text-sm text-gray-600 dark:text-gray-300">
+              <p className="text-sm text-secondary">
                 Instale em{" "}
                 <a
                   href="https://ollama.com/download"
@@ -106,7 +106,7 @@ function PassoOllama({ status }: { status: SetupStatus }) {
                 e depois rode, num terminal:
               </p>
               <Comando>ollama serve</Comando>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-secondary">
                 Deixe esse terminal aberto e recarregue esta página.
               </p>
             </div>
@@ -122,8 +122,8 @@ function Numero({ n, feito }: { n: number; feito: boolean }) {
     <span
       className={`grid h-7 w-7 flex-none place-items-center rounded-full text-sm font-bold tabular-nums ${
         feito
-          ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900"
-          : "border-2 border-gray-300 text-gray-400 dark:border-dark-border dark:text-gray-500"
+          ? "bg-action text-action-fg"
+          : "border-2 border-strong text-tertiary"
       }`}
       aria-hidden="true"
     >
@@ -134,7 +134,7 @@ function Numero({ n, feito }: { n: number; feito: boolean }) {
 
 export function Comando({ children }: { children: string }) {
   return (
-    <code className="inline-block select-all rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 font-mono text-xs text-gray-700 dark:border-dark-border dark:bg-dark-hover dark:text-gray-300">
+    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-secondary">
       {children}
     </code>
   );
@@ -192,15 +192,15 @@ function EscolhaDeOrigem({
             onClick={() => onChange(o.id)}
             className={`flex min-h-[44px] items-start gap-2.5 rounded-lg border p-3 text-left transition-all duration-200 ${
               ativo
-                ? "border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900"
-                : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50 dark:border-dark-border dark:bg-dark-elevated dark:hover:bg-dark-hover"
+                ? "border-[color:var(--text-primary)] bg-action text-action-fg"
+                : "border-default bg-card hover:border-strong hover:bg-sunken"
             }`}
           >
             <Icon size={16} className="mt-0.5 flex-none" />
             <span className="min-w-0">
               <span className="block text-sm font-medium">{o.label}</span>
               <span
-                className={`block text-xs ${ativo ? "opacity-70" : "text-gray-500 dark:text-gray-400"}`}
+                className={`block text-xs ${ativo ? "opacity-70" : "text-secondary"}`}
               >
                 {o.hint}
               </span>
@@ -225,7 +225,7 @@ function ListaInstalados({
 }) {
   if (modelos.length === 0) {
     return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="text-sm text-secondary">
         O Ollama não tem nenhum modelo ainda. Use <strong>Baixar</strong> ou
         aponte para um arquivo.
       </p>
@@ -244,15 +244,15 @@ function ListaInstalados({
               disabled={!m.usable}
               className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
                 ativo
-                  ? "border-gray-900 bg-gray-100 dark:border-gray-100 dark:bg-dark-hover"
-                  : "border-transparent hover:bg-gray-50 dark:hover:bg-dark-hover/60"
+                  ? "border-[color:var(--text-primary)] bg-sunken"
+                  : "border-transparent hover:bg-raised/60"
               }`}
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-mono text-sm text-gray-900 dark:text-gray-100">
+                <span className="block truncate font-mono text-sm text-primary">
                   {m.name}
                 </span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400">
+                <span className="block text-xs text-secondary">
                   {[m.parameter_size, m.quantization, tamanho(m.size_bytes)]
                     .filter(Boolean)
                     .join(" · ")}
@@ -271,10 +271,7 @@ function ListaInstalados({
                 </StatusBadge>
               )}
               {ativo && m.usable && (
-                <CheckCircleIcon
-                  size={16}
-                  className="flex-none text-gray-900 dark:text-gray-100"
-                />
+                <CheckCircleIcon size={16} className="flex-none text-primary" />
               )}
             </button>
           </li>
@@ -344,22 +341,20 @@ function Baixar({
               setNome(s.name);
               void baixar(s.name);
             }}
-            className="rounded-lg border border-gray-200 p-3 text-left transition-colors duration-200 hover:border-gray-300 hover:bg-gray-50 disabled:opacity-40 dark:border-dark-border dark:hover:bg-dark-hover"
+            className="rounded-lg border border-default p-3 text-left transition-colors duration-200 hover:border-strong hover:bg-sunken disabled:opacity-40"
           >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+              <span className="text-sm font-medium text-primary">
                 {s.label}
               </span>
-              <span className="font-mono text-xs text-gray-500 dark:text-gray-400">
+              <span className="font-mono text-xs text-secondary">
                 {s.size_hint}
               </span>
             </span>
-            <span className="mt-0.5 block font-mono text-xs text-gray-500 dark:text-gray-400">
+            <span className="mt-0.5 block font-mono text-xs text-secondary">
               {s.name}
             </span>
-            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-              {s.note}
-            </span>
+            <span className="mt-1 block text-xs text-secondary">{s.note}</span>
           </button>
         ))}
       </div>
@@ -388,7 +383,7 @@ function Baixar({
             Baixar
           </ActionButton>
         </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-secondary">
           O catálogo completo está em{" "}
           <a
             href="https://ollama.com/library"
@@ -403,14 +398,14 @@ function Baixar({
       </div>
 
       {baixando && progresso && (
-        <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-hover/40">
+        <div className="space-y-2 rounded-lg border border-default bg-sunken p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-2 text-gray-600 dark:text-gray-300">
+            <span className="inline-flex items-center gap-2 text-secondary">
               <SpinnerIcon size={13} className="animate-spin" />
               {progresso.status}
             </span>
             {pct !== null && (
-              <span className="font-mono tabular-nums text-gray-500 dark:text-gray-400">
+              <span className="font-mono tabular-nums text-secondary">
                 {pct}% · {tamanho(progresso.completed)} de{" "}
                 {tamanho(progresso.total)}
               </span>
@@ -419,9 +414,9 @@ function Baixar({
           {/* `completed` chega ausente nos primeiros eventos de cada camada. A
               barra trata isso como 0 em vez de sumir — senão ela pisca a cada
               camada nova e parece que travou. */}
-          <div className="h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-border">
+          <div className="h-1.5 overflow-hidden rounded-full bg-pressed">
             <div
-              className="h-full bg-gray-900 transition-[width] duration-300 dark:bg-gray-100"
+              className="h-full bg-action transition-[width] duration-300"
               style={{ width: `${pct ?? 0}%` }}
             />
           </div>
@@ -503,7 +498,7 @@ function ApontarArquivo({
         {/* Não há navegador de arquivos, e é decisão: uma rota que lista
             diretórios arbitrários abre o disco inteiro para qualquer coisa que
             alcance o localhost. Arrastar do Finder cola o caminho. */}
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-secondary">
           Arraste o arquivo do Finder para cá, ou cole o caminho. Ele fica onde
           está — nada é copiado.
         </p>
@@ -516,12 +511,9 @@ function ApontarArquivo({
             <span className="min-w-0">{insp.error}</span>
           </p>
         ) : (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-dark-border dark:bg-dark-hover/40">
-            <CheckCircleIcon
-              size={15}
-              className="flex-none text-gray-900 dark:text-gray-100"
-            />
-            <span className="font-mono text-xs text-gray-700 dark:text-gray-300">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-default bg-sunken px-3 py-2 text-sm">
+            <CheckCircleIcon size={15} className="flex-none text-primary" />
+            <span className="font-mono text-xs text-secondary">
               {insp.architecture} · {insp.quantization} ·{" "}
               {tamanho(insp.size_bytes)}
             </span>
@@ -558,13 +550,13 @@ export function Assento({
             data-model={rascunho.key}
             className={`grid h-7 w-7 flex-none place-items-center rounded font-bold ${
               rascunho.key === "a"
-                ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900"
-                : "border-2 border-gray-900 text-gray-900 dark:border-gray-100 dark:text-gray-100"
+                ? "bg-action text-action-fg"
+                : "border-2 border-[color:var(--text-primary)] text-primary"
             }`}
           >
             {rascunho.key.toUpperCase()}
           </span>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h3 className="text-lg font-semibold text-primary">
             Modelo {rascunho.key.toUpperCase()}
           </h3>
           {pronto && <StatusBadge status="dado">pronto</StatusBadge>}
@@ -626,7 +618,7 @@ export function Assento({
       )}
 
       {rascunho.gguf_path && (
-        <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2 dark:border-dark-border/60">
+        <div className="grid grid-cols-1 gap-4 border-t border-subtle pt-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor={`label-${rascunho.key}`} className={LABEL}>
               Como chamar na interface
@@ -652,7 +644,7 @@ export function Assento({
               className={`${CAMPO} font-mono`}
             />
           </div>
-          <p className="truncate font-mono text-xs text-gray-500 sm:col-span-2 dark:text-gray-400">
+          <p className="truncate font-mono text-xs text-secondary sm:col-span-2">
             {rascunho.gguf_path}
           </p>
         </div>
@@ -760,7 +752,7 @@ export function SetupPage() {
         subtitle="Quais modelos entram na comparação — e como colocá-los para rodar"
       />
 
-      <p className="max-w-[66ch] text-base leading-relaxed text-gray-600 dark:text-gray-300">
+      <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
         O Delphi compara <strong>dois</strong> modelos e mede qual é melhor. Os
         dois precisam estar rodando localmente pelo Ollama, e cada um precisa de
         um arquivo <code className="font-mono text-sm">.gguf</code> no disco — é
@@ -774,10 +766,10 @@ export function SetupPage() {
           <div className="flex items-start gap-3">
             <Numero n={2} feito={prontos.length >= 2} />
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <h2 className="text-lg font-semibold text-primary">
                 Escolha os modelos
               </h2>
-              <p className="max-w-[66ch] text-sm text-gray-500 dark:text-gray-400">
+              <p className="max-w-[66ch] text-sm text-secondary">
                 Um em cada assento. Se você está estudando o efeito de um
                 fine-tune, o assento A costuma ser o modelo base e o B o
                 treinado.
@@ -821,10 +813,8 @@ export function SetupPage() {
             <div className="flex items-start gap-3">
               <Numero n={3} feito={salvo} />
               <div className="min-w-0 flex-1">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                  Salvar
-                </h3>
-                <p className="max-w-[66ch] text-sm text-gray-500 dark:text-gray-400">
+                <h3 className="text-lg font-semibold text-primary">Salvar</h3>
+                <p className="max-w-[66ch] text-sm text-secondary">
                   Grava em{" "}
                   <code className="font-mono text-xs">{s.models_yaml}</code>. O
                   arquivo aponta para caminhos desta máquina e não é versionado.
@@ -841,7 +831,7 @@ export function SetupPage() {
                 Salvar {prontos.length} modelo{prontos.length === 1 ? "" : "s"}
               </ActionButton>
               {prontos.length === 1 && (
-                <span className="text-xs text-gray-500 dark:text-gray-400">
+                <span className="text-xs text-secondary">
                   Com um modelo dá para conversar na Arena, mas não para
                   comparar.
                 </span>
@@ -852,11 +842,11 @@ export function SetupPage() {
               // Trocar de modelo em memória exigiria recarregar o runtime
               // inteiro. Mentir dizendo que já valeu seria pior que pedir o
               // restart — o próximo run rodaria com o modelo antigo.
-              <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-hover/40">
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+              <div className="space-y-2 rounded-lg border border-default bg-sunken p-3">
+                <p className="text-sm font-medium text-primary">
                   Reinicie o servidor para valer
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-secondary">
                   Ele lê os modelos no boot. Pare com <kbd>Ctrl</kbd>
                   <kbd>C</kbd> e rode de novo:
                 </p>

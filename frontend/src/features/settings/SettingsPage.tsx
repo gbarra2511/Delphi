@@ -6,13 +6,12 @@ import {
   ActionButton,
   AlertCircleIcon,
   CheckCircleIcon,
-  DataCard,
-  DataCardHeader,
   SaveIcon,
   UndoIcon,
   ErrorState,
   PageContainer,
   PageHeader,
+  Secao,
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
@@ -52,9 +51,9 @@ const AMOSTRAGEM = [
 const KV_BYTES_PER_TOKEN = 147456;
 
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+  "block text-xs font-semibold uppercase tracking-wide text-secondary";
 const INPUT =
-  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-gray-900 transition-colors duration-200 focus:border-accent dark:border-dark-border dark:bg-dark-500 dark:text-gray-100";
+  "w-full rounded-md border border-strong bg-card px-3 py-2 font-mono text-sm tabular-nums text-primary transition-colors duration-200 focus:border-accent";
 
 export function SettingsPage() {
   const recurso = useResource(() => platformApi.config(), []);
@@ -136,20 +135,17 @@ function Formulario({
         }
       />
 
-      <p className="max-w-[66ch] text-base leading-relaxed text-gray-600 dark:text-gray-300">
+      <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
         Estes parâmetros são aplicados{" "}
-        <strong className="font-semibold text-gray-900 dark:text-gray-100">
-          aos dois modelos
-        </strong>
+        <strong className="font-semibold text-primary">aos dois modelos</strong>
         . É o que garante que qualquer diferença entre as colunas venha do
         treino, e não da configuração.
       </p>
 
-      <DataCard padding="lg">
-        <DataCardHeader
-          title="Instrucao"
-          subtitle="O system prompt que abre toda conversa, identico nas duas colunas."
-        />
+      <Secao
+        titulo="Instrucao"
+        descricao="O system prompt que abre toda conversa, identico nas duas colunas."
+      >
         <label htmlFor="system_prompt" className="sr-only">
           system prompt
         </label>
@@ -163,13 +159,12 @@ function Formulario({
           }
           className={`${INPUT} resize-y leading-relaxed`}
         />
-      </DataCard>
+      </Secao>
 
-      <DataCard padding="lg">
-        <DataCardHeader
-          title="Amostragem"
-          subtitle="Como o modelo escolhe o proximo token."
-        />
+      <Secao
+        titulo="Amostragem"
+        descricao="Como o modelo escolhe o proximo token."
+      >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {AMOSTRAGEM.map(({ key, label, hint, ...attrs }) => (
             <div key={key}>
@@ -187,19 +182,16 @@ function Formulario({
                 }
                 className={`${INPUT} mt-2`}
               />
-              <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                {hint}
-              </p>
+              <p className="mt-1.5 text-xs text-secondary">{hint}</p>
             </div>
           ))}
         </div>
-      </DataCard>
+      </Secao>
 
-      <DataCard padding="lg">
-        <DataCardHeader
-          title="Reproducibilidade"
-          subtitle="A seed que alimenta a amostragem dos dois modelos."
-        />
+      <Secao
+        titulo="Reproducibilidade"
+        descricao="A seed que alimenta a amostragem dos dois modelos."
+      >
         <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4 sm:items-start">
           <div>
             <label htmlFor="seed" className={LABEL}>
@@ -220,7 +212,7 @@ function Formulario({
               }
               className={`${INPUT} mt-2`}
             />
-            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1.5 text-xs text-secondary">
               Vazio = aleatoria por turno
             </p>
           </div>
@@ -231,28 +223,25 @@ function Formulario({
               disputa pela GPU altera a ordem de reducao em ponto flutuante e
               as colunas podem divergir mesmo com tudo igual.
             */}
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-border dark:bg-dark-hover/40">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="rounded-lg border border-default bg-sunken p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
               Para afirmar que um modelo e melhor
             </p>
-            <p className="mt-1.5 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+            <p className="mt-1.5 text-sm leading-relaxed text-secondary">
               Fixe a seed{" "}
-              <strong className="font-semibold text-gray-900 dark:text-gray-100">
-                e
-              </strong>{" "}
-              use o modo single, uma coluna por vez, repetindo. No modo Ambos os
-              dois modelos disputam a GPU e as saidas podem divergir por ruido
+              <strong className="font-semibold text-primary">e</strong> use o
+              modo single, uma coluna por vez, repetindo. No modo Ambos os dois
+              modelos disputam a GPU e as saidas podem divergir por ruido
               numerico, nao por treino.
             </p>
           </div>
         </div>
-      </DataCard>
+      </Secao>
 
-      <DataCard padding="lg">
-        <DataCardHeader
-          title="Contexto"
-          subtitle="Quantos tokens o modelo mantem em memoria — e o que isso custa de VRAM."
-        />
+      <Secao
+        titulo="Contexto"
+        descricao="Quantos tokens o modelo mantem em memoria — e o que isso custa de VRAM."
+      >
         <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4 sm:items-start">
           <div>
             <label htmlFor="num_ctx" className={LABEL}>
@@ -273,28 +262,28 @@ function Formulario({
           </div>
 
           {/* O custo é a consequência do campo ao lado: fica colado nele, não solto no fim da tela. */}
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-border dark:bg-dark-hover/40">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="rounded-lg border border-default bg-sunken p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
               KV cache por modelo
             </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
+            <p className="mt-1 text-2xl font-bold tabular-nums text-primary">
               {kvGiB}{" "}
-              <span className="text-base font-semibold text-gray-500 dark:text-gray-400">
+              <span className="text-base font-semibold text-secondary">
                 GiB
               </span>
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            <p className="mt-1.5 text-xs leading-relaxed text-secondary">
               No modo Ambos, dobre esse valor e some ~5 GiB de pesos.
             </p>
           </div>
         </div>
-      </DataCard>
+      </Secao>
 
       {/*
           Rodapé grudado: num formulário que rola, a ação não pode depender de
           o usuário chegar ao fim para existir.
         */}
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white/90 px-4 py-4 backdrop-blur-md sm:-mx-6 sm:px-6 dark:border-dark-border dark:bg-dark-500/90">
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-default bg-card/90 px-4 py-4 backdrop-blur-md sm:-mx-6 sm:px-6">
         <ActionButton
           icon={<SaveIcon size={16} />}
           loading={saving}
@@ -329,7 +318,7 @@ function Formulario({
           </span>
         )}
         {sujo && !status && (
-          <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">
+          <span className="ml-auto text-xs text-secondary">
             alteracoes nao aplicadas
           </span>
         )}

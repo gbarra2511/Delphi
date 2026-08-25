@@ -208,7 +208,7 @@ export function AppShell() {
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMenuAberto(false)}
-            className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-action/40 backdrop-blur-sm"
           />
           <div className="absolute inset-y-0 left-0 flex w-60 flex-col bg-sunken shadow-xl">
             <Marca aoFechar={() => setMenuAberto(false)} />

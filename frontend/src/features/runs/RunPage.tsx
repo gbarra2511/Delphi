@@ -178,7 +178,7 @@ function SaudeDoJuiz({ report }: { report: RunReport }) {
         />
       </div>
 
-      <div className="space-y-3 border-t border-gray-100 pt-5 dark:border-dark-border/60">
+      <div className="space-y-3 border-t border-subtle pt-5">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Auditoria do swap
         </p>
@@ -250,7 +250,7 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
                   {Object.entries(cal.ceiling).map(([quem, r]) => (
                     <span key={quem} className="mr-3 inline-block tabular-nums">
                       {quem} {coeficiente(r.agreement)}
-                      <span className="text-gray-400 dark:text-gray-500">
+                      <span className="text-tertiary">
                         {" "}
                         ({r.retests} reteste{r.retests === 1 ? "" : "s"})
                       </span>
@@ -279,7 +279,7 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
       </div>
 
       {matriz && (
-        <div className="space-y-3 border-t border-gray-100 pt-5 dark:border-dark-border/60">
+        <div className="space-y-3 border-t border-subtle pt-5">
           <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
             Matriz de confusão do juiz · positivo = modelo{" "}
             {matriz.positive.toUpperCase()}
@@ -348,7 +348,7 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
           )}
 
           <KeyValue label="Geração">
-            <span className="font-mono text-xs tabular-nums text-gray-600 dark:text-gray-400">
+            <span className="font-mono text-xs tabular-nums text-secondary">
               temp {g.temperature ?? AUSENTE} · top_p {g.top_p ?? AUSENTE} ·
               top_k {g.top_k ?? AUSENTE} · ctx {g.num_ctx ?? AUSENTE} · seed{" "}
               {g.seed ?? AUSENTE} · n {g.n_samples ?? AUSENTE}
@@ -370,7 +370,7 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
           )}
 
           <KeyValue label="Plataforma">
-            <span className="text-xs text-gray-600 dark:text-gray-400">
+            <span className="text-xs text-secondary">
               {Object.entries(m.platform ?? {})
                 .map(([k, v]) => `${k} ${v}`)
                 .join(" · ") || AUSENTE}
@@ -485,15 +485,7 @@ export function RunPage() {
           {report === null ? (
             <DataCard padding="none">
               <EmptyState
-                icon={
-                  <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-                    <GaugeIcon
-                      size={28}
-                      strokeWidth={1.75}
-                      className="text-white dark:text-gray-900"
-                    />
-                  </div>
-                }
+                icon={<GaugeIcon size={24} strokeWidth={1.75} />}
                 title="A análise ainda não rodou"
                 description={
                   <>

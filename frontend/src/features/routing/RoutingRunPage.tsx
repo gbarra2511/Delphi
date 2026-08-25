@@ -13,6 +13,7 @@ import {
   PageContainer,
   PageHeader,
   SegmentedControl,
+  Secao,
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
@@ -123,11 +124,11 @@ export function RoutingRunPage() {
         enterrada na legenda, porque é a leitura que muda a conclusão.
       */}
       {politica && aleatorio && (
-        <DataCard padding="lg" className="space-y-4">
-          <DataCardHeader
-            title="A política bate o sorteio?"
-            subtitle="A única comparação que separa mérito de sorte"
-          />
+        <Secao
+          titulo="A política bate o sorteio?"
+          descricao="A única comparação que separa mérito de sorte"
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
             <Metric
               label="Confiança do SLM"
@@ -165,7 +166,7 @@ export function RoutingRunPage() {
           <p className="max-w-[62ch] border-t border-subtle pt-4 text-xs leading-relaxed text-secondary">
             {NOTA_AUC}
           </p>
-        </DataCard>
+        </Secao>
       )}
     </PageContainer>
   );

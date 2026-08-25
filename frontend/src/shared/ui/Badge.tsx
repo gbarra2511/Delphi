@@ -13,8 +13,7 @@ type BadgeVariant = "neutral" | "accent" | "success" | "warning" | "error";
 type BadgeSize = "sm" | "md";
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral:
-    "bg-gray-100 text-gray-800 border-gray-200 dark:bg-dark-hover dark:text-gray-300 dark:border-dark-border",
+  neutral: "bg-sunken text-primary border-default",
   // Violeta, e decorativo. Não pode encostar num número.
   accent: "bg-accent-soft text-accent-on border-accent",
   success:
@@ -26,7 +25,7 @@ const variantClasses: Record<BadgeVariant, string> = {
 };
 
 const dotClasses: Record<BadgeVariant, string> = {
-  neutral: "bg-gray-500",
+  neutral: "bg-datum-dot",
   accent: "bg-accent",
   success: "bg-green-500",
   warning: "bg-yellow-500",

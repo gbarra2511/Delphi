@@ -32,10 +32,10 @@ import {
  */
 
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+  "block text-xs font-semibold uppercase tracking-wide text-secondary";
 
 const CAMPO =
-  "mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 focus:border-accent dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100";
+  "mt-2 w-full rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 focus:border-accent";
 
 export function AnnotatePage() {
   const { runId } = useParams();
@@ -54,7 +54,7 @@ function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Annotate runId={runId} annotator={annotator} />
-      <div className="flex-none border-t border-gray-200 px-4 py-3 sm:px-6 lg:px-8 dark:border-dark-border">
+      <div className="flex-none border-t border-default px-4 py-3 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-6xl">
           <ActionButton
             variant="ghost"
@@ -107,15 +107,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
         {cabecalho}
         <DataCard padding="none">
           <EmptyState
-            icon={
-              <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-                <AnnotateIcon
-                  size={28}
-                  strokeWidth={1.75}
-                  className="text-white dark:text-gray-900"
-                />
-              </div>
-            }
+            icon={<AnnotateIcon size={24} strokeWidth={1.75} />}
             title="Nenhum run para anotar"
             description="Nenhum run tem pares completos gerados. A anotação lê as amostras do run para que humano e juiz julguem exatamente o mesmo texto — sem geração, não há o que julgar."
           />
@@ -156,7 +148,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           </select>
 
           {escolhido && (
-            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-secondary">
               <span>{dataHora(escolhido.created_at)}</span>
               {escolhido.quick && (
                 <StatusBadge
@@ -193,13 +185,13 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             autoComplete="off"
             className={CAMPO}
           />
-          <p className="mt-2 max-w-[66ch] text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 max-w-[66ch] text-xs text-secondary">
             O nome define a sua fila e a ordem em que os pares aparecem. Use
             sempre o mesmo — trocar cria uma fila nova e perde o progresso.
           </p>
         </div>
 
-        <div className="border-t border-gray-200 pt-4 dark:border-dark-border">
+        <div className="border-t border-default pt-4">
           <ActionButton
             fullWidth
             disabled={!selecionado || !annotator.trim()}

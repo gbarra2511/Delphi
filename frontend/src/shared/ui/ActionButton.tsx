@@ -33,12 +33,10 @@ const variantClasses = {
     "bg-action text-action-fg hover:bg-action-hover active:bg-action-active shadow-sm hover:shadow-md",
   accent:
     "bg-accent text-white hover:bg-accent-strong active:bg-accent-strong shadow-sm hover:shadow-md",
-  secondary:
-    "bg-gray-100 text-gray-700 hover:bg-gray-200 active:bg-gray-300 dark:bg-dark-hover dark:text-gray-200 dark:hover:bg-dark-border",
+  secondary: "bg-sunken text-secondary hover:bg-pressed active:bg-pressed",
   outline:
     "border border-default bg-card text-primary hover:bg-raised active:bg-pressed",
-  ghost:
-    "text-gray-600 hover:bg-gray-100 active:bg-gray-200 dark:text-gray-400 dark:hover:bg-dark-hover dark:hover:text-gray-100",
+  ghost: "text-secondary hover:bg-sunken active:bg-pressed",
   danger:
     "text-red-600 hover:bg-red-50 active:bg-red-100 dark:text-red-400 dark:hover:bg-red-900/30",
 };
@@ -114,8 +112,7 @@ export function IconButton({
 }) {
   const box = { sm: "h-8 w-8", md: "h-9 w-9", lg: "h-11 w-11" }[size];
   const tom = {
-    ghost:
-      "text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-hover dark:hover:text-gray-100",
+    ghost: "text-secondary hover:bg-sunken hover:text-primary",
     solid: "bg-action text-action-fg hover:bg-action-hover",
     accent: "text-accent hover:bg-accent-soft",
   }[variant];
