@@ -1,4 +1,4 @@
-import { runsApi, type RunListing } from "../../features/runs/api";
+import { listarRuns, type RunListing } from "../../shared/lib/runs";
 import { setupApi, type SetupStatus } from "../../features/setup/api";
 import { json } from "../../shared/lib/http";
 
@@ -51,7 +51,7 @@ export type Panorama = {
 export async function carregarPanorama(): Promise<Panorama> {
   const [setup, runs, bateria] = await Promise.all([
     setupApi.status(),
-    runsApi.list(),
+    listarRuns(),
     json<{ judge: JuizBruto }>("/api/eval/battery"),
   ]);
 

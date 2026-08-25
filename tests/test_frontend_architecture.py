@@ -184,8 +184,11 @@ _PX_PERMITIDOS = re.compile(
     r"""
     min-h-\[\d+px\]        # alvo de toque: 32/40/44 sao minimos, nao escala
     | max-h-\[\d+px\]
-    | w-\[\d+px\]          # filete de 3px, selo de 15px
+    | w-\[\d+px\]          # selo de 15px
     | h-\[\d+px\]
+    # O filete de 3px do item ativo e do bloco de destaque. E espessura de
+    # traco, nao degrau de espacamento — a grade de 4px nao tem 3.
+    | border-[a-z]-\[\d+px\]
     | \(min-width:\s*\d+px\)   # media query
     | \d+px\s+solid            # borda declarada inline
     # Gradiente: `2px 6px` da hachura e a ESPECIFICACAO de um padrao — a

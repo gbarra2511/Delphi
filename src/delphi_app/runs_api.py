@@ -34,6 +34,11 @@ from delphi.run.store import (
     RunStore,
 )
 
+#: A curva de deferral, gravada por `delphi route`. Fica na RAIZ, ao lado do
+#: relatorio, porque e publicavel pelo mesmo motivo: numeros agregados, sem uma
+#: linha do dataset dentro.
+DEFERRAL_FILE = "deferral.json"
+
 #: O que a tela mostra como "tamanho do run". Chave -> arquivo em `data/`.
 _COUNTED = {
     "cases": CASES_FILE,
@@ -91,6 +96,10 @@ def _summary(store: RunStore, manifest: RunManifest) -> dict:
         "jurors": len(manifest.jurors),
         "counts": counts,
         "has_report": has_report,
+        # O roteamento e um eixo independente do pipeline principal: um run
+        # pode ter relatorio e nao ter curva, e vice-versa. Por isso ele nao
+        # entra em `stage`.
+        "has_deferral": (store.root / DEFERRAL_FILE).exists(),
         "stage": _stage(counts, has_report),
     }
 
@@ -129,6 +138,27 @@ def create_runs_router(runs_dir: Path) -> APIRouter:
             except (FileNotFoundError, OSError, KeyError, json.JSONDecodeError):
                 continue
         return saida
+
+    @router.get("/{run_id}/deferral")
+    def deferral(run_id: str) -> dict:
+        """A curva de deferral, se `delphi route` ja rodou.
+
+        Rota propria em vez de um campo no detalhe: a curva tem varias
+        politicas com dezenas de pontos cada, e a lista de rodadas pediria tudo
+        isso para desenhar um cartao.
+        """
+        store = _store(run_id)
+        caminho = store.root / DEFERRAL_FILE
+        if not caminho.exists():
+            raise HTTPException(
+                404,
+                f"O run '{run_id}' nao tem curva de deferral. "
+                f"Rode `delphi route --run runs/{run_id} --profile <perfil>`.",
+            )
+        try:
+            return json.loads(caminho.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as erro:
+            raise HTTPException(422, f"Curva de '{run_id}' ilegivel: {erro}") from erro
 
     @router.get("/{run_id}")
     def detalhe(run_id: str) -> dict:

@@ -1,4 +1,5 @@
 import { json } from "../../shared/lib/http";
+import { listarRuns, type RunListing } from "../../shared/lib/runs";
 
 /**
  * Contrato de `arena/runs_api.py`.
@@ -11,32 +12,12 @@ import { json } from "../../shared/lib/http";
  * e o pedido vai voltar do backend.
  */
 
-export type RunStage = "frozen" | "generated" | "judged" | "analyzed";
-
-export type RunCounts = {
-  cases: number;
-  samples: number;
-  verdicts: number;
-  annotations: number;
-  decisions: number;
-};
-
-export type RunListing = {
-  run_id: string;
-  created_at: string;
-  finished_at: string | null;
-  quick: boolean;
-  git_sha: string;
-  git_dirty: boolean;
-  /** `null` = aceleração não medida, que NÃO é o mesmo que "rodou em CPU". */
-  using_gpu: boolean | null;
-  models: { key: string; label: string; quantization: string | null }[];
-  rubric_id: string | null;
-  jurors: number;
-  counts: RunCounts;
-  has_report: boolean;
-  stage: RunStage;
-};
+/*
+ * O inventário mora em `shared/lib/runs` — três telas navegam por ele, e
+ * feature não importa de irmã. Reexportado aqui para que quem já importava
+ * daqui não precise mudar.
+ */
+export type { RunStage, RunCounts, RunListing } from "../../shared/lib/runs";
 
 export type Interval = {
   estimate: number;
@@ -177,7 +158,7 @@ export type RunDetail = {
 };
 
 export const runsApi = {
-  list: () => json<RunListing[]>("/api/runs"),
+  list: listarRuns,
   get: (runId: string) =>
     json<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`),
 };

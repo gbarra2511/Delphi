@@ -49,12 +49,12 @@ const CAMPO =
 const LABEL =
   "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
 
-type Origem = "instalado" | "baixar" | "arquivo";
+export type Origem = "instalado" | "baixar" | "arquivo";
 
 /** Um assento em construção. `gguf_path` vazio significa "ainda não resolvido". */
-type Rascunho = SlotEscolhido & { origem: Origem };
+export type Rascunho = SlotEscolhido & { origem: Origem };
 
-const VAZIO = (key: string, label: string): Rascunho => ({
+export const VAZIO = (key: string, label: string): Rascunho => ({
   key,
   label,
   ollama_name: "",
@@ -132,7 +132,7 @@ function Numero({ n, feito }: { n: number; feito: boolean }) {
   );
 }
 
-function Comando({ children }: { children: string }) {
+export function Comando({ children }: { children: string }) {
   return (
     <code className="inline-block select-all rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 font-mono text-xs text-gray-700 dark:border-dark-border dark:bg-dark-hover dark:text-gray-300">
       {children}
@@ -533,7 +533,7 @@ function ApontarArquivo({
 
 /* ── um assento ─────────────────────────────────────────────────────────── */
 
-function Assento({
+export function Assento({
   rascunho,
   onChange,
   onRemover,

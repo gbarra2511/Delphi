@@ -193,3 +193,40 @@ def test_annotations_are_counted_but_not_returned(runs, client):
     completo = next(r for r in corpo if r["run_id"].endswith("completo"))
     assert completo["counts"]["annotations"] == 1
     assert "NOTA_PRIVADA_DA_ANOTADORA" not in client.get("/api/runs").text
+
+
+# ── curva de deferral ────────────────────────────────────────────────────
+
+
+def test_a_run_without_a_curve_says_which_command_produces_one(runs, client):
+    """404 que ENSINA. "Nao encontrado" manda a pessoa procurar na doc."""
+    resposta = client.get("/api/runs/2026-08-24T14-03-11--completo/deferral")
+    assert resposta.status_code == 404
+    assert "delphi route" in resposta.json()["detail"]
+
+
+def test_the_curve_is_served_from_the_run_root(runs, client):
+    """`deferral.json` fica na raiz, ao lado do relatorio: e publicavel pelo
+    mesmo motivo — numeros agregados, sem uma linha do dataset dentro."""
+    alvo = runs / "2026-08-24T14-03-11--completo"
+    (alvo / "deferral.json").write_text(
+        json.dumps(
+            {
+                "local": "a",
+                "remote": "remoto",
+                "policies": {"aleatorio": {"points": [], "auc": 0.5}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    corpo = client.get("/api/runs/2026-08-24T14-03-11--completo/deferral").json()
+    assert corpo["local"] == "a"
+    assert "aleatorio" in corpo["policies"]
+
+
+def test_the_listing_reports_whether_a_curve_exists(runs, client):
+    """Roteamento e um eixo independente: um run pode ter relatorio e nao ter
+    curva, e vice-versa. Por isso nao entra em `stage`."""
+    corpo = client.get("/api/runs").json()
+    assert all("has_deferral" in r for r in corpo)
+    assert not any(r["has_deferral"] for r in corpo)

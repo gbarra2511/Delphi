@@ -2,13 +2,11 @@ import { NavLink } from "react-router-dom";
 import {
   AnnotateIcon,
   ArenaIcon,
-  HomeIcon,
   CheckCircleIcon,
   GaugeIcon,
+  LayersIcon,
   RunsIcon,
   SettingsIcon,
-  SlidersIcon,
-  ToolsIcon,
 } from "../shared/ui";
 import type { SetupStatus } from "../features/setup/api";
 
@@ -39,25 +37,13 @@ type Grupo = { titulo: string; nota?: string; itens: Item[] };
 
 const GRUPOS: Grupo[] = [
   {
-    titulo: "Começar",
-    itens: [
-      {
-        to: "/",
-        label: "Início",
-        hint: "o método, onde você está, e o próximo passo",
-        icon: HomeIcon,
-        exact: true,
-      },
-    ],
-  },
-  {
     titulo: "Estudo",
     nota: "o caminho com rigor — é daqui que sai número publicável",
     itens: [
       {
         to: "/runs",
         label: "Rodadas",
-        hint: "os resultados: qual modelo venceu, com barra de erro",
+        hint: "qual modelo venceu, com barra de erro",
         icon: RunsIcon,
       },
       {
@@ -65,6 +51,12 @@ const GRUPOS: Grupo[] = [
         label: "Anotação",
         hint: "rotular à mão para medir o quanto o juiz erra",
         icon: AnnotateIcon,
+      },
+      {
+        to: "/routing",
+        label: "Roteamento",
+        hint: "vale mandar ao remoto só o que precisa?",
+        icon: LayersIcon,
       },
     ],
   },
@@ -79,7 +71,7 @@ const GRUPOS: Grupo[] = [
         icon: ArenaIcon,
       },
       {
-        to: "/eval",
+        to: "/probe",
         label: "Sondagem",
         hint: "rodada rápida na memória, sem artefato",
         icon: GaugeIcon,
@@ -87,25 +79,13 @@ const GRUPOS: Grupo[] = [
     ],
   },
   {
-    titulo: "Configurar",
+    titulo: "Preparo",
     itens: [
       {
-        to: "/setup",
-        label: "Modelos",
-        hint: "quais modelos entram na comparação",
+        to: "/config",
+        label: "Configuração",
+        hint: "modelos, juiz, ferramentas e parâmetros",
         icon: SettingsIcon,
-      },
-      {
-        to: "/tools",
-        label: "Ferramentas",
-        hint: "o que os modelos podem chamar",
-        icon: ToolsIcon,
-      },
-      {
-        to: "/settings",
-        label: "Parâmetros",
-        hint: "temperatura, contexto — iguais para os dois",
-        icon: SlidersIcon,
       },
     ],
   },
@@ -208,7 +188,7 @@ function Ambiente({
 
   return (
     <NavLink
-      to="/setup"
+      to={problema ? "/start" : "/config"}
       className="block border-t border-default px-3 py-3 transition-colors duration-200 hover:bg-raised"
     >
       {problema ? (

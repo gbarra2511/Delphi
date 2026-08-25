@@ -1,47 +1,86 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppShell } from "./AppShell";
-import { HomePage } from "./home/HomePage";
+import { EntradaPage } from "./entrada/EntradaPage";
+import { OnboardingPage } from "./onboarding/OnboardingPage";
+import { ConfigPage } from "./config/ConfigPage";
 import { NotFound } from "./NotFound";
 import { RunsPage } from "../features/runs/RunsPage";
 import { RunPage } from "../features/runs/RunPage";
+import { RoutingPage } from "../features/routing/RoutingPage";
+import { RoutingRunPage } from "../features/routing/RoutingRunPage";
 import { AnnotatePage } from "../features/annotate/AnnotatePage";
 import { ArenaPage } from "../features/arena/ArenaPage";
 import { EvalPage } from "../features/eval/EvalPage";
+import { JudgePage } from "../features/eval/JudgePage";
 import { ToolsPage } from "../features/tools/ToolsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SetupPage } from "../features/setup/SetupPage";
 
 /**
- * O mapa de rotas, e nada mais.
+ * O mapa de rotas.
  *
- * Todo estado que sobrevive a um F5 mora aqui: run selecionado, anotador. É o
- * que torna `/runs/2026-08-24T14-03-11--piloto` uma coisa que se cola no chat
- * — e o objeto central desta plataforma existe justamente para ser discutido
- * com outra pessoa.
+ * Três camadas, e a divisão vem do PRODUTO, não da conveniência de código:
  *
- * Sem carregamento preguiçoso, de propósito: o bundle inteiro é pequeno e roda
- * em localhost. `React.lazy` aqui trocaria uma latência que não existe por
- * estados de suspense que precisariam ser desenhados.
+ * 1. **Fora do shell** — `/` e `/start`. A entrada e o onboarding não têm
+ *    barra lateral, e a ausência é o ponto: oferecer sete destinos a quem
+ *    ainda não sabe o que nenhum deles faz é devolver a pergunta em forma de
+ *    menu.
+ *
+ * 2. **Estudo** — `/runs`, `/annotate`, `/routing`. Produzem artefato
+ *    publicável.
+ *
+ * 3. **Explorar** e **Configuração** — o resto. `/arena` e `/probe` não viram
+ *    resultado; `/config/*` é preparo.
+ *
+ * **Os caminhos ficam em inglês e os rótulos em português.** Caminho é
+ * identificador, e `/runs/<id>` está documentado no README como a URL que se
+ * cola no chat — traduzir quebraria todo link já compartilhado. O que a pessoa
+ * lê é sempre "Rodadas".
+ *
+ * Todo estado que sobrevive a um F5 mora aqui. Sem carregamento preguiçoso, de
+ * propósito: o bundle é pequeno e roda em localhost, e `React.lazy` trocaria
+ * uma latência que não existe por estados de suspense a desenhar.
  */
 export const router = createBrowserRouter([
+  // ── fora do shell: sem navegação, sem para onde fugir ──────────────────
+  { path: "/", element: <EntradaPage /> },
+  { path: "/start", element: <OnboardingPage /> },
+
   {
     path: "/",
     element: <AppShell />,
     children: [
-      // `/` era um redirecionamento para a lista de rodadas. Quem abria a
-      // plataforma pela primeira vez caia numa lista vazia ou num formulario
-      // de configuracao, sem nada dizendo o que a ferramenta faz nem por onde
-      // comecar. Agora e uma tela.
-      { index: true, element: <HomePage /> },
+      // ── estudo ──────────────────────────────────────────────────────
       { path: "runs", element: <RunsPage /> },
       { path: "runs/:runId", element: <RunPage /> },
       { path: "annotate", element: <AnnotatePage /> },
       { path: "annotate/:runId", element: <AnnotatePage /> },
+      { path: "routing", element: <RoutingPage /> },
+      { path: "routing/:runId", element: <RoutingRunPage /> },
+
+      // ── explorar ────────────────────────────────────────────────────
       { path: "arena", element: <ArenaPage /> },
-      { path: "eval", element: <EvalPage /> },
-      { path: "tools", element: <ToolsPage /> },
-      { path: "settings", element: <SettingsPage /> },
-      { path: "setup", element: <SetupPage /> },
+      { path: "probe", element: <EvalPage /> },
+
+      // ── configuração ────────────────────────────────────────────────
+      { path: "config", element: <ConfigPage /> },
+      { path: "config/models", element: <SetupPage /> },
+      { path: "config/judge", element: <JudgePage /> },
+      { path: "config/tools", element: <ToolsPage /> },
+      { path: "config/params", element: <SettingsPage /> },
+
+      /*
+       * Redirecionamentos dos caminhos antigos.
+       *
+       * Não são cortesia: a interface já esteve no ar com estes endereços, e
+       * um link colado num chat que passa a dar 404 é a forma mais barata de
+       * fazer alguém desconfiar da ferramenta inteira.
+       */
+      { path: "setup", element: <Navigate to="/config/models" replace /> },
+      { path: "tools", element: <Navigate to="/config/tools" replace /> },
+      { path: "settings", element: <Navigate to="/config/params" replace /> },
+      { path: "eval", element: <Navigate to="/probe" replace /> },
+
       { path: "*", element: <NotFound /> },
     ],
   },
