@@ -31,8 +31,8 @@ import {
  * como mandar a alguém o link da fila dela.
  */
 
-const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-secondary";
+/** Caixa normal, não versalete — ver a nota em `setup/SetupPage.tsx`. */
+const LABEL = "block text-xs font-medium text-secondary";
 
 const CAMPO =
   "mt-2 w-full rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 focus:border-accent";
@@ -105,13 +105,13 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
     return (
       <PageContainer maxWidth="narrow">
         {cabecalho}
-        <DataCard padding="none">
-          <EmptyState
-            icon={<AnnotateIcon size={24} strokeWidth={1.75} />}
-            title="Nenhum run para anotar"
-            description="Nenhum run tem pares completos gerados. A anotação lê as amostras do run para que humano e juiz julguem exatamente o mesmo texto — sem geração, não há o que julgar."
-          />
-        </DataCard>
+        {/* Sem cartão em volta do vazio: moldura de objeto para o que não é
+            objeto. O `EmptyState` já se centra sozinho. */}
+        <EmptyState
+          icon={<AnnotateIcon size={24} strokeWidth={1.75} />}
+          title="Nenhuma rodada para anotar"
+          description="Nenhuma rodada tem pares completos gerados. A anotação lê as amostras da rodada para que humano e juiz julguem exatamente o mesmo texto — sem geração, não há o que julgar."
+        />
       </PageContainer>
     );
   }
@@ -124,14 +124,21 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
       {cabecalho}
 
       <DataCard padding="lg" className="space-y-5">
+        {/*
+          "4 run(s)" saiu. O plural entre parênteses é o autor pedindo que o
+          leitor resolva a gramática, e "run" é o nome interno: a navegação, a
+          lista e o relatório dizem RODADA.
+        */}
         <DataCardHeader
           title="Entrar na fila"
-          subtitle={`${contagem(runs.length)} run(s) com pares completos`}
+          subtitle={`${contagem(runs.length)} ${
+            runs.length === 1 ? "rodada" : "rodadas"
+          } com pares completos`}
         />
 
         <div>
           <label htmlFor="anot-run" className={LABEL}>
-            Run
+            Rodada
           </label>
           <select
             id="anot-run"
@@ -162,7 +169,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           )}
 
           {escolhido?.quick && (
-            <p className="mt-2 flex max-w-[66ch] items-start gap-2 text-xs text-yellow-700 dark:text-yellow-400">
+            <p className="mt-2 flex max-w-[66ch] items-start gap-2 text-xs text-degraded-fg">
               <AlertTriangleIcon size={14} className="mt-0.5 flex-none" />
               <span>
                 Serve para você treinar a mão, mas o relatório{" "}
@@ -191,9 +198,18 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           </p>
         </div>
 
-        <div className="border-t border-default pt-4">
+        {/*
+          Não é de largura inteira, e ele DIZ por que está desligado.
+
+          Um primário preto em `opacity-40` esticado por 700px é uma laje
+          cinza — o objeto mais pesado do cartão é o botão que não funciona. E
+          nada explicava: quem chega vê "Começar" apagado e não sabe se falta
+          preencher algo ou se a plataforma está quebrada. A razão ao lado
+          custa uma linha de 11px e resolve as duas coisas.
+        */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-default pt-4">
           <ActionButton
-            fullWidth
+            size="lg"
             disabled={!selecionado || !annotator.trim()}
             onClick={() =>
               navegar(
@@ -203,6 +219,11 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           >
             Começar
           </ActionButton>
+          {!annotator.trim() && (
+            <span className="text-xs text-secondary">
+              Escreva um nome acima para abrir a sua fila.
+            </span>
+          )}
         </div>
       </DataCard>
     </PageContainer>

@@ -1,0 +1,15 @@
+dist
+
+# `src/styles/ds/` vem do kit do design system e o README de lá diz que os
+# arquivos não devem ser editados à mão. O prettier editava: ele desalinha os
+# comentários de fim de linha (`--radius-sm: 0.25rem;  /* 4 */`), o que gera
+# ruído de diff em arquivo que se quer poder comparar com a fonte.
+#
+# `semantic.css` fica de FORA da exceção — ele é o único do diretório que
+# divergiu de propósito, tem nota explicando por quê, e é editado aqui.
+src/styles/ds/colors.css
+src/styles/ds/elevation.css
+src/styles/ds/motion.css
+src/styles/ds/radius.css
+src/styles/ds/spacing.css
+src/styles/ds/typography.css

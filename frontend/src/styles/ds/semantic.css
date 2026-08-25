@@ -21,18 +21,22 @@
   --text-primary: var(--grey-900);
   --text-secondary: var(--grey-600);
   --text-tertiary: var(--grey-500);
-  --text-muted: var(--slate-400);  /* the `—` of an absent measurement */
+  --text-muted: var(--slate-400); /* the `—` of an absent measurement */
   --text-inverse: var(--white);
+  /* Texto de apoio SOBRE `--surface-inverse` — o placeholder e a dica do
+   * compositor. `--text-tertiary` sobre a caixa escura dava 3,4:1; este da
+   * 7,4:1, e continua um degrau abaixo do texto digitado. */
+  --text-inverse-muted: var(--grey-400);
   --text-link: var(--violet-600);
   --text-link-hover: var(--violet-700);
 
   /* Surfaces */
   --surface-page: var(--white);
   --surface-card: var(--white);
-  --surface-sunken: var(--grey-50);   /* recess: sidebar, table zebra, code */
+  --surface-sunken: var(--grey-50); /* recess: sidebar, table zebra, code */
   --surface-hover: var(--grey-50);
   --surface-active: var(--grey-100);
-  --surface-inverse: var(--ink-600);  /* the composer, primary action */
+  --surface-inverse: var(--ink-600); /* the composer, primary action */
   --surface-accent-soft: var(--violet-50);
 
   /* Borders */
@@ -109,6 +113,7 @@
   --text-tertiary: var(--grey-400);
   --text-muted: var(--grey-500);
   --text-inverse: var(--ink-600);
+  --text-inverse-muted: var(--grey-500);
   --text-link: var(--violet-300);
   --text-link-hover: var(--violet-200);
 

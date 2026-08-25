@@ -6,11 +6,10 @@ import {
   ActionButton,
   ChevronRightIcon,
   DataCard,
-  EmptyState,
   ErrorState,
-  LayersIcon,
   PageContainer,
   PageHeader,
+  Secao,
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
@@ -24,11 +23,41 @@ import {
  */
 function Comando({ children }: { children: string }) {
   return (
-    <code className="inline-block select-all overflow-x-auto rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-primary">
+    <code className="block select-all overflow-x-auto whitespace-nowrap rounded-md bg-sunken px-2.5 py-1.5 font-mono text-xs text-primary">
       {children}
     </code>
   );
 }
+
+/**
+ * Os três comandos, e o que cada um faz.
+ *
+ * **A ordem é informação, e ela estava perdida.** Os três eram `inline-block`
+ * soltos num contêiner centrado: cabiam dois na primeira linha e um na
+ * segunda, o que lê como "eis três atalhos" em vez de "faça nesta ordem".
+ * `label` sem `remote` não produz nada, e `route` sem os dois anteriores falha.
+ *
+ * O custo aparece porque é o que decide se a pessoa roda hoje: dois deles
+ * chamam o modelo remoto, e o `--help` da CLI diz "custa dinheiro" sem que a
+ * tela dissesse.
+ */
+const PASSOS = [
+  {
+    comando: "delphi label --run runs/<id> --profile <perfil>",
+    faz: "Rotula, mensagem por mensagem, se o modelo local já resolve sozinho.",
+    custa: true,
+  },
+  {
+    comando: "delphi remote --run runs/<id> --profile <perfil>",
+    faz: "Gera as respostas do destino remoto, para ter com o que comparar.",
+    custa: true,
+  },
+  {
+    comando: "delphi route --run runs/<id> --profile <perfil>",
+    faz: "Varre o orçamento de escalação e grava a curva. Só lê o disco.",
+    custa: false,
+  },
+];
 
 export function RoutingPage() {
   const navegar = useNavigate();
@@ -67,31 +96,40 @@ export function RoutingPage() {
       {cabecalho}
 
       {comCurva.length === 0 ? (
-        <DataCard padding="none">
-          <EmptyState
-            icon={<LayersIcon size={24} strokeWidth={1.75} />}
-            title="Nenhuma curva ainda"
-            description={
-              <>
-                O roteamento precisa de três passos, nesta ordem: rotular a
-                suficiência de cada mensagem por modelo, buscar as respostas do
-                destino remoto, e então varrer o orçamento de escalação.
-              </>
-            }
-          >
-            <div className="space-y-2 text-left">
-              <Comando>
-                delphi label --run runs/&lt;id&gt; --profile &lt;perfil&gt;
-              </Comando>
-              <Comando>
-                delphi remote --run runs/&lt;id&gt; --profile &lt;perfil&gt;
-              </Comando>
-              <Comando>
-                delphi route --run runs/&lt;id&gt; --profile &lt;perfil&gt;
-              </Comando>
-            </div>
-          </EmptyState>
-        </DataCard>
+        /*
+          Sem cartão em volta.
+
+          Era um `DataCard` de borda inteira contendo um `EmptyState`
+          centrado: um retângulo de 450px de altura cujo conteúdo era três
+          linhas de comando. Vazio não precisa de moldura — precisa de
+          instrução, e instrução se lê alinhada à esquerda.
+        */
+        <Secao
+          titulo="Nenhuma curva ainda"
+          descricao="Ela sai de três comandos, nesta ordem — cada um lê o que o anterior gravou. Rode-os num terminal, com uma rodada já julgada."
+        >
+          <ol className="space-y-3">
+            {PASSOS.map((p, i) => (
+              <li key={p.comando} className="flex min-w-0 items-start gap-3">
+                <span
+                  className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-md bg-sunken text-2xs font-bold tabular-nums text-secondary"
+                  aria-hidden="true"
+                >
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Comando>{p.comando}</Comando>
+                  <p className="text-xs text-secondary">
+                    {p.faz}
+                    {p.custa && (
+                      <span className="text-degraded-fg"> Chama a API.</span>
+                    )}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Secao>
       ) : (
         <div className="anim-stagger space-y-4">
           {comCurva.map((r) => (

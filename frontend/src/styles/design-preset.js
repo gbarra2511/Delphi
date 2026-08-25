@@ -151,6 +151,8 @@ const textoSemantico = {
   tertiary: 'var(--text-tertiary)',
   muted: 'var(--text-muted)',
   inverse: 'var(--text-inverse)',
+  /* Sobre a caixa escura. Existe porque `text-tertiary` ali dava 3,4:1. */
+  'inverse-muted': 'var(--text-inverse-muted)',
   link: 'var(--text-link)',
 };
 

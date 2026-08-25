@@ -402,6 +402,54 @@ def test_no_screen_uses_a_raw_grey_class():
     )
 
 
+#: A classe que nomeia a VARIAVEL em vez do utilitario.
+#:
+#: `--surface-inverse` gera `bg-inverse`, nao `bg-surface-inverse`; o eixo ja
+#: esta no prefixo e repeti-lo produz uma classe que nao existe. As palavras
+#: abaixo sao os eixos: se uma delas aparece DEPOIS de `bg-`/`text-`/`border-`,
+#: alguem copiou o nome da var.
+_CLASSE_FANTASMA = re.compile(
+    r"\b(?:[a-z-]+:)*(?:bg|text|border|ring|divide|fill|stroke)-"
+    r"(?:surface|state|action-primary|text|border)-[a-z-]+"
+)
+
+
+def test_no_screen_names_a_css_var_where_a_class_goes():
+    """Classe inexistente nao quebra o build — ela desaparece.
+
+    Este teste nasceu de um bug que chegou a tela: o compositor da Arena pedia
+    `bg-surface-inverse`, que e o nome da CSS var. O utilitario e `bg-inverse`.
+    O Tailwind nao emite nada para uma classe que nao conhece, entao a caixa
+    saiu TRANSPARENTE — um campo claríssimo sobre a pagina branca, com
+    placeholder cinza em cima. Nada falhou: nem o `tsc`, nem o build, nem os
+    outros testes. Ninguem descobre isso lendo codigo; descobre olhando a tela
+    e achando que o desenho e ruim.
+
+    A confusao tem forma fixa — o eixo repetido — e essa forma da grep.
+    """
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        texto = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for achado in _CLASSE_FANTASMA.findall(texto):
+            ofensores.append(f"{arquivo.relative_to(SRC)}: {achado}")
+
+    assert ofensores == [], (
+        "classe que nomeia a variavel em vez do utilitario:\n  "
+        + "\n  ".join(sorted(set(ofensores)))
+        + "\n\nO eixo ja esta no prefixo: `--surface-inverse` -> `bg-inverse`, "
+        "`--text-primary` -> `text-primary`, `--border-default` -> "
+        "`border-default`. Os mapas validos estao em `styles/design-preset.js`."
+    )
+
+
+def test_the_ghost_class_detector_catches_the_bug_it_was_born_from():
+    """Meta-teste: o padrao real, e um vizinho legitimo que nao pode acusar."""
+    assert _CLASSE_FANTASMA.findall("bg-surface-inverse") == ["bg-surface-inverse"]
+    assert _CLASSE_FANTASMA.findall("placeholder:text-text-primary")
+    assert _CLASSE_FANTASMA.findall("bg-inverse") == []
+    assert _CLASSE_FANTASMA.findall("text-primary bg-accent-soft border-default") == []
+
+
 def test_the_empty_state_tile_is_not_hand_rolled():
     """`EmptyState` desenha o proprio ladrilho de icone.
 

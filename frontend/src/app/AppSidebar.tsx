@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import {
   AnnotateIcon,
   ArenaIcon,
+  ChevronRightIcon,
   GaugeIcon,
   LayersIcon,
   RunsIcon,
@@ -67,10 +68,13 @@ function grupos(c: ContagensDaNavegacao | null): Grupo[] {
         { to: "/probe", label: "Sondagem", icon: GaugeIcon },
       ],
     },
-    {
-      titulo: "Preparo",
-      itens: [{ to: "/config", label: "Configuração", icon: SettingsIcon }],
-    },
+    /*
+     * Não há grupo "Preparo".
+     *
+     * Configuração saiu da lista e foi para o pé, em preto — ver
+     * `Configuracao` abaixo. Um grupo com um item só é um cabeçalho de seção
+     * gasto para anunciar uma linha.
+     */
   ];
 }
 
@@ -144,108 +148,119 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
 }
 
 /**
- * Estado do ambiente, no pé da barra.
+ * Configuração, no pé da barra — e em PRETO.
  *
- * Vermelho quando impede de trabalhar, uma linha discreta quando está tudo
- * certo. A regra de cor vale também no chrome: cromático é afirmação sobre a
- * validade do que está na tela.
+ * Eram DOIS controles apontando para o mesmo lugar: o item "Configuração" no
+ * grupo "Preparo", no meio da lista, e o cartão "Ambiente pronto" no rodapé,
+ * os dois levando a `/config`. Um deles era redundante, e o que carregava o
+ * estado era justamente o que parecia rodapé de página — coisa que o olho
+ * pula. Fundidos num só: o acesso e o sinal são a mesma coisa, porque quem
+ * olha o estado do ambiente vai para o mesmo lugar de qualquer maneira.
+ *
+ * Preto porque é o único destino que a plataforma **exige antes de tudo**: sem
+ * modelo configurado, nada nas outras telas funciona. É a ação primária do
+ * chrome, e ação primária nesta aplicação é preta.
+ *
+ * E afastado da borda de baixo, não colado nela. Encostado no fim da coluna
+ * ele lia como assinatura de rodapé; um degrau acima, lê como controle.
  */
-function Ambiente({
+function Configuracao({
   status,
   erro,
+  compacto,
 }: {
   status: SetupStatus | null;
   erro: string | null;
+  compacto: boolean;
 }) {
-  const caixa =
-    "block rounded-xl bg-card p-2.5 shadow-sm ring-1 ring-black/[0.04] transition-all duration-200";
+  const problema = erro
+    ? "Ambiente não verificado"
+    : !status
+      ? null
+      : !status.ollama.available
+        ? "Ollama parado"
+        : !status.ready
+          ? "Sem modelo configurado"
+          : null;
 
-  if (erro) {
+  const carregando = !status && !erro;
+  const destino = problema ? "/start" : "/config";
+
+  /*
+   * O sinal é ÂMBAR, não vermelho, e a distinção é de significado: o ambiente
+   * incompleto é trabalho que falta, não medição inválida. Vermelho nesta
+   * aplicação é reservado para afirmação errada.
+   *
+   * Também é o que se lê sobre preto — vermelho-600 sobre tinta dá 2,3:1 e o
+   * ponto desapareceria exatamente quando precisa aparecer.
+   */
+  if (compacto) {
     return (
-      <div className="p-2">
-        <div className={caixa}>
-          <span className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 flex-none rounded-full bg-invalid-dot" />
-            <span className="truncate text-2xs font-medium text-invalid-fg">
-              Ambiente não verificado
-            </span>
-          </span>
-        </div>
+      <div className="px-2 pb-4">
+        <NavLink
+          to={destino}
+          title={problema ?? "Configuração"}
+          className="relative mx-auto grid h-10 w-10 place-items-center rounded-xl bg-action text-action-fg shadow-sm transition-shadow duration-200 hover:shadow-md"
+        >
+          <SettingsIcon size={17} />
+          {problema && (
+            <span
+              className="absolute right-1 top-1 h-2 w-2 rounded-full bg-degraded-dot"
+              aria-hidden="true"
+            />
+          )}
+        </NavLink>
       </div>
     );
   }
-
-  if (!status) {
-    return (
-      <div className="p-2">
-        <div className="skeleton-wave h-12 rounded-xl" />
-      </div>
-    );
-  }
-
-  const problema = !status.ollama.available
-    ? "Ollama parado"
-    : !status.ready
-      ? "Sem modelo configurado"
-      : null;
 
   return (
-    <div className="p-2">
+    <div className="px-2 pb-4">
       <NavLink
-        to={problema ? "/start" : "/config"}
-        className={`${caixa} hover:shadow-md`}
+        to={destino}
+        className="group block rounded-xl bg-action p-2.5 shadow-sm transition-shadow duration-200 hover:shadow-md"
       >
         <span className="flex items-center gap-2.5">
-          <span
-            className={`grid h-7 w-7 flex-none place-items-center rounded-lg ${
-              problema ? "bg-invalid-bg" : "bg-sunken"
-            }`}
-          >
-            <SettingsIcon
-              size={14}
-              className={problema ? "text-invalid-fg" : "text-tertiary"}
-            />
+          <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-page">
+            <SettingsIcon size={15} className="text-primary" />
           </span>
-          <span className="min-w-0 flex-1">
-            <span
-              className={`block truncate text-xs font-medium ${
-                problema ? "text-invalid-fg" : "text-primary"
-              }`}
-            >
-              {problema ?? "Ambiente pronto"}
-            </span>
-            <span className="mono block truncate text-2xs text-tertiary">
-              {problema
-                ? "clique para resolver"
-                : `${status.configured.map((m) => m.key.toUpperCase()).join(" · ")} · ollama`}
-            </span>
-          </span>
-        </span>
-      </NavLink>
-    </div>
-  );
-}
 
-function AmbientePonto({
-  status,
-  erro,
-}: {
-  status: SetupStatus | null;
-  erro: string | null;
-}) {
-  const problema = Boolean(erro) || !status?.ollama.available || !status?.ready;
-  return (
-    <div className="p-2">
-      <NavLink
-        to={problema ? "/start" : "/config"}
-        title={problema ? "Ambiente com problema" : "Ambiente pronto"}
-        className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-card shadow-sm ring-1 ring-black/[0.04]"
-      >
-        <span
-          className={`h-2 w-2 rounded-full ${
-            problema ? "bg-invalid-dot" : "bg-datum-dot"
-          }`}
-        />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-action-fg">
+              Configuração
+            </span>
+            {/*
+              A segunda linha é o ESTADO, e ela muda de peso conforme o que
+              tem a dizer. Tudo pronto: quais assentos estão de pé, recuado.
+              Algo faltando: o que falta, em peso cheio e com o ponto.
+            */}
+            {carregando ? (
+              <span className="mono block truncate text-2xs text-action-fg opacity-50">
+                verificando…
+              </span>
+            ) : problema ? (
+              <span className="flex items-center gap-1.5">
+                <span
+                  className="h-1.5 w-1.5 flex-none rounded-full bg-degraded-dot"
+                  aria-hidden="true"
+                />
+                <span className="truncate text-2xs font-medium text-action-fg">
+                  {problema}
+                </span>
+              </span>
+            ) : (
+              <span className="mono block truncate text-2xs text-action-fg opacity-60">
+                {status?.configured.map((m) => m.key.toUpperCase()).join(" · ")}{" "}
+                · ollama
+              </span>
+            )}
+          </span>
+
+          <ChevronRightIcon
+            size={14}
+            className="flex-none text-action-fg opacity-40 transition-opacity duration-200 group-hover:opacity-70"
+          />
+        </span>
       </NavLink>
     </div>
   );
@@ -284,16 +299,13 @@ export function AppSidebar({
         ))}
       </div>
 
-      {compacto ? (
-        /*
-          Recolhida, o ambiente vira um ponto. O sinal sobrevive e o texto não:
-          esconder o estado junto com a largura faria a barra recolhida mentir
-          por omissão — o Ollama pode cair enquanto ela está fechada.
-        */
-        <AmbientePonto status={status} erro={erro} />
-      ) : (
-        <Ambiente status={status} erro={erro} />
-      )}
+      {/*
+        Recolhida, o cartão vira um ladrilho e o sinal vira um ponto no canto.
+        O texto vai embora, o SINAL não: esconder o estado junto com a largura
+        faria a barra recolhida mentir por omissão — o Ollama pode cair
+        enquanto ela está fechada.
+      */}
+      <Configuracao status={status} erro={erro} compacto={compacto} />
     </nav>
   );
 }

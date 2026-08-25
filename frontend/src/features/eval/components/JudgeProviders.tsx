@@ -31,28 +31,52 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
 
   return (
     <div className="space-y-3">
+      {/*
+        QUEM ESTÁ JULGANDO VEM PRIMEIRO, e como uma linha positiva.
+
+        O bloco abria com "0 de 3 com credencial" e três linhas cinzas dizendo
+        "exporte ..." — lia-se como "nada funciona", com o juiz no ar. O fato
+        de que algo julga agora estava numa ressalva embaixo do contador que o
+        contradizia. Invertido: o que está de pé é uma linha afirmativa no
+        topo, e as famílias abaixo passam a ser o que se PODE somar, não o que
+        falta.
+      */}
+      {foraDaLista && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-subtle pb-2.5">
+          <CheckCircleIcon size={15} className="flex-none text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-primary">
+              {judge.provider_label}
+            </span>
+            <span className="mono block text-xs text-secondary">
+              {judge.provider === "compat"
+                ? "JUDGE_BASE_URL"
+                : "ANTHROPIC_FOUNDRY_API_KEY"}
+            </span>
+          </span>
+          <StatusBadge status="dado">em uso</StatusBadge>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-          Provedores de juiz
+          {foraDaLista ? "Outras famílias" : "Provedores de juiz"}
         </p>
+        {/*
+          O contador diz o que CONTA. "0 de 3 com credencial" sozinho parecia
+          medir a saúde do juiz; ele mede famílias distintas disponíveis, que é
+          outra coisa — e é a que decide se dá para formar júri.
+        */}
         <p className="text-xs tabular-nums text-secondary">
-          {configurados} de {judge.providers.length} com credencial
+          {configurados} de {judge.providers.length} famílias com chave
         </p>
       </div>
 
       {foraDaLista && (
-        <p className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-default bg-sunken px-3 py-2 text-xs text-secondary">
-          <span className="font-medium text-primary">
-            {judge.provider_label}
-          </span>
-          <span>
-            está julgando agora, e não aparece abaixo porque não é uma família
-            nova — as credenciais vêm de{" "}
-            {judge.provider === "compat"
-              ? "JUDGE_BASE_URL"
-              : "ANTHROPIC_FOUNDRY_API_KEY"}
-            .
-          </span>
+        <p className="max-w-[62ch] text-xs leading-relaxed text-secondary">
+          O provedor acima não entra nesta contagem: ele é um deployment de
+          Claude, não uma família nova. Tratá-lo como uma faria a regra do júri
+          aprovar um painel de erros correlacionados.
         </p>
       )}
 

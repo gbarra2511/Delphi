@@ -240,10 +240,27 @@ export function ArenaPage() {
         className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
       >
         <div className="mx-auto w-full min-w-0 max-w-3xl">
-          {/* Sem anel de foco no textarea: o `:focus-visible` global já desenha
-              um, e a caixa desenhava outro por fora — dois retângulos
-              concêntricos são ruído, não affordance. */}
-          <div className="flex items-end gap-2 rounded-2xl bg-surface-inverse px-4 py-2.5 shadow-sm transition-colors duration-200 focus-within:shadow-md">
+          {/*
+            A CAIXA É ESCURA, e isto estava quebrado.
+
+            O nome da classe era `bg-surface-inverse` — o nome da CSS var, não
+            o do utilitário, que é `bg-inverse`. Tailwind não gera nada para
+            uma classe que não existe, então a caixa saía transparente: o
+            compositor virava um contorno claríssimo sobre a página branca,
+            com placeholder cinza em cima. Um campo sem fundo não parece
+            campo, e era exatamente essa a queixa.
+
+            Escura é o desenho pretendido: `--surface-inverse` diz
+            literalmente "the composer, primary action". Numa tela em que todo
+            o resto é branco sobre branco, é a única superfície invertida — o
+            olho a encontra sem procurar, e ela não compete com nada porque
+            não há outra igual.
+
+            Sem anel de foco no textarea: o `:focus-visible` global já desenha
+            um, e a caixa desenhava outro por fora — dois retângulos
+            concêntricos são ruído, não affordance.
+          */}
+          <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
             <label htmlFor="arena-input" className="sr-only">
               Mensagem
             </label>
@@ -264,7 +281,7 @@ export function ArenaPage() {
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
-              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-tertiary focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-inverse-muted focus-visible:ring-0 focus-visible:ring-offset-0"
             />
             <button
               type="submit"
@@ -281,12 +298,20 @@ export function ArenaPage() {
           </div>
 
           {/*
-            UM fato, não três. A linha dizia "Enter envia · Shift Enter nova
-            linha · mesmos parâmetros nas duas colunas" — a terceira já está no
-            leitor de parâmetros acima, e a segunda é convenção universal que
-            ninguém precisa aprender aqui.
+            UM fato, e só quando ele importa.
+
+            A linha dizia "Enter envia · Shift Enter nova linha · mesmos
+            parâmetros nas duas colunas" — a terceira já está no leitor de
+            parâmetros acima, e a segunda é convenção universal. Sobrou uma, e
+            ela só aparece com texto digitado: com o campo vazio não há nada
+            para enviar, e a dica é mobília abaixo da caixa.
           */}
-          <p className="mt-2 text-center text-2xs text-tertiary">
+          <p
+            className={`mt-2 text-center text-2xs text-tertiary transition-opacity duration-200 ${
+              input.trim() ? "opacity-100" : "opacity-0"
+            }`}
+            aria-hidden={!input.trim()}
+          >
             <kbd>Enter</kbd> envia
           </p>
         </div>

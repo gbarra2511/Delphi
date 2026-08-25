@@ -17,12 +17,12 @@ import {
   AlertTriangleIcon,
   CheckCircleIcon,
   DataCard,
-  DiskIcon,
   DownloadIcon,
   ErrorState,
-  FileIcon,
   PageContainer,
   PageHeader,
+  Secao,
+  SegmentedControl,
   Skeleton,
   SpinnerIcon,
   StatusBadge,
@@ -46,8 +46,16 @@ import {
 const CAMPO =
   "w-full rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 focus:border-accent";
 
-const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-secondary";
+/**
+ * Rótulo de campo, em caixa normal.
+ *
+ * Era versalete com `tracking-wide`. Numa tela com sete campos, sete rótulos
+ * em caixa alta gritam todos no mesmo volume que os títulos de seção — e
+ * "COMO CHAMAR NA INTERFACE" ocupa duas linhas para dizer o que "Como chamar"
+ * diz numa. Versalete aqui fica reservado ao título de grupo, que é o único
+ * que precisa se distinguir de texto corrido.
+ */
+const LABEL = "block text-xs font-medium text-secondary";
 
 export type Origem = "instalado" | "baixar" | "arquivo";
 
@@ -62,73 +70,61 @@ export const VAZIO = (key: string, label: string): Rascunho => ({
   origem: "instalado",
 });
 
-/* ── passo 1: Ollama ────────────────────────────────────────────────────── */
+/* ── pré-requisito: o Ollama ─────────────────────────────────────────────── */
 
-function PassoOllama({ status }: { status: SetupStatus }) {
-  const ok = status.ollama.available;
+/**
+ * O Ollama de pé, ou como colocá-lo de pé.
+ *
+ * **Assimétrico de propósito.** No caso comum — o Ollama rodando — isto é uma
+ * linha, não um cartão: era um bloco com número, título de 18px, selo e um
+ * parágrafo explicando o que o Ollama é, ocupando o topo da tela para dizer
+ * "está tudo certo". Quem lê esta tela não veio conferir o Ollama; veio
+ * escolher modelos.
+ *
+ * Quando ele está parado, o bloco cresce e vira a tela inteira — porque então
+ * não há mais nada a fazer aqui, e escolher modelo é impossível.
+ */
+function OllamaNoAr() {
   return (
-    <DataCard padding="lg" className="space-y-3">
-      <div className="flex items-start gap-3">
-        <Numero n={1} feito={ok} />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-primary">
-              O Ollama está rodando
-            </h3>
-            {ok ? (
-              <StatusBadge status="dado">no ar</StatusBadge>
-            ) : (
-              <StatusBadge status="invalido">parado</StatusBadge>
-            )}
-          </div>
-
-          {ok ? (
-            <p className="max-w-[66ch] text-sm text-secondary">
-              É o Ollama que carrega os modelos e gera as respostas. A
-              plataforma nunca fala direto com a GPU.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              <p className="max-w-[66ch] text-sm text-secondary">
-                {status.ollama.error ??
-                  "Não consegui falar com o Ollama em localhost:11434."}
-              </p>
-              <p className="text-sm text-secondary">
-                Instale em{" "}
-                <a
-                  href="https://ollama.com/download"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium underline underline-offset-2"
-                >
-                  ollama.com/download
-                </a>{" "}
-                e depois rode, num terminal:
-              </p>
-              <Comando>ollama serve</Comando>
-              <p className="text-xs text-secondary">
-                Deixe esse terminal aberto e recarregue esta página.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-    </DataCard>
+    <p className="flex items-center gap-2 text-xs text-secondary">
+      <span
+        className="h-1.5 w-1.5 flex-none rounded-full bg-decisive-dot"
+        aria-hidden="true"
+      />
+      Ollama no ar
+      <span className="mono text-tertiary">localhost:11434</span>
+    </p>
   );
 }
 
-function Numero({ n, feito }: { n: number; feito: boolean }) {
+function OllamaParado({ status }: { status: SetupStatus }) {
   return (
-    <span
-      className={`grid h-7 w-7 flex-none place-items-center rounded-full text-sm font-bold tabular-nums ${
-        feito
-          ? "bg-action text-action-fg"
-          : "border-2 border-strong text-tertiary"
-      }`}
-      aria-hidden="true"
-    >
-      {feito ? <CheckCircleIcon size={15} /> : n}
-    </span>
+    <DataCard padding="lg" className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-semibold text-primary">O Ollama está</h2>
+        <StatusBadge status="invalido">parado</StatusBadge>
+      </div>
+      <p className="max-w-[66ch] text-sm text-secondary">
+        {status.ollama.error ??
+          "Não consegui falar com o Ollama em localhost:11434."}{" "}
+        É ele que carrega os modelos e gera as respostas — sem ele, não há o que
+        configurar aqui.
+      </p>
+      <p className="text-sm text-secondary">
+        Instale em{" "}
+        <a
+          href="https://ollama.com/download"
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium underline underline-offset-2"
+        >
+          ollama.com/download
+        </a>{" "}
+        e depois rode, num terminal que fique aberto:
+      </p>
+      <Comando>ollama serve</Comando>
+      <p className="text-xs text-tertiary">Depois recarregue esta página.</p>
+    </DataCard>
   );
 }
 
@@ -142,29 +138,28 @@ export function Comando({ children }: { children: string }) {
 
 /* ── seletor de origem ──────────────────────────────────────────────────── */
 
-const ORIGENS: {
-  id: Origem;
-  label: string;
-  hint: string;
-  icon: typeof DiskIcon;
-}[] = [
+/**
+ * Três origens, e as três acabam no mesmo lugar: um `.gguf` no disco.
+ *
+ * A dica de cada uma sumiu do botão e virou UMA linha, a da origem escolhida.
+ * Antes eram três dicas visíveis ao mesmo tempo — duas delas descrevendo
+ * caminhos que a pessoa não tomou.
+ */
+const ORIGENS: { id: Origem; label: string; hint: string }[] = [
   {
     id: "instalado",
     label: "Já no Ollama",
-    hint: "escolher entre os que você já tem",
-    icon: DiskIcon,
+    hint: "Escolha entre os modelos que este Ollama já tem.",
   },
   {
     id: "baixar",
     label: "Baixar",
-    hint: "puxar do registry, com progresso",
-    icon: DownloadIcon,
+    hint: "Puxa do registry do Ollama, com progresso.",
   },
   {
     id: "arquivo",
     label: "Arquivo .gguf",
-    hint: "apontar para um arquivo no disco",
-    icon: FileIcon,
+    hint: "Aponta para um arquivo no disco. Ele fica onde está.",
   },
 ];
 
@@ -176,38 +171,22 @@ function EscolhaDeOrigem({
   onChange: (o: Origem) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Origem do modelo"
-      className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-    >
-      {ORIGENS.map((o) => {
-        const Icon = o.icon;
-        const ativo = valor === o.id;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={ativo}
-            onClick={() => onChange(o.id)}
-            className={`flex min-h-[44px] items-start gap-2.5 rounded-lg border p-3 text-left transition-all duration-200 ${
-              ativo
-                ? "border-[color:var(--text-primary)] bg-action text-action-fg"
-                : "border-default bg-card hover:border-strong hover:bg-sunken"
-            }`}
-          >
-            <Icon size={16} className="mt-0.5 flex-none" />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{o.label}</span>
-              <span
-                className={`block text-xs ${ativo ? "opacity-70" : "text-secondary"}`}
-              >
-                {o.hint}
-              </span>
-            </span>
-          </button>
-        );
-      })}
+    <div className="space-y-2">
+      {/*
+        Eram três retângulos de 44px de altura, o ativo preenchido de preto —
+        o objeto mais pesado do cartão era o SELETOR, não o modelo escolhido.
+        O grupo segmentado é o mesmo controle no peso certo, e é o que a Arena
+        e o cabeçalho já usam para "um valor entre poucos".
+      */}
+      <SegmentedControl
+        ariaLabel="Origem do modelo"
+        value={valor}
+        onChange={(v) => onChange(v as Origem)}
+        options={ORIGENS.map((o) => ({ value: o.id, label: o.label }))}
+      />
+      <p className="text-xs text-secondary">
+        {ORIGENS.find((o) => o.id === valor)?.hint}
+      </p>
     </div>
   );
 }
@@ -232,8 +211,15 @@ function ListaInstalados({
     );
   }
 
+  /*
+   * Lista dividida por filetes, não linhas soltas.
+   *
+   * Sem os filetes as linhas não pareciam escolháveis: eram dois blocos de
+   * texto com uma borda transparente esperando hover, e no toque não existe
+   * hover. A escolhida ganha fundo recuado e a marca à direita.
+   */
   return (
-    <ul className="max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
+    <ul className="max-h-72 divide-y divide-subtle overflow-y-auto scrollbar-thin rounded-lg border border-default">
       {modelos.map((m) => {
         const ativo = m.name === escolhido;
         return (
@@ -242,10 +228,8 @@ function ListaInstalados({
               type="button"
               onClick={() => onEscolher(m)}
               disabled={!m.usable}
-              className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
-                ativo
-                  ? "border-[color:var(--text-primary)] bg-sunken"
-                  : "border-transparent hover:bg-raised/60"
+              className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+                ativo ? "bg-sunken" : "hover:bg-raised"
               }`}
             >
               <span className="min-w-0 flex-1">
@@ -544,8 +528,16 @@ export function Assento({
 
   return (
     <DataCard padding="lg" className="space-y-4">
+      {/*
+        O cabeçalho diz O QUE ESTÁ NO ASSENTO, não "Modelo A".
+
+        O selo já imprime a letra; escrever "Modelo A" ao lado dele era a
+        mesma informação duas vezes, e num cartão onde tudo é modelo a palavra
+        "modelo" não distingue nada. No lugar dela entra o nome do que foi
+        escolhido — que antes só aparecia se você rolasse até os campos.
+      */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
             data-model={rascunho.key}
             className={`grid h-7 w-7 flex-none place-items-center rounded font-bold ${
@@ -556,9 +548,16 @@ export function Assento({
           >
             {rascunho.key.toUpperCase()}
           </span>
-          <h3 className="text-lg font-semibold text-primary">
-            Modelo {rascunho.key.toUpperCase()}
-          </h3>
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-semibold text-primary">
+              {rascunho.label || `Assento ${rascunho.key.toUpperCase()}`}
+            </h3>
+            {rascunho.ollama_name && (
+              <code className="mono block truncate text-xs text-tertiary">
+                {rascunho.ollama_name}
+              </code>
+            )}
+          </div>
           {pronto && <StatusBadge status="dado">pronto</StatusBadge>}
         </div>
         {podeRemover && (
@@ -644,8 +643,16 @@ export function Assento({
               className={`${CAMPO} font-mono`}
             />
           </div>
-          <p className="truncate font-mono text-xs text-secondary sm:col-span-2">
-            {rascunho.gguf_path}
+          {/* O caminho aparecia como uma linha de mono sem rótulo — dado sem
+              dizer de quê. Duas palavras resolvem. */}
+          <p className="flex min-w-0 items-baseline gap-2 sm:col-span-2">
+            <span className="flex-none text-xs text-tertiary">arquivo</span>
+            <code
+              className="mono min-w-0 truncate text-xs text-secondary"
+              title={rascunho.gguf_path}
+            >
+              {rascunho.gguf_path}
+            </code>
           </p>
         </div>
       )}
@@ -747,82 +754,77 @@ export function SetupPage() {
 
   return (
     <PageContainer maxWidth="prose">
+      {/*
+        UM título, e a explicação dentro dele.
+
+        Havia título, subtítulo E um parágrafo de 66ch abaixo, os três dizendo
+        a mesma coisa em três pesos — e nenhum deles é o que a pessoa veio
+        fazer. O que sobra do parágrafo é o único fato não óbvio: o `.gguf` não
+        é capricho, é de onde sai a impressão digital.
+      */}
       <PageHeader
+        eyebrow="Configuração"
         title="Modelos"
-        subtitle="Quais modelos entram na comparação — e como colocá-los para rodar"
+        description={
+          <>
+            Os dois modelos que entram na comparação. Cada um precisa de um
+            arquivo <code className="mono text-primary">.gguf</code> no disco —
+            é dele que sai a impressão digital que torna o resultado
+            reproduzível.
+          </>
+        }
+        meta={s.ollama.available ? <OllamaNoAr /> : undefined}
       />
-
-      <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
-        O Delphi compara <strong>dois</strong> modelos e mede qual é melhor. Os
-        dois precisam estar rodando localmente pelo Ollama, e cada um precisa de
-        um arquivo <code className="font-mono text-sm">.gguf</code> no disco — é
-        dele que sai a impressão digital que torna o resultado reproduzível.
-      </p>
-
-      <PassoOllama status={s} />
 
       {s.ollama.available && (
         <>
-          <div className="flex items-start gap-3">
-            <Numero n={2} feito={prontos.length >= 2} />
-            <div className="min-w-0">
-              <h2 className="text-lg font-semibold text-primary">
-                Escolha os modelos
-              </h2>
-              <p className="max-w-[66ch] text-sm text-secondary">
-                Um em cada assento. Se você está estudando o efeito de um
-                fine-tune, o assento A costuma ser o modelo base e o B o
-                treinado.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {slots.map((r, i) => (
-              <Assento
-                key={r.key}
-                rascunho={r}
-                instalados={instalados}
-                sugestoes={sugestoes}
-                podeRemover={slots.length > 1}
-                onChange={(novo) =>
-                  setSlots((atual) => atual.map((x, j) => (j === i ? novo : x)))
-                }
-                onRemover={() =>
-                  setSlots((atual) => atual.filter((_, j) => j !== i))
-                }
-              />
-            ))}
-          </div>
-
-          {s.warnings.length > 0 && (
-            <div className="space-y-2">
-              {s.warnings.map((w) => (
-                <p
-                  key={w}
-                  className="flex items-start gap-2 rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-800 dark:border-yellow-900 dark:bg-yellow-900/20 dark:text-yellow-300"
-                >
-                  <AlertTriangleIcon size={15} className="mt-0.5 flex-none" />
-                  <span className="min-w-0 max-w-[66ch]">{w}</span>
-                </p>
+          <Secao
+            titulo="Assentos"
+            descricao="Um modelo em cada. Se você está estudando o efeito de um fine-tune, o assento A costuma ser o base e o B o treinado — mas a plataforma não presume: compara o que você puser."
+            acao={
+              prontos.length >= 2 ? (
+                <StatusBadge status="dado">os dois de pé</StatusBadge>
+              ) : undefined
+            }
+          >
+            <div className="space-y-4">
+              {slots.map((r, i) => (
+                <Assento
+                  key={r.key}
+                  rascunho={r}
+                  instalados={instalados}
+                  sugestoes={sugestoes}
+                  podeRemover={slots.length > 1}
+                  onChange={(novo) =>
+                    setSlots((atual) =>
+                      atual.map((x, j) => (j === i ? novo : x))
+                    )
+                  }
+                  onRemover={() =>
+                    setSlots((atual) => atual.filter((_, j) => j !== i))
+                  }
+                />
               ))}
             </div>
-          )}
 
-          <DataCard padding="lg" className="space-y-3">
-            <div className="flex items-start gap-3">
-              <Numero n={3} feito={salvo} />
-              <div className="min-w-0 flex-1">
-                <h3 className="text-lg font-semibold text-primary">Salvar</h3>
-                <p className="max-w-[66ch] text-sm text-secondary">
-                  Grava em{" "}
-                  <code className="font-mono text-xs">{s.models_yaml}</code>. O
-                  arquivo aponta para caminhos desta máquina e não é versionado.
-                </p>
-              </div>
-            </div>
+            {s.warnings.map((w) => (
+              <p
+                key={w}
+                className="flex items-start gap-2 rounded-lg border border-degraded-border bg-degraded-bg px-3 py-2 text-sm text-degraded-fg"
+              >
+                <AlertTriangleIcon size={15} className="mt-0.5 flex-none" />
+                <span className="min-w-0 max-w-[62ch]">{w}</span>
+              </p>
+            ))}
+          </Secao>
 
-            <div className="flex flex-wrap items-center gap-3">
+          {/*
+            Gravar não é um passo numerado nem um cartão: é a saída da tela.
+            Um filete e a ação bastam — o cartão em volta punha borda e sombra
+            para anunciar um botão que já é o único preto da página.
+          */}
+          <div className="space-y-3 border-t border-default pt-5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <ActionButton
                 onClick={() => void salvar()}
                 disabled={!podeSalvar}
@@ -830,19 +832,21 @@ export function SetupPage() {
               >
                 Salvar {prontos.length} modelo{prontos.length === 1 ? "" : "s"}
               </ActionButton>
-              {prontos.length === 1 && (
-                <span className="text-xs text-secondary">
-                  Com um modelo dá para conversar na Arena, mas não para
-                  comparar.
-                </span>
-              )}
+              <span className="text-xs text-secondary">
+                {prontos.length === 1
+                  ? "Com um modelo dá para conversar na Arena, mas não para comparar."
+                  : "Grava em "}
+                {prontos.length !== 1 && (
+                  <code className="mono">{s.models_yaml}</code>
+                )}
+              </span>
             </div>
 
             {salvo && (
               // Trocar de modelo em memória exigiria recarregar o runtime
               // inteiro. Mentir dizendo que já valeu seria pior que pedir o
               // restart — o próximo run rodaria com o modelo antigo.
-              <div className="space-y-2 rounded-lg border border-default bg-sunken p-3">
+              <div className="space-y-2 rounded-lg bg-sunken p-3">
                 <p className="text-sm font-medium text-primary">
                   Reinicie o servidor para valer
                 </p>
@@ -853,9 +857,11 @@ export function SetupPage() {
                 <Comando>uv run delphi</Comando>
               </div>
             )}
-          </DataCard>
+          </div>
         </>
       )}
+
+      {!s.ollama.available && <OllamaParado status={s} />}
     </PageContainer>
   );
 }

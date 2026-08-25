@@ -16,7 +16,6 @@ import {
   CheckCircleIcon,
   ChevronRightIcon,
   DataCard,
-  DataCardHeader,
   EmptyState,
   GaugeIcon,
   PlayIcon,
@@ -24,10 +23,12 @@ import {
   ModelSeal,
   PageContainer,
   PageHeader,
+  Secao,
 } from "../../shared/ui";
 
+/** Etiqueta de bloco. Mesmo degrau do resto da aplicação: 11px, terciário. */
 const LABEL =
-  "block text-xs font-semibold uppercase tracking-wide text-secondary";
+  "block text-2xs font-semibold uppercase tracking-wider text-tertiary";
 
 function Nota({ value }: { value: number | null }) {
   if (value === null) return <span className="text-tertiary">—</span>;
@@ -260,24 +261,52 @@ export function EvalPage() {
 
   return (
     <PageContainer maxWidth="prose">
+      {/*
+        A AÇÃO SUBIU PARA O CABEÇALHO.
+
+        "Rodar bateria" estava no pé de um cartão de 500px, embaixo do
+        consentimento do juiz e da lista de provedores — a única coisa que a
+        tela existe para fazer era a última a aparecer. E o cartão repetia no
+        subtítulo a seed que o cabeçalho já dizia.
+      */}
       <PageHeader
+        eyebrow="Explorar"
         title="Bateria"
         subtitle={
           battery
             ? `${objetivos} objetivos · ${conversacionais} conversacionais · seed fixa ${battery.seed}`
             : "Carregando…"
         }
+        description={
+          <>
+            Cada caso roda em{" "}
+            <strong className="font-semibold text-primary">
+              modo single, um modelo por vez
+            </strong>{" "}
+            — o procedimento que o R8 exige de qualquer afirmação avaliativa. No
+            modo Ambos a disputa pela GPU faz as colunas divergirem por ruído
+            numérico.
+          </>
+        }
+        actions={
+          <>
+            {running && progress && (
+              <span className="inline-flex items-center gap-2 text-sm tabular-nums text-secondary">
+                <SpinnerIcon size={14} className="animate-spin" />
+                {progress.done} de {progress.total}
+              </span>
+            )}
+            <ActionButton
+              icon={<PlayIcon size={16} />}
+              loading={running}
+              disabled={!battery?.cases.length}
+              onClick={rodar}
+            >
+              Rodar bateria
+            </ActionButton>
+          </>
+        }
       />
-
-      <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
-        Cada caso roda em{" "}
-        <strong className="font-semibold text-primary">
-          modo single, um modelo por vez, com seed fixa
-        </strong>{" "}
-        — o procedimento que o R8 exige de qualquer afirmação avaliativa. No
-        modo Ambos a disputa pela GPU faz as colunas divergirem por ruído
-        numérico.
-      </p>
 
       {error && (
         <p
@@ -289,26 +318,20 @@ export function EvalPage() {
         </p>
       )}
 
-      <DataCard padding="lg" className="space-y-4">
-        <DataCardHeader
-          title="Rodar a bateria"
-          subtitle={
-            battery
-              ? `Seed fixa ${battery.seed}${
-                  battery.judge.available
-                    ? ` · juiz via ${battery.judge.provider_label}`
-                    : ""
-                }`
-              : "Carregando…"
-          }
-        />
+      {/*
+        TRÊS NÍVEIS DE CAIXA VIRARAM UM.
 
-        {/*
-            O toggle do juiz E o consentimento de saida de dados: e o unico
-            ponto da plataforma em que algo deixa a maquina. Por isso ele nasce
-            desligado, diz qual modelo recebe, e da para inspecionar o payload
-            ANTES de enviar.
-          */}
+        Era um `DataCard` contendo uma caixa recuada com borda, que continha um
+        bloco separado por filete com a lista de provedores, que continha o
+        `pre` do payload. Quatro molduras concêntricas para dizer uma coisa:
+        se o juiz está ligado e quem é ele.
+
+        A seção agrupa por título e filete; o consentimento fica na única caixa
+        que sobrou, porque ele é o que precisa de peso — é o único ponto da
+        plataforma em que algo deixa a máquina. Por isso nasce desligado, diz
+        qual modelo recebe, e deixa inspecionar o payload ANTES de enviar.
+      */}
+      <Secao titulo="Juiz">
         <div className="rounded-lg border border-default bg-sunken p-4">
           <label className="flex min-h-[44px] cursor-pointer select-none items-start gap-3">
             <input
@@ -324,13 +347,17 @@ export function EvalPage() {
               </span>
               <span className="mt-0.5 block text-xs text-secondary">
                 {battery?.judge.available ? (
+                  /* "via {provider_label}" saía como "via Claude via
+                     Microsoft Foundry" — o rótulo do provedor já carrega o
+                     "via". */
                   <>
                     Envia caso e respostas para{" "}
-                    <code className="font-mono">{battery.judge.model}</code> via{" "}
+                    <code className="font-mono">{battery.judge.model}</code>,
+                    pelo{" "}
                     <span className="font-medium text-secondary">
                       {battery.judge.provider_label}
                     </span>
-                    . O eixo objetivo nunca sai da maquina.
+                    . O eixo objetivo nunca sai da máquina.
                   </>
                 ) : (
                   /* `whitespace-pre-line`: a razão vem do servidor com a
@@ -343,12 +370,6 @@ export function EvalPage() {
               </span>
             </span>
           </label>
-
-          {battery && (
-            <div className="mt-4 border-t border-default pt-4">
-              <JudgeProviders judge={battery.judge} />
-            </div>
-          )}
 
           {battery?.judge.available && (
             <div className="mt-3 pl-7">
@@ -385,23 +406,8 @@ export function EvalPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <ActionButton
-            icon={<PlayIcon size={16} />}
-            loading={running}
-            disabled={!battery?.cases.length}
-            onClick={rodar}
-          >
-            Rodar bateria
-          </ActionButton>
-          {running && progress && (
-            <span className="inline-flex items-center gap-2 text-sm tabular-nums text-secondary">
-              <SpinnerIcon size={14} className="animate-spin" />
-              {progress.done} de {progress.total}
-            </span>
-          )}
-        </div>
-      </DataCard>
+        {battery && <JudgeProviders judge={battery.judge} />}
+      </Secao>
 
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -468,13 +474,11 @@ export function EvalPage() {
         </DataCard>
       ) : (
         !running && (
-          <DataCard padding="none">
-            <EmptyState
-              icon={<GaugeIcon size={24} strokeWidth={1.75} />}
-              title="Bateria nao executada"
-              description="Rode para comparar os dois modelos caso a caso, com gabarito no eixo objetivo."
-            />
-          </DataCard>
+          <EmptyState
+            icon={<GaugeIcon size={24} strokeWidth={1.75} />}
+            title="Bateria não executada"
+            description="Rode para comparar os dois modelos caso a caso, com gabarito no eixo objetivo."
+          />
         )
       )}
     </PageContainer>
