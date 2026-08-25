@@ -16,6 +16,19 @@ import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
 export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
   const configurados = judge.providers.filter((p) => p.configured).length;
 
+  /*
+   * O provedor em uso pode não estar na lista.
+   *
+   * Acontece com o Foundry e com um endpoint `chat/completions` arbitrário: os
+   * dois julgam, mas nenhum é uma FAMÍLIA nova — Foundry é um deployment de
+   * Claude, e tratá-lo como família própria faria a regra do júri aprovar um
+   * painel correlacionado. Sem esta linha o painel dizia "0 de 3 com
+   * credencial" com o juiz no ar, que é contraditório e derruba a confiança em
+   * tudo o mais que ele afirma.
+   */
+  const foraDaLista =
+    judge.available && !judge.providers.some((p) => p.name === judge.provider);
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -26,6 +39,22 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
           {configurados} de {judge.providers.length} com credencial
         </p>
       </div>
+
+      {foraDaLista && (
+        <p className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-default bg-sunken px-3 py-2 text-xs text-secondary">
+          <span className="font-medium text-primary">
+            {judge.provider_label}
+          </span>
+          <span>
+            está julgando agora, e não aparece abaixo porque não é uma família
+            nova — as credenciais vêm de{" "}
+            {judge.provider === "compat"
+              ? "JUDGE_BASE_URL"
+              : "ANTHROPIC_FOUNDRY_API_KEY"}
+            .
+          </span>
+        </p>
+      )}
 
       <ul className="divide-y divide-gray-100 dark:divide-dark-border/60">
         {judge.providers.map((p) => (
@@ -95,7 +124,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
         </p>
       )}
 
-      {configurados === 1 && (
+      {configurados <= 1 && !foraDaLista && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-yellow-700 dark:text-yellow-400">
           Só uma família disponível. Dá para julgar, mas não dá para formar
           júri: três assentos do mesmo provedor têm erro correlacionado, e a

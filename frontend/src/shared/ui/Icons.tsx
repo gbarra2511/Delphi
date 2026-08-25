@@ -18,6 +18,7 @@ export {
   SlidersHorizontal as SlidersIcon,
   ClipboardCheck as AnnotateIcon,
   FlaskConical as RunsIcon,
+  Compass as HomeIcon,
   Settings2 as SettingsIcon,
   Menu as MenuIcon,
   Download as DownloadIcon,

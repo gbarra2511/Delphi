@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import {
   AnnotateIcon,
   ArenaIcon,
+  HomeIcon,
   CheckCircleIcon,
   GaugeIcon,
   RunsIcon,
@@ -30,11 +31,25 @@ type Item = {
   label: string;
   hint: string;
   icon: typeof RunsIcon;
+  /** `/` casa com tudo sem isto — todo item ficaria ativo o tempo todo. */
+  exact?: boolean;
 };
 
 type Grupo = { titulo: string; nota?: string; itens: Item[] };
 
 const GRUPOS: Grupo[] = [
+  {
+    titulo: "Começar",
+    itens: [
+      {
+        to: "/",
+        label: "Início",
+        hint: "o método, onde você está, e o próximo passo",
+        icon: HomeIcon,
+        exact: true,
+      },
+    ],
+  },
   {
     titulo: "Estudo",
     nota: "o caminho com rigor — é daqui que sai número publicável",
@@ -101,6 +116,7 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
   return (
     <NavLink
       to={item.to}
+      end={item.exact}
       title={compacto ? `${item.label} — ${item.hint}` : undefined}
       className={({ isActive }) =>
         [

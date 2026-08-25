@@ -1,5 +1,6 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import { AppShell } from "./AppShell";
+import { HomePage } from "./home/HomePage";
 import { NotFound } from "./NotFound";
 import { RunsPage } from "../features/runs/RunsPage";
 import { RunPage } from "../features/runs/RunPage";
@@ -27,7 +28,11 @@ export const router = createBrowserRouter([
     path: "/",
     element: <AppShell />,
     children: [
-      { index: true, element: <Navigate to="/runs" replace /> },
+      // `/` era um redirecionamento para a lista de rodadas. Quem abria a
+      // plataforma pela primeira vez caia numa lista vazia ou num formulario
+      // de configuracao, sem nada dizendo o que a ferramenta faz nem por onde
+      // comecar. Agora e uma tela.
+      { index: true, element: <HomePage /> },
       { path: "runs", element: <RunsPage /> },
       { path: "runs/:runId", element: <RunPage /> },
       { path: "annotate", element: <AnnotatePage /> },
