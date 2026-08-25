@@ -4,7 +4,7 @@ Isto existe porque sem ele nada do framework é executável. Os estágios eram
 funções de biblioteca que nenhum ponto de entrada chamava — 400 testes verdes e
 zero runs possíveis.
 
-Fica em `arena/` e não em `delphi/` de propósito: o CLI precisa do runtime
+Fica em `delphi_app/` e não em `delphi/` de propósito: o CLI precisa do runtime
 Ollama e do orquestrador, que são da aplicação. O núcleo continua sem saber que
 existe linha de comando.
 
@@ -330,7 +330,7 @@ async def _acceleration(runtime) -> dict:
 
 
 def cmd_judge(args) -> int:
-    from delphi.backends import detect_backend
+    from delphi.backends import FAMILY_OF, JudgeError, build_backend
 
     try:
         profile = load_profile(Path(args.profile))
@@ -351,14 +351,29 @@ def cmd_judge(args) -> int:
             "diferentes dos candidatos e diferentes entre si (spec §6.2)."
         )
 
-    info = detect_backend()
-    if info.backend is None:
-        return _fail(info.reason or "Sem credencial para o juiz.")
+    # Um backend por jurado, CADA UM do provedor que o assento declara.
+    #
+    # Antes, todos recebiam o mesmo backend detectado do ambiente. Isso fazia o
+    # juri ser o mesmo modelo respondendo N vezes — erros perfeitamente
+    # correlacionados, painel de fachada —, e fazia em silencio: o manifesto
+    # registrava `backend: gemini` no assento que na pratica rodou Claude.
+    try:
+        backends = {j.key: build_backend(j.backend, j.model) for j in profile.jurors}
+    except JudgeError as exc:
+        return _fail(str(exc))
 
-    # Um backend por jurado. Hoje todos saem da mesma deteccao de ambiente; o
-    # perfil ja carrega `backend` e `model` por assento para quando houver mais
-    # de um provedor configurado.
-    backends = {j.key: info.backend for j in profile.jurors}
+    familias = {j.key: FAMILY_OF.get(j.backend, j.backend) for j in profile.jurors}
+    repetidas = {f for f in familias.values() if list(familias.values()).count(f) > 1}
+    if repetidas and len(profile.jurors) > 1:
+        # Aviso, nao erro: um perfil pode querer dois assentos da mesma familia
+        # com modelos diferentes para MEDIR a correlacao. O que nao pode e isso
+        # acontecer sem ninguem notar.
+        print(
+            "Aviso: familias repetidas no juri — "
+            + ", ".join(sorted(repetidas))
+            + ".\n  Erros correlacionados inflam a concordancia aparente entre "
+            "jurados (spec §6.2)."
+        )
 
     membros = [
         PairwiseProtocol(profile.rubric, swap=profile.swap, juror=j.key)
@@ -367,7 +382,16 @@ def cmd_judge(args) -> int:
     protocolo = membros[0] if len(membros) == 1 else JuryProtocol(membros)
 
     manifesto.protocol = {"name": protocolo.name, "swap": profile.swap}
-    manifesto.jurors = [j.to_dict() for j in profile.jurors]
+    # O modelo gravado e o RESOLVIDO, nao o declarado.
+    #
+    # O perfil pode omitir `model` e receber o default do provedor. Gravar
+    # `model: null` deixaria o manifesto dizendo "nao sei qual modelo julgou" —
+    # e um default muda com o tempo, entao reler o run em seis meses daria outro
+    # juiz sem que nada no artefato registrasse a troca.
+    manifesto.jurors = [
+        {**j.to_dict(), "model": backends[j.key].model, "family": familias[j.key]}
+        for j in profile.jurors
+    ]
     manifesto.rubric_id = profile.rubric.id
     manifesto.rubric_sha256 = profile.rubric.sha256
     try:

@@ -25,7 +25,7 @@ from delphi_app.runtime.base import (
 )
 from delphi_app.scenarios import load_scenarios
 from delphi.battery import load_battery
-from delphi.backends import detect_backend
+from delphi.backends import PROVIDERS, detect_backend
 from delphi_app.eval.judge import JudgeCache, render_payload
 from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
@@ -322,9 +322,28 @@ def create_app(
             "judge": {
                 "model": info.model,
                 "available": info.backend is not None,
-                "provider": info.backend.name if info.backend else None,
+                "provider": info.provider,
                 "provider_label": info.label,
                 "reason": info.reason,
+                # Quais provedores tem credencial, e o que cada um exigiria.
+                #
+                # NENHUMA credencial atravessa isto — so o nome da variavel e um
+                # booleano. A tela precisa poder dizer "OpenAI tambem esta
+                # configurado" e "para usar Gemini, exporte GEMINI_API_KEY" sem
+                # que a chave passe pela interface, que e a regra do §5.
+                "providers": [
+                    {
+                        "name": p.name,
+                        "label": p.label,
+                        "family": p.family,
+                        "configured": p.key() is not None,
+                        "key_env": p.key_envs[0],
+                        "model_env": p.model_env,
+                        "default_model": p.default_model,
+                        "selected": p.name == info.provider,
+                    }
+                    for p in PROVIDERS
+                ],
             },
         }
 

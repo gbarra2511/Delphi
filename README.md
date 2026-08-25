@@ -152,6 +152,30 @@ nenhum jurado da mesma família dos candidatos, e famílias distintas entre si �
 porque erros correlacionados esvaziam o painel: a literatura mede ~2 votos
 efetivamente independentes num painel de nove.
 
+Daí o suporte às **três famílias**, que não é conveniência de fornecedor: com um
+provedor só, "júri" é o mesmo modelo respondendo N vezes, e a concordância entre
+jurados sairia alta por construção em vez de por acordo genuíno.
+
+| Provedor | Credencial | Trocar o modelo |
+|---|---|---|
+| Claude | `ANTHROPIC_API_KEY` | `JUDGE_CLAUDE_MODEL` |
+| OpenAI | `OPENAI_API_KEY` | `JUDGE_OPENAI_MODEL` |
+| Gemini | `GEMINI_API_KEY` | `JUDGE_GEMINI_MODEL` |
+
+Cada assento do perfil declara o próprio provedor, e **falta de credencial num
+assento é erro, não substituição silenciosa** — um jurado que pediu Gemini e
+recebeu Claude julgaria igual e mentiria no manifesto. Também vai para o
+manifesto o modelo **resolvido**, não o declarado: perfil que omite `model`
+recebe o default do provedor, e gravar `null` deixaria o run dizendo "não sei
+qual modelo julgou".
+
+Com mais de uma chave no ambiente — o caso comum —, a precedência decide e
+`JUDGE_PROVIDER` tem a palavra final. A alternativa disponível é **reportada**,
+não silenciada: qual juiz rodou é dado do experimento, e não pode depender da
+ordem de um `if` sem que ninguém veja. Também existe `JUDGE_BASE_URL` +
+`JUDGE_API_KEY` + `JUDGE_MODEL` para qualquer endpoint que fale
+`chat/completions`, incluindo um modelo local.
+
 E o juiz vira objeto de medição, não só instrumento: correlação
 verbosidade×vitória, invariância a troca de idioma e concordância entre jurados
 entram no relatório.

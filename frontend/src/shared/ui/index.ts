@@ -5,6 +5,7 @@ export { DataCard, DataCardHeader } from "./DataCard";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Metric, Hash, KeyValue } from "./Metric";
+export { ModelSeal, ModelDot } from "./ModelSeal";
 export { PageContainer, RAIL } from "./PageContainer";
 export { PageHeader } from "./PageHeader";
 export { Skeleton, ArenaSkeleton } from "./Skeleton";

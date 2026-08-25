@@ -61,16 +61,37 @@ export type EvalEvent =
   | { type: "case"; index: number; total: number; result: EvalResult }
   | { type: "done"; summary: EvalSummary };
 
+/**
+ * Um provedor de juiz.
+ *
+ * `key_env` e `model_env` são NOMES de variável de ambiente, nunca valores —
+ * credencial não atravessa a API (afirmado em `tests/test_api.py`).
+ */
+export type JudgeProvider = {
+  name: string;
+  label: string;
+  /** Família do modelo. A regra do júri exige assentos de famílias distintas. */
+  family: string;
+  configured: boolean;
+  key_env: string;
+  model_env: string;
+  default_model: string;
+  selected: boolean;
+};
+
+export type JudgeInfo = {
+  model: string | null;
+  available: boolean;
+  provider: string | null;
+  provider_label: string;
+  reason: string | null;
+  providers: JudgeProvider[];
+};
+
 export type BatteryInfo = {
   cases: EvalCase[];
   seed: number;
-  judge: {
-    model: string | null;
-    available: boolean;
-    provider: string | null;
-    provider_label: string;
-    reason: string | null;
-  };
+  judge: JudgeInfo;
 };
 
 export type JudgePreview = {

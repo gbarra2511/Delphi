@@ -108,10 +108,28 @@ generation:
 # candidatos, e familias diferentes entre si. Erros correlacionados esvaziam o
 # painel — nove juizes parecidos rendem ~2 votos efetivamente independentes.
 #
-# A CREDENCIAL sai do ambiente, nunca deste arquivo.
+# Tres assentos, tres FAMILIAS. Nao e exagero: com um provedor so, "juri" e o
+# mesmo modelo respondendo N vezes, e a concordancia entre jurados — que o
+# relatorio mede — sairia alta por construcao em vez de por acordo genuino.
+# Tres tambem e o menor numero que produz maioria quando um assento se
+# contradiz no swap e perde o voto.
+#
+# `model` omitido usa o default do provedor, e o manifesto grava o RESOLVIDO —
+# um run nunca fica dizendo "nao sei qual modelo julgou".
+#
+# A CREDENCIAL sai do ambiente, nunca deste arquivo:
+#   ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY
+#
+# Falta de credencial de um assento e ERRO, nao substituicao silenciosa: um
+# jurado que pediu Gemini e recebeu Claude julgaria igual e mentiria no
+# manifesto.
 jurors:
   - key: j1
     backend: anthropic
+  - key: j2
+    backend: openai
+  - key: j3
+    backend: gemini
 
 # Destino remoto do roteamento. O PRECO e dado do estudo, nao do codigo: uma
 # constante envelheceria em silencio, e custo sem procedencia nao e verificavel.

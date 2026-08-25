@@ -4,15 +4,27 @@ Mesma ideia do `RuntimeAdapter` (spec §5): uma interface com implementacoes
 intercambiaveis, para que trocar de provedor seja escolher outro backend — nao
 reescrever o juiz.
 
-Dois backends existem:
+Dois backends existem, e sao SO dois de proposito:
 
 - `ClaudeBackend` — SDK da Anthropic, contra a Claude API de primeira mao ou
   contra um deployment Claude no Microsoft Foundry.
-- `OpenAICompatBackend` — HTTP puro contra qualquer endpoint compativel com
-  `chat/completions`. E por aqui que entram Mistral e os demais modelos do
-  Foundry, e tambem qualquer modelo servido localmente.
+- `OpenAICompatBackend` — HTTP puro contra qualquer endpoint que fale
+  `chat/completions`. **OpenAI e Gemini entram por aqui**, e nao como classes
+  proprias: a OpenAI e o dialeto nativo, e o Gemini publica um endpoint
+  compativel. Uma terceira e uma quarta classe seriam tres caminhos de erro
+  para manter em sincronia em troca de zero capacidade.
 
-A escolha sai do ambiente, nunca da interface: chave de API nao passa pela UI.
+O que distingue um provedor do outro nao e codigo, e configuracao — `base_url`,
+variavel de credencial e modelo padrao. Isso vive em `PROVIDERS`, um registro
+de dados, e e o que faz acrescentar provedor ser acrescentar uma entrada.
+
+**A escolha sai do ambiente ou do perfil; a credencial sai SO do ambiente** e
+nunca da interface nem do arquivo versionado.
+
+Tres familias configuradas ao mesmo tempo nao e luxo: e o que torna o juri da
+§6.2 construivel. A regra de composicao exige jurados de familias diferentes
+entre si, e com um provedor so o "juri" e o mesmo modelo respondendo N vezes —
+erros perfeitamente correlacionados, painel de fachada.
 """
 
 from __future__ import annotations
@@ -48,11 +60,95 @@ _FOUNDRY_RESOURCE = "ANTHROPIC_FOUNDRY_RESOURCE"
 _FOUNDRY_BASE_URL = "ANTHROPIC_FOUNDRY_BASE_URL"
 
 #: Variaveis do backend generico. Prefixo proprio porque nao pertencem a
-#: fornecedor nenhum — servem para Foundry/Mistral, OpenAI, Groq ou um vLLM
-#: local.
+#: fornecedor nenhum — servem para Foundry/Mistral, Groq ou um vLLM local.
 _COMPAT_BASE_URL = "JUDGE_BASE_URL"
 _COMPAT_KEY = "JUDGE_API_KEY"
 _COMPAT_MODEL = "JUDGE_MODEL"
+
+#: Forca um provedor por nome, ignorando a precedencia. Existe porque ter
+#: `ANTHROPIC_API_KEY` e `OPENAI_API_KEY` no mesmo shell e o caso comum, e
+#: nesse caso "qual juiz rodou" nao pode depender da ordem de um `if`.
+_PROVIDER_ENV = "JUDGE_PROVIDER"
+
+
+@dataclass(frozen=True)
+class Provider:
+    """Um provedor de juiz: o que muda entre eles e dado, nao codigo.
+
+    `family` e o campo que existe para a regra §6.2 — dois jurados da mesma
+    familia tem erro correlacionado e nao formam painel. E declarado aqui, e
+    nao inferido do nome do modelo, porque um mapa de modelo para familia
+    envelhece em semanas; o provedor, nao.
+    """
+
+    name: str
+    label: str
+    family: str
+    #: Variaveis aceitas como credencial, em ordem de preferencia.
+    key_envs: tuple[str, ...]
+    #: Override do modelo padrao.
+    model_env: str
+    default_model: str
+    #: `None` = usa o SDK da Anthropic em vez de `chat/completions`.
+    base_url: str | None = None
+
+    def key(self) -> str | None:
+        for nome in self.key_envs:
+            valor = os.environ.get(nome)
+            if valor:
+                return valor
+        return None
+
+    def model(self, override: str | None = None) -> str:
+        return override or os.environ.get(self.model_env) or self.default_model
+
+
+#: Os provedores conhecidos, em ORDEM DE PRECEDENCIA para a deteccao
+#: automatica.
+#:
+#: Nome de modelo envelhece mais rapido que codigo, e estes defaults vao
+#: envelhecer. Envelhecer alto: se o provedor recusar o modelo, o erro traz o
+#: nome recusado e a variavel de override — `OpenAICompatBackend._post` repassa
+#: o corpo da resposta, e `ClaudeBackend` repassa o status.
+PROVIDERS: tuple[Provider, ...] = (
+    Provider(
+        name="anthropic",
+        label="Claude API",
+        family="anthropic",
+        key_envs=("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"),
+        model_env=_CLAUDE_MODEL_ENV,
+        default_model=CLAUDE_MODEL,
+        base_url=None,  # SDK proprio: structured outputs e cache sao GA aqui
+    ),
+    Provider(
+        name="openai",
+        label="OpenAI",
+        family="openai",
+        key_envs=("OPENAI_API_KEY",),
+        model_env="JUDGE_OPENAI_MODEL",
+        default_model="gpt-5",
+        base_url="https://api.openai.com/v1",
+    ),
+    Provider(
+        name="gemini",
+        label="Gemini",
+        family="google",
+        key_envs=("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        model_env="JUDGE_GEMINI_MODEL",
+        default_model="gemini-2.5-pro",
+        # O Google publica uma camada compativel com OpenAI. Usar `chat/
+        # completions` aqui em vez do SDK nativo do Gemini evita uma dependencia
+        # e um terceiro caminho de erro; a validacao do veredito e feita com
+        # Pydantic do lado do cliente de qualquer forma, entao um provedor que
+        # ignore `response_format` falha alto em vez de passar texto livre.
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+    ),
+)
+
+PROVIDERS_BY_NAME: dict[str, Provider] = {p.name: p for p in PROVIDERS}
+
+#: Familia por nome de provedor, para a checagem de composicao do juri.
+FAMILY_OF: dict[str, str] = {p.name: p.family for p in PROVIDERS}
 
 
 class JudgeError(RuntimeError):
@@ -223,11 +319,17 @@ class OpenAICompatBackend:
     api_key: str
     model: str
     timeout: float = 120.0
+    #: Nome amigavel do provedor, quando ele e conhecido. Sem isto, "OpenAI"
+    #: apareceria na interface como `gpt-5 (api.openai.com)` — correto e
+    #: desnecessariamente cru para um provedor que tem nome.
+    label_override: str | None = None
 
     name: str = "openai-compat"
 
     @property
     def label(self) -> str:
+        if self.label_override:
+            return f"{self.label_override} · {self.model}"
         return f"{self.model} ({httpx.URL(self.base_url).host})"
 
     def _post(self, corpo: dict) -> dict:
@@ -336,19 +438,128 @@ class BackendInfo:
     label: str
     model: str | None = None
     reason: str | None = None
+    #: Nome do provedor escolhido — entra no manifesto do run.
+    provider: str | None = None
+    #: Outros provedores com credencial presente. Existe para a interface poder
+    #: dizer "escolhi anthropic; openai tambem estava disponivel": com duas
+    #: chaves no shell, silenciar a alternativa esconde por que o juiz do run
+    #: de hoje nao e o de ontem.
+    also_available: tuple[str, ...] = ()
+
+
+def available_providers() -> tuple[str, ...]:
+    """Provedores com credencial no ambiente. Nao devolve a credencial."""
+    return tuple(p.name for p in PROVIDERS if p.key())
+
+
+def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
+    """Constroi o backend de um provedor DECLARADO, pelo nome.
+
+    Separado de `detect_backend` porque as duas perguntas sao diferentes:
+    detectar responde "o que da para usar aqui?", construir responde "monte
+    exatamente este". O juri precisa da segunda — um assento que pediu Gemini
+    e recebeu Claude porque era o que estava configurado destruiria a
+    independencia que e a razao de o painel existir, e faria isso em silencio.
+
+    Levanta `JudgeError` com o nome da variavel que falta.
+    """
+    if provider in ("compat", "openai-compat"):
+        base_url = os.environ.get(_COMPAT_BASE_URL)
+        chave = os.environ.get(_COMPAT_KEY)
+        alvo = model or os.environ.get(_COMPAT_MODEL)
+        faltando = [
+            nome
+            for nome, valor in (
+                (_COMPAT_BASE_URL, base_url),
+                (_COMPAT_KEY, chave),
+                (_COMPAT_MODEL, alvo),
+            )
+            if not valor
+        ]
+        if faltando:
+            raise JudgeError(
+                f"Backend 'compat' pedido, mas faltam variaveis: {', '.join(faltando)}."
+            )
+        return OpenAICompatBackend(base_url=base_url, api_key=chave, model=alvo)
+
+    if provider == "foundry-claude":
+        if not os.environ.get(_FOUNDRY_KEY):
+            raise JudgeError(f"Backend 'foundry-claude' pedido, mas {_FOUNDRY_KEY} nao esta definida.")
+        if not (os.environ.get(_FOUNDRY_RESOURCE) or os.environ.get(_FOUNDRY_BASE_URL)):
+            raise JudgeError(
+                f"Backend 'foundry-claude': falta {_FOUNDRY_RESOURCE} (ou {_FOUNDRY_BASE_URL})."
+            )
+        return ClaudeBackend(via_foundry=True, model=model or claude_model())
+
+    conhecido = PROVIDERS_BY_NAME.get(provider)
+    if conhecido is None:
+        raise JudgeError(
+            f"Provedor desconhecido: '{provider}'. "
+            f"Conhecidos: {', '.join(sorted(PROVIDERS_BY_NAME))}, compat, foundry-claude."
+        )
+
+    chave = conhecido.key()
+    if not chave:
+        raise JudgeError(
+            f"Backend '{provider}' pedido, mas nenhuma credencial encontrada. "
+            f"Exporte {' ou '.join(conhecido.key_envs)}."
+        )
+
+    if conhecido.base_url is None:
+        return ClaudeBackend(model=conhecido.model(model))
+
+    # A chave nao vem do `Provider` por argumento: ela e lida do ambiente aqui,
+    # no ultimo momento, para nao ficar guardada num objeto que alguem possa
+    # serializar por acidente — o manifesto do run e escrito a partir de
+    # objetos como este.
+    return OpenAICompatBackend(
+        base_url=conhecido.base_url,
+        api_key=chave,
+        model=conhecido.model(model),
+        label_override=conhecido.label,
+    )
 
 
 def detect_backend() -> BackendInfo:
     """
-    Escolhe o backend pelo ambiente, em ordem de estabilidade.
+    Escolhe o backend pelo ambiente.
 
-    1. `JUDGE_BASE_URL` + `JUDGE_API_KEY` + `JUDGE_MODEL` — explicito, entao
-       ganha de tudo: quem configurou isso quis exatamente isso.
-    2. `ANTHROPIC_API_KEY` — Claude de primeira mao. Vem antes do Foundry
-       porque as features que o juiz usa (structured outputs, effort, prompt
-       caching) sao GA aqui e beta la.
+    0. `JUDGE_PROVIDER` — nome explicito, ganha de tudo.
+    1. `JUDGE_BASE_URL` + `JUDGE_API_KEY` + `JUDGE_MODEL` — endpoint arbitrario;
+       quem configurou os tres quis exatamente isso.
+    2. Os provedores de `PROVIDERS`, na ordem em que aparecem la: `anthropic`,
+       `openai`, `gemini`. Claude primeiro porque as features que o juiz usa
+       (structured outputs, effort, prompt caching) sao GA no SDK proprio.
     3. `ANTHROPIC_FOUNDRY_*` — Claude no Foundry.
+
+    Precedencia resolve o empate, mas nao o esconde: `also_available` diz quais
+    outros provedores tinham credencial. Ter `ANTHROPIC_API_KEY` e
+    `OPENAI_API_KEY` no mesmo shell e o caso comum, e "qual juiz rodou" e um
+    dado do experimento — nao pode depender da ordem de um `if` sem que ninguem
+    veja.
     """
+    disponiveis = available_providers()
+
+    escolhido = os.environ.get(_PROVIDER_ENV)
+    if escolhido:
+        try:
+            b = build_backend(escolhido)
+        except JudgeError as exc:
+            return BackendInfo(
+                backend=None,
+                label=f"Provedor '{escolhido}'",
+                reason=str(exc),
+                provider=escolhido,
+                also_available=disponiveis,
+            )
+        return BackendInfo(
+            backend=b,
+            label=b.label,
+            model=b.model,
+            provider=escolhido,
+            also_available=tuple(p for p in disponiveis if p != escolhido),
+        )
+
     base_url = os.environ.get(_COMPAT_BASE_URL)
     compat_key = os.environ.get(_COMPAT_KEY)
     compat_model = os.environ.get(_COMPAT_MODEL)
@@ -367,13 +578,25 @@ def detect_backend() -> BackendInfo:
                 backend=None,
                 label="Endpoint compativel",
                 reason=f"Faltam variaveis: {', '.join(faltando)}.",
+                also_available=disponiveis,
             )
         b = OpenAICompatBackend(base_url=base_url, api_key=compat_key, model=compat_model)
-        return BackendInfo(backend=b, label=b.label, model=b.model)
+        return BackendInfo(
+            backend=b, label=b.label, model=b.model,
+            provider="compat", also_available=disponiveis,
+        )
 
-    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
-        b = ClaudeBackend()
-        return BackendInfo(backend=b, label=b.label, model=b.model)
+    for provedor in PROVIDERS:
+        if not provedor.key():
+            continue
+        b = build_backend(provedor.name)
+        return BackendInfo(
+            backend=b,
+            label=b.label,
+            model=b.model,
+            provider=provedor.name,
+            also_available=tuple(p for p in disponiveis if p != provedor.name),
+        )
 
     if os.environ.get(_FOUNDRY_KEY):
         # `resource` e `base_url` sao mutuamente exclusivos no SDK e um dos dois
@@ -389,14 +612,22 @@ def detect_backend() -> BackendInfo:
                 ),
             )
         b = ClaudeBackend(via_foundry=True)
-        return BackendInfo(backend=b, label=b.label, model=b.model)
+        return BackendInfo(
+            backend=b, label=b.label, model=b.model, provider="foundry-claude"
+        )
 
     return BackendInfo(
         backend=None,
         label="—",
         reason=(
-            "Sem credencial. Exporte ANTHROPIC_API_KEY, ou ANTHROPIC_FOUNDRY_API_KEY "
-            f"+ {_FOUNDRY_RESOURCE}, ou {_COMPAT_BASE_URL} + {_COMPAT_KEY} + "
-            f"{_COMPAT_MODEL} para qualquer endpoint compativel com chat/completions."
+            "Sem credencial para o juiz. Exporte uma destas:\n"
+            + "\n".join(
+                f"  {p.key_envs[0]:<24} {p.label}" for p in PROVIDERS
+            )
+            + f"\n\nOu, para qualquer endpoint compativel com chat/completions:\n"
+            f"  {_COMPAT_BASE_URL} + {_COMPAT_KEY} + {_COMPAT_MODEL}\n"
+            f"Ou, para Claude no Microsoft Foundry:\n"
+            f"  {_FOUNDRY_KEY} + {_FOUNDRY_RESOURCE}\n\n"
+            f"Com mais de uma configurada, {_PROVIDER_ENV} escolhe qual."
         ),
     )

@@ -287,3 +287,47 @@ def test_a_client_route_falls_back_to_the_bundle_or_says_how_to_build_it():
     assert resposta.status_code in (200, 503)
     if resposta.status_code == 503:
         assert "npm" in resposta.json()["detail"]
+
+
+# ── provedores do juiz ───────────────────────────────────────────────────
+
+
+def test_the_battery_lists_every_judge_provider():
+    """A tela precisa poder dizer o que falta exportar para usar cada um."""
+    corpo = _client().get("/api/eval/battery").json()
+    nomes = [p["name"] for p in corpo["judge"]["providers"]]
+    assert nomes == ["anthropic", "openai", "gemini"]
+    for p in corpo["judge"]["providers"]:
+        assert set(p) == {
+            "name", "label", "family", "configured",
+            "key_env", "model_env", "default_model", "selected",
+        }
+
+
+def test_no_credential_ever_crosses_the_api(monkeypatch):
+    """Chave de API nao passa pela interface (spec §5).
+
+    O que a rota devolve e o NOME da variavel e um booleano — nunca o valor.
+    Sem este teste, acrescentar um campo de diagnostico com a chave dentro
+    passaria numa revisao distraida.
+    """
+    segredo = "sk-NUNCA-DEVE-APARECER-NA-RESPOSTA"
+    monkeypatch.setenv("OPENAI_API_KEY", segredo)
+    monkeypatch.setenv("GEMINI_API_KEY", segredo + "-2")
+    bruto = _client().get("/api/eval/battery").text
+    assert segredo not in bruto
+
+
+def test_a_configured_provider_is_reported_as_configured(monkeypatch):
+    for nome in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "JUDGE_PROVIDER",
+                 "JUDGE_BASE_URL", "JUDGE_API_KEY", "JUDGE_MODEL", "GEMINI_API_KEY",
+                 "GOOGLE_API_KEY"):
+        monkeypatch.delenv(nome, raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-teste")
+
+    juiz = _client().get("/api/eval/battery").json()["judge"]
+    por_nome = {p["name"]: p for p in juiz["providers"]}
+    assert por_nome["openai"]["configured"] is True
+    assert por_nome["openai"]["selected"] is True
+    assert por_nome["gemini"]["configured"] is False
+    assert juiz["available"] is True

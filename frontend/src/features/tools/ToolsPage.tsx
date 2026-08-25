@@ -14,7 +14,9 @@ import {
   TrashIcon,
   ErrorState,
   PageContainer,
+  PageHeader,
   Skeleton,
+  StatusBadge,
 } from "../../shared/ui";
 
 const BLANK = {
@@ -24,7 +26,8 @@ const BLANK = {
   mock_result: '{"status":"ok"}',
 };
 
-const LABEL = "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+const LABEL =
+  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
 const INPUT =
   "w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 transition-colors duration-200 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-border dark:bg-dark-500 dark:text-gray-100";
 
@@ -33,10 +36,16 @@ function StatusLine({ status }: { status: { text: string; ok: boolean } }) {
     <span
       role="status"
       className={`inline-flex items-center gap-1.5 text-sm ${
-        status.ok ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
+        status.ok
+          ? "text-green-600 dark:text-green-400"
+          : "text-red-600 dark:text-red-400"
       }`}
     >
-      {status.ok ? <CheckCircleIcon size={16} /> : <AlertCircleIcon size={16} />}
+      {status.ok ? (
+        <CheckCircleIcon size={16} />
+      ) : (
+        <AlertCircleIcon size={16} />
+      )}
       {status.text}
     </span>
   );
@@ -52,7 +61,15 @@ function StatusLine({ status }: { status: { text: string; ok: boolean } }) {
  *
  * Usa o mesmo desenho de `<details>` do trace da arena: um vocabulário só.
  */
-function Contrato({ nome, parameters, mock }: { nome: string; parameters: unknown; mock: unknown }) {
+function Contrato({
+  nome,
+  parameters,
+  mock,
+}: {
+  nome: string;
+  parameters: unknown;
+  mock: unknown;
+}) {
   return (
     <details className="group overflow-hidden rounded-md bg-gray-50 dark:bg-dark-hover/40">
       <summary className="trace-summary flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-xs font-medium text-gray-600 transition-colors duration-200 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-hover">
@@ -62,7 +79,9 @@ function Contrato({ nome, parameters, mock }: { nome: string; parameters: unknow
         />
         Contrato
         <code className="ml-auto truncate font-mono text-gray-400 dark:text-gray-500">
-          {Object.keys((parameters as Record<string, unknown>)?.properties ?? {}).join(", ") || "sem parametros"}
+          {Object.keys(
+            (parameters as Record<string, unknown>)?.properties ?? {},
+          ).join(", ") || "sem parametros"}
         </code>
       </summary>
 
@@ -127,7 +146,9 @@ export function ToolsPage() {
 
 function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   const [draft, setDraft] = useState(BLANK);
-  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
+  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
+    null,
+  );
   const [saving, setSaving] = useState(false);
 
   const ativas = tools.filter((t) => t.enabled).length;
@@ -143,7 +164,10 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
       parameters = JSON.parse(draft.parameters);
       mock = JSON.parse(draft.mock_result);
     } catch (err) {
-      setStatus({ text: `JSON invalido: ${(err as Error).message}`, ok: false });
+      setStatus({
+        text: `JSON invalido: ${(err as Error).message}`,
+        ok: false,
+      });
       return;
     }
 
@@ -166,165 +190,192 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
 
   return (
     <PageContainer maxWidth="md">
-        <header>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-              Ferramentas
-            </h2>
-            {tools.length > 0 && (
-              <span className="text-sm tabular-nums text-gray-500 dark:text-gray-400">
+      <PageHeader
+        title="Ferramentas"
+        subtitle={
+          tools.length > 0 ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="tabular-nums">
                 {ativas} de {tools.length} ativa{tools.length > 1 ? "s" : ""}
               </span>
-            )}
-          </div>
-          <p className="mt-2 max-w-[66ch] text-base leading-relaxed text-gray-600 dark:text-gray-300">
-            O conjunto ativo e sempre identico entre os modelos comparados. Os executores sao
-            mockados e deterministicos — resultado variavel invalidaria a comparacao. O que se
-            observa aqui e <em>qual</em> ferramenta cada modelo escolheu chamar, e com quais
-            argumentos.
-          </p>
-        </header>
+              {ativas === 0 && (
+                <StatusBadge
+                  status="degradado"
+                  title="Sem ferramenta ativa, os modelos respondem só com o que sabem — e a comparação deixa de medir escolha de ferramenta."
+                >
+                  nenhuma ativa
+                </StatusBadge>
+              )}
+            </span>
+          ) : undefined
+        }
+      />
 
-        {tools.length === 0 ? (
-          <DataCard padding="none">
-            <EmptyState
-              icon={
-                <div className="rounded-xl bg-accent-500 p-3.5 shadow-lg shadow-accent-500/25">
-                  <ToolsIcon size={28} strokeWidth={1.75} className="text-white" />
+      <p className="max-w-[66ch] text-base leading-relaxed text-gray-600 dark:text-gray-300">
+        O conjunto ativo é sempre idêntico entre os modelos comparados. Os
+        executores são mockados e determinísticos — resultado variável
+        invalidaria a comparação. O que se observa aqui é <em>qual</em>
+        ferramenta cada modelo escolheu chamar, e com quais argumentos.
+      </p>
+
+      {tools.length === 0 ? (
+        <DataCard padding="none">
+          <EmptyState
+            icon={
+              <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
+                <ToolsIcon
+                  size={28}
+                  strokeWidth={1.75}
+                  className="text-white dark:text-gray-900"
+                />
+              </div>
+            }
+            title="Nenhuma ferramenta registrada"
+            description="Sem ferramentas, os modelos respondem so com o que sabem. Cadastre a primeira no formulario abaixo."
+          />
+        </DataCard>
+      ) : (
+        <div className="space-y-3">
+          {tools.map((tool) => (
+            <DataCard
+              key={tool.name}
+              padding="lg"
+              className={`space-y-3 transition-opacity duration-200 ${
+                tool.enabled ? "" : "opacity-60"
+              }`}
+            >
+              {/* O nome domina; descrição e ações vêm depois. */}
+              <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-mono text-base font-semibold text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100">
+                    {tool.name}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
+                    {tool.description}
+                  </p>
                 </div>
-              }
-              title="Nenhuma ferramenta registrada"
-              description="Sem ferramentas, os modelos respondem so com o que sabem. Cadastre a primeira no formulario abaixo."
-            />
-          </DataCard>
-        ) : (
-          <div className="space-y-3">
-            {tools.map((tool) => (
-              <DataCard
-                key={tool.name}
-                padding="lg"
-                className={`space-y-3 transition-opacity duration-200 ${
-                  tool.enabled ? "" : "opacity-60"
-                }`}
-              >
-                {/* O nome domina; descrição e ações vêm depois. */}
-                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-mono text-base font-semibold text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100">
-                      {tool.name}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
-                      {tool.description}
-                    </p>
-                  </div>
 
-                  <div className="flex flex-none items-center gap-1">
-                    <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 px-2 text-xs text-gray-500 dark:text-gray-400">
-                      <input
-                        type="checkbox"
-                        checked={tool.enabled}
-                        onChange={async (e) => {
-                          await toolsApi.toggle(tool.name, e.target.checked);
-                          reload();
-                        }}
-                        className="h-4 w-4 cursor-pointer accent-accent-600"
-                      />
-                      {tool.enabled ? "ativa" : "inativa"}
-                    </label>
-
-                    <ActionButton
-                      variant="danger"
-                      size="sm"
-                      icon={<TrashIcon size={14} />}
-                      onClick={async () => {
-                        await toolsApi.remove(tool.name);
+                <div className="flex flex-none items-center gap-1">
+                  <label className="inline-flex min-h-[44px] cursor-pointer select-none items-center gap-2 px-2 text-xs text-gray-500 dark:text-gray-400">
+                    <input
+                      type="checkbox"
+                      checked={tool.enabled}
+                      onChange={async (e) => {
+                        await toolsApi.toggle(tool.name, e.target.checked);
                         reload();
                       }}
-                    >
-                      Excluir
-                    </ActionButton>
-                  </div>
+                      className="h-4 w-4 cursor-pointer accent-accent-600"
+                    />
+                    {tool.enabled ? "ativa" : "inativa"}
+                  </label>
+
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    icon={<TrashIcon size={14} />}
+                    onClick={async () => {
+                      await toolsApi.remove(tool.name);
+                      reload();
+                    }}
+                  >
+                    Excluir
+                  </ActionButton>
                 </div>
+              </div>
 
-                <Contrato nome={tool.name} parameters={tool.parameters} mock={tool.mock_result} />
-              </DataCard>
-            ))}
-          </div>
-        )}
-
-        <DataCard padding="lg" className="space-y-4">
-          <DataCardHeader
-            title="Nova ferramenta"
-            subtitle="Ela entra ativa e visivel para os dois modelos."
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="new-tool-name" className={LABEL}>
-                nome
-              </label>
-              <input
-                id="new-tool-name"
-                name="name"
-                type="text"
-                placeholder="minhaFerramenta"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className={`${INPUT} mt-2`}
+              <Contrato
+                nome={tool.name}
+                parameters={tool.parameters}
+                mock={tool.mock_result}
               />
-            </div>
-            <div>
-              <label htmlFor="new-tool-description" className={LABEL}>
-                descricao
-              </label>
-              <input
-                id="new-tool-description"
-                name="description"
-                type="text"
-                placeholder="O que ela faz"
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                className={`${INPUT} mt-2`}
-              />
-            </div>
-          </div>
+            </DataCard>
+          ))}
+        </div>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="new-tool-parameters" className={LABEL}>
-                parameters (JSON Schema)
-              </label>
-              <textarea
-                id="new-tool-parameters"
-                name="parameters"
-                rows={5}
-                value={draft.parameters}
-                onChange={(e) => setDraft({ ...draft, parameters: e.target.value })}
-                className={`${INPUT} mt-2 resize-y`}
-              />
-            </div>
-            <div>
-              <label htmlFor="new-tool-mock" className={LABEL}>
-                mock_result (JSON fixo devolvido ao modelo)
-              </label>
-              <textarea
-                id="new-tool-mock"
-                name="mock_result"
-                rows={5}
-                value={draft.mock_result}
-                onChange={(e) => setDraft({ ...draft, mock_result: e.target.value })}
-                className={`${INPUT} mt-2 resize-y`}
-              />
-            </div>
-          </div>
+      <DataCard padding="lg" className="space-y-4">
+        <DataCardHeader
+          title="Nova ferramenta"
+          subtitle="Ela entra ativa e visivel para os dois modelos."
+        />
 
-          <div className="flex flex-wrap items-center gap-3">
-            <ActionButton icon={<PlusIcon size={16} />} loading={saving} onClick={add}>
-              Adicionar
-            </ActionButton>
-            {status && <StatusLine status={status} />}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="new-tool-name" className={LABEL}>
+              nome
+            </label>
+            <input
+              id="new-tool-name"
+              name="name"
+              type="text"
+              placeholder="minhaFerramenta"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              className={`${INPUT} mt-2`}
+            />
           </div>
-        </DataCard>
+          <div>
+            <label htmlFor="new-tool-description" className={LABEL}>
+              descricao
+            </label>
+            <input
+              id="new-tool-description"
+              name="description"
+              type="text"
+              placeholder="O que ela faz"
+              value={draft.description}
+              onChange={(e) =>
+                setDraft({ ...draft, description: e.target.value })
+              }
+              className={`${INPUT} mt-2`}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="new-tool-parameters" className={LABEL}>
+              parameters (JSON Schema)
+            </label>
+            <textarea
+              id="new-tool-parameters"
+              name="parameters"
+              rows={5}
+              value={draft.parameters}
+              onChange={(e) =>
+                setDraft({ ...draft, parameters: e.target.value })
+              }
+              className={`${INPUT} mt-2 resize-y`}
+            />
+          </div>
+          <div>
+            <label htmlFor="new-tool-mock" className={LABEL}>
+              mock_result (JSON fixo devolvido ao modelo)
+            </label>
+            <textarea
+              id="new-tool-mock"
+              name="mock_result"
+              rows={5}
+              value={draft.mock_result}
+              onChange={(e) =>
+                setDraft({ ...draft, mock_result: e.target.value })
+              }
+              className={`${INPUT} mt-2 resize-y`}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <ActionButton
+            icon={<PlusIcon size={16} />}
+            loading={saving}
+            onClick={add}
+          >
+            Adicionar
+          </ActionButton>
+          {status && <StatusLine status={status} />}
+        </div>
+      </DataCard>
     </PageContainer>
   );
 }
