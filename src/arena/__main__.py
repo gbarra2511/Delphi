@@ -63,7 +63,7 @@ def serve() -> int:
         ROOT / ".judge-cache.json",
     )
 
-    print("\nMorada Arena em http://localhost:8000\n")
+    print("\nDelphi em http://localhost:8000\n")
     uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
     return 0
 

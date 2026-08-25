@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  api,
+  annotateApi,
   type Assignment,
   type Confidence,
   type ScreenWinner,
-} from "../api";
+} from "./api";
 
 /**
  * Estado de uma sessão de anotação.
@@ -39,7 +39,7 @@ export function useAnnotation(runId: string, annotator: string) {
     setLoading(true);
     setError(null);
     try {
-      const resp = await api.nextAssignment(runId, annotator);
+      const resp = await annotateApi.next(runId, annotator);
       setCompleted(resp.completed);
       setTotal(resp.total);
       if (resp.done) {
@@ -80,7 +80,7 @@ export function useAnnotation(runId: string, annotator: string) {
     setSaving(true);
     setError(null);
     try {
-      await api.submitAnnotation(runId, {
+      await annotateApi.submit(runId, {
         assignment_id: assignment.assignment_id,
         winner,
         confidence,

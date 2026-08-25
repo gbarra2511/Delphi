@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type Tool } from "../api";
+import { useResource } from "../../shared/lib/useResource";
+import { toolsApi, type Tool } from "./api";
 import {
   ActionButton,
   AlertCircleIcon,
@@ -11,7 +12,10 @@ import {
   PlusIcon,
   ToolsIcon,
   TrashIcon,
-} from "../shared/ui";
+  ErrorState,
+  PageContainer,
+  Skeleton,
+} from "../../shared/ui";
 
 const BLANK = {
   name: "",
@@ -92,15 +96,36 @@ function Contrato({ nome, parameters, mock }: { nome: string; parameters: unknow
   );
 }
 
-export function ToolsPanel({
-  tools,
-  reload,
-  rail,
-}: {
-  tools: Tool[];
-  reload: () => void;
-  rail: string;
-}) {
+/**
+ * A feature busca os próprios dados.
+ *
+ * Antes, `tools` e `reload` desciam do `App`, que carregava tudo no boot: a
+ * aplicação inteira esperava pelo catálogo de ferramentas para desenhar
+ * qualquer tela. Agora quem precisa, busca — e os três estados ficam onde o
+ * dado é usado.
+ */
+export function ToolsPage() {
+  const recurso = useResource(() => toolsApi.list(), []);
+
+  if (recurso.status === "loading") {
+    return (
+      <PageContainer maxWidth="md">
+        <Skeleton className="h-10 w-56 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg" />
+      </PageContainer>
+    );
+  }
+  if (recurso.status === "error") {
+    return (
+      <PageContainer maxWidth="md">
+        <ErrorState error={recurso.error} retry={recurso.retry} />
+      </PageContainer>
+    );
+  }
+  return <Catalogo tools={recurso.data} reload={recurso.refresh} />;
+}
+
+function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   const [draft, setDraft] = useState(BLANK);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -124,7 +149,7 @@ export function ToolsPanel({
 
     setSaving(true);
     try {
-      await api.upsertTool(draft.name.trim(), {
+      await toolsApi.upsert(draft.name.trim(), {
         description: draft.description,
         parameters,
         mock_result: mock,
@@ -140,8 +165,7 @@ export function ToolsPanel({
   }
 
   return (
-    <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin py-8 ${rail}`}>
-      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6">
+    <PageContainer maxWidth="md">
         <header>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
@@ -200,7 +224,7 @@ export function ToolsPanel({
                         type="checkbox"
                         checked={tool.enabled}
                         onChange={async (e) => {
-                          await api.toggleTool(tool.name, e.target.checked);
+                          await toolsApi.toggle(tool.name, e.target.checked);
                           reload();
                         }}
                         className="h-4 w-4 cursor-pointer accent-accent-600"
@@ -213,7 +237,7 @@ export function ToolsPanel({
                       size="sm"
                       icon={<TrashIcon size={14} />}
                       onClick={async () => {
-                        await api.deleteTool(tool.name);
+                        await toolsApi.remove(tool.name);
                         reload();
                       }}
                     >
@@ -301,7 +325,6 @@ export function ToolsPanel({
             {status && <StatusLine status={status} />}
           </div>
         </DataCard>
-      </div>
-    </div>
+    </PageContainer>
   );
 }

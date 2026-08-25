@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ModelInfo, Timings } from "../api";
-import type { Answer, Exchange, TraceEntry } from "../hooks/useArena";
-import { ArenaIcon, BoltIcon, EmptyState } from "../shared/ui";
+import type { Answer, Exchange, TraceEntry } from "../useArena";
+import { ArenaIcon, BoltIcon, EmptyState, RAIL } from "../../../shared/ui";
 
 /**
  * Rótulo do modelo.
@@ -210,12 +210,10 @@ export function Arena({
   models,
   exchanges,
   busy,
-  rail,
 }: {
   models: ModelInfo[];
   exchanges: Exchange[];
   busy: boolean;
-  rail: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -227,7 +225,7 @@ export function Arena({
   const last = exchanges[exchanges.length - 1];
 
   return (
-    <div ref={scrollRef} className={`flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-thin pb-6 ${rail}`}>
+    <div ref={scrollRef} className={`flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-thin pb-6 ${RAIL}`}>
       {/* Cabecalhos grudam no topo — a coluna continua identificada ao rolar. */}
       <div
         className="answers-grid sticky top-0 z-10 hidden border-b border-gray-200 bg-white pb-3 pt-1 md:grid dark:border-dark-border dark:bg-dark-500"

@@ -122,7 +122,14 @@ src/
 3. **`app/` importa de todo mundo, e ninguém importa de `app/`.**
 
 Isto é verificável com um grep, e um grep que falha é um erro de arquitetura,
-não uma questão de gosto.
+não uma questão de gosto. **O grep roda**: `tests/test_frontend_architecture.py`
+verifica as três regras, mais duas outras afirmações deste documento — que
+nenhuma classe de layout viaja como prop, e que nenhuma tela engole erro em
+silêncio. Uma regra de arquitetura que ninguém executa é um comentário.
+
+A segunda regra é a mais violada na prática, porque violar resolve o problema
+imediato: basta importar o tipo do vizinho. O custo aparece depois, quando
+apagar uma feature quebra outra que ninguém lembrava que dependia dela.
 
 ### Onde ficam os tipos da API
 
@@ -210,8 +217,8 @@ para `:8000` — ver `vite.config.ts`.
 
 ## 7. Acessibilidade e mobile
 
-Está em [`references/mobile-and-a11y.md`](../.claude/skills) do design system,
-e o resumo operável é curto:
+As regras completas estão no design system `gustavo-frontend`; o resumo
+operável é curto:
 
 - Alvo de toque mínimo 44px de altura em qualquer coisa clicável.
 - Grid começa em `grid-cols-1` e sobe por breakpoint.

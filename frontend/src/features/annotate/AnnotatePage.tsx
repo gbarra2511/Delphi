@@ -1,0 +1,212 @@
+import { useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { annotateApi } from "./api";
+import { Annotate } from "./components/Annotate";
+import { useResource } from "../../shared/lib/useResource";
+import { contagem, dataHora } from "../../shared/lib/format";
+import {
+  ActionButton,
+  AlertTriangleIcon,
+  AnnotateIcon,
+  DataCard,
+  DataCardHeader,
+  EmptyState,
+  ErrorState,
+  PageContainer,
+  PageHeader,
+  Skeleton,
+  StatusBadge,
+} from "../../shared/ui";
+
+/**
+ * Antessala da anotação: escolher o run e dizer quem está anotando.
+ *
+ * Separada da tela em si por um motivo de foco. Uma vez que a pessoa começa,
+ * ela faz mais de cem julgamentos seguidos, e todo controle que sobra na tela é
+ * distração. Depois de entrar, só se sai voltando aqui de propósito.
+ *
+ * Run e anotador vivem na URL (`/annotate/:runId?quem=...`). Uma sessão de
+ * anotação dura horas e sobrevive a fechar o navegador; guardar isso em
+ * `useState` significava recomeçar a escolha a cada F5, e — pior — não havia
+ * como mandar a alguém o link da fila dela.
+ */
+
+const LABEL =
+  "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
+
+const CAMPO =
+  "mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 transition-colors duration-200 focus:border-accent-500 focus:outline-none focus:ring-4 focus:ring-accent-500/15 dark:border-dark-border dark:bg-dark-elevated dark:text-gray-100";
+
+export function AnnotatePage() {
+  const { runId } = useParams();
+  const [busca] = useSearchParams();
+  const quem = busca.get("quem") ?? "";
+
+  // Fila ativa: run e anotador definidos na URL.
+  if (runId && quem) {
+    return <FilaAtiva runId={runId} annotator={quem} />;
+  }
+  return <Antessala runIdInicial={runId ?? ""} />;
+}
+
+function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
+  const navegar = useNavigate();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Annotate runId={runId} annotator={annotator} />
+      <div className="flex-none border-t border-gray-200 px-4 py-3 sm:px-6 lg:px-8 dark:border-dark-border">
+        <div className="mx-auto w-full max-w-6xl">
+          <ActionButton variant="ghost" size="sm" onClick={() => navegar("/annotate")}>
+            Sair da fila
+          </ActionButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Antessala({ runIdInicial }: { runIdInicial: string }) {
+  const navegar = useNavigate();
+  const recurso = useResource(() => annotateApi.runs(), []);
+  const [runId, setRunId] = useState(runIdInicial);
+  const [annotator, setAnnotator] = useState("");
+
+  const cabecalho = (
+    <PageHeader
+      title="Anotação cega"
+      subtitle="Você julga pares de respostas sem saber qual modelo produziu qual — é isso que torna o rótulo utilizável como referência"
+    />
+  );
+
+  if (recurso.status === "loading") {
+    return (
+      <PageContainer maxWidth="sm">
+        {cabecalho}
+        <Skeleton className="h-64 rounded-lg" />
+      </PageContainer>
+    );
+  }
+
+  if (recurso.status === "error") {
+    return (
+      <PageContainer maxWidth="sm">
+        {cabecalho}
+        <ErrorState error={recurso.error} retry={recurso.retry} />
+      </PageContainer>
+    );
+  }
+
+  const runs = recurso.data;
+  if (runs.length === 0) {
+    return (
+      <PageContainer maxWidth="sm">
+        {cabecalho}
+        <DataCard padding="none">
+          <EmptyState
+            icon={
+              <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
+                <AnnotateIcon size={28} strokeWidth={1.75} className="text-white dark:text-gray-900" />
+              </div>
+            }
+            title="Nenhum run para anotar"
+            description="Nenhum run tem pares completos gerados. A anotação lê as amostras do run para que humano e juiz julguem exatamente o mesmo texto — sem geração, não há o que julgar."
+          />
+        </DataCard>
+      </PageContainer>
+    );
+  }
+
+  const selecionado = runId || runs[0].run_id;
+  const escolhido = runs.find((r) => r.run_id === selecionado);
+
+  return (
+    <PageContainer maxWidth="sm">
+      {cabecalho}
+
+      <DataCard padding="lg" className="space-y-5">
+        <DataCardHeader
+          title="Entrar na fila"
+          subtitle={`${contagem(runs.length)} run(s) com pares completos`}
+        />
+
+        <div>
+          <label htmlFor="anot-run" className={LABEL}>
+            Run
+          </label>
+          <select
+            id="anot-run"
+            value={selecionado}
+            onChange={(e) => setRunId(e.target.value)}
+            className={CAMPO}
+          >
+            {runs.map((r) => (
+              <option key={r.run_id} value={r.run_id}>
+                {r.run_id} — {r.pairs} {r.pairs === 1 ? "par" : "pares"}
+                {r.quick ? " (modo rápido)" : ""}
+              </option>
+            ))}
+          </select>
+
+          {escolhido && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+              <span>{dataHora(escolhido.created_at)}</span>
+              {escolhido.quick && (
+                <StatusBadge
+                  status="invalido"
+                  title="Ordem única e sem júri: a análise recusa produzir tabela de artigo a partir dele."
+                >
+                  modo rápido
+                </StatusBadge>
+              )}
+            </p>
+          )}
+
+          {escolhido?.quick && (
+            <p className="mt-2 flex max-w-[66ch] items-start gap-2 text-xs text-yellow-700 dark:text-yellow-400">
+              <AlertTriangleIcon size={14} className="mt-0.5 flex-none" />
+              <span>
+                Serve para você treinar a mão, mas o relatório{" "}
+                <strong>recusa</strong> produzir tabela de artigo a partir dele —
+                melhor saber antes de gastar três horas.
+              </span>
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="anot-quem" className={LABEL}>
+            Quem está anotando
+          </label>
+          <input
+            id="anot-quem"
+            value={annotator}
+            onChange={(e) => setAnnotator(e.target.value)}
+            placeholder="seu nome ou apelido"
+            autoComplete="off"
+            className={CAMPO}
+          />
+          <p className="mt-2 max-w-[66ch] text-xs text-gray-500 dark:text-gray-400">
+            O nome define a sua fila e a ordem em que os pares aparecem. Use
+            sempre o mesmo — trocar cria uma fila nova e perde o progresso.
+          </p>
+        </div>
+
+        <div className="border-t border-gray-200 pt-4 dark:border-dark-border">
+          <ActionButton
+            fullWidth
+            disabled={!selecionado || !annotator.trim()}
+            onClick={() =>
+              navegar(
+                `/annotate/${encodeURIComponent(selecionado)}?quem=${encodeURIComponent(annotator.trim())}`
+              )
+            }
+          >
+            Começar
+          </ActionButton>
+        </div>
+      </DataCard>
+    </PageContainer>
+  );
+}
+
+export default AnnotatePage;

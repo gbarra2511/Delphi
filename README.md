@@ -78,7 +78,22 @@ não acompanham este repositório.
 git clone <url-do-repo> && cd delphi
 uv sync
 cp models.yaml.example models.yaml     # aponte para os seus .gguf
+
 ```
+
+O bundle da interface **vem versionado** em `frontend/dist/`, de propósito:
+quem só vai rodar a plataforma não precisa ter Node instalado. Para mexer no
+frontend:
+
+```bash
+npm --prefix frontend install
+npm --prefix frontend run dev     # Vite em :5173, com proxy de /api
+npm --prefix frontend run build   # e recompile o bundle antes de commitar
+```
+
+Sem `dist/`, o servidor não tem plano B: ele responde dizendo qual comando
+rodar. É deliberado — a versão anterior caía num frontend antigo e subia a
+aplicação errada sem avisar.
 
 Um estudo inteiro, do zero ao relatório:
 
@@ -196,10 +211,30 @@ ajuda.
 `route` não chama backend nenhum. Com respostas e rótulos em disco, toda política
 é seleção sobre uma tabela — e é isso que permite varrer o orçamento à vontade.
 
-## A arena
+## A interface
 
-A interface web para conversar com os dois modelos lado a lado, em streaming,
-com métricas por resposta. Três modos: **Modelo A**, **Modelo B** ou **Ambos**.
+`uv run delphi` sobe uma aplicação web em `localhost:8000`. Ela é um **leitor
+de artefatos**, não um painel de controle: os três estágios continuam na CLI,
+porque é lá que a proveniência existe — um botão "Rodar" produziria um run cuja
+origem ninguém reconstrói seis meses depois.
+
+O que ela faz: **lê runs** (o relatório, a saúde do juiz, a calibração, a
+proveniência, com a barra de intervalo de confiança sobre a linha do nulo),
+**anota** o gold set às cegas, **conversa** com os modelos lado a lado, e
+configura ferramentas e parâmetros. Cada run é uma URL — `/runs/<id>` se cola
+no chat.
+
+O desenho segue uma regra: **cor é estado epistêmico, nunca identidade.** Os
+modelos são distinguidos por forma (selo cheio contra vazado, filete contínuo
+contra tracejado), porque hue carrega valência e diria qual é o bom antes de o
+experimento dizer. Verde aparece num lugar só — quando o intervalo exclui o
+nulo. Está tudo em [`frontend/DESIGN.md`](frontend/DESIGN.md) e
+[`frontend/ARCHITECTURE.md`](frontend/ARCHITECTURE.md).
+
+### A arena
+
+Dois modelos lado a lado, em streaming, com métricas por resposta. Três modos:
+**Modelo A**, **Modelo B** ou **Ambos**.
 
 Medido em Apple M4 Pro / 24 GB com um Qwen3-4B Q4_K_M:
 

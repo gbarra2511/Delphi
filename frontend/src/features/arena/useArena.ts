@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { streamChat, type ChatMessage, type Timings } from "../api";
+import { streamChat, type ChatMessage, type Timings } from "./api";
 
 export type TraceEntry = {
   kind: "call" | "result";

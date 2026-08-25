@@ -35,9 +35,15 @@ from arena.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 
-# Prefere o bundle React compilado; cai no frontend vanilla se ele nao existir.
-_REACT_DIST = _ROOT / "frontend" / "dist"
-WEB_DIR = _REACT_DIST if (_REACT_DIST / "index.html").exists() else _ROOT / "web"
+#: O bundle compilado do frontend, e so ele.
+#:
+#: Havia um segundo frontend em `web/` — a versao vanilla da v1 — e este modulo
+#: caia nele quando `frontend/dist/index.html` nao existia. O fallback era uma
+#: armadilha: com o bundle desatualizado ou ausente, o servidor subia a
+#: aplicacao ERRADA sem avisar, e o sintoma era "minha mudanca nao apareceu".
+#: Falhar dizendo `rode npm run build` custa um minuto; depurar isso custa uma
+#: tarde.
+WEB_DIR = _ROOT / "frontend" / "dist"
 
 
 class ChatRequest(BaseModel):
@@ -372,11 +378,33 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    @app.get("/")
-    def index() -> FileResponse:
-        return FileResponse(WEB_DIR / "index.html")
-
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+    # Fallback de SPA. O frontend usa rotas de verdade (`/runs/<id>`), e sem
+    # isto colar uma URL dessas na barra de endereco daria 404 do FastAPI: o
+    # roteamento acontece no cliente, e o cliente so existe depois que o
+    # `index.html` carrega.
+    #
+    # Registrado por ULTIMO de proposito. As rotas de `/api` ja estao no app
+    # neste ponto, e o FastAPI resolve na ordem de registro — o curinga so
+    # captura o que ninguem mais quis.
+    @app.get("/{caminho:path}")
+    def spa(caminho: str) -> FileResponse:
+        # `/api` desconhecido continua 404. Sem esta guarda, um endpoint
+        # digitado errado devolveria `index.html` com status 200, e o cliente
+        # falharia ao parsear HTML como JSON — erro que aponta para o lugar
+        # errado e custa meia hora.
+        if caminho.startswith("api/"):
+            raise HTTPException(404, f"Rota inexistente: /{caminho}")
+
+        indice = WEB_DIR / "index.html"
+        if not indice.exists():
+            raise HTTPException(
+                503,
+                "O bundle do frontend nao esta compilado. "
+                "Rode `npm --prefix frontend install && npm --prefix frontend run build`.",
+            )
+        return FileResponse(indice)
 
     return app

@@ -1,0 +1,130 @@
+/**
+ * Formatação de número — as regras do `DESIGN.md` §4, em um lugar só.
+ *
+ * Número mal formatado mente com precisão falsa, e o modo de falha não é
+ * visível: `62,5%` parece mais cuidadoso que `62%`, e é justamente o contrário
+ * quando o denominador tem 24 casos.
+ *
+ * Convenção de ausência, válida para todas as funções aqui: `null` e
+ * `undefined` viram `—`. Nunca `0`. A distinção percorre a plataforma inteira
+ * — `null` é "não medido", `0` é "medido e deu zero" — e é ela que decide, em
+ * `analyze.py`, se a latência é suprimida e por qual razão.
+ */
+
+export const AUSENTE = "—";
+
+/** Vírgula decimal: a aplicação é toda em português. */
+function comVirgula(texto: string): string {
+  return texto.replace(".", ",");
+}
+
+/**
+ * Proporção como percentual, com a **precisão que o n sustenta**.
+ *
+ * Uma taxa calculada sobre 24 pares não sustenta `62,5%`: a casa decimal é
+ * ruído de amostragem tipografado como se fosse medida. O limiar em 100 é
+ * convencional, mas ter QUALQUER limiar é o que impede a interface de sugerir
+ * resolução que o experimento não tem.
+ */
+export function percentual(valor: number | null | undefined, n?: number): string {
+  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  const casas = n !== undefined && n < 100 ? 0 : 1;
+  return comVirgula((valor * 100).toFixed(casas)) + "%";
+}
+
+/**
+ * Coeficiente (α, κ, τ_b, δ de Cliff, lift): duas casas, sinal explícito.
+ *
+ * Não são proporções e não viram percentual. Um κ de 0,71 não é "71% de
+ * alguma coisa" — mostrá-lo como percentual convida exatamente essa leitura.
+ * O sinal explícito importa em τ_b e no lift, onde a direção é o resultado.
+ */
+export function coeficiente(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  const texto = comVirgula(Math.abs(valor).toFixed(2));
+  if (valor > 0) return texto;
+  if (valor < 0) return `−${texto}`; // menos tipográfico, não hífen
+  return texto;
+}
+
+/** Valor-p: 3 casas, e um piso — abaixo dele o número não é interpretável. */
+export function valorP(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  if (valor < 0.001) return "p < 0,001";
+  return `p = ${comVirgula(valor.toFixed(3))}`;
+}
+
+/** Contagem inteira. Zero é um valor legítimo e aparece como `0`. */
+export function contagem(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  return new Intl.NumberFormat("pt-BR").format(Math.round(valor));
+}
+
+/**
+ * Intervalo escrito COMO intervalo: `62% [48–75]`.
+ *
+ * Ponto e limites são um objeto. Separá-los na tela convida a citar o ponto
+ * sem o intervalo, que é precisamente o hábito que a plataforma existe para
+ * combater.
+ */
+export function intervalo(
+  ponto: number | null | undefined,
+  baixo: number | null | undefined,
+  alto: number | null | undefined,
+  n?: number
+): string {
+  const p = percentual(ponto, n);
+  if (baixo === null || baixo === undefined || alto === null || alto === undefined) return p;
+  return `${p} [${percentual(baixo, n)}–${percentual(alto, n)}]`;
+}
+
+/** SHA de git: 7 caracteres é a convenção do próprio git. */
+export function shaCurto(sha: string | null | undefined, tamanho = 7): string {
+  if (!sha) return AUSENTE;
+  return sha.slice(0, tamanho);
+}
+
+/** SHA-256 de conteúdo: 12 caracteres. Colisão acidental é irrelevante aqui. */
+export function hashCurto(sha: string | null | undefined): string {
+  return shaCurto(sha, 12);
+}
+
+/**
+ * Carimbo ISO como data legível. Devolve o cru se não parsear — melhor um
+ * texto estranho na tela que `Invalid Date`.
+ */
+export function dataHora(iso: string | null | undefined): string {
+  if (!iso) return AUSENTE;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  }).format(d);
+}
+
+/** Duração entre dois carimbos, para runs que registraram o fim. */
+export function duracao(inicio: string | null | undefined, fim: string | null | undefined): string {
+  if (!inicio || !fim) return AUSENTE;
+  const ms = new Date(fim).getTime() - new Date(inicio).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return AUSENTE;
+  const minutos = Math.floor(ms / 60000);
+  if (minutos < 1) return `${Math.round(ms / 1000)}s`;
+  if (minutos < 60) return `${minutos}min`;
+  return `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, "0")}`;
+}
+
+/**
+ * O intervalo exclui o nulo?
+ *
+ * A pergunta que decide se existe resultado. Fica aqui, e não numa tela, para
+ * que o rótulo textual e a forma da barra nunca possam discordar.
+ */
+export function excluiONulo(
+  baixo: number | null | undefined,
+  alto: number | null | undefined,
+  nulo = 0.5
+): boolean {
+  if (baixo === null || baixo === undefined || alto === null || alto === undefined) return false;
+  return baixo > nulo || alto < nulo;
+}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type Config } from "../api";
+import { useResource } from "../../shared/lib/useResource";
+import { platformApi } from "../../shared/lib/platform";
+import type { Config } from "../../shared/lib/domain";
 import {
   ActionButton,
   AlertCircleIcon,
@@ -8,7 +10,10 @@ import {
   DataCardHeader,
   SaveIcon,
   UndoIcon,
-} from "../shared/ui";
+  ErrorState,
+  PageContainer,
+  Skeleton,
+} from "../../shared/ui";
 
 /**
  * Arquétipo "formulário longo": seções em cards, campos que se leem juntos na
@@ -34,14 +39,42 @@ const LABEL = "block text-xs font-semibold uppercase tracking-wide text-gray-500
 const INPUT =
   "w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-gray-900 transition-colors duration-200 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-dark-border dark:bg-dark-500 dark:text-gray-100";
 
-export function OrchestrationPanel({
+export function SettingsPage() {
+  const recurso = useResource(() => platformApi.config(), []);
+
+  if (recurso.status === "loading") {
+    return (
+      <PageContainer maxWidth="md">
+        <Skeleton className="h-10 w-64 rounded-lg" />
+        <Skeleton className="h-80 rounded-lg" />
+      </PageContainer>
+    );
+  }
+  if (recurso.status === "error") {
+    return (
+      <PageContainer maxWidth="md">
+        <ErrorState error={recurso.error} retry={recurso.retry} />
+      </PageContainer>
+    );
+  }
+  // `key` remonta o formulário quando a config recarrega: sem isso o rascunho
+  // do `useState` sobreviveria a um refresh e mostraria valores antigos como
+  // se fossem os do servidor.
+  return (
+    <Formulario
+      key={JSON.stringify(recurso.data)}
+      config={recurso.data}
+      onApplied={recurso.refresh}
+    />
+  );
+}
+
+function Formulario({
   config,
   onApplied,
-  rail,
 }: {
   config: Config;
   onApplied: (next: Config) => void;
-  rail: string;
 }) {
   const [draft, setDraft] = useState<Config>(config);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
@@ -55,7 +88,7 @@ export function OrchestrationPanel({
   async function apply() {
     setSaving(true);
     try {
-      const next = await api.updateConfig(draft);
+      const next = await platformApi.updateConfig(draft);
       onApplied(next);
       setStatus({ text: "Aplicado aos dois modelos.", ok: true });
       setTimeout(() => setStatus(null), 3000);
@@ -67,8 +100,7 @@ export function OrchestrationPanel({
   }
 
   return (
-    <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin py-8 ${rail}`}>
-      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6">
+    <PageContainer maxWidth="md">
         <header>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
             Orquestracao
@@ -246,7 +278,6 @@ export function OrchestrationPanel({
             </span>
           )}
         </div>
-      </div>
-    </div>
+    </PageContainer>
   );
 }

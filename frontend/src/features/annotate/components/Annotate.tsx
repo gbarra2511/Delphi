@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import type { Confidence, ScreenWinner } from "../api";
-import { useAnnotation } from "../hooks/useAnnotation";
+import { useAnnotation } from "../useAnnotation";
 import {
   ActionButton,
   AlertCircleIcon,
   CheckCircleIcon,
   DataCard,
   EmptyState,
+  RAIL,
   Skeleton,
-} from "../shared/ui";
+} from "../../../shared/ui";
 
 /**
  * Tela de anotação cega.
@@ -151,11 +152,9 @@ function Resposta({
 export function Annotate({
   runId,
   annotator,
-  rail = "",
 }: {
   runId: string;
   annotator: string;
-  rail?: string;
 }) {
   const a = useAnnotation(runId, annotator);
 
@@ -192,7 +191,7 @@ export function Annotate({
 
   if (a.loading) {
     return (
-      <div className={`mx-auto w-full min-w-0 max-w-6xl space-y-4 py-6 ${rail}`}>
+      <div className={`mx-auto w-full min-w-0 max-w-6xl space-y-4 py-6 ${RAIL}`}>
         <Skeleton className="h-2 w-full" />
         <Skeleton className="h-20 w-full" />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -205,7 +204,7 @@ export function Annotate({
 
   if (a.done) {
     return (
-      <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${rail}`}>
+      <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${RAIL}`}>
         <EmptyState
           icon={<CheckCircleIcon size={24} />}
           title="Fila concluída"
@@ -217,7 +216,7 @@ export function Annotate({
 
   if (!a.assignment) {
     return (
-      <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${rail}`}>
+      <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${RAIL}`}>
         <EmptyState
           icon={<AlertCircleIcon size={24} />}
           title="Nada para anotar"
@@ -230,7 +229,7 @@ export function Annotate({
   const { assignment } = a;
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${rail}`}>
+    <div className={`flex min-h-0 flex-1 flex-col ${RAIL}`}>
       {/* Progresso: filete fino, não card. É informação de canto de olho. */}
       <div className="flex-none border-b border-gray-200 pb-3 pt-4 dark:border-dark-border">
         <div className="mx-auto w-full min-w-0 max-w-6xl">

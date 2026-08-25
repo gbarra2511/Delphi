@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import {
-  api,
+  evalApi,
   runEval,
   type BatteryInfo,
   type EvalResult,
   type EvalSummary,
   type JudgePreview,
-} from "../api";
+} from "./api";
 import {
   ActionButton,
   AlertCircleIcon,
@@ -20,7 +20,8 @@ import {
   GaugeIcon,
   PlayIcon,
   SpinnerIcon,
-} from "../shared/ui";
+  PageContainer,
+} from "../../shared/ui";
 
 const LABEL = "block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400";
 
@@ -196,7 +197,7 @@ function LinhaCaso({ result, models }: { result: EvalResult; models: string[] })
   );
 }
 
-export function EvalPanel({ rail }: { rail: string }) {
+export function EvalPage() {
   const [battery, setBattery] = useState<BatteryInfo | null>(null);
   const [useJudge, setUseJudge] = useState(false);
   const [preview, setPreview] = useState<JudgePreview | null>(null);
@@ -207,7 +208,7 @@ export function EvalPanel({ rail }: { rail: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.battery().then(setBattery).catch((e) => setError((e as Error).message));
+    evalApi.battery().then(setBattery).catch((e) => setError((e as Error).message));
   }, []);
 
   const models = battery?.cases.length ? ["a", "b"] : [];
@@ -236,8 +237,7 @@ export function EvalPanel({ rail }: { rail: string }) {
   const conversacionais = (battery?.cases.length ?? 0) - objetivos;
 
   return (
-    <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin py-8 ${rail}`}>
-      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6">
+    <PageContainer maxWidth="md">
         <header>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
@@ -316,10 +316,21 @@ export function EvalPanel({ rail }: { rail: string }) {
               <div className="mt-3 pl-7">
                 <button
                   type="button"
+                  /*
+                    O erro daqui NAO pode ser engolido. Este botao e o
+                    consentimento de saida de dados: alguem clica para conferir
+                    o que sai da maquina, e um `.catch(() => undefined)` fazia
+                    o clique nao produzir nada — indistinguivel de "o payload
+                    esta vazio", que e a conclusao errada no unico lugar onde
+                    ela importa.
+                  */
                   onClick={() =>
                     preview
                       ? setPreview(null)
-                      : api.previewJudge().then(setPreview).catch(() => undefined)
+                      : evalApi
+                          .previewJudge()
+                          .then(setPreview)
+                          .catch((e) => setError((e as Error).message))
                   }
                   className="text-xs font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
                 >
@@ -431,7 +442,6 @@ export function EvalPanel({ rail }: { rail: string }) {
             </DataCard>
           )
         )}
-      </div>
-    </div>
+    </PageContainer>
   );
 }

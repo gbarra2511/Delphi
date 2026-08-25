@@ -256,3 +256,34 @@ def test_put_config_omitting_seed_keeps_it():
     body = client.get("/api/config").json()
     assert body["seed"] == 7
     assert body["temperature"] == 0.3
+
+
+# ── fallback de SPA ──────────────────────────────────────────────────────
+#
+# O frontend usa rotas de verdade (`/runs/<id>`), e quem resolve rota e o
+# cliente — que so existe depois que o `index.html` carrega. Sem o curinga,
+# colar uma URL dessas na barra de endereco daria 404 do FastAPI.
+
+
+def test_an_unknown_api_route_is_still_a_404():
+    """O curinga nao pode engolir `/api`.
+
+    Devolver `index.html` com status 200 faria o cliente tentar parsear HTML
+    como JSON, e o erro apontaria para o lugar errado.
+    """
+    resposta = _client().get("/api/rota-que-nao-existe")
+    assert resposta.status_code == 404
+    assert "text/html" not in resposta.headers.get("content-type", "")
+
+
+def test_a_client_route_falls_back_to_the_bundle_or_says_how_to_build_it():
+    """Sem `dist/`, a resposta ENSINA a compilar em vez de dar 404 mudo.
+
+    O modo de falha que isto substitui era pior que um erro: com o bundle
+    ausente o servidor caia num frontend antigo em `web/` e subia a aplicacao
+    errada sem avisar.
+    """
+    resposta = _client().get("/runs/2026-08-24T14-03-11--exemplo")
+    assert resposta.status_code in (200, 503)
+    if resposta.status_code == 503:
+        assert "npm" in resposta.json()["detail"]

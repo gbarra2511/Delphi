@@ -1,5 +1,5 @@
 /**
- * Preset de tema do Morada Arena — design system `gustavo-frontend`.
+ * Preset de tema do Delphi — design system `gustavo-frontend`.
  *
  * PRETO E BRANCO. Não há cor de marca: a hierarquia sai de peso, tamanho e
  * densidade de cinza. `#0E131F` é o preto; o branco é o fundo.
