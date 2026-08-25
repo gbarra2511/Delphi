@@ -58,8 +58,14 @@ export function ArenaPage() {
   const { exchanges, busy, error, send, reset, setError } = useArena();
 
   useEffect(() => {
-    arenaApi.scenarios().then(setScenarios).catch(() => undefined);
-    platformApi.health().then((h) => setWarning(h.warning)).catch(() => undefined);
+    arenaApi
+      .scenarios()
+      .then(setScenarios)
+      .catch(() => undefined);
+    platformApi
+      .health()
+      .then((h) => setWarning(h.warning))
+      .catch(() => undefined);
   }, []);
 
   const models: ModelInfo[] = base.status === "ready" ? base.data[0] : [];
@@ -80,7 +86,9 @@ export function ArenaPage() {
   );
 
   const drifted = config
-    ? Object.keys(DEFAULTS).filter((k) => config[k as keyof Config] !== DEFAULTS[k])
+    ? Object.keys(DEFAULTS).filter(
+        (k) => config[k as keyof Config] !== DEFAULTS[k]
+      )
     : [];
 
   if (base.status === "error") {
@@ -93,7 +101,9 @@ export function ArenaPage() {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className={`flex flex-none flex-wrap items-center gap-3 pb-3 pt-2 ${RAIL}`}>
+      <div
+        className={`flex flex-none flex-wrap items-center gap-3 pb-3 pt-2 ${RAIL}`}
+      >
         <div
           role="group"
           aria-label="Modelos alvo"
@@ -127,12 +137,16 @@ export function ArenaPage() {
             title="Parâmetros ativos, idênticos para os dois modelos. Clique para editar."
             className="order-3 inline-flex flex-wrap items-center gap-3 rounded-md border border-transparent px-3 py-1.5 font-mono text-xs text-gray-500 transition-colors duration-200 hover:border-gray-200 hover:bg-gray-100 sm:order-2 dark:text-gray-400 dark:hover:border-dark-border dark:hover:bg-dark-elevated"
           >
-            {(["temperature", "top_p", "top_k", "num_ctx"] as const).map((k) => (
-              <span key={k}>
-                {k === "num_ctx" ? "ctx" : k === "temperature" ? "temp" : k}{" "}
-                <b className="font-medium text-gray-700 dark:text-gray-200">{config[k]}</b>
-              </span>
-            ))}
+            {(["temperature", "top_p", "top_k", "num_ctx"] as const).map(
+              (k) => (
+                <span key={k}>
+                  {k === "num_ctx" ? "ctx" : k === "temperature" ? "temp" : k}{" "}
+                  <b className="font-medium text-gray-700 dark:text-gray-200">
+                    {config[k]}
+                  </b>
+                </span>
+              )
+            )}
             {drifted.length > 0 && (
               <span className="rounded bg-yellow-100 px-2 py-0.5 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300">
                 alterado: {drifted.join(", ")}
@@ -166,10 +180,15 @@ export function ArenaPage() {
       {/* R8: no modo Ambos a concorrência na GPU altera a ordem de redução em
           ponto flutuante, e as colunas podem divergir com a MESMA seed. */}
       {target === "both" && models.length > 1 && (
-        <p className={`flex-none pb-3 text-xs text-gray-500 dark:text-gray-400 ${RAIL}`}>
-          <span className="font-medium text-gray-700 dark:text-gray-300">Modo Ambos:</span>{" "}
-          diferença entre colunas pode vir da disputa pela GPU, não do treino. Para afirmar
-          que um modelo é melhor, use uma coluna por vez com seed fixa.
+        <p
+          className={`flex-none pb-3 text-xs text-gray-500 dark:text-gray-400 ${RAIL}`}
+        >
+          <span className="font-medium text-gray-700 dark:text-gray-300">
+            Modo Ambos:
+          </span>{" "}
+          diferença entre colunas pode vir da disputa pela GPU, não do treino.
+          Para afirmar que um modelo é melhor, use uma coluna por vez com seed
+          fixa.
         </p>
       )}
 
@@ -229,7 +248,9 @@ export function ArenaPage() {
               name="message"
               rows={1}
               placeholder={
-                models.length > 1 ? "Pergunte aos dois modelos…" : "Pergunte ao modelo…"
+                models.length > 1
+                  ? "Pergunte aos dois modelos…"
+                  : "Pergunte ao modelo…"
               }
               value={input}
               onChange={(e) => setInput(e.target.value)}

@@ -26,8 +26,12 @@ function comVirgula(texto: string): string {
  * convencional, mas ter QUALQUER limiar é o que impede a interface de sugerir
  * resolução que o experimento não tem.
  */
-export function percentual(valor: number | null | undefined, n?: number): string {
-  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+export function percentual(
+  valor: number | null | undefined,
+  n?: number
+): string {
+  if (valor === null || valor === undefined || Number.isNaN(valor))
+    return AUSENTE;
   const casas = n !== undefined && n < 100 ? 0 : 1;
   return comVirgula((valor * 100).toFixed(casas)) + "%";
 }
@@ -40,7 +44,8 @@ export function percentual(valor: number | null | undefined, n?: number): string
  * O sinal explícito importa em τ_b e no lift, onde a direção é o resultado.
  */
 export function coeficiente(valor: number | null | undefined): string {
-  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  if (valor === null || valor === undefined || Number.isNaN(valor))
+    return AUSENTE;
   const texto = comVirgula(Math.abs(valor).toFixed(2));
   if (valor > 0) return texto;
   if (valor < 0) return `−${texto}`; // menos tipográfico, não hífen
@@ -49,14 +54,16 @@ export function coeficiente(valor: number | null | undefined): string {
 
 /** Valor-p: 3 casas, e um piso — abaixo dele o número não é interpretável. */
 export function valorP(valor: number | null | undefined): string {
-  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  if (valor === null || valor === undefined || Number.isNaN(valor))
+    return AUSENTE;
   if (valor < 0.001) return "p < 0,001";
   return `p = ${comVirgula(valor.toFixed(3))}`;
 }
 
 /** Contagem inteira. Zero é um valor legítimo e aparece como `0`. */
 export function contagem(valor: number | null | undefined): string {
-  if (valor === null || valor === undefined || Number.isNaN(valor)) return AUSENTE;
+  if (valor === null || valor === undefined || Number.isNaN(valor))
+    return AUSENTE;
   return new Intl.NumberFormat("pt-BR").format(Math.round(valor));
 }
 
@@ -74,7 +81,13 @@ export function intervalo(
   n?: number
 ): string {
   const p = percentual(ponto, n);
-  if (baixo === null || baixo === undefined || alto === null || alto === undefined) return p;
+  if (
+    baixo === null ||
+    baixo === undefined ||
+    alto === null ||
+    alto === undefined
+  )
+    return p;
   return `${p} [${percentual(baixo, n)}–${percentual(alto, n)}]`;
 }
 
@@ -98,13 +111,19 @@ export function dataHora(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   }).format(d);
 }
 
 /** Duração entre dois carimbos, para runs que registraram o fim. */
-export function duracao(inicio: string | null | undefined, fim: string | null | undefined): string {
+export function duracao(
+  inicio: string | null | undefined,
+  fim: string | null | undefined
+): string {
   if (!inicio || !fim) return AUSENTE;
   const ms = new Date(fim).getTime() - new Date(inicio).getTime();
   if (!Number.isFinite(ms) || ms < 0) return AUSENTE;
@@ -125,6 +144,12 @@ export function excluiONulo(
   alto: number | null | undefined,
   nulo = 0.5
 ): boolean {
-  if (baixo === null || baixo === undefined || alto === null || alto === undefined) return false;
+  if (
+    baixo === null ||
+    baixo === undefined ||
+    alto === null ||
+    alto === undefined
+  )
+    return false;
   return baixo > nulo || alto < nulo;
 }

@@ -57,7 +57,13 @@ export type EvalSummary = {
 };
 
 export type EvalEvent =
-  | { type: "start"; total: number; seed: number; models: string[]; judge: boolean }
+  | {
+      type: "start";
+      total: number;
+      seed: number;
+      models: string[];
+      judge: boolean;
+    }
   | { type: "case"; index: number; total: number; result: EvalResult }
   | { type: "done"; summary: EvalSummary };
 
@@ -104,7 +110,8 @@ export type JudgePreview = {
 
 export const evalApi = {
   battery: () => json<BatteryInfo>("/api/eval/battery"),
-  previewJudge: () => json<JudgePreview>("/api/eval/preview-judge", { method: "POST" }),
+  previewJudge: () =>
+    json<JudgePreview>("/api/eval/preview-judge", { method: "POST" }),
 };
 
 /** Roda a bateria e entrega cada evento de progresso ao callback. */

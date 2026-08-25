@@ -46,7 +46,9 @@ export function Badge({
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border font-semibold tracking-wide ${variantClasses[variant]} ${sizeClasses[size]} ${className}`.trim()}
     >
-      {withDot && <span className={`w-1.5 h-1.5 rounded-full ${dotClasses[variant]}`} />}
+      {withDot && (
+        <span className={`w-1.5 h-1.5 rounded-full ${dotClasses[variant]}`} />
+      )}
       {children}
     </span>
   );

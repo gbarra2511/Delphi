@@ -49,11 +49,17 @@ export function PageHeader({
             {title}
           </h1>
           {subtitle && (
-            <div className="mt-1.5 text-sm text-gray-500 dark:text-gray-400">{subtitle}</div>
+            <div className="mt-1.5 text-sm text-gray-500 dark:text-gray-400">
+              {subtitle}
+            </div>
           )}
         </div>
 
-        {actions && <div className="flex flex-none flex-wrap items-center gap-3">{actions}</div>}
+        {actions && (
+          <div className="flex flex-none flex-wrap items-center gap-3">
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );

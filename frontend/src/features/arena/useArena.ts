@@ -58,7 +58,11 @@ export function useArena() {
   }, []);
 
   const send = useCallback(
-    async (message: string, targets: string[], presetHistory?: ChatMessage[]) => {
+    async (
+      message: string,
+      targets: string[],
+      presetHistory?: ChatMessage[]
+    ) => {
       if (busy || !message.trim() || targets.length === 0) return;
 
       setBusy(true);
@@ -70,7 +74,8 @@ export function useArena() {
         exchanges.flatMap((x) => {
           const first = x.answers[targets[0]];
           const turn: ChatMessage[] = [{ role: "user", content: x.question }];
-          if (first && !first.error) turn.push({ role: "assistant", content: first.text });
+          if (first && !first.error)
+            turn.push({ role: "assistant", content: first.text });
           return turn;
         });
 
@@ -81,7 +86,11 @@ export function useArena() {
             } else if (acc.length > 0) {
               const last = acc[acc.length - 1];
               for (const key of targets) {
-                last.answers[key] = { text: m.content, trace: [], streaming: false };
+                last.answers[key] = {
+                  text: m.content,
+                  trace: [],
+                  streaming: false,
+                };
               }
             }
             return acc;
@@ -111,20 +120,34 @@ export function useArena() {
               case "tool_call":
                 patch(ev.model, (a) => ({
                   ...a,
-                  trace: [...a.trace, { kind: "call", tool: ev.tool, payload: ev.arguments }],
+                  trace: [
+                    ...a.trace,
+                    { kind: "call", tool: ev.tool, payload: ev.arguments },
+                  ],
                 }));
                 break;
               case "tool_result":
                 patch(ev.model, (a) => ({
                   ...a,
-                  trace: [...a.trace, { kind: "result", tool: ev.tool, payload: ev.result }],
+                  trace: [
+                    ...a.trace,
+                    { kind: "result", tool: ev.tool, payload: ev.result },
+                  ],
                 }));
                 break;
               case "done":
-                patch(ev.model, (a) => ({ ...a, timings: ev.timings, streaming: false }));
+                patch(ev.model, (a) => ({
+                  ...a,
+                  timings: ev.timings,
+                  streaming: false,
+                }));
                 break;
               case "error":
-                patch(ev.model, (a) => ({ ...a, error: ev.message, streaming: false }));
+                patch(ev.model, (a) => ({
+                  ...a,
+                  error: ev.message,
+                  streaming: false,
+                }));
                 break;
             }
           }
@@ -136,7 +159,10 @@ export function useArena() {
           prev.map((x) => ({
             ...x,
             answers: Object.fromEntries(
-              Object.entries(x.answers).map(([k, a]) => [k, { ...a, streaming: false }])
+              Object.entries(x.answers).map(([k, a]) => [
+                k,
+                { ...a, streaming: false },
+              ])
             ),
           }))
         );

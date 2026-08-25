@@ -1,5 +1,10 @@
 import { json } from "../../shared/lib/http";
-import type { ChatMessage, Config, ModelInfo, Timings } from "../../shared/lib/domain";
+import type {
+  ChatMessage,
+  Config,
+  ModelInfo,
+  Timings,
+} from "../../shared/lib/domain";
 
 export type { ChatMessage, Config, ModelInfo, Timings };
 
@@ -12,8 +17,18 @@ export type Scenario = {
 
 export type StreamEvent =
   | { type: "token"; model: string; text: string }
-  | { type: "tool_call"; model: string; tool: string; arguments: Record<string, unknown> }
-  | { type: "tool_result"; model: string; tool: string; result: Record<string, unknown> }
+  | {
+      type: "tool_call";
+      model: string;
+      tool: string;
+      arguments: Record<string, unknown>;
+    }
+  | {
+      type: "tool_result";
+      model: string;
+      tool: string;
+      result: Record<string, unknown>;
+    }
   | { type: "done"; model: string; timings: Timings }
   | { type: "error"; model: string; message: string };
 

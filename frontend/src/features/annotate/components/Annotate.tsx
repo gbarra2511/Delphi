@@ -106,7 +106,9 @@ function Resposta({
   return (
     <div className={`flex min-w-0 flex-col ${SUPERFICIE}`}>
       <div className="flex-none border-b border-gray-200 px-4 py-3 dark:border-dark-border">
-        <h3 className="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">{titulo}</h3>
+        <h3 className="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          {titulo}
+        </h3>
       </div>
 
       <p className="m-0 flex-1 whitespace-pre-wrap px-4 py-4 text-[15px] leading-relaxed text-gray-800 [overflow-wrap:anywhere] dark:text-gray-200">
@@ -116,11 +118,18 @@ function Resposta({
       {criterios.length > 0 && (
         <div className="flex-none space-y-3 border-t border-gray-200 px-4 py-4 dark:border-dark-border">
           {criterios.map((criterio) => (
-            <div key={criterio} className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              key={criterio}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
               <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-400">
                 {criterio}
               </span>
-              <div className="flex flex-none gap-1" role="group" aria-label={criterio}>
+              <div
+                className="flex flex-none gap-1"
+                role="group"
+                aria-label={criterio}
+              >
                 {NOTAS.map((n) => {
                   const ativo = notas[criterio]?.[posicao] === n;
                   return (
@@ -162,7 +171,8 @@ export function Annotate({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const alvo = e.target as HTMLElement | null;
-      if (alvo && (alvo.tagName === "TEXTAREA" || alvo.tagName === "INPUT")) return;
+      if (alvo && (alvo.tagName === "TEXTAREA" || alvo.tagName === "INPUT"))
+        return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const vencedor: Record<string, ScreenWinner> = {
@@ -191,7 +201,9 @@ export function Annotate({
 
   if (a.loading) {
     return (
-      <div className={`mx-auto w-full min-w-0 max-w-6xl space-y-4 py-6 ${RAIL}`}>
+      <div
+        className={`mx-auto w-full min-w-0 max-w-6xl space-y-4 py-6 ${RAIL}`}
+      >
         <Skeleton className="h-2 w-full" />
         <Skeleton className="h-20 w-full" />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -235,7 +247,10 @@ export function Annotate({
         <div className="mx-auto w-full min-w-0 max-w-6xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className={LABEL}>
-              Anotando como <span className="normal-case text-gray-900 dark:text-gray-100">{annotator}</span>
+              Anotando como{" "}
+              <span className="normal-case text-gray-900 dark:text-gray-100">
+                {annotator}
+              </span>
             </span>
             <span className="font-mono text-xs tabular-nums text-gray-500 dark:text-gray-400">
               {a.completed} / {a.total}
@@ -341,7 +356,8 @@ export function Annotate({
 
               <div>
                 <label htmlFor="anot-nota" className={LABEL}>
-                  Observação <span className="font-normal normal-case">(opcional)</span>
+                  Observação{" "}
+                  <span className="font-normal normal-case">(opcional)</span>
                 </label>
                 <textarea
                   id="anot-nota"
@@ -362,15 +378,29 @@ export function Annotate({
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4 dark:border-dark-border">
                 <span className="text-xs text-gray-500 dark:text-gray-400">
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">1</kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">2</kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">3</kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    1
+                  </kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    2
+                  </kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    3
+                  </kbd>{" "}
                   escolhe ·{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">Q</kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">W</kbd>{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">E</kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    Q
+                  </kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    W
+                  </kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    E
+                  </kbd>{" "}
                   confiança ·{" "}
-                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">Enter</kbd>{" "}
+                  <kbd className="rounded bg-gray-100 px-1 font-mono dark:bg-dark-hover">
+                    Enter
+                  </kbd>{" "}
                   envia
                 </span>
                 <ActionButton

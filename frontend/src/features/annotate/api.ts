@@ -55,8 +55,13 @@ export const annotateApi = {
     ),
 
   submit: (runId: string, body: AnnotationPayload) =>
-    json<{ ok: boolean }>(`/api/annotate/${encodeURIComponent(runId)}/submit`, asJson(body)),
+    json<{ ok: boolean }>(
+      `/api/annotate/${encodeURIComponent(runId)}/submit`,
+      asJson(body)
+    ),
 
   progress: (runId: string) =>
-    json<AnnotationProgress>(`/api/annotate/${encodeURIComponent(runId)}/progress`),
+    json<AnnotationProgress>(
+      `/api/annotate/${encodeURIComponent(runId)}/progress`
+    ),
 };

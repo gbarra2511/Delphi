@@ -25,7 +25,9 @@ export function useAnnotation(runId: string, annotator: string) {
 
   const [winner, setWinner] = useState<ScreenWinner | null>(null);
   const [confidence, setConfidence] = useState<Confidence | null>(null);
-  const [scores, setScores] = useState<Record<string, { first: number; second: number }>>({});
+  const [scores, setScores] = useState<
+    Record<string, { first: number; second: number }>
+  >({});
   const [note, setNote] = useState("");
 
   const limparRascunho = useCallback(() => {
@@ -51,7 +53,9 @@ export function useAnnotation(runId: string, annotator: string) {
       }
       limparRascunho();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao carregar o próximo par.");
+      setError(
+        e instanceof Error ? e.message : "Falha ao carregar o próximo par."
+      );
     } finally {
       setLoading(false);
     }
@@ -89,7 +93,9 @@ export function useAnnotation(runId: string, annotator: string) {
       });
       await carregar();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao gravar. Nada foi perdido.");
+      setError(
+        e instanceof Error ? e.message : "Falha ao gravar. Nada foi perdido."
+      );
     } finally {
       setSaving(false);
     }

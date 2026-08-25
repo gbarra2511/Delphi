@@ -59,7 +59,13 @@ export function Metric({
 }
 
 /** Hash em mono, truncado, com o valor inteiro no `title`. */
-export function Hash({ value, className = "" }: { value: ReactNode; className?: string }) {
+export function Hash({
+  value,
+  className = "",
+}: {
+  value: ReactNode;
+  className?: string;
+}) {
   return (
     <span
       className={`font-mono text-xs text-gray-600 dark:text-gray-400 ${className}`.trim()}

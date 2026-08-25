@@ -48,7 +48,9 @@ export function PageContainer({
     // `flex-1 min-h-0 overflow-y-auto` porque o shell é uma coluna de altura
     // fixa com UM scroller interno — a arena não rola a página. Sem o
     // `min-h-0` o filho estica e o scroll vai parar no body.
-    <div className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin ${className}`.trim()}>
+    <div
+      className={`flex-1 min-h-0 overflow-y-auto scrollbar-thin ${className}`.trim()}
+    >
       <div
         className={`mx-auto w-full min-w-0 ${larguras[maxWidth]} space-y-6 px-4 py-8 sm:px-6 lg:px-8`}
       >

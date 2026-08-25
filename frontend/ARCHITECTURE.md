@@ -131,6 +131,17 @@ A segunda regra é a mais violada na prática, porque violar resolve o problema
 imediato: basta importar o tipo do vizinho. O custo aparece depois, quando
 apagar uma feature quebra outra que ninguém lembrava que dependia dela.
 
+Os detectores operam no arquivo inteiro e ignoram comentário e template
+literal — não linha a linha. Um teste que procura `.catch(() => undefined)` numa
+linha deixa de achar nada no dia em que o formatador quebrar a expressão em
+três, e passa a aprovar tudo sem que ninguém perceba, porque teste que passa não
+chama atenção. Há um meta-teste para isso.
+
+### Formatação
+
+`npm run format` (Prettier, `printWidth: 80`). `npm run format:check` no CI.
+Formatação não é assunto de revisão de código.
+
 ### Onde ficam os tipos da API
 
 Em `features/<x>/api.ts`, junto das funções que os produzem — **não** num

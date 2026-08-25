@@ -51,7 +51,10 @@ export function useResource<T>(
         if (vivo) setState({ data });
       })
       .catch((erro: unknown) => {
-        if (vivo) setState({ error: erro instanceof Error ? erro : new Error(String(erro)) });
+        if (vivo)
+          setState({
+            error: erro instanceof Error ? erro : new Error(String(erro)),
+          });
       });
 
     return () => {
@@ -61,7 +64,9 @@ export function useResource<T>(
 
   const recarregar = useCallback(() => setTick((t) => t + 1), []);
 
-  if (state.error) return { status: "error", error: state.error, retry: recarregar };
-  if (state.data !== undefined) return { status: "ready", data: state.data, refresh: recarregar };
+  if (state.error)
+    return { status: "error", error: state.error, retry: recarregar };
+  if (state.data !== undefined)
+    return { status: "ready", data: state.data, refresh: recarregar };
   return { status: "loading" };
 }

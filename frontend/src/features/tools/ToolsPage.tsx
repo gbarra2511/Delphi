@@ -80,7 +80,7 @@ function Contrato({
         Contrato
         <code className="ml-auto truncate font-mono text-gray-400 dark:text-gray-500">
           {Object.keys(
-            (parameters as Record<string, unknown>)?.properties ?? {},
+            (parameters as Record<string, unknown>)?.properties ?? {}
           ).join(", ") || "sem parametros"}
         </code>
       </summary>
@@ -147,7 +147,7 @@ export function ToolsPage() {
 function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   const [draft, setDraft] = useState(BLANK);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
-    null,
+    null
   );
   const [saving, setSaving] = useState(false);
 

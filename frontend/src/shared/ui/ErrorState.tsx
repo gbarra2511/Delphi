@@ -28,11 +28,17 @@ export function ErrorState({
     >
       <div className="flex items-start gap-3">
         <span className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-red-600">
-          <AlertCircleIcon size={18} className="text-white" strokeWidth={2.25} />
+          <AlertCircleIcon
+            size={18}
+            className="text-white"
+            strokeWidth={2.25}
+          />
         </span>
         <div className="min-w-0 space-y-3">
           <div className="space-y-1">
-            <h3 className="text-base font-semibold text-red-900 dark:text-red-200">{title}</h3>
+            <h3 className="text-base font-semibold text-red-900 dark:text-red-200">
+              {title}
+            </h3>
             <p className="max-w-[66ch] text-sm text-red-700 [overflow-wrap:anywhere] dark:text-red-300">
               {error.message}
             </p>

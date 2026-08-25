@@ -11,7 +11,13 @@ import { ArenaIcon, BoltIcon, EmptyState, RAIL } from "../../../shared/ui";
  * peso igual e empurrava o nome real para fora em telas estreitas. Aqui ele
  * desce um degrau de peso e cor, e o nome fica sozinho na primeira leitura.
  */
-function RotuloModelo({ label, className = "" }: { label: string; className?: string }) {
+function RotuloModelo({
+  label,
+  className = "",
+}: {
+  label: string;
+  className?: string;
+}) {
   const m = label.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
   if (!m) return <span className={`truncate ${className}`}>{label}</span>;
   return (
@@ -36,19 +42,33 @@ function Metrics({ t, best }: { t: Timings; best: boolean }) {
     >
       <span className="inline-flex items-center gap-1.5">
         {best && <BoltIcon size={12} className="flex-none" />}
-        <b className={best ? "font-semibold" : "font-semibold text-gray-900 dark:text-gray-100"}>
+        <b
+          className={
+            best
+              ? "font-semibold"
+              : "font-semibold text-gray-900 dark:text-gray-100"
+          }
+        >
           {t.tokens_per_second}
         </b>{" "}
         tok/s
       </span>
       <span>
-        <b className="font-semibold text-gray-900 dark:text-gray-100">{Math.round(t.ttft_ms)}ms</b> ate o 1º
+        <b className="font-semibold text-gray-900 dark:text-gray-100">
+          {Math.round(t.ttft_ms)}ms
+        </b>{" "}
+        ate o 1º
       </span>
       <span>
-        <b className="font-semibold text-gray-900 dark:text-gray-100">{t.tokens_generated}</b> tokens
+        <b className="font-semibold text-gray-900 dark:text-gray-100">
+          {t.tokens_generated}
+        </b>{" "}
+        tokens
       </span>
       <span>
-        <b className="font-semibold text-gray-900 dark:text-gray-100">{(t.total_ms / 1000).toFixed(1)}s</b>
+        <b className="font-semibold text-gray-900 dark:text-gray-100">
+          {(t.total_ms / 1000).toFixed(1)}s
+        </b>
       </span>
     </div>
   );
@@ -59,8 +79,11 @@ function summarize(payload: Record<string, unknown>): string {
   const entries = Object.entries(payload);
   if (entries.length === 0) return "{}";
   const parts = entries.slice(0, 3).map(([k, v]) => {
-    const val =
-      Array.isArray(v) ? `[${v.length}]` : typeof v === "object" && v !== null ? "{…}" : String(v);
+    const val = Array.isArray(v)
+      ? `[${v.length}]`
+      : typeof v === "object" && v !== null
+        ? "{…}"
+        : String(v);
     return `${k}: ${val.length > 16 ? val.slice(0, 16) + "…" : val}`;
   });
   return parts.join("  ") + (entries.length > 3 ? "  …" : "");
@@ -79,7 +102,9 @@ function Trace({ entry }: { entry: TraceEntry }) {
   return (
     <details
       className={`group overflow-hidden rounded-lg ${
-        isError ? "bg-red-50 dark:bg-red-900/20" : "bg-gray-100 dark:bg-dark-elevated"
+        isError
+          ? "bg-red-50 dark:bg-red-900/20"
+          : "bg-gray-100 dark:bg-dark-elevated"
       }`}
     >
       <summary
@@ -112,7 +137,9 @@ function AnswerView({ answer, best }: { answer: Answer; best: boolean }) {
     <div className="flex flex-col gap-3">
       <p className="m-0 whitespace-pre-wrap text-[17px] leading-[1.68] text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100">
         {answer.text}
-        {answer.streaming && <span className="cursor-stream" aria-hidden="true" />}
+        {answer.streaming && (
+          <span className="cursor-stream" aria-hidden="true" />
+        )}
       </p>
       {answer.trace.map((entry, i) => (
         <Trace key={i} entry={entry} />
@@ -130,13 +157,21 @@ function AnswerView({ answer, best }: { answer: Answer; best: boolean }) {
   );
 }
 
-function ExchangeView({ exchange, models }: { exchange: Exchange; models: ModelInfo[] }) {
+function ExchangeView({
+  exchange,
+  models,
+}: {
+  exchange: Exchange;
+  models: ModelInfo[];
+}) {
   // Marca a coluna mais rapida, mas so quando as duas ja concluiram.
   const rates = models
     .map((m) => exchange.answers[m.key]?.timings?.tokens_per_second)
     .filter((v): v is number => typeof v === "number");
   const fastest =
-    models.length > 1 && rates.length === models.length ? Math.max(...rates) : null;
+    models.length > 1 && rates.length === models.length
+      ? Math.max(...rates)
+      : null;
 
   return (
     <article className="flex flex-col gap-5 border-b border-gray-200 py-6 last:border-b-0 dark:border-dark-border">
@@ -163,7 +198,8 @@ function ExchangeView({ exchange, models }: { exchange: Exchange; models: ModelI
       >
         {models.map((m) => {
           const answer = exchange.answers[m.key];
-          const best = fastest !== null && answer?.timings?.tokens_per_second === fastest;
+          const best =
+            fastest !== null && answer?.timings?.tokens_per_second === fastest;
           return (
             <div
               key={m.key}
@@ -225,7 +261,10 @@ export function Arena({
   const last = exchanges[exchanges.length - 1];
 
   return (
-    <div ref={scrollRef} className={`flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-thin pb-6 ${RAIL}`}>
+    <div
+      ref={scrollRef}
+      className={`flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-thin pb-6 ${RAIL}`}
+    >
       {/* Cabecalhos grudam no topo — a coluna continua identificada ao rolar. */}
       <div
         className="answers-grid sticky top-0 z-10 hidden border-b border-gray-200 bg-white pb-3 pt-1 md:grid dark:border-dark-border dark:bg-dark-500"
@@ -287,7 +326,11 @@ export function Arena({
           className="m-auto"
           icon={
             <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-              <ArenaIcon size={28} strokeWidth={1.75} className="text-white dark:text-gray-900" />
+              <ArenaIcon
+                size={28}
+                strokeWidth={1.75}
+                className="text-white dark:text-gray-900"
+              />
             </div>
           }
           title={
@@ -298,8 +341,9 @@ export function Arena({
           description={
             <>
               Escolha um cenário acima, ou escreva abaixo e pressione{" "}
-              <kbd>Enter</kbd>
-              .{models.length > 1 && " Os parâmetros são idênticos nas duas colunas."}
+              <kbd>Enter</kbd>.
+              {models.length > 1 &&
+                " Os parâmetros são idênticos nas duas colunas."}
             </>
           }
         />

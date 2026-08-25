@@ -20,9 +20,15 @@ export function EmptyState({
   return (
     <div className={`py-12 text-center ${className}`.trim()}>
       <div className="flex flex-col items-center gap-4">
-        {icon && <div className="flex-shrink-0 text-gray-300 dark:text-gray-600">{icon}</div>}
+        {icon && (
+          <div className="flex-shrink-0 text-gray-300 dark:text-gray-600">
+            {icon}
+          </div>
+        )}
         <div className="space-y-2">
-          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">{title}</h3>
+          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
+            {title}
+          </h3>
           {description && (
             <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
               {description}

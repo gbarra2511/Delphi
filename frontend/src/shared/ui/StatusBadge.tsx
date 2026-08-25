@@ -35,8 +35,7 @@ const tons: Record<Status, string> = {
     "bg-yellow-100 text-yellow-900 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-200 dark:border-yellow-800",
   invalido:
     "bg-red-100 text-red-800 border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800",
-  dado:
-    "bg-gray-100 text-gray-700 border-gray-200 dark:bg-dark-hover dark:text-gray-300 dark:border-dark-border",
+  dado: "bg-gray-100 text-gray-700 border-gray-200 dark:bg-dark-hover dark:text-gray-300 dark:border-dark-border",
 };
 
 const pontos: Record<Status, string> = {
@@ -69,7 +68,10 @@ export function StatusBadge({
       title={title}
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tons[status]} ${className}`.trim()}
     >
-      <span className={`h-1.5 w-1.5 flex-none rounded-full ${pontos[status]}`} aria-hidden="true" />
+      <span
+        className={`h-1.5 w-1.5 flex-none rounded-full ${pontos[status]}`}
+        aria-hidden="true"
+      />
       {children}
     </span>
   );

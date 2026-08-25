@@ -50,7 +50,10 @@ export function ModelDot({
   className?: string;
 }) {
   return (
-    <span data-model={modelKey} className={`inline-flex flex-none ${className}`.trim()}>
+    <span
+      data-model={modelKey}
+      className={`inline-flex flex-none ${className}`.trim()}
+    >
       <span className="dot-model h-2 w-2 rounded-full" aria-hidden="true" />
     </span>
   );

@@ -95,7 +95,7 @@ function Formulario({
 }) {
   const [draft, setDraft] = useState<Config>(config);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
-    null,
+    null
   );
   const [saving, setSaving] = useState(false);
 

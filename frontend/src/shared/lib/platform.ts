@@ -12,6 +12,8 @@ import type { Config, ModelInfo } from "./domain";
 export const platformApi = {
   models: () => json<ModelInfo[]>("/api/models"),
   config: () => json<Config>("/api/config"),
-  updateConfig: (patch: Partial<Config>) => json<Config>("/api/config", asJson(patch)),
-  health: () => json<{ using_gpu: boolean | null; warning: string | null }>("/api/health"),
+  updateConfig: (patch: Partial<Config>) =>
+    json<Config>("/api/config", asJson(patch)),
+  health: () =>
+    json<{ using_gpu: boolean | null; warning: string | null }>("/api/health"),
 };

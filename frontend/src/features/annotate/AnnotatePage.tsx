@@ -56,7 +56,11 @@ function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
       <Annotate runId={runId} annotator={annotator} />
       <div className="flex-none border-t border-gray-200 px-4 py-3 sm:px-6 lg:px-8 dark:border-dark-border">
         <div className="mx-auto w-full max-w-6xl">
-          <ActionButton variant="ghost" size="sm" onClick={() => navegar("/annotate")}>
+          <ActionButton
+            variant="ghost"
+            size="sm"
+            onClick={() => navegar("/annotate")}
+          >
             Sair da fila
           </ActionButton>
         </div>
@@ -105,7 +109,11 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           <EmptyState
             icon={
               <div className="rounded-xl bg-gray-900 p-3.5 shadow-lg shadow-gray-900/20 dark:bg-gray-100">
-                <AnnotateIcon size={28} strokeWidth={1.75} className="text-white dark:text-gray-900" />
+                <AnnotateIcon
+                  size={28}
+                  strokeWidth={1.75}
+                  className="text-white dark:text-gray-900"
+                />
               </div>
             }
             title="Nenhum run para anotar"
@@ -166,8 +174,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
               <AlertTriangleIcon size={14} className="mt-0.5 flex-none" />
               <span>
                 Serve para você treinar a mão, mas o relatório{" "}
-                <strong>recusa</strong> produzir tabela de artigo a partir dele —
-                melhor saber antes de gastar três horas.
+                <strong>recusa</strong> produzir tabela de artigo a partir dele
+                — melhor saber antes de gastar três horas.
               </span>
             </p>
           )}

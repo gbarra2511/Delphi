@@ -23,7 +23,12 @@ import "../styles/base.css";
  * chips equidistantes dizem que tudo tem a mesma importância.
  */
 
-type Secao = { to: string; label: string; icon: typeof RunsIcon; end?: boolean };
+type Secao = {
+  to: string;
+  label: string;
+  icon: typeof RunsIcon;
+  end?: boolean;
+};
 
 const PRINCIPAIS: Secao[] = [
   { to: "/runs", label: "Runs", icon: RunsIcon },
@@ -75,7 +80,11 @@ export function AppShell() {
           {/* A marca é o único lugar do cabeçalho que carrega o acento — que
               nesta aplicação é quase preto (`DESIGN.md` §2). */}
           <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-gray-900 shadow-sm dark:bg-gray-100">
-            <RunsIcon size={15} className="text-white dark:text-gray-900" strokeWidth={2.25} />
+            <RunsIcon
+              size={15}
+              className="text-white dark:text-gray-900"
+              strokeWidth={2.25}
+            />
           </span>
           <span className="whitespace-nowrap text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
             Delphi

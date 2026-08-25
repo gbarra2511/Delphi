@@ -20,7 +20,9 @@ export async function json<T>(url: string, init?: RequestInit): Promise<T> {
 
   if (!resp.ok) {
     const corpo = await resp.json().catch(() => ({ detail: resp.statusText }));
-    throw new Error(corpo.detail ?? `Falha na requisição (HTTP ${resp.status}).`);
+    throw new Error(
+      corpo.detail ?? `Falha na requisição (HTTP ${resp.status}).`
+    );
   }
 
   return resp.json() as Promise<T>;
