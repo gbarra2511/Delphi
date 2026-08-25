@@ -25,6 +25,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from delphi.battery import load_battery
+from delphi.profile import load_profile
 from delphi_app.setup import (
     SUGESTOES,
     Slot,
@@ -53,6 +55,63 @@ class InspecionarPedido(BaseModel):
 
 class BaixarPedido(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+
+
+def create_profiles_router(profiles_dir: Path) -> APIRouter:
+    """Os perfis de estudo disponiveis no disco.
+
+    Somente leitura, e so o que a tela precisa para MONTAR o comando: nome,
+    quantos casos, quantos jurados. O conteudo dos casos nao sai — um perfil de
+    estudo real carrega texto derivado do dataset, e a mesma regra do `data/`
+    do run vale aqui.
+    """
+    router = APIRouter(prefix="/api/profiles")
+
+    @router.get("")
+    def listar() -> list[dict]:
+        raiz = Path(profiles_dir)
+        if not raiz.is_dir():
+            return []
+
+        saida = []
+        for caminho in sorted(p for p in raiz.iterdir() if p.is_dir()):
+            if not (caminho / "profile.yaml").is_file():
+                continue
+            try:
+                perfil = load_profile(caminho)
+            except Exception:  # noqa: BLE001 — perfil quebrado nao derruba a lista
+                saida.append(
+                    {
+                        "name": caminho.name,
+                        "path": str(caminho),
+                        "ok": False,
+                        "cases": 0,
+                        "jurors": 0,
+                        "models": [],
+                        "swap": None,
+                    }
+                )
+                continue
+
+            try:
+                casos = len(load_battery(perfil.battery_path))
+            except Exception:  # noqa: BLE001
+                casos = 0
+
+            saida.append(
+                {
+                    "name": perfil.name,
+                    "path": str(caminho),
+                    "ok": True,
+                    "cases": casos,
+                    "jurors": len(perfil.jurors),
+                    "models": list(perfil.model_keys),
+                    "swap": perfil.swap,
+                }
+            )
+        return saida
+
+    return router
 
 
 def create_setup_router(models_yaml: Path, runtime) -> APIRouter:

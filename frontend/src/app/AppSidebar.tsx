@@ -82,21 +82,38 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
       title={compacto ? item.label : undefined}
       className={({ isActive }) =>
         [
-          "group relative flex items-center gap-2.5 rounded-md py-1.5 pl-3 pr-2",
-          "transition-colors duration-200",
+          "group flex items-center gap-2.5 rounded-xl px-2.5 py-2",
+          "transition-all duration-200",
+          /*
+           * O item ativo é uma PÍLULA BRANCA ELEVADA sobre a barra recuada.
+           *
+           * Antes era fundo tingido mais um filete: dois cinzas quase iguais,
+           * e a diferença sumia de relance. Elevação é o canal que sobra
+           * quando não se pode gastar cor — a superfície sobe um degrau, e o
+           * olho lê "você está aqui" sem precisar comparar tons.
+           */
           isActive
-            ? "bg-pressed before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-accent before:content-['']"
+            ? "bg-card shadow-sm ring-1 ring-black/[0.04]"
             : "hover:bg-raised",
         ].join(" ")
       }
     >
       {({ isActive }) => (
         <>
-          <Icon
-            size={16}
-            strokeWidth={isActive ? 2.25 : 2}
-            className={`flex-none ${isActive ? "text-primary" : "text-tertiary"}`}
-          />
+          {/*
+            O glifo mora num ladrilho quando ativo. É a mesma ideia da pílula,
+            um nível abaixo: forma sólida em vez de mudança de tom.
+          */}
+          <span
+            className={`grid h-7 w-7 flex-none place-items-center rounded-lg transition-colors duration-200 ${
+              isActive
+                ? "bg-action text-action-fg"
+                : "text-tertiary group-hover:text-secondary"
+            }`}
+          >
+            <Icon size={15} strokeWidth={isActive ? 2.25 : 2} />
+          </span>
+
           {!compacto && (
             <>
               <span
@@ -109,12 +126,12 @@ function ItemLink({ item, compacto }: { item: Item; compacto: boolean }) {
                 {item.label}
               </span>
               {/*
-                O número é trabalho parado, não estatística. Por isso só aparece
-                acima de zero: um "0" ao lado de cada item seria ruído com
-                aparência de dado.
+                O número é trabalho parado, não estatística. Por isso só
+                aparece acima de zero: um "0" ao lado de cada item seria ruído
+                com aparência de dado.
               */}
               {item.contagem !== undefined && item.contagem > 0 && (
-                <span className="tabular flex-none rounded-full bg-datum-bg px-1.5 text-2xs font-semibold text-datum-fg">
+                <span className="tabular flex-none rounded-full bg-action px-1.5 py-px text-2xs font-semibold text-action-fg">
                   {item.contagem}
                 </span>
               )}
@@ -140,25 +157,28 @@ function Ambiente({
   status: SetupStatus | null;
   erro: string | null;
 }) {
-  const base = "block border-t border-default px-3 py-2.5";
+  const caixa =
+    "block rounded-xl bg-card p-2.5 shadow-sm ring-1 ring-black/[0.04] transition-all duration-200";
 
   if (erro) {
     return (
-      <div className={base}>
-        <span className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 flex-none rounded-full bg-invalid-dot" />
-          <span className="truncate text-2xs font-medium text-invalid-fg">
-            Ambiente não verificado
+      <div className="p-2">
+        <div className={caixa}>
+          <span className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 flex-none rounded-full bg-invalid-dot" />
+            <span className="truncate text-2xs font-medium text-invalid-fg">
+              Ambiente não verificado
+            </span>
           </span>
-        </span>
+        </div>
       </div>
     );
   }
 
   if (!status) {
     return (
-      <div className={base}>
-        <div className="skeleton-wave h-4 rounded" />
+      <div className="p-2">
+        <div className="skeleton-wave h-12 rounded-xl" />
       </div>
     );
   }
@@ -166,30 +186,43 @@ function Ambiente({
   const problema = !status.ollama.available
     ? "Ollama parado"
     : !status.ready
-      ? "Sem modelo"
+      ? "Sem modelo configurado"
       : null;
 
   return (
-    <NavLink
-      to={problema ? "/start" : "/config"}
-      className={`${base} transition-colors duration-200 hover:bg-raised`}
-    >
-      <span className="flex items-center gap-2">
-        <span
-          className={`h-1.5 w-1.5 flex-none rounded-full ${
-            problema ? "bg-invalid-dot" : "bg-datum-dot"
-          }`}
-        />
-        <span
-          className={`truncate text-2xs ${
-            problema ? "font-medium text-invalid-fg" : "text-tertiary"
-          }`}
-        >
-          {problema ??
-            `${status.configured.map((m) => m.key.toUpperCase()).join(" · ")} · ollama ativo`}
+    <div className="p-2">
+      <NavLink
+        to={problema ? "/start" : "/config"}
+        className={`${caixa} hover:shadow-md`}
+      >
+        <span className="flex items-center gap-2.5">
+          <span
+            className={`grid h-7 w-7 flex-none place-items-center rounded-lg ${
+              problema ? "bg-invalid-bg" : "bg-sunken"
+            }`}
+          >
+            <SettingsIcon
+              size={14}
+              className={problema ? "text-invalid-fg" : "text-tertiary"}
+            />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span
+              className={`block truncate text-xs font-medium ${
+                problema ? "text-invalid-fg" : "text-primary"
+              }`}
+            >
+              {problema ?? "Ambiente pronto"}
+            </span>
+            <span className="mono block truncate text-2xs text-tertiary">
+              {problema
+                ? "clique para resolver"
+                : `${status.configured.map((m) => m.key.toUpperCase()).join(" · ")} · ollama`}
+            </span>
+          </span>
         </span>
-      </span>
-    </NavLink>
+      </NavLink>
+    </div>
   );
 }
 
@@ -207,19 +240,17 @@ export function AppSidebar({
   return (
     <nav
       aria-label="Seções"
-      className={`flex h-full flex-col border-r border-default bg-sunken ${
-        compacto ? "w-14" : "w-56"
-      }`}
+      className={`flex h-full flex-col bg-sunken ${compacto ? "w-16" : "w-60"}`}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin px-2 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin px-2 pb-3 pt-1">
         {grupos(contagens).map((grupo, i) => (
-          <div key={grupo.titulo} className={i > 0 ? "mt-6" : ""}>
+          <div key={grupo.titulo} className={i > 0 ? "mt-5" : ""}>
             {!compacto && (
-              <p className="px-3 pb-1.5 text-2xs font-semibold uppercase tracking-wider text-tertiary">
+              <p className="px-3 pb-1 pt-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
                 {grupo.titulo}
               </p>
             )}
-            <div className="space-y-px">
+            <div className="space-y-0.5">
               {grupo.itens.map((item) => (
                 <ItemLink key={item.to} item={item} compacto={compacto} />
               ))}

@@ -22,10 +22,18 @@ export function DataCard({
   padding?: keyof typeof paddingClasses;
   hoverable?: boolean;
 }) {
+  /*
+   * A superfície é separada por SOMBRA, não por fio.
+   *
+   * Era `border-gray-200` + `shadow-sm`: os dois juntos, e a borda ganhava —
+   * numa pilha de cartões o resultado era uma grade de retângulos delineados.
+   * O `ring` de 4% faz o papel do fio sem competir com a sombra, e o raio
+   * maior é o que dá o ar das referências.
+   */
   const base =
-    "bg-white dark:bg-dark-elevated rounded-lg shadow-sm dark:shadow-dark-sm border border-gray-200 dark:border-dark-border";
+    "bg-card rounded-2xl shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06]";
   const hover = hoverable
-    ? "hover:shadow-md dark:hover:shadow-dark-md hover:border-gray-300 dark:hover:border-dark-hover transition-all duration-200"
+    ? "hover:shadow-md transition-shadow duration-200"
     : "";
 
   return (

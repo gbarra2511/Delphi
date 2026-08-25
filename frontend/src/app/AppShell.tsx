@@ -5,7 +5,7 @@ import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
 import { listarRuns } from "../shared/lib/runs";
 import type { ContagensDaNavegacao } from "./AppSidebar";
-import { ChevronRightIcon, MenuIcon, XIcon } from "../shared/ui";
+import { ChevronRightIcon, MenuIcon, SearchIcon, XIcon } from "../shared/ui";
 import "../styles/base.css";
 
 /**
@@ -128,12 +128,10 @@ export function AppShell() {
   useEffect(() => setMenuAberto(false), [pathname]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 bg-sunken">
       {/*
-        Pular a navegação. A barra lateral tem sete destinos, cada um com uma
-        linha de dica — quem navega por teclado atravessaria os catorze focos a
-        cada troca de tela. Invisível até receber foco, e aí vira o primeiro
-        elemento visível da página.
+        Pular a navegação. A barra tem seis destinos — quem navega por teclado
+        atravessaria todos a cada troca de tela. Invisível até receber foco.
       */}
       <a
         href="#conteudo"
@@ -142,74 +140,30 @@ export function AppShell() {
         Pular para o conteúdo
       </a>
 
-      <header className="flex flex-none items-center gap-3 border-b border-default bg-page/85 px-4 py-2.5 backdrop-blur-md sm:px-5">
-        <button
-          type="button"
-          onClick={() => setMenuAberto((v) => !v)}
-          aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
-          aria-expanded={menuAberto}
-          className="grid h-9 w-9 flex-none place-items-center rounded-lg text-secondary transition-colors duration-200 hover:bg-raised lg:hidden"
-        >
-          <MenuIcon size={18} />
-        </button>
-
-        {/*
-          A marca: `D` em ladrilho ink. Não existe logotipo — nenhum arquivo de
-          marca acompanha o projeto —, e desenhar um para preencher a lacuna
-          poria no sistema um ativo que nada sustenta.
-        */}
-        <NavLink to="/" className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-action font-heading text-sm font-bold text-action-fg">
-            D
-          </span>
-          <span className="min-w-0">
-            <span className="block whitespace-nowrap font-heading text-sm font-semibold tracking-tight text-primary">
-              Delphi
-            </span>
-            <span className="block whitespace-nowrap text-2xs text-tertiary">
-              LLM Oracle · local
-            </span>
-          </span>
-        </NavLink>
-
-        {/*
-          Trilha. A aplicação passou a ter URLs coláveis e profundidade
-          (`/runs/<id>`), e sem ela não há noção de onde você está dentro de
-          uma rodada — só o botão "voltar" da página, que não diz de onde.
-        */}
-        <Trilha />
-      </header>
-
-      <div className="flex min-h-0 flex-1">
-        {/* Barra fixa a partir de `lg`. Abaixo disso ela vira gaveta: 256px de
-            menu numa tela de 375px não deixam conteúdo nenhum. */}
-        <div className="hidden flex-none lg:block">
+      {/* Barra fixa a partir de `lg`. Abaixo disso vira gaveta: 240px numa
+          tela de 375px não deixam conteúdo nenhum. */}
+      <div className="hidden flex-none flex-col lg:flex">
+        <Marca />
+        <div className="min-h-0 flex-1">
           <AppSidebar
             status={status}
             contagens={contagens}
             erro={erroAmbiente}
           />
         </div>
+      </div>
 
-        {menuAberto && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <button
-              type="button"
-              aria-label="Fechar menu"
-              onClick={() => setMenuAberto(false)}
-              className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
-            />
-            <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl dark:bg-dark-500">
-              <div className="flex items-center justify-end p-2">
-                <button
-                  type="button"
-                  onClick={() => setMenuAberto(false)}
-                  aria-label="Fechar menu"
-                  className="grid h-9 w-9 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-hover"
-                >
-                  <XIcon size={18} />
-                </button>
-              </div>
+      {menuAberto && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            onClick={() => setMenuAberto(false)}
+            className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
+          />
+          <div className="absolute inset-y-0 left-0 flex w-60 flex-col bg-sunken shadow-xl">
+            <Marca aoFechar={() => setMenuAberto(false)} />
+            <div className="min-h-0 flex-1">
               <AppSidebar
                 status={status}
                 contagens={contagens}
@@ -217,21 +171,93 @@ export function AppShell() {
               />
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        <main
-          id="conteudo"
-          tabIndex={-1}
-          className="flex min-h-0 min-w-0 flex-1 flex-col"
-        >
-          <Outlet />
-        </main>
+      {/*
+        O CONTEÚDO É A SUPERFÍCIE ELEVADA.
+        
+        Nas duas referências o painel de trabalho flutua sobre o fundo, e a
+        navegação fica recuada atrás dele. É a inversão do que eu tinha: antes
+        a barra é que tinha fundo próprio e o conteúdo era a página. Assim o
+        olho separa "onde eu ando" de "o que eu leio" pela profundidade, e não
+        por um fio de 1px.
+      */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col p-0 lg:py-2 lg:pr-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-page lg:rounded-2xl lg:shadow-sm lg:ring-1 lg:ring-black/[0.04]">
+          <header className="flex flex-none items-center gap-3 border-b border-subtle px-4 py-2.5 sm:px-5">
+            <button
+              type="button"
+              onClick={() => setMenuAberto((v) => !v)}
+              aria-label="Abrir menu"
+              aria-expanded={menuAberto}
+              className="grid h-9 w-9 flex-none place-items-center rounded-lg text-secondary transition-colors duration-200 hover:bg-raised lg:hidden"
+            >
+              <MenuIcon size={18} />
+            </button>
+
+            <Trilha />
+
+            <div className="flex-1" />
+
+            {/*
+              A busca é o topo do painel, como nas duas referências. Ela filtra
+              a lista de rodadas — não é uma promessa de busca global que o
+              servidor não sustenta.
+            */}
+            <NavLink
+              to="/runs"
+              className="hidden items-center gap-2 rounded-lg bg-sunken px-3 py-1.5 text-xs text-tertiary transition-colors duration-200 hover:text-secondary sm:flex"
+            >
+              <SearchIcon size={13} className="flex-none" />
+              <span>Buscar rodada</span>
+            </NavLink>
+          </header>
+
+          <main
+            id="conteudo"
+            tabIndex={-1}
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
+          >
+            <Outlet />
+          </main>
+        </div>
       </div>
 
-      {/* Sem toast, a única forma de dizer "salvo" era um texto que some no
-          scroll. `richColors` respeita a lei de cor: erro em vermelho, aviso em
-          âmbar — os dois significados que o `DESIGN.md` já reserva. */}
       <Toaster position="bottom-right" richColors closeButton />
+    </div>
+  );
+}
+
+/** A marca vive no topo da barra, e não numa faixa própria (ref 1). */
+function Marca({ aoFechar }: { aoFechar?: () => void }) {
+  return (
+    <div className="flex flex-none items-center justify-between gap-2 px-4 py-4">
+      <NavLink
+        to="/"
+        onClick={aoFechar}
+        className="flex min-w-0 items-center gap-2.5"
+      >
+        <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-action font-heading text-sm font-bold text-action-fg">
+          D
+        </span>
+        <span className="min-w-0">
+          <span className="block font-heading text-sm font-semibold tracking-tight text-primary">
+            Delphi
+          </span>
+          <span className="block text-2xs text-tertiary">LLM Oracle</span>
+        </span>
+      </NavLink>
+      {aoFechar && (
+        <button
+          type="button"
+          onClick={aoFechar}
+          aria-label="Fechar menu"
+          className="grid h-8 w-8 place-items-center rounded-lg text-tertiary hover:bg-raised"
+        >
+          <XIcon size={16} />
+        </button>
+      )}
     </div>
   );
 }

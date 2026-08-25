@@ -31,7 +31,7 @@ from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
-from delphi_app.setup_api import create_setup_router
+from delphi_app.setup_api import create_profiles_router, create_setup_router
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -152,6 +152,10 @@ def create_app(
     # inclusive quando nao ha modelo nenhum: e a tela que resolve exatamente
     # esse estado.
     app.include_router(create_setup_router(models_yaml, runtime))
+
+    # Perfis de estudo, somente leitura. A tela de nova rodada precisa deles
+    # para montar o comando; o CONTEUDO dos casos nunca sai.
+    app.include_router(create_profiles_router(_ROOT / "profiles"))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)
