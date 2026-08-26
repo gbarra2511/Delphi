@@ -1,4 +1,4 @@
-# Frontend architecture
+# Delphi — architecture
 
 This document exists to answer one question before it gets asked: **where do I
 put this?** If the answer is not here, the document is incomplete — not your
@@ -7,11 +7,18 @@ intuition wrong.
 Its companion is [`DESIGN.md`](DESIGN.md), which answers *what should it look
 like*.
 
+**Every architectural decision and every solution to a real defect belongs
+here.** The reason is specific to this codebase: most of the decisions below
+were made *because something broke*, and the failure mode was almost always the
+same — nothing errored, no test went red, the screen simply became a little
+wrong and nobody noticed. A decision recorded without its failure reads like
+taste, and taste gets reverted. So each section says what broke.
+
 ---
 
 ## 1. The paradigm: artefact reader
 
-Delphi is not a control panel. It is an **artefact reader** with two
+Delphi is not a control panel. It is an **artefact reader** with three
 interactive corners.
 
 The distinction is operational, not philosophical. The three pipeline stages —
@@ -27,8 +34,9 @@ So what the application does:
 |---|---|
 | **Read runs** — manifest, report, provenance | this is where numbers become reading |
 | **Label** — the human gold set, blind | there is no other way for a human to label |
-| **Chat** — the arena, two models side by side | live demonstration and exploration |
-| **Configure** — models, tools, parameters | form editing is screen work |
+| **Chat** — arena and relay, live | demonstration, and the routing decision is only legible in motion |
+| **Configure** — keys, models, tools, parameters | form editing is screen work |
+| **Read the method** — `/docs`, `/start` | the order between the screens is the one thing you cannot guess |
 
 And what it deliberately does **not** do: trigger generation, trigger judging,
 write into `data/`. The runs API is read-only, and that is tested in
@@ -38,12 +46,10 @@ write into `data/`. The runs API is read-only, and that is tested in
 
 An artefact reader is **read-mostly, URL-addressable and free of global
 state**. Every screen is a function of the URL plus what it fetched. There is
-no store, no global cache, no cross-tab synchronisation — because nothing is
-mutating underneath.
+no store and no cross-screen cache, because nothing is mutating underneath.
 
-When that stops being true (one screen writing and another reading the same
-resource), the answer is key-based invalidation in `useResource`, not
-introducing Redux.
+Two exceptions exist, and both are *preferences*, not data: theme and language.
+They live in React context / a class on `<html>`, not in a store — see §7.
 
 ---
 
@@ -54,8 +60,9 @@ run is talk about it with someone else. `?tab=eval` does not address a run;
 `/runs/2026-08-24T14-03-11--pilot` does.
 
 ```
-/                          the entry screen
-/start                     onboarding, step by step
+/                          the entry screen — outside the shell
+/start                     onboarding, step by step — outside the shell
+/docs                      the method, in order: seven steps and what each costs
 /runs                      list of runs
 /runs/:runId               report, judge health, calibration, provenance
 /annotate                  pick a run and an annotator
@@ -63,8 +70,10 @@ run is talk about it with someone else. `?tab=eval` does not address a run;
 /routing                   runs that have a deferral curve
 /routing/:runId            the curve, with its baselines
 /arena                     side-by-side conversation
-/probe                     the in-memory battery
+/relay                     live routing, turn by turn
+/probe                     the in-memory battery ("Bench")
 /config                    the settings hub
+/config/keys               API keys — Claude, OpenAI, Gemini
 /config/models             which two models enter the comparison
 /config/judge              judge providers
 /config/tools              tool catalogue and mocks
@@ -78,6 +87,18 @@ Rules:
   an open accordion) lives in `useState`.
 - **No route has a mandatory origin state.** Pasting `/runs/x` into a fresh tab
   works; there is no "you have to go through the list first".
+- **Two paths do not match their screen name, and that is deliberate.**
+  `/annotate` is labelled *Label* and `/probe` is labelled *Bench*. The old names
+  described the act rather than what the screen delivers, so the labels changed;
+  the paths did not, because the README documents them as the URL you paste into
+  a chat, and a shared link that starts 404-ing is the cheapest way to make
+  someone distrust the whole tool. The join between the two is an explicit map in
+  `tests/test_frontend_architecture.py`.
+- **Paths stay in English, and so do labels.** This note used to say labels were
+  in Portuguese ("the person always reads *Rodadas*"). That went stale when the
+  platform moved to English, and survived because a comment does not compile. It
+  is now false in the other direction too: labels are translated at runtime — see
+  §7.
 - The router is `react-router-dom` v7 in `BrowserRouter` mode. The FastAPI
   server does the SPA fallback to `index.html`.
 
@@ -93,12 +114,13 @@ dies.
 ```
 src/
   app/                    composition — only here does anything know the whole app
-    AppShell.tsx          sidebar, top bar, <Outlet />
+    AppShell.tsx          sidebar, top bar, the navigation drawer, <Outlet />
     AppSidebar.tsx        navigation grouped by the method
     routes.tsx            the route map, and nothing else
-    entrada/              the entry screen
-    onboarding/           the step-by-step, and its step definitions
-    config/               the settings hub
+    entrada/              the entry screen — its own screen dictionary and canvas
+    onboarding/           the guided setup, and its step definitions
+    docs/                 the method in order: passos.ts (structure) + textos.ts (prose)
+    config/               the settings hub, and Appearance (theme + language)
     home/panorama.ts      platform state, composed from two features
 
   features/               one directory per notion of the domain
@@ -107,24 +129,17 @@ src/
       RunPage.tsx         route /runs/:runId
       api.ts              calls and types belonging to THIS feature
       components/         components that only make sense here
-        IntervalBar.tsx
-        OrderTable.tsx
-        StageRail.tsx
-    annotate/
-    arena/
-    eval/
-    routing/
-    setup/
-    settings/
-    tools/
+    annotate/  arena/  credentials/  eval/  relay/  routing/  settings/
+    setup/  tools/
 
   shared/
     ui/                   design system — blind to the domain
-    lib/                  useResource, formatters, http
+    lib/                  useResource, formatters, http, tema
+    i18n/                 the dictionary, the provider, the language hook
 
   styles/
     design-preset.js      Tailwind tokens
-    base.css              base layer and the model-identity mechanism
+    base.css              base layer, model identity, the touch-target utility
     ds/                   the design system tokens, three layers
 ```
 
@@ -138,13 +153,8 @@ src/
 3. **`app/` imports from everyone, and nobody imports from `app/`.**
 
 This is verifiable with a grep, and a failing grep is an architecture error,
-not a matter of taste. **The grep runs**:
-`tests/test_frontend_architecture.py` checks the three rules, plus several
-other claims made by this document — that no layout class travels as a prop,
-that no screen swallows an error silently, that no screen hardcodes a hex or a
-pixel step, that the accent never touches a number, and that no class names a CSS
-variable where a utility belongs. An architecture rule nobody executes is a
-comment.
+not a matter of taste. **The grep runs** — see §9 for the full catalogue of what
+is enforced.
 
 The second rule is the most violated in practice, because violating it solves
 the immediate problem: just import the neighbour's type. The cost shows up
@@ -157,6 +167,14 @@ one line stops finding anything the day the formatter breaks the expression
 across three, and starts approving everything without anyone noticing, because
 a passing test draws no attention. There is a meta-test for that.
 
+### Where the API types live
+
+In `features/<x>/api.ts`, next to the functions that produce them — **not** in
+a central `src/types.ts`. The `RunReport` type only exists because the
+`/api/runs` route exists; separating them makes a backend change touch two
+files that do not reference each other, and the stale type survives because it
+compiles.
+
 ### Formatting
 
 `npm run format` (Prettier, `printWidth: 80`). `npm run format:check` in CI.
@@ -167,14 +185,6 @@ verbatim from the design system kit, and Prettier would rewrap their trailing
 comments, producing diff noise in files you want to be able to compare against
 their source. `semantic.css` is the exception — it diverged on purpose, carries
 a note explaining why, and is edited here.
-
-### Where the API types live
-
-In `features/<x>/api.ts`, next to the functions that produce them — **not** in
-a central `src/types.ts`. The `RunReport` type only exists because the
-`/api/runs` route exists; separating them makes a backend change touch two
-files that do not reference each other, and the stale type survives because it
-compiles.
 
 ---
 
@@ -201,17 +211,53 @@ The earlier pattern — `api.tools().then(setTools).catch(() => undefined)` —
 appeared in three places and swallowed the error silently: the screen went
 blank without saying why. That is now impossible to write.
 
-**No cache, on purpose.** These are six endpoints on localhost reading files
-from disk. A cache here would solve a problem we do not have and create one we
-would: invalidation. When an endpoint becomes expensive, it gets a cache — one,
-with a name, and a comment saying why.
+**No cache, on purpose.** These are a handful of endpoints on localhost reading
+files from disk. A cache here would solve a problem we do not have and create
+one we would: invalidation. When an endpoint becomes expensive, it gets a cache
+— one, with a name, and a comment saying why.
+
+### The transport, and the method in the helper's name
+
+`shared/lib/http.ts` has `json(url, init)` plus two body helpers: **`asPost`**
+and **`asPut`**. The method is in the name, and that is the whole point.
+
+There used to be one helper called `asJson(body)`, and it hardcoded
+`method: "PUT"`. It was written for `PUT /api/config`, it was correct for
+`PUT /api/tools/{name}`, and the annotation screen reused it for
+`POST /api/annotate/{id}/submit`. The submission went out as PUT, FastAPI
+answered 405, and **the entire human-labelling flow silently recorded nothing**:
+the person read both answers, chose, marked confidence, clicked, and got
+`Method Not Allowed` in red. Nothing in the call site hinted at the cause,
+because the helper's name mentioned no method.
+
+There is now a contract test that crosses every frontend call against the
+methods FastAPI declares (§9).
+
+### Error messages name the culprit
+
+`json()` used to fall back to `resp.statusText` when the body carried no
+`detail`, so a 405 surfaced as the bare string `Method Not Allowed`.
+
+On a route the application calls by itself, **404 and 405 are never the user's
+fault** — they are programming errors. The message now says so, with the method
+and the URL, because the alternative is the person re-reading what they typed
+looking for their own mistake. A 5xx points at the terminal running
+`uv run delphi`, where the traceback is.
 
 ### Streaming
 
-Chat and the battery are SSE, and they do not go through `useResource`: they do
-not have a "result", they have a sequence. They live next to the feature that
-consumes them, with one callback per event, and the screen accumulates. See
-`features/arena/useArena.ts`.
+Chat, relay and the battery are SSE, and they do not go through `useResource`:
+they do not have a "result", they have a sequence. They live next to the feature
+that consumes them, with one callback per event, and the screen accumulates. See
+`features/arena/useArena.ts` and `features/relay/useRelay.ts`.
+
+**The history is read from a ref, not from state.** The relay used to derive it
+inside a `setTurnos` updater — and a React updater does not run when you call
+it, it runs at render, so the request left with the *previous* value. The model
+answered "I cannot remember previous questions", and it was right: nobody had
+sent them. Turn 1 worked (the history is genuinely empty there), so the defect
+only appeared on turn 2, where it reads as a model limitation instead of a bug.
+Pinned by a test.
 
 ---
 
@@ -243,9 +289,30 @@ twice.
 the shape of the real box, `EmptyState` with an action, `ErrorState` with the
 `retry` the `Resource` already carries.
 
+**Vertical rhythm comes from the container**, not from stacked `mt-*`. `RouteCard`
+carried five `mt-3` — five places for the next adjustment to miss one, and the
+missed one breaks nothing: it just gets the wrong spacing, and nobody sees it
+because two of the five are mutually exclusive on screen.
+
+### Two colour rules that are not style
+
+Both are stated in `DESIGN.md` and both have bitten:
+
+- **`bg-action` pairs with `text-action-fg`, never with `text-white`.**
+  `--action-primary-bg` is ink in light mode and `grey-100` in dark: the primary
+  action inverts with the surface so it stays the highest-contrast thing on
+  screen. `text-white` does not invert. In light mode it looked right; in dark it
+  was white on near-white, and the user's message bubble in Arena and in the
+  labelling screen became invisible — same size, same position, unreadable. Four
+  sites had it. Pinned by a test.
+- **Chromatic state comes from the `--state-*` tokens, not from raw Tailwind
+  scales.** `bg-red-50 dark:bg-red-900/20` written by hand at ten sites means ten
+  places that can drift, and the light/dark pair is re-derived every time.
+  `border-invalid-border bg-invalid-bg text-invalid-fg` inverts on its own.
+
 ---
 
-## 6. The server
+## 6. The server, and how the bundle is served
 
 The compiled bundle is served by FastAPI itself (`delphi_app/api.py`), mounted
 at `/static`, with an SPA fallback to `index.html`.
@@ -253,23 +320,331 @@ at `/static`, with an SPA fallback to `index.html`.
 In development, `npm run dev` starts Vite on `:5173` proxying `/api` to
 `:8000` — see `vite.config.ts`.
 
+An unknown **client** path returns `index.html` with 200 (correct: the router
+resolves it). An unknown **API** path must return 404 — never `index.html`, or
+the client parses HTML as JSON and the error surfaces three layers away from the
+cause.
+
 > **There used to be a second frontend.** `web/` was the vanilla v1, and
 > `api.py` fell back to it when `frontend/dist/index.html` did not exist. The
 > fallback was a trap: with the bundle stale or missing, the server would serve
 > the **wrong** application without warning, and the symptom was "my change did
 > not show up". We prefer to fail saying `run npm run build`.
 
+### `dist/` is committed
+
+The server reads the built files from disk, so a commit that changes a screen
+and not `dist/` ships a stale interface. It is noisy in diffs and it is the
+lesser evil.
+
+### Resolving a `run_id` that came from a URL
+
+`delphi_app/run_lookup.py` — `abrir_run(runs_dir, run_id)` — and it exists
+because the two guards it holds were duplicated and **one copy took only half**.
+
+`runs_api._store` had both: reject path traversal, and treat "name too long for
+the filesystem" as a missing run. `annotation_api._store` copied the second one
+and left the first behind, with a comment saying "see the note in
+`runs_api._store`" — the half it did not copy was the half that mattered.
+
+The result shipped: `/api/annotate/%2e%2e/progress` returned 200 while
+`/api/runs/%2e%2e` returned 400, for the same id. And annotation is the only
+family of routes that **writes**: `append_annotation` calls
+`mkdir(parents=True)` before writing, so a traversing `submit` would have
+created files outside the runs directory.
+
+The second guard is its own lesson: `Path.is_dir()` **raises**
+`OSError: [Errno 63] File name too long` instead of returning `False`. A
+600-character id produced a 500, which reads as "the server broke" when what
+happened is "that id does not exist". The same pattern was still alive in
+`setup.inspect_gguf` months later, because nobody searched for the other `is_*`
+calls.
+
 ---
 
-## 7. Accessibility and mobile
+## 7. Preferences: theme and language
+
+These are the only two pieces of cross-screen state, and both had the same
+failure: **more than one copy of the rule**.
+
+### Theme — one owner, plus one legitimate duplicate
+
+`shared/lib/tema.ts` owns the key (`delphi:tema`), the default and the write to
+`<html>`. The default is dark, and the rule is written `!== "claro"` rather than
+`=== "escuro"`: with nothing stored, dark. Written the other way, anyone who
+never chose would land on light — and this is a screen where you read numbers
+for hours, over a drawing that is a field of pale dots.
+
+The **inline script in `index.html` is the one legitimate second copy.** It
+applies the class before the bundle loads. As a React effect the page flashes
+white on every reload, because `<body>` has a colour before React mounts. A test
+asserts the two agree, and asserts that the entry screen has not grown its own
+copy back — which is how the language selector ended up not applying to the rest
+of the application.
+
+`useTema` and the language provider both listen to `storage`, so two open tabs
+do not disagree. Two tabs disagreeing about language is worse than about theme:
+the second one looks like a half-finished translation.
+
+### Language — the provider sits above the router
+
+The platform was English by explicit decision, and the entry screen had a PT/EN
+selector whose scope was declared as *that screen*: "whoever picks Portuguese
+here enters an application in English. The choice persists, so it is not lost —
+it just does not propagate."
+
+That was honest in the documentation and dishonest on screen. **A button that
+says PT and does not change the language of what comes next is a control that
+lies**, and nobody reads the comment before clicking. Either the selector goes,
+or it works.
+
+`IdiomaProvider` lives in `main.tsx`, **above `RouterProvider`**, because the
+entry screen is a different route outside the shell — which is exactly why the
+choice did not cross before. A test asserts the nesting order.
+
+### Coverage is enforced by the compiler, not by a test
+
+```ts
+const EN = { ... };                    // no `as const`
+export type Dicionario = typeof EN;
+const PT: Dicionario = { ... };        // a missing key is a compile error
+```
+
+Without `as const`, `typeof EN` has `string` at each leaf, so `PT` must have
+every key and may hold any value. A key missing from Portuguese is a compile
+error — not an `undefined` that renders as nothing, in one language only, which
+nobody goes looking for.
+
+The trick is fragile in two specific ways, and both are guarded by a test:
+adding `as const` to `EN` (Portuguese would then have to repeat the *English*
+literals, and the quick way out is deleting the annotation), or dropping
+`: Dicionario` from `PT`.
+
+Two type traps follow from it, and both cost time:
+
+- **A function returning a literal must annotate `: string`.** Otherwise
+  `typeof EN` infers `(n: number) => "turn" | "turns"` and Portuguese becomes
+  impossible to write — with the error reported on the *Portuguese* key and the
+  cause sitting in the English one.
+- **Widening needs an annotation, not `satisfies`.** `satisfies` preserves the
+  narrow type. `app/docs/textos.ts` types its steps as
+  `Record<IdDoPasso, Passo>` explicitly, because inferred each step gets the
+  exact shape of what was written into it — one has `ressalva`, another does not
+  — and the resulting union has `ressalva` nowhere.
+
+### What is never translated
+
+Command names (`delphi analyze`), file and directory names (`report.json`,
+`data/verdicts.jsonl`), environment variable keys, run identifiers, hashes,
+established statistical names (`Krippendorff α`, `κ`, `bootstrap`), and model
+labels that come from data.
+
+They are **identifiers**. A translated command does not run, and a translated
+path breaks the one thing the person is going to copy. The Appearance section
+says this on screen, so nobody concludes the translation is half-done.
+
+This is also why `app/docs` splits `passos.ts` (command, cost, artefact, route)
+from `textos.ts` (prose, two languages), joined by an `id`: having command and
+prose in the same object is the invitation for someone to translate both on the
+next pass.
+
+### Two dictionaries, and the seam is deliberate
+
+`shared/i18n/dicionario.ts` is the application dictionary: labels, states,
+messages — short things that recur.
+
+`app/entrada/textos.ts` and `app/docs/textos.ts` are **screen dictionaries**,
+for long-form prose that no other screen uses. Putting forty sentences of
+documentation into the shared dictionary would make a file where a dead key
+hides, and would make the application's dictionary carry marketing copy.
+
+### One rendering trap worth knowing
+
+`t` is the conventional name for the dictionary, and it is also this codebase's
+habit for a *turn* (`turnos.map((t, i) => …)`). Where they meet, the dictionary
+wins and the loop variable is renamed — `t={t}` would otherwise pass the turn
+where the texts belong, and TypeScript's complaint does not point at the cause.
+
+### Preferences show the current state, not the destination
+
+Both toggles on the entry screen used to show where a click would take you.
+The logic is defensible and the arrangement defeats it: two buttons side by
+side, no verb and no icon, read as a **status pair**. `EN · Claro` on a page
+that is Portuguese and dark is a statement about the page, and a wrong one
+twice. It was also inconsistent with Appearance in Settings, which marks the
+current option — and two screens disagreeing about the same preference is worse
+than either convention. What the click does lives in the `title`.
+
+---
+
+## 8. Credentials
+
+The rule used to be: **an API key lives only in the shell environment, never in
+a file, and never crosses the HTTP API.** It existed for good reasons — a key
+that passes through the browser shows up in proxy logs, DevTools history and
+screenshots; a key in a file shows up in `git status` the day someone saves it in
+the wrong place.
+
+And it made the platform unusable for its main case. With no key, `judge` does
+not run, `remote` does not run, the deferral curve does not exist and routing has
+no target — four of the seven screens are decorative. The only way in was an
+`export` in a shell followed by a server restart. **A security rule that forces
+you to restart the process in order to use the tool is a rule that will be
+worked around.**
+
+### What changed, precisely
+
+The key **enters** through the API. What did not change, and is the half that
+matters more: **it never leaves.** `SituacaoDoProvedor` has no field for a
+value — the Pydantic model is the guarantee, not the discipline of whoever
+writes the route. Adding a `key` field would require adding it to the model, and
+that shows up in review. `test_no_credential_ever_crosses_the_api` still holds,
+and is still about *responses*.
+
+### Where the key lives
+
+`os.environ` of the server process. That is the correct insertion point because
+**all** backend code reads from `os.environ` — `detect_backend`,
+`build_backend`, the jury, the remote routing target. No existing path had to
+change, which is why routing started working without touching routing.
+
+And, optionally, `~/.delphi/credentials.json` at mode `0600`. Outside the
+repository on purpose: inside it, a badly edited `.gitignore` or a distracted
+`git add -A` publishes the key and there is no unpublishing. Outside, that is
+impossible by construction rather than by discipline. The file is created
+*already* at `0600` via `os.open` — creating it with the system default and
+fixing the mode afterwards leaves a window in which the key is world-readable.
+
+### The shell wins over the file
+
+On boot, a variable that already exists in the environment is not overwritten,
+and the status reports `source: "shell" | "file" | null`. Whoever exported made
+the more explicit of the two choices, and a study silently run with the wrong
+judge is an error that does not show up in the result.
+
+This is also why deleting from the screen can have no effect: a key that came
+from the shell is not ours to remove, and the button says so instead of
+pretending it deleted something.
+
+---
+
+## 9. What the tests enforce
+
+`tests/test_frontend_architecture.py` and `tests/test_api_edges.py` are not
+coverage. Each test corresponds to a defect that **broke nothing** — no error, no
+red test, just a slightly wrong screen. That is the selection criterion: if the
+failure announces itself, it does not need a test here.
+
+| What is asserted | The defect behind it |
+|---|---|
+| the three dependency rules | deleting a feature broke a neighbour |
+| no layout class travels as a prop | `RAIL` passed to five components |
+| no screen swallows an error | `.catch(() => undefined)` in three places |
+| no raw hex, no raw grey, no arbitrary pixel step | 439 raw greys, once |
+| the accent never touches a number | colour next to a number means epistemic state |
+| no class names a CSS variable | `bg-surface-inverse` emits nothing; the Arena composer rendered transparent |
+| `text-white` never sits on `bg-action` | white on near-white in dark mode, four sites |
+| no letter where the mark goes | a `D` tile survived in three headers after the mark existed |
+| dark is the default in both places | the entry screen and `index.html` can drift |
+| the language provider sits above the router | that is why PT did not propagate |
+| dictionary coverage is compiler-enforced | two innocent edits kill the guarantee |
+| no screen keeps its own preference key | `delphi:tema` lived in three places |
+| the landing announces every screen | two of seven features were invisible |
+| every frontend call uses a method the backend serves | `asJson` hardcoded PUT; labelling recorded nothing |
+| a traversing `run_id` is rejected | one of two guards was copied |
+| a 600-char path is not a 500 | `is_dir()` raises instead of returning `False` |
+| no credential in any response | the rule that survived the rule change |
+| the credentials file is `0600` | a world-readable window at creation |
+| body text meets WCAG AA | `text-tertiary` shipped at 2.54:1 |
+| the accent is legible in both themes | a hue swap breaks nothing visibly |
+
+### Meta-tests, and why they are not paranoia
+
+A detector that stops matching turns a contract test into permanent green, and
+**green draws no attention**. It happened here: the first version of the
+method-contract test matched "path followed by helper" with a regex, and a
+three-line comment between the two made it match nothing. Reintroducing the real
+defect on purpose left the test green.
+
+So: every detector whose shape can drift has a companion test asserting that it
+still catches the thing it was born from, and — where the extractor could go
+blind — that it still *finds* the calls at all.
+
+### Environment leakage in tests
+
+The credentials tests write real `os.environ`, and `monkeypatch` does not cover
+that: `monkeypatch.delenv(name, raising=False)` on a variable that does not exist
+records nothing to undo. The fixture snapshots and restores explicitly.
+
+There is a second-order trap. `monkeypatch` is set up before a fixture that
+depends on it, so it is torn down **after** — and it will restore, as "the
+original value", whatever the test wrote a line earlier, on top of the fixture's
+restore. The first version of these tests leaked `OPENAI_API_KEY` and broke four
+tests in `test_eval.py`, ten files away, none of them about credentials.
+
+---
+
+## 10. Accessibility and mobile
 
 The full rules are in the `gustavo-frontend` design system; the operable
 summary is short:
 
-- Minimum touch target of 44px height on anything clickable.
+- **Touch target ≥ 44px, on coarse pointers only.** `ActionButton` is 32px at
+  `sm` — the most-used size — and 40px at `md`. On a mouse that is correct;
+  inflating everything to 44px makes the interface look built for another
+  screen. The `.touch-target` utility in `base.css` raises the floor under
+  `@media (pointer: coarse)` and changes nothing otherwise. The question is
+  `pointer: coarse` and not `max-width`: a large tablet has a finger and a small
+  laptop has a mouse, and screen width does not tell them apart.
 - Grids start at `grid-cols-1` and step up by breakpoint.
 - `min-w-0` on every content column — without it a 64-character hash pushes the
   layout off screen.
 - Tables always inside a horizontally scrolling wrapper.
+- A table of comparable numbers needs a header saying **which column is which**.
+  The Bench judge table shipped with two columns of scores and no header: the
+  score was on screen and the model's identity was not.
 - No information by colour alone. See the epistemic-state section of
   `DESIGN.md`: colour **accompanies** a label, it never replaces one.
+
+### The navigation drawer is a dialog
+
+It opens as a `<div>` over the screen, and four things were missing: `Escape`
+did not close it, the page behind kept scrolling, `Tab` left the menu and walked
+through the invisible content behind the overlay, and on close the focus fell
+nowhere instead of returning to the button that opened it.
+
+None of the four shows up in a screenshot. All four show up for someone
+navigating by keyboard, and that person gets stuck: the focus is in a menu they
+can no longer see, with no way out. The `Tab` cycle is hand-written because
+`inert` is not yet reliable in the Safari this project supports, and a focus-trap
+dependency for one drawer would weigh more than the problem.
+
+---
+
+## 11. The entry screen
+
+It is the only screen with a canvas, and two decisions there are worth keeping.
+
+**The field's mathematics lives outside the hook.** `campoDeBootstrap.ts`
+exports `criarCampo(L, dobra)` returning a pure `intensidade(x, y)`, and
+`useBootstrapDome` only rasterises: DPR, resize, colour. The reason is not
+purity — it is that **a pure function can be looked at without a browser**. Two
+consecutive revisions of this screen were spent on composition errors that only
+appeared in a screenshot; rendering the field to a PNG from a script catches them
+before shipping.
+
+**Geometry is measured on the fold; the canvas covers the page.** One
+measurement is not enough: sized to the page, the platform mock covered the
+bottom half of the drawing — where the bootstrap distribution is; sized to the
+fold, the texture ended in a hard horizontal cut with the card sitting on flat
+black. So the hook returns two refs.
+
+The decay below the fold is exponential with a scale in **pixels**, not in a
+fraction of the remaining page. Decaying over what was left of the page, the body
+of the distribution was still at 75% halfway down and an 800px near-white
+rectangle took the screen.
+
+A scroll container reports `clientHeight` of what is visible, not of what
+scrolls — so the canvas hangs off an inner `relative` div whose height is the
+content's. A canvas pinned `inset-0` to the scroller would cover one screen and
+stop.
