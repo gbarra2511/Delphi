@@ -142,7 +142,7 @@ export function OnboardingPage() {
         <ErrorState
           error={recurso.error}
           retry={recurso.retry}
-          title="Não consegui ler o estado da plataforma"
+          title="Could not read the platform state"
         />
       </div>
     );
@@ -243,7 +243,7 @@ export function OnboardingPage() {
 
             {ultimo && concluido(panorama) && (
               <p className="mt-4 text-xs text-secondary">
-                Você pode voltar aqui quando quiser pelo rodapé da barra
+                You can come back here any time from the foot of the sidebar
                 lateral.
               </p>
             )}

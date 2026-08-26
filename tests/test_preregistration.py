@@ -35,7 +35,7 @@ def test_changing_tie_handling_changes_the_hash():
 
 
 def test_a_preregistration_without_a_primary_endpoint_is_refused():
-    with pytest.raises(ValueError, match="desfecho primario"):
+    with pytest.raises(ValueError, match="primary endpoint"):
         _prereg(primary_endpoint="   ")
 
 
@@ -65,7 +65,7 @@ def test_load_from_yaml(tmp_path):
 
 def test_a_missing_preregistration_is_actionable(tmp_path):
     """O relatorio nao e gerado sem ele."""
-    with pytest.raises(PreregistrationMissing, match="Plano de analise nao encontrado"):
+    with pytest.raises(PreregistrationMissing, match="Analysis plan not found"):
         load_preregistration(tmp_path / "nao-existe.yaml")
 
 

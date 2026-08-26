@@ -170,8 +170,8 @@ def analyze(
     manifesto = store.read_manifest()
     if manifesto.quick:
         raise QuickRunRefused(
-            f"O run '{manifesto.run_id}' foi gerado no modo rapido (ordem unica, "
-            "sem juri) e nao sustenta tabela de artigo. Rode a bateria completa."
+            f"Run '{manifesto.run_id}' was generated in quick mode (single order, "
+            "no jury) and does not support a paper table. Run the full battery."
         )
 
     unidades = _units(store)
@@ -238,9 +238,10 @@ def analyze(
         "secondary_endpoints": {
             "status": "exploratorio",
             "note": (
-                "Desfecho primario e um so (spec §8.6). Um desfecho unico dispensa "
-                "correcao para comparacoes multiplas e e mais honesto que corrigir "
-                "depois. Tudo aqui e exploratorio."
+                "There is exactly one primary endpoint (spec §8.6). A single "
+                "endpoint needs no correction for multiple comparisons, and that is "
+                "more honest than correcting after the fact. Everything here is "
+                "exploratory."
             ),
             "latency": (
                 None
@@ -263,8 +264,8 @@ def _latency_reason(aceleracao) -> str | None:
             "numero de latencia mentiria (R3)."
         )
     return (
-        "Aceleracao nao determinada neste run. Latencia sem saber se houve GPU nao "
-        "e comparavel com nada."
+        "Acceleration was not determined for this run. Latency without knowing "
+        "whether a GPU was used is comparable to nothing."
     )
 
 

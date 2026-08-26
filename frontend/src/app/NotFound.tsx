@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { DataCard, EmptyState, PageContainer, RunsIcon } from "../shared/ui";
+import { EmptyState, PageContainer, RunsIcon } from "../shared/ui";
 import { ActionButton } from "../shared/ui";
 import { useNavigate } from "react-router-dom";
 
@@ -17,22 +17,18 @@ export function NotFound() {
 
   return (
     <PageContainer maxWidth="narrow">
-      <DataCard padding="none">
-        <EmptyState
-          icon={<RunsIcon size={24} strokeWidth={1.75} />}
-          title="Esta página não existe"
-          description={
-            <>
-              Nada responde por{" "}
-              <code className="font-mono text-secondary">{pathname}</code>.
-            </>
-          }
-        >
-          <ActionButton onClick={() => navegar("/runs")}>
-            Ir para os runs
-          </ActionButton>
-        </EmptyState>
-      </DataCard>
+      <EmptyState
+        icon={<RunsIcon size={24} strokeWidth={1.75} />}
+        title="This page does not exist"
+        description={
+          <>
+            Nothing answers at{" "}
+            <code className="font-mono text-secondary">{pathname}</code>.
+          </>
+        }
+      >
+        <ActionButton onClick={() => navegar("/runs")}>Go to runs</ActionButton>
+      </EmptyState>
     </PageContainer>
   );
 }

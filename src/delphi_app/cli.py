@@ -92,9 +92,9 @@ def _open_run(caminho: str) -> RunStore | None:
         return RunStore.open(Path(caminho))
     except FileNotFoundError:
         _fail(
-            f"Run nao encontrado: {caminho}\n"
-            "Liste os runs disponiveis com `ls runs/`, ou gere um novo com "
-            "`delphi generate --profile <perfil>`."
+            f"Run not found: {caminho}\n"
+            "List available runs with `ls runs/`, or generate a new one with "
+            "`delphi generate --profile <profile>`."
         )
         return None
 
@@ -126,7 +126,7 @@ def cmd_generate(args) -> int:
     try:
         config = _config_com_perfil(config, profile)
     except (TypeError, ValueError) as exc:
-        return _fail(f"Parametros de geracao invalidos no perfil: {exc}")
+        return _fail(f"Invalid generation parameters in the profile: {exc}")
 
     # R9: os candidatos precisam diferir apenas pelo treino. Isto roda ANTES de
     # qualquer geracao porque um run com modelos incompativeis nao vale nada, e
@@ -145,11 +145,12 @@ def cmd_generate(args) -> int:
         print("\n".join(f"  ! {d}" for d in divergencias), file=sys.stderr)
         if not args.force:
             return _fail(
-                "Os modelos divergem em algo que nao e treino (R9). A diferenca "
-                "observada nao seria atribuivel ao data augmentation.\n"
-                "Use --force se a divergencia for deliberada e documentada."
+                "The models differ in something that is not training (R9). The "
+                "observed difference would not be attributable to the data "
+                "augmentation.\n"
+                "Use --force if the divergence is deliberate and documented."
             )
-        print("  (--force: seguindo com a divergencia acima)\n", file=sys.stderr)
+        print("  (--force: proceeding with the divergence above)\n", file=sys.stderr)
 
     # Bateria e contaminacao.
     casos = load_battery(profile.battery_path)
@@ -166,7 +167,7 @@ def cmd_generate(args) -> int:
     contaminacao = relatorio[1]
 
     if not registros:
-        return _fail("Todos os casos foram excluidos pela checagem de contaminacao.")
+        return _fail("Every case was excluded by the contamination check.")
 
     # Ambiente.
     runtime = OllamaRuntime()
@@ -175,7 +176,7 @@ def cmd_generate(args) -> int:
     # quando ja da para saber; a resposta definitiva vem depois da geracao.
     aceleracao = asyncio.run(_acceleration(runtime))
     if aceleracao.get("using_gpu") is False:
-        print(f"  ! {aceleracao.get('warning') or 'Ollama sem GPU.'}", file=sys.stderr)
+        print(f"  ! {aceleracao.get('warning') or 'Ollama with no GPU.'}", file=sys.stderr)
 
     run_id = args.run_id or _now_id(profile.name)
     store = RunStore.create(Path(args.runs_dir), run_id)
@@ -205,7 +206,7 @@ def cmd_generate(args) -> int:
     store.write_manifest(manifesto)
 
     print(f"Run: {store.root}")
-    print(f"  {len(registros)} casos · {args.n or profile.n_samples} amostras por modelo")
+    print(f"  {len(registros)} cases · {args.n or profile.n_samples} samples per model")
 
     registry = ToolRegistry()
     # `config`, nao `config.params`: o orquestrador resolve o modelo por chave
@@ -235,7 +236,7 @@ def cmd_generate(args) -> int:
         if definitiva["using_gpu"] is False:
             print(f"  ! {definitiva.get('warning')}", file=sys.stderr)
 
-    print(f"\nPronto. Julgue com:\n  delphi judge --run {store.root}\n")
+    print(f"\nDone. Judge it with:\n  delphi judge --run {store.root}\n")
     return 0
 
 
@@ -275,11 +276,12 @@ def _check_contamination(
     """Exclusao por id e por quase-duplicata. Recusa rodar sem as listas."""
     if not args.training_ids and not args.allow_uncontaminated:
         raise MissingProvenance(
-            "Sem --training-ids a checagem de contaminacao nao roda, e um run "
-            "que se declara limpo sem ter checado e pior que nenhum run.\n"
-            "Passe o arquivo com os conversation_id usados no treino, ou "
-            "--allow-uncontaminated para um run EXPLORATORIO (que a analise vai "
-            "marcar como tal)."
+            "Without --training-ids the contamination check does not run, and a "
+            "run that declares itself clean without having checked is worse than "
+            "no run at all.\n"
+            "Pass the file with the conversation_id values used in training, or "
+            "--allow-uncontaminated for an EXPLORATORY run (which the analysis "
+            "will mark as such)."
         )
 
     if not args.training_ids:
@@ -293,7 +295,7 @@ def _check_contamination(
         if linha.strip()
     }
     limpos, por_id = exclude_by_training_ids(registros, ids)
-    print(f"  contaminacao por id: {len(por_id)} caso(s) removido(s)")
+    print(f"  contamination by id: {len(por_id)} case(s) removed")
 
     por_similaridade: list[dict] = []
     if args.training_corpus:
@@ -343,12 +345,12 @@ def cmd_judge(args) -> int:
     try:
         manifesto = store.read_manifest()
     except FileNotFoundError as exc:
-        return _fail(f"{exc}\nEste run nao foi gerado por `delphi generate`.")
+        return _fail(f"{exc}\nThis run was not produced by `delphi generate`.")
 
     if not profile.jurors:
         return _fail(
-            "O perfil nao declara jurado nenhum. O juri precisa de familias "
-            "diferentes dos candidatos e diferentes entre si (spec §6.2)."
+            "The profile declares no jurors. The jury needs families different "
+            "from the candidates and different from each other (spec §6.2)."
         )
 
     # Um backend por jurado, CADA UM do provedor que o assento declara.
@@ -369,7 +371,7 @@ def cmd_judge(args) -> int:
         # com modelos diferentes para MEDIR a correlacao. O que nao pode e isso
         # acontecer sem ninguem notar.
         print(
-            "Aviso: familias repetidas no juri — "
+            "Warning: repeated families in the jury — "
             + ", ".join(sorted(repetidas))
             + ".\n  Erros correlacionados inflam a concordancia aparente entre "
             "jurados (spec §6.2)."
@@ -416,7 +418,7 @@ def cmd_judge(args) -> int:
             _print_progress(evento)
 
     asyncio.run(rodar())
-    print(f"\nPronto. Analise com:\n  delphi analyze --run {store.root}\n")
+    print(f"\nDone. Analyze it with:\n  delphi analyze --run {store.root}\n")
     return 0
 
 
@@ -435,15 +437,15 @@ def cmd_analyze(args) -> int:
             return _fail(str(exc))
     elif args.exploratory:
         prereg = Preregistration(
-            primary_endpoint="EXPLORATORIO — sem pre-registro",
+            primary_endpoint="EXPLORATORY — no preregistration",
             tie_handling="categoria-propria",
-            notes="Run analisado sem plano pre-registrado. Nao serve para artigo.",
+            notes="Run analyzed with no preregistered plan. Not usable for a paper.",
         )
     else:
         return _fail(
-            "Sem --preregistration o relatorio nao e gerado. O desfecho primario "
-            "tem que estar fixado antes de alguem ver o resultado (spec §8.6).\n"
-            "Use --exploratory para um corte que NAO vai para o artigo."
+            "Without --preregistration no report is produced. The primary "
+            "endpoint has to be fixed before anyone sees the result (spec §8.6).\n"
+            "Use --exploratory for a cut that will NOT go into the paper."
         )
 
     try:
@@ -472,13 +474,13 @@ def cmd_analyze(args) -> int:
             print(f"  corrigido: {_fmt(corrigido['estimate'])}")
     saude = relatorio["judge_health"]
     inc = saude.get("inconsistency") or {}
-    print(f"  inconsistencia do juiz: {_fmt(inc.get('rate'))}")
+    print(f"  judge inconsistency: {_fmt(inc.get('rate'))}")
     print(json.dumps({"gold_set": relatorio["gold_set"]["n"]}, ensure_ascii=False))
     return 0
 
 
 def _fmt(v) -> str:
-    return "nao estimavel" if v is None else f"{v:.3f}"
+    return "not estimable" if v is None else f"{v:.3f}"
 
 
 def _print_progress(evento: dict) -> None:
@@ -499,42 +501,42 @@ def _print_progress(evento: dict) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="delphi",
-        description="Delphi — avaliacao de modelos de linguagem por julgamento.",
+        description="Delphi — evaluating language models by judgment.",
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    g = sub.add_parser("generate", help="gera as respostas (custa GPU)")
-    g.add_argument("--profile", required=True, help="diretorio do perfil")
+    g = sub.add_parser("generate", help="generate the answers (costs GPU)")
+    g.add_argument("--profile", required=True, help="profile directory")
     g.add_argument("--models", default="models.yaml")
     g.add_argument("--runs-dir", default=str(DEFAULT_RUNS_DIR))
     g.add_argument("--run-id", default=None)
-    g.add_argument("--n", type=int, default=None, help="amostras por modelo")
-    g.add_argument("--training-ids", default=None, help="arquivo com conversation_id de treino")
-    g.add_argument("--training-corpus", default=None, help="corpus para quase-duplicata")
+    g.add_argument("--n", type=int, default=None, help="samples per model")
+    g.add_argument("--training-ids", default=None, help="file with the training conversation_id values")
+    g.add_argument("--training-corpus", default=None, help="corpus for near-duplicate checking")
     g.add_argument(
         "--allow-uncontaminated",
         action="store_true",
-        help="roda sem checar contaminacao (run EXPLORATORIO)",
+        help="run without the contamination check (EXPLORATORY run)",
     )
-    g.add_argument("--quick", action="store_true", help="modo rapido; nao gera tabela de artigo")
-    g.add_argument("--force", action="store_true", help="ignora divergencia entre modelos (R9)")
+    g.add_argument("--quick", action="store_true", help="quick mode; does not produce a paper table")
+    g.add_argument("--force", action="store_true", help="ignore divergence between the models (R9)")
     g.set_defaults(func=cmd_generate)
 
-    j = sub.add_parser("judge", help="julga os pares (custa dinheiro)")
+    j = sub.add_parser("judge", help="judge the pairs (costs money)")
     j.add_argument("--run", required=True)
     j.add_argument("--profile", required=True)
     j.add_argument("--cache", default=str(DEFAULT_CACHE))
     j.add_argument("--concurrency", type=int, default=4)
     j.set_defaults(func=cmd_judge)
 
-    lb = sub.add_parser("label", help="rotula suficiencia por mensagem (custa dinheiro)")
+    lb = sub.add_parser("label", help="label sufficiency per message (costs money)")
     lb.add_argument("--run", required=True)
     lb.add_argument("--profile", required=True)
     lb.add_argument("--cache", default=str(DEFAULT_CACHE))
     lb.add_argument("--concurrency", type=int, default=4)
     lb.set_defaults(func=cmd_label)
 
-    rm = sub.add_parser("remote", help="gera as respostas remotas (custa dinheiro)")
+    rm = sub.add_parser("remote", help="generate the remote answers (costs money)")
     rm.add_argument("--run", required=True)
     rm.add_argument("--profile", required=True)
     rm.add_argument("--concurrency", type=int, default=4)
@@ -545,17 +547,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rm.set_defaults(func=cmd_remote)
 
-    rt = sub.add_parser("route", help="a curva de deferral (nao custa nada)")
+    rt = sub.add_parser("route", help="the deferral curve (costs nothing)")
     rt.add_argument("--run", required=True)
     rt.add_argument("--profile", required=True)
-    rt.add_argument("--local", default=None, help="chave do modelo local; default o primeiro")
+    rt.add_argument("--local", default=None, help="key of the local model; defaults to the first")
     rt.add_argument("--budget", type=float, default=0.30, help="orcamento de escalacao")
     rt.add_argument("--seed", type=int, default=20260824)
     rt.add_argument("--iterations", type=int, default=2000)
     rt.add_argument("--exploratory", action="store_true")
     rt.set_defaults(func=cmd_route)
 
-    a = sub.add_parser("analyze", help="produz o report.json (nao custa nada)")
+    a = sub.add_parser("analyze", help="produce report.json (costs nothing)")
     a.add_argument("--run", required=True)
     a.add_argument("--preregistration", default=None)
     a.add_argument("--exploratory", action="store_true")
@@ -585,10 +587,10 @@ def cmd_label(args) -> int:
 
     if profile.sufficiency_rubric is None:
         return _fail(
-            "O perfil nao traz `rubrica-suficiencia.yaml`.\n"
-            "Ela responde outra pergunta que a rubrica pareada — 'esta resposta "
-            "basta?' em vez de 'qual das duas e melhor?' —, e reusar a pareada "
-            "devolveria julgamento de outra coisa."
+            "The profile has no `rubrica-suficiencia.yaml`.\n"
+            "It answers a different question from the pairwise rubric — 'is this "
+            "answer enough?' rather than 'which of the two is better?' — and "
+            "reusing the pairwise one would judge something else."
         )
 
     store = _open_run(args.run)
@@ -597,7 +599,7 @@ def cmd_label(args) -> int:
 
     info = detect_backend()
     if info.backend is None:
-        return _fail(info.reason or "Sem credencial para o juiz.")
+        return _fail(info.reason or "No credential for the judge.")
 
     modelos = list(profile.model_keys)
     if profile.remote:
@@ -620,7 +622,7 @@ def cmd_label(args) -> int:
             _print_progress(evento)
 
     asyncio.run(rodar())
-    print(f"\nPronto. Gere o remoto com:\n  delphi remote --run {store.root} --profile {args.profile}\n")
+    print(f"\nDone. Generate the remote side with:\n  delphi remote --run {store.root} --profile {args.profile}\n")
     return 0
 
 
@@ -638,9 +640,9 @@ def cmd_remote(args) -> int:
 
     if profile.remote is None:
         return _fail(
-            "O perfil nao declara `remote`. Sem destino remoto nao ha o que "
-            "rotear — e a tabela de preco dele e o que torna a economia "
-            "verificavel."
+            "The profile declares no `remote`. With no remote target there is "
+            "nothing to route — and its price table is what makes the saving "
+            "verifiable."
         )
 
     store = _open_run(args.run)
@@ -649,7 +651,7 @@ def cmd_remote(args) -> int:
 
     info = detect_backend()
     if info.backend is None:
-        return _fail(info.reason or "Sem credencial para o destino remoto.")
+        return _fail(info.reason or "No credential for the remote target.")
 
     sistema = profile.generation.get("system_prompt") or args.system
     print(f"Gerando remoto ({profile.remote.model}) em {store.root}")
@@ -666,7 +668,7 @@ def cmd_remote(args) -> int:
             _print_progress(evento)
 
     asyncio.run(rodar())
-    print(f"\nPronto. Trace a curva com:\n  delphi route --run {store.root} --profile {args.profile}\n")
+    print(f"\nDone. Trace the curve with:\n  delphi route --run {store.root} --profile {args.profile}\n")
     return 0
 
 
@@ -692,16 +694,16 @@ def cmd_route(args) -> int:
     try:
         manifesto = store.read_manifest()
     except FileNotFoundError as exc:
-        return _fail(f"{exc}\nEste run nao foi gerado por `delphi generate`.")
+        return _fail(f"{exc}\nThis run was not produced by `delphi generate`.")
     if manifesto.quick and not args.exploratory:
         return _fail(
-            f"O run '{manifesto.run_id}' foi gerado no modo rapido e nao sustenta "
-            "tabela de artigo. Use --exploratory para um corte que NAO vai para o "
-            "artigo."
+            f"Run '{manifesto.run_id}' was generated in quick mode and does not "
+            "support a paper table. Use --exploratory for a cut that will NOT go "
+            "into the paper."
         )
 
     if profile.remote is None:
-        return _fail("O perfil nao declara `remote`.")
+        return _fail("The profile declares no `remote`.")
 
     local_key = args.local or profile.model_keys[0]
     remote_key = profile.remote.key
@@ -734,8 +736,8 @@ def cmd_route(args) -> int:
 
     if not resultado["policies"]:
         return _fail(
-            "Nenhuma curva produzida. Com menos de duas conversas o bootstrap "
-            "nao tem o que reamostrar."
+            "No curve produced. With fewer than two conversations the bootstrap "
+            "has nothing to resample."
         )
 
     # As decisoes da configuracao REPORTADA — nao de cada ponto da varredura.
@@ -752,24 +754,24 @@ def cmd_route(args) -> int:
 
 def _exigir_estagios(unidades, rotulos, local_key, remote_key, args) -> None:
     if not unidades:
-        raise MissingStage("Run sem casos congelados.")
+        raise MissingStage("Run with no frozen cases.")
     if not rotulos:
         raise MissingStage(
-            "Sem rotulos de suficiencia. Rode antes:\n"
+            "No sufficiency labels. Run this first:\n"
             f"  delphi label --run {args.run} --profile {args.profile}"
         )
     com_remoto = sum(1 for r in rotulos.values() if remote_key in r)
     if com_remoto == 0:
         raise MissingStage(
-            "Nenhuma mensagem tem rotulo do destino remoto. Sem ele, todo "
-            "baseline que escala fica sem resposta para entregar — e assumir "
-            "que o remoto sempre resolve inflaria a curva.\n"
+            "No message carries a label for the remote target. Without it, every "
+            "escalating baseline has no answer to deliver — and assuming the "
+            "remote always solves it would inflate the curve.\n"
             f"  delphi remote --run {args.run} --profile {args.profile}\n"
             f"  delphi label  --run {args.run} --profile {args.profile}"
         )
     com_local = sum(1 for r in rotulos.values() if local_key in r)
     if com_local == 0:
-        raise MissingStage(f"Nenhuma mensagem tem rotulo do modelo local '{local_key}'.")
+        raise MissingStage(f"No message carries a label for the local model '{local_key}'.")
 
 
 def _politicas(rotulos, local_key, remote_key, store, seed) -> dict:

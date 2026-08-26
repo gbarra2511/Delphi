@@ -74,7 +74,7 @@ export function PassoModelos({
         }))
       );
       r.warnings.forEach((w) => toast.warning(w, { duration: 12000 }));
-      toast.success("Modelos salvos.");
+      toast.success("Models saved.");
       recarregar();
     } catch (e) {
       toast.error((e as Error).message);
@@ -87,26 +87,26 @@ export function PassoModelos({
     <div className="space-y-6">
       <header className="space-y-3">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Passo 3 de 5
+          Step 3 of 5
         </p>
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-          Os dois modelos
+          The two models
           {panorama.setup.ready && (
-            <StatusBadge status="dado">configurados</StatusBadge>
+            <StatusBadge status="dado">configured</StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          Um em cada assento. Se você está estudando o efeito de um fine-tune, o
-          assento A costuma ser o modelo base e o B o treinado — mas a
-          plataforma não presume: ela compara o que você puser.
+          One in each seat. If you are studying the effect of a fine-tune, seat
+          A is usually the base model and B the trained one — but the platform
+          assumes nothing: it compares whatever you put in.
         </p>
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-          Cada um precisa de um arquivo{" "}
-          <code className="mono text-primary">.gguf</code> no disco. É dele que
-          sai a impressão digital — SHA-256, arquitetura, quantização, template
-          — que torna o resultado reproduzível. Um modelo baixado do registry
-          resolve para o arquivo real dentro do Ollama, então entra no estudo
-          com a mesma proveniência de um colocado à mão.
+          Each one needs a <code className="mono text-primary">.gguf</code> file
+          on disk. That is where the fingerprint comes from — SHA-256,
+          architecture, quantization, template — and the fingerprint is what
+          makes the result reproducible. A model pulled from the registry
+          resolves to the real file inside Ollama, so it enters the study with
+          the same provenance as one placed by hand.
         </p>
       </header>
 
@@ -144,19 +144,19 @@ export function PassoModelos({
           disabled={prontos.length === 0 || salvando}
           loading={salvando}
         >
-          Salvar {prontos.length} modelo{prontos.length === 1 ? "" : "s"}
+          Save {prontos.length} model{prontos.length === 1 ? "" : "s"}
         </ActionButton>
 
         {prontos.length === 1 && (
           <span className="text-xs text-secondary">
-            Com um modelo dá para conversar na Arena, mas não para comparar.
+            One model is enough to chat in the Arena, but not to compare.
           </span>
         )}
 
         {panorama.setup.ready && (
           <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
             <CheckCircleIcon size={13} className="flex-none" />
-            gravado em{" "}
+            written to{" "}
             <code className="mono">{panorama.setup.models_yaml}</code>
           </span>
         )}
@@ -168,9 +168,9 @@ export function PassoModelos({
       */}
       {panorama.setup.ready && (
         <p className="rounded-lg border border-default bg-sunken px-4 py-3 text-xs leading-relaxed text-secondary">
-          Depois de trocar um modelo, reinicie o servidor — <kbd>Ctrl</kbd>
-          <kbd>C</kbd> e <code className="mono">uv run delphi</code>. Ele lê os
-          modelos no boot.
+          After swapping a model, restart the server — <kbd>Ctrl</kbd>
+          <kbd>C</kbd> and <code className="mono">uv run delphi</code>. It reads
+          the models at boot.
         </p>
       )}
     </div>

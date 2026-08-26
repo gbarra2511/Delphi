@@ -170,22 +170,22 @@ class OraclePolicy:
         rotulos = self.labels.get(unit.key)
         if not rotulos:
             raise MissingLabel(
-                f"Sem rotulo para {unit.key}. O oraculo nao adivinha: tratar "
-                "ausencia como 'nao escala' inflaria a qualidade da politica "
-                "exatamente onde falta dado."
+                f"No label for {unit.key}. The oracle does not guess: treating "
+                "absence as 'does not escalate' would inflate the policy's "
+                "quality exactly where the data is missing."
             )
         for modelo in (self.local, self.remote):
             if modelo not in rotulos:
-                raise MissingLabel(f"Sem rotulo do modelo '{modelo}' em {unit.key}.")
+                raise MissingLabel(f"No label for model '{modelo}' at {unit.key}.")
 
         local_ok = rotulos[self.local] == SUFFICIENT
         remoto_ok = rotulos[self.remote] == SUFFICIENT
 
         if local_ok:
-            return Decision(LOCAL, 1.0, "local ja bastou")
+            return Decision(LOCAL, 1.0, "local was already enough")
         if remoto_ok:
-            return Decision(REMOTE, 1.0, "local falhou e o remoto resolve")
-        return Decision(LOCAL, 1.0, "local falhou mas o remoto tambem — escalar nao ajuda")
+            return Decision(REMOTE, 1.0, "local failed and remote solves it")
+        return Decision(LOCAL, 1.0, "local failed but so did remote — escalating does not help")
 
 
 # ── confianca do proprio SLM ─────────────────────────────────────────────
@@ -215,9 +215,9 @@ class SlmConfidencePolicy:
     def decide(self, unit: RoutingUnit) -> Decision:
         if unit.key not in self.confidences:
             raise MissingLabel(
-                f"Sem confianca registrada para {unit.key}. Tratar ausencia como "
-                "confianca alta esconderia justamente as mensagens em que o "
-                "modelo nao soube se opinar."
+                f"No confidence recorded for {unit.key}. Treating absence as "
+                "high confidence would hide exactly the messages where the "
+                "model did not know what to say."
             )
         confianca = float(self.confidences[unit.key])
         if confianca < self.threshold:

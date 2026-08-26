@@ -33,9 +33,9 @@ export function ConfigPage() {
     {
       to: "/config/models",
       icon: SettingsIcon,
-      titulo: "Modelos",
+      titulo: "Models",
       texto:
-        "Quais dois modelos entram na comparação, e de onde vem o .gguf de cada um.",
+        "Which two models go into the comparison, and where each one's .gguf comes from.",
       estado:
         recurso.status === "ready"
           ? recurso.data.setup.ready
@@ -45,36 +45,36 @@ export function ConfigPage() {
                   .map((m) => m.key.toUpperCase())
                   .join(" · "),
               }
-            : { status: "invalido" as const, texto: "não configurado" }
+            : { status: "invalido" as const, texto: "not configured" }
           : null,
     },
     {
       to: "/config/judge",
       icon: JudgeIcon,
-      titulo: "Juiz",
+      titulo: "Judge",
       texto:
-        "Quem compara as respostas. É o único ponto em que algo sai da sua máquina.",
+        "Who compares the answers. The only point where anything leaves your machine.",
       estado:
         recurso.status === "ready"
           ? recurso.data.juiz.disponivel
             ? { status: "dado" as const, texto: recurso.data.juiz.rotulo }
-            : { status: "inconclusivo" as const, texto: "sem credencial" }
+            : { status: "inconclusivo" as const, texto: "no credential" }
           : null,
     },
     {
       to: "/config/tools",
       icon: ToolsIcon,
-      titulo: "Ferramentas",
+      titulo: "Tools",
       texto:
-        "O que os modelos podem chamar. Os executores são mockados e determinísticos por requisito.",
+        "What the models are allowed to call. The executors are mocked and deterministic by requirement.",
       estado: null,
     },
     {
       to: "/config/params",
       icon: SlidersIcon,
-      titulo: "Parâmetros",
+      titulo: "Parameters",
       texto:
-        "Temperatura, contexto, seed — aplicados idênticos aos dois modelos. É o que garante que a diferença venha do treino.",
+        "Temperature, context and seed, applied identically to both models. It is what makes any difference come from training.",
       estado: null,
     },
   ];
@@ -82,9 +82,8 @@ export function ConfigPage() {
   return (
     <PageContainer maxWidth="prose">
       <PageHeader
-        eyebrow="Configuração"
-        title="Preparo"
-        description="O que precisa estar de pé antes de estudar. Acontece uma vez e raramente se revisita — por isso não divide espaço no menu com o trabalho do dia a dia."
+        title="Settings"
+        description="What has to be standing before you can study anything. It happens once and is rarely revisited — which is why it does not share menu space with the day-to-day work."
       />
 
       <div className="anim-stagger space-y-3">

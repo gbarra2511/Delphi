@@ -98,7 +98,7 @@ def inconsistency_rate(table: OrderTable, convention: str = STRICT) -> dict | No
     de flip com muitos empates e evidencia fraca, nao juiz bom.
     """
     if convention not in CONVENTIONS:
-        raise ValueError(f"convention deve ser uma de {CONVENTIONS}, veio {convention!r}")
+        raise ValueError(f"convention must be one of {CONVENTIONS}, got {convention!r}")
     if table.total == 0:
         return None
 
@@ -273,7 +273,7 @@ def language_invariance(original: list[str], translated: list[str]) -> dict | No
     """
     if len(original) != len(translated):
         raise ValueError(
-            f"Listas de tamanhos diferentes: {len(original)} e {len(translated)}"
+            f"Lists of different lengths: {len(original)} and {len(translated)}"
         )
     if not original:
         return None

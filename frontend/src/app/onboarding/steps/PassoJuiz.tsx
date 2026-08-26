@@ -23,27 +23,27 @@ export function PassoJuiz({ panorama }: { panorama: Panorama }) {
     <div className="space-y-6">
       <header className="space-y-3">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Passo 4 de 5 · opcional agora
+          Step 4 of 5 · optional for now
         </p>
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-          O juiz
+          The judge
           {juiz.disponivel ? (
             <StatusBadge status="dado">{juiz.rotulo}</StatusBadge>
           ) : (
-            <StatusBadge status="inconclusivo">não configurado</StatusBadge>
+            <StatusBadge status="inconclusivo">not configured</StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          Quem compara as respostas dos dois modelos é um LLM na nuvem. É o
-          único ponto da plataforma em que algo sai da sua máquina — e é por
-          isso que ele nasce desligado e diz exatamente o que envia antes de
-          enviar.
+          What compares the answers of the two models is an LLM in the cloud. It
+          is the only point in the platform where anything leaves your machine —
+          which is why it starts switched off and says exactly what it sends
+          before sending it.
         </p>
       </header>
 
       <div className="space-y-3 rounded-lg border border-default bg-card p-5">
         <p className="text-sm font-semibold text-primary">
-          Exporte a chave de um provedor
+          Export a provider key
         </p>
         <ul className="space-y-2">
           {PROVEDORES.map((p) => (
@@ -59,8 +59,8 @@ export function PassoJuiz({ panorama }: { panorama: Panorama }) {
           ))}
         </ul>
         <p className="text-xs text-tertiary">
-          No shell, antes de subir o servidor. A chave nunca é gravada em
-          arquivo pela plataforma, e nunca atravessa esta interface.
+          In your shell, before starting the server. The platform never writes
+          the key to a file, and it never crosses this interface.
         </p>
       </div>
 
@@ -71,14 +71,14 @@ export function PassoJuiz({ panorama }: { panorama: Panorama }) {
       */}
       <div className="space-y-2 rounded-lg border-l-[3px] border-l-accent border-default bg-accent-soft p-4">
         <p className="text-sm font-semibold text-accent-on">
-          Por que mais de um provedor
+          Why more than one provider
         </p>
         <p className="max-w-[62ch] text-sm leading-relaxed text-accent-on">
-          Com um provedor só, "júri" é o mesmo modelo respondendo três vezes:
-          erros perfeitamente correlacionados, e a concordância entre jurados
-          sairia alta por construção em vez de por acordo genuíno. A literatura
-          mede cerca de dois votos efetivamente independentes num painel de nove
-          juízes parecidos.
+          With a single provider, a &ldquo;jury&rdquo; is one model answering
+          three times: perfectly correlated errors, and inter-juror agreement
+          would come out high by construction rather than by genuine accord. The
+          literature measures roughly two effectively independent votes in a
+          panel of nine similar judges.
         </p>
       </div>
 
@@ -92,12 +92,12 @@ export function PassoJuiz({ panorama }: { panorama: Panorama }) {
             <strong className="font-semibold text-primary">
               {juiz.rotulo}
             </strong>{" "}
-            está respondendo.
+            is answering.
             {juiz.familias < 2 && (
               <>
                 {" "}
-                Só uma família disponível — dá para julgar, mas ainda não para
-                formar júri.
+                Only one family available — enough to judge, but not yet enough
+                to form a jury.
               </>
             )}
           </span>

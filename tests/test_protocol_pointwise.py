@@ -53,7 +53,7 @@ def test_render_produces_exactly_one_request():
 def test_render_refuses_more_than_one_response():
     """O estagio separa as amostras antes de chegar aqui; receber duas
     significa que a aridade foi ignorada em algum lugar."""
-    with pytest.raises(ValueError, match="uma resposta por vez"):
+    with pytest.raises(ValueError, match="one answer at a time"):
         PointwiseProtocol(_rubrica()).render(_caso(), {"a": "r1", "b": "r2"})
 
 

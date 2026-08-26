@@ -36,7 +36,7 @@ export function RoutingRunPage() {
       eyebrow="Roteamento"
       title={runId}
       backTo="/routing"
-      backLabel="Todas as curvas"
+      backLabel="All curves"
     />
   );
 
@@ -55,7 +55,7 @@ export function RoutingRunPage() {
         <ErrorState
           error={recurso.error}
           retry={recurso.retry}
-          title="Esta rodada não tem curva"
+          title="This run has no curve"
         />
       </PageContainer>
     );
@@ -95,14 +95,14 @@ export function RoutingRunPage() {
       <DataCard padding="lg" className="space-y-5">
         <DataCardHeader
           title="Curva de deferral"
-          subtitle="Qualidade contra a fração de mensagens mandadas ao remoto"
+          subtitle="Quality against the fraction of messages sent to the remote model"
           action={
             <SegmentedControl
-              ariaLabel="Destacar política"
+              ariaLabel="Highlight a policy"
               value={destaque}
               onChange={setDestaque}
               options={[
-                { value: "todas", label: "Todas" },
+                { value: "todas", label: "All" },
                 ...disponiveis.map((p) => ({ value: p.id, label: p.rotulo })),
               ]}
             />
@@ -125,23 +125,23 @@ export function RoutingRunPage() {
       */}
       {politica && aleatorio && (
         <Secao
-          titulo="A política bate o sorteio?"
-          descricao="A única comparação que separa mérito de sorte"
+          titulo="Does the policy beat the coin flip?"
+          descricao="The one comparison that separates merit from luck"
           className="space-y-4"
         >
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
             <Metric
-              label="Confiança do SLM"
+              label="SLM confidence"
               value={percentual(politica.auc)}
-              hint="área sob a curva"
+              hint="area under the curve"
             />
             <Metric
-              label="Aleatório"
+              label="Random"
               value={percentual(aleatorio.auc)}
               hint="sorteando na mesma taxa"
             />
             <Metric
-              label="Diferença"
+              label="Difference"
               value={
                 politica.auc !== null && aleatorio.auc !== null
                   ? percentual(politica.auc - aleatorio.auc)
@@ -154,13 +154,13 @@ export function RoutingRunPage() {
                   <StatusBadge
                     status="degradado"
                     size="sm"
-                    title="A política não supera o sorteio na mesma taxa: ela não aprendeu nada sobre dificuldade."
+                    title="The policy does not beat random at the same rate: it learned nothing about difficulty."
                   >
-                    não supera
+                    does not beat
                   </StatusBadge>
                 ) : undefined
               }
-              hint="se não for positiva, a política só descobriu que escalar ajuda"
+              hint="if this is not positive, the policy only discovered that escalating helps"
             />
           </div>
           <p className="max-w-[62ch] border-t border-subtle pt-4 text-xs leading-relaxed text-secondary">

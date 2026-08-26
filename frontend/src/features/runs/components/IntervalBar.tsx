@@ -114,20 +114,20 @@ export function IntervalBar({
           decisivo ? (
             <StatusBadge
               status="decisivo"
-              title={`O intervalo não contém ${percentual(nulo)}.`}
+              title={`The interval does not contain ${percentual(nulo)}.`}
             >
-              decisivo
+              decisive
             </StatusBadge>
           ) : (
             <StatusBadge
               status="inconclusivo"
-              title={`O intervalo contém ${percentual(nulo)}: os dados não distinguem os dois modelos.`}
+              title={`The interval contains ${percentual(nulo)}: the data does not tell the two models apart.`}
             >
-              atravessa o nulo
+              crosses the null
             </StatusBadge>
           )
         ) : (
-          <StatusBadge status="inconclusivo">não estimável</StatusBadge>
+          <StatusBadge status="inconclusivo">not estimable</StatusBadge>
         )}
       </div>
 
@@ -159,7 +159,7 @@ export function IntervalBar({
       {temIntervalo && (
         <div
           role="img"
-          aria-label={`${label}: ${leitura}. ${decisivo ? "O intervalo exclui o nulo." : "O intervalo atravessa o nulo."}`}
+          aria-label={`${label}: ${leitura}. ${decisivo ? "The interval excludes the null." : "The interval crosses the null."}`}
           className="space-y-2"
         >
           <div className="relative h-7">
@@ -228,8 +228,8 @@ export function IntervalBar({
 
       {confianca !== undefined && temIntervalo && (
         <p className="text-xs text-secondary">
-          intervalo de {percentual(confianca)} por bootstrap hierárquico
-          {n !== undefined && ` · ${n} pares decididos`}
+          {percentual(confianca)} interval, hierarchical bootstrap
+          {n !== undefined && ` · ${n} decided pairs`}
         </p>
       )}
     </div>

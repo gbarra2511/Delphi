@@ -61,17 +61,17 @@ class Rubric:
     def __post_init__(self) -> None:
         if not self.criteria:
             raise ValueError(
-                "Rubrica precisa de ao menos um criterio. Sem criterio o juiz "
-                "devolve preferencia difusa, e o swap, o juri e a concordancia "
-                "passam a medir ruido com precisao."
+                "A rubric needs at least one criterion. With none, the judge "
+                "returns a diffuse preference, and the swap, the jury and the "
+                "agreement all start measuring noise precisely."
             )
         if self.scale_max < 2:
             raise ValueError(
-                f"scale_max deve ser >= 2, veio {self.scale_max}. Uma escala "
-                "binaria nao distingue 'aceitavel' de 'bom'."
+                f"scale_max must be >= 2, got {self.scale_max}. A binary scale "
+                "does not tell 'acceptable' from 'good'."
             )
         if not self.instructions.strip():
-            raise ValueError("Rubrica sem instrucoes.")
+            raise ValueError("Rubric with no instructions.")
 
     @property
     def sha256(self) -> str:
@@ -113,9 +113,9 @@ def load_rubric(path: Path) -> Rubric:
     caminho = Path(path)
     if not caminho.exists():
         raise FileNotFoundError(
-            f"Rubrica nao encontrada: {caminho}\n"
-            "Um perfil precisa de um rubrica.yaml com id, version, instructions "
-            "e criteria."
+            f"Rubric not found: {caminho}\n"
+            "A profile needs a rubrica.yaml with id, version, instructions and "
+            "criteria."
         )
     bruto = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
     return Rubric(

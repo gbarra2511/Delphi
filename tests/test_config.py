@@ -49,7 +49,7 @@ def test_load_config_rejects_duplicate_keys(tmp_path: Path):
         "    gguf_path: /tmp/b.gguf\n",
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="duplicada"):
+    with pytest.raises(ValueError, match="Duplicate model key"):
         load_config(cfg_file)
 
 

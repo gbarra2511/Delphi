@@ -141,9 +141,9 @@ def load_profile(root: Path) -> Profile:
     caminho = raiz / PROFILE_FILE
     if not caminho.exists():
         raise ProfileError(
-            f"Perfil nao encontrado: {caminho}\n"
-            f"Um perfil e um diretorio com {', '.join(EXPECTED)}. "
-            "Copie profiles/exemplo/ como ponto de partida."
+            f"Profile not found: {caminho}\n"
+            f"A profile is a directory containing {', '.join(EXPECTED)}. "
+            "Copy profiles/exemplo/ as a starting point."
         )
 
     bruto = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
@@ -197,19 +197,19 @@ def _parse_tools(caminho: Path) -> list[dict]:
     try:
         bruto = json.loads(caminho.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        raise ProfileError(f"{caminho} nao e JSON valido: {exc}") from exc
+        raise ProfileError(f"{caminho} is not valid JSON: {exc}") from exc
 
     if not isinstance(bruto, list):
-        raise ProfileError(f"{caminho} precisa ser uma LISTA de ferramentas.")
+        raise ProfileError(f"{caminho} must be a LIST of tools.")
 
     nomes: list[str] = []
     for i, item in enumerate(bruto):
         if not isinstance(item, dict) or not item.get("name"):
-            raise ProfileError(f"{caminho}: ferramenta {i} sem `name`.")
+            raise ProfileError(f"{caminho}: tool {i} has no `name`.")
         if not isinstance(item.get("parameters"), dict):
             raise ProfileError(
-                f"{caminho}: ferramenta '{item['name']}' sem `parameters` — o "
-                "schema e o que o modelo le para saber como chamar."
+                f"{caminho}: tool '{item['name']}' has no `parameters` — the "
+                "schema is what the model reads to know how to call it."
             )
         nomes.append(item["name"])
 
@@ -236,10 +236,11 @@ def _parse_remote(bruto) -> RemoteTarget | None:
                 if not preco.get(c)]
     if faltando:
         raise ProfileError(
-            "O destino remoto precisa de `price` com "
+            "The remote target needs `price` with "
             + ", ".join(("input_per_mtok", "output_per_mtok", "source", "retrieved_at"))
-            + f". Faltando: {', '.join(faltando)}.\n"
-            "Preco muda; sem fonte e data o custo reportado nao e verificavel."
+            + f". Missing: {', '.join(faltando)}.\n"
+            "Prices change; without a source and a date the reported cost is not "
+            "verifiable."
         )
     try:
         tabela = PriceTable(

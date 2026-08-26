@@ -48,7 +48,7 @@ def test_the_price_table_demands_its_provenance():
 
 
 def test_a_negative_price_is_refused():
-    with pytest.raises(ValueError, match="negativo"):
+    with pytest.raises(ValueError, match="negative price"):
         PriceTable(
             model="x", input_per_mtok=-1.0, output_per_mtok=1.0,
             source="s", retrieved_at="d",

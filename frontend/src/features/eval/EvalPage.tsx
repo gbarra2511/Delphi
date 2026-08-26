@@ -85,12 +85,12 @@ function LinhaCaso({
         ) : result.judgment ? (
           <span className="flex-none rounded-full bg-action px-2.5 py-0.5 text-xs font-medium text-white">
             {result.judgment.winner === "empate"
-              ? "empate"
-              : `vence ${result.judgment.winner.toUpperCase()}`}
+              ? "tie"
+              : `${result.judgment.winner.toUpperCase()} wins`}
           </span>
         ) : (
           <span className="flex-none text-xs text-tertiary">
-            {result.judge_error ? "juiz indisponivel" : "nao julgado"}
+            {result.judge_error ? "judge unavailable" : "not judged"}
           </span>
         )}
       </summary>
@@ -156,7 +156,7 @@ function LinhaCaso({
                           {!c.passed && (
                             <span className="text-tertiary">
                               {" "}
-                              — esperado {JSON.stringify(c.expected)}, veio{" "}
+                              — expected {JSON.stringify(c.expected)}, got{" "}
                               {JSON.stringify(c.got)}
                             </span>
                           )}
@@ -173,10 +173,10 @@ function LinhaCaso({
         {result.judgment && (
           <div className="rounded-lg border border-default bg-card p-4">
             <div className="flex items-center gap-2">
-              <p className={LABEL}>Juiz</p>
+              <p className={LABEL}>Judge</p>
               {result.judged_from_cache && (
                 <span className="rounded bg-sunken px-1.5 py-0.5 text-xs text-secondary">
-                  do cache
+                  from cache
                 </span>
               )}
             </div>
@@ -202,7 +202,7 @@ function LinhaCaso({
         )}
 
         {result.judge_error && (
-          <p className="flex items-start gap-2 rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2 text-xs text-yellow-800 dark:border-yellow-900 dark:bg-yellow-900/20 dark:text-yellow-300">
+          <p className="flex items-start gap-2 rounded-lg border border-degraded-border bg-degraded-bg px-3 py-2 text-xs text-degraded-fg">
             <AlertTriangleIcon size={14} className="mt-0.5 flex-none" />
             {result.judge_error}
           </p>
@@ -270,22 +270,21 @@ export function EvalPage() {
         subtítulo a seed que o cabeçalho já dizia.
       */}
       <PageHeader
-        eyebrow="Explorar"
-        title="Bateria"
+        eyebrow="Explore"
+        title="Battery"
         subtitle={
           battery
-            ? `${objetivos} objetivos · ${conversacionais} conversacionais · seed fixa ${battery.seed}`
-            : "Carregando…"
+            ? `${objetivos} objective · ${conversacionais} conversational · fixed seed ${battery.seed}`
+            : "Loading…"
         }
         description={
           <>
-            Cada caso roda em{" "}
+            Every case runs in{" "}
             <strong className="font-semibold text-primary">
-              modo single, um modelo por vez
+              single mode, one model at a time
             </strong>{" "}
-            — o procedimento que o R8 exige de qualquer afirmação avaliativa. No
-            modo Ambos a disputa pela GPU faz as colunas divergirem por ruído
-            numérico.
+            — the procedure R8 demands of any evaluative claim. In Both mode,
+            contention for the GPU makes the columns diverge on numerical noise.
           </>
         }
         actions={
@@ -302,7 +301,7 @@ export function EvalPage() {
               disabled={!battery?.cases.length}
               onClick={rodar}
             >
-              Rodar bateria
+              Run battery
             </ActionButton>
           </>
         }
@@ -311,7 +310,7 @@ export function EvalPage() {
       {error && (
         <p
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300"
+          className="flex items-start gap-2 rounded-lg border border-invalid-border bg-invalid-bg px-4 py-3 text-sm text-invalid-fg"
         >
           <AlertCircleIcon size={16} className="mt-0.5 flex-none" />
           {error}
@@ -331,7 +330,7 @@ export function EvalPage() {
         plataforma em que algo deixa a máquina. Por isso nasce desligado, diz
         qual modelo recebe, e deixa inspecionar o payload ANTES de enviar.
       */}
-      <Secao titulo="Juiz">
+      <Secao titulo="Judge">
         <div className="rounded-lg border border-default bg-sunken p-4">
           <label className="flex min-h-[44px] cursor-pointer select-none items-start gap-3">
             <input
@@ -343,7 +342,7 @@ export function EvalPage() {
             />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-primary">
-                Usar juiz na nuvem para o eixo conversacional
+                Use a cloud judge for the conversational axis
               </span>
               <span className="mt-0.5 block text-xs text-secondary">
                 {battery?.judge.available ? (
@@ -351,13 +350,13 @@ export function EvalPage() {
                      Microsoft Foundry" — o rótulo do provedor já carrega o
                      "via". */
                   <>
-                    Envia caso e respostas para{" "}
+                    Sends the case and both answers to{" "}
                     <code className="font-mono">{battery.judge.model}</code>,
-                    pelo{" "}
+                    through{" "}
                     <span className="font-medium text-secondary">
                       {battery.judge.provider_label}
                     </span>
-                    . O eixo objetivo nunca sai da máquina.
+                    . The objective axis never leaves the machine.
                   </>
                 ) : (
                   /* `whitespace-pre-line`: a razão vem do servidor com a
@@ -393,7 +392,7 @@ export function EvalPage() {
                 }
                 className="text-xs font-medium text-secondary underline underline-offset-2 hover:text-primary"
               >
-                {preview ? "Esconder" : "Ver exatamente o que sai da maquina"}
+                {preview ? "Hide" : "See exactly what leaves the machine"}
               </button>
               {preview?.payload && (
                 <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-card p-3 font-mono text-xs leading-relaxed text-secondary">
@@ -414,7 +413,7 @@ export function EvalPage() {
           <DataCard padding="lg">
             <div className="mb-3 flex items-center gap-2">
               <GaugeIcon size={16} className="text-tertiary" />
-              <p className={LABEL}>Eixo objetivo</p>
+              <p className={LABEL}>Objective axis</p>
             </div>
             <div className="space-y-2">
               {models.map((k) => (
@@ -430,18 +429,18 @@ export function EvalPage() {
               ))}
             </div>
             <p className="mt-2 text-xs text-secondary">
-              media em {summary.objective.cases} casos com gabarito
+              mean over {summary.objective.cases} cases with a gold answer
             </p>
           </DataCard>
 
           <DataCard padding="lg">
             <div className="mb-3 flex items-center gap-2">
               <BoltIcon size={16} className="text-tertiary" />
-              <p className={LABEL}>Eixo conversacional</p>
+              <p className={LABEL}>Conversational axis</p>
             </div>
             {summary.conversational.judged === 0 ? (
               <p className="text-sm text-secondary">
-                Nenhum caso julgado — o juiz estava desligado.
+                No case judged — the judge was switched off.
               </p>
             ) : (
               <>
@@ -452,13 +451,13 @@ export function EvalPage() {
                       <span className="text-2xl font-bold tabular-nums text-primary">
                         {summary.conversational.wins[k] ?? 0}
                       </span>
-                      <span className="text-sm text-secondary">vitorias</span>
+                      <span className="text-sm text-secondary">wins</span>
                     </div>
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-secondary">
-                  {summary.conversational.ties} empate(s) em{" "}
-                  {summary.conversational.judged} julgados
+                  {summary.conversational.ties} tied of{" "}
+                  {summary.conversational.judged} judged
                 </p>
               </>
             )}
@@ -476,8 +475,8 @@ export function EvalPage() {
         !running && (
           <EmptyState
             icon={<GaugeIcon size={24} strokeWidth={1.75} />}
-            title="Bateria não executada"
-            description="Rode para comparar os dois modelos caso a caso, com gabarito no eixo objetivo."
+            title="Battery not run yet"
+            description="Run it to compare the two models case by case, with a gold answer on the objective axis."
           />
         )
       )}

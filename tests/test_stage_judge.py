@@ -255,7 +255,7 @@ async def test_a_juror_without_backend_is_reported_not_silently_skipped(tmp_path
         )
     )
     veredito = store.read_verdicts()[0].verdict
-    assert "sem backend registrado" in veredito["replies"][0]["error"]
+    assert "no registered backend" in veredito["replies"][0]["error"]
 
 
 async def test_requests_are_routed_to_the_juror_that_asked(tmp_path):

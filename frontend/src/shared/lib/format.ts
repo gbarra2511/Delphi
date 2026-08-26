@@ -13,10 +13,18 @@
 
 export const AUSENTE = "—";
 
-/** Vírgula decimal: a aplicação é toda em português. */
-function comVirgula(texto: string): string {
-  return texto.replace(".", ",");
-}
+/*
+ * O separador decimal é o PONTO, e isto foi uma troca.
+ *
+ * A aplicação era toda em português e imprimia `61,7%`. Com a interface em
+ * inglês, a vírgula passa a ler como separador de milhar — `61,7` num texto em
+ * inglês é ambíguo entre "sessenta e um vírgula sete" e um agrupamento
+ * quebrado. Formatar número é parte da língua, não detalhe de estilo.
+ *
+ * A função sumiu em vez de virar identidade: `toFixed` já devolve ponto, e
+ * manter um passe de tradução que não traduz nada é convite a alguém
+ * reintroduzir a vírgula "para ficar consistente".
+ */
 
 /**
  * Proporção como percentual, com a **precisão que o n sustenta**.
@@ -33,7 +41,7 @@ export function percentual(
   if (valor === null || valor === undefined || Number.isNaN(valor))
     return AUSENTE;
   const casas = n !== undefined && n < 100 ? 0 : 1;
-  return comVirgula((valor * 100).toFixed(casas)) + "%";
+  return (valor * 100).toFixed(casas) + "%";
 }
 
 /**
@@ -46,9 +54,9 @@ export function percentual(
 export function coeficiente(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor))
     return AUSENTE;
-  const texto = comVirgula(Math.abs(valor).toFixed(2));
+  const texto = Math.abs(valor).toFixed(2);
   if (valor > 0) return texto;
-  if (valor < 0) return `−${texto}`; // menos tipográfico, não hífen
+  if (valor < 0) return `−${texto}`; // typographic minus, not a hyphen
   return texto;
 }
 
@@ -56,15 +64,15 @@ export function coeficiente(valor: number | null | undefined): string {
 export function valorP(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor))
     return AUSENTE;
-  if (valor < 0.001) return "p < 0,001";
-  return `p = ${comVirgula(valor.toFixed(3))}`;
+  if (valor < 0.001) return "p < 0.001";
+  return `p = ${valor.toFixed(3)}`;
 }
 
 /** Contagem inteira. Zero é um valor legítimo e aparece como `0`. */
 export function contagem(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor))
     return AUSENTE;
-  return new Intl.NumberFormat("pt-BR").format(Math.round(valor));
+  return new Intl.NumberFormat("en-US").format(Math.round(valor));
 }
 
 /**
@@ -110,7 +118,7 @@ export function dataHora(iso: string | null | undefined): string {
   if (!iso) return AUSENTE;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("pt-BR", {
+  return new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -40,25 +40,27 @@ type Passo = {
 const PASSOS: Passo[] = [
   {
     n: 1,
-    nome: "Gerar",
-    texto: "Os dois modelos respondem à mesma bateria de casos.",
+    nome: "Generate",
+    texto: "Both models answer the same battery of cases.",
   },
   {
     n: 2,
-    nome: "Julgar",
-    texto: "Um júri de LLMs compara as respostas, aos pares e nas duas ordens.",
+    nome: "Judge",
+    texto:
+      "A jury of LLMs compares the answers, pair by pair and in both orders.",
   },
   {
     n: 3,
-    nome: "Anotar",
+    nome: "Label",
     texto:
-      "Você rotula uma amostra à mão, sem saber qual modelo é qual. É o que mede o quanto o juiz erra.",
+      "You label a sample by hand, not knowing which model is which. It is what measures how wrong the judge is.",
     aqui: true,
   },
   {
     n: 4,
-    nome: "Analisar",
-    texto: "Sai o número, com intervalo — e corrigido pelo erro do passo 3.",
+    nome: "Analyze",
+    texto:
+      "Out comes the number, with an interval — corrected by the error from step 3.",
   },
 ];
 
@@ -96,7 +98,7 @@ export function EntradaPage() {
                 Delphi
               </span>
               <span className="block text-xs text-tertiary">
-                LLM Oracle · roda na sua máquina
+                LLM Oracle · runs on your machine
               </span>
             </span>
           </div>
@@ -104,15 +106,15 @@ export function EntradaPage() {
           {/* ── título e descrição ────────────────────────────────────── */}
           <header className="space-y-4 text-center">
             <h1 className="balance mx-auto max-w-[16ch] text-4xl font-semibold leading-[1.08] tracking-tight text-primary sm:text-5xl">
-              Qual dos dois modelos é melhor
+              Which of two models is better
             </h1>
             <p className="mx-auto max-w-[54ch] text-lg leading-relaxed text-secondary">
-              E o quanto dá para acreditar nisso. Ferramentas de avaliação
-              devolvem um número; o Delphi devolve um número{" "}
+              And how much you can believe it. Evaluation tools hand back a
+              number; Delphi hands back a number{" "}
               <strong className="font-semibold text-primary">
-                com barra de erro
+                with an error bar
               </strong>{" "}
-              — e mede o quanto o próprio juiz erra antes de acreditar nele.
+              — and measures how wrong the judge itself is before believing it.
             </p>
           </header>
 
@@ -132,14 +134,14 @@ export function EntradaPage() {
                   iconAfter={<ChevronRightIcon size={16} />}
                   onClick={() => navegar(pronto ? "/runs" : "/start")}
                 >
-                  {pronto ? "Entrar na plataforma" : "Começar"}
+                  {pronto ? "Enter the platform" : "Start"}
                 </ActionButton>
                 <button
                   type="button"
                   onClick={() => navegar("/start")}
                   className="text-sm font-medium text-tertiary transition-colors duration-200 hover:text-primary"
                 >
-                  {pronto ? "rever a configuração" : "ver os primeiros passos"}
+                  {pronto ? "review the setup" : "see the first steps"}
                 </button>
               </>
             )}
@@ -147,7 +149,7 @@ export function EntradaPage() {
 
           <section className="space-y-2.5">
             <h2 className="text-center text-sm font-semibold text-primary">
-              Como funciona
+              How it works
             </h2>
 
             <ol className="anim-stagger grid gap-2 sm:grid-cols-2">
@@ -173,7 +175,7 @@ export function EntradaPage() {
                         {p.nome}
                         {p.aqui && (
                           <span className="rounded-full bg-accent-soft px-1.5 py-px text-2xs font-medium text-accent-on">
-                            aqui
+                            here
                           </span>
                         )}
                       </p>
@@ -192,11 +194,11 @@ export function EntradaPage() {
             */}
             <p className="mx-auto max-w-[62ch] pt-1 text-center text-xs leading-relaxed text-tertiary">
               <strong className="font-semibold text-secondary">
-                O passo 3 é o que não é óbvio:
+                Step 3 is the part that is not obvious:
               </strong>{" "}
-              quem julga no passo 2 é um LLM, e LLM erra. Sem rotular à mão, o
-              resultado é a opinião de um modelo sobre outro — sem ninguém ter
-              verificado se ela vale alguma coisa.
+              what judges in step 2 is an LLM, and an LLM errs. Without hand
+              labelling, the result is one model&rsquo;s opinion about another —
+              with nobody having checked whether it is worth anything.
             </p>
           </section>
         </div>

@@ -82,7 +82,7 @@ def _unpack(f: BinaryIO, fmt: str):
     tamanho = struct.calcsize(fmt)
     bruto = f.read(tamanho)
     if len(bruto) != tamanho:
-        raise GGUFError("Header GGUF truncado.")
+        raise GGUFError("Truncated GGUF header.")
     return struct.unpack(fmt, bruto)[0]
 
 
@@ -112,11 +112,11 @@ def read_gguf_header(path: Path) -> GGUFHeader:
     """Le os campos de identidade do header. Nao toca nos tensores."""
     caminho = Path(path)
     if not caminho.exists():
-        raise GGUFError(f"Arquivo GGUF nao encontrado: {caminho}")
+        raise GGUFError(f"GGUF file not found: {caminho}")
 
     with caminho.open("rb") as f:
         if f.read(4) != _MAGIC:
-            raise GGUFError(f"{caminho} nao parece um arquivo GGUF (magic invalido).")
+            raise GGUFError(f"{caminho} does not look like a GGUF file (bad magic).")
         _versao = _unpack(f, "<I")
         _tensores = _unpack(f, "<Q")
         kv_count = _unpack(f, "<Q")

@@ -158,7 +158,7 @@ def test_an_exploratory_run_is_marked_in_the_report(tmp_path):
     import json
 
     relatorio = json.loads((store.root / "report.json").read_text(encoding="utf-8"))
-    assert "EXPLORATORIO" in relatorio["primary_endpoint"]["definition"]
+    assert "EXPLORATORY" in relatorio["primary_endpoint"]["definition"]
 
 
 def test_every_analysis_run_is_logged(tmp_path):
@@ -182,7 +182,7 @@ def test_analyze_refuses_a_quick_run(tmp_path, capsys):
               seed=1, iterations=50)
     )
     assert codigo == 1
-    assert "modo rapido" in capsys.readouterr().err
+    assert "quick mode" in capsys.readouterr().err
 
 
 def test_judge_refuses_a_profile_without_jurors(tmp_path, capsys):
@@ -196,7 +196,7 @@ def test_judge_refuses_a_profile_without_jurors(tmp_path, capsys):
               concurrency=1)
     )
     assert codigo == 1
-    assert "jurado" in capsys.readouterr().err
+    assert "no jurors" in capsys.readouterr().err
 
 
 def test_judge_refuses_a_missing_profile(tmp_path, capsys):
@@ -206,7 +206,7 @@ def test_judge_refuses_a_missing_profile(tmp_path, capsys):
               cache=str(tmp_path / "c.json"), concurrency=1)
     )
     assert codigo == 1
-    assert "Perfil nao encontrado" in capsys.readouterr().err
+    assert "Profile not found" in capsys.readouterr().err
 
 
 # ── despacho do ponto de entrada ─────────────────────────────────────────
@@ -246,7 +246,7 @@ def test_a_missing_run_is_an_actionable_message_not_a_stacktrace(tmp_path, capsy
     )
     assert codigo == 1
     erro = capsys.readouterr().err
-    assert "Run nao encontrado" in erro
+    assert "Run not found" in erro
     assert "delphi generate" in erro  # diz o proximo passo
 
 

@@ -44,7 +44,7 @@ def test_render_criteria_is_a_bullet_list():
 
 def test_a_rubric_without_criteria_is_refused():
     """Rubrica sem criterio julga "qualidade geral", que nao e criterio."""
-    with pytest.raises(ValueError, match="ao menos um criterio"):
+    with pytest.raises(ValueError, match="at least one criterion"):
         _rubrica(criteria=[])
 
 
@@ -54,7 +54,7 @@ def test_scale_max_below_two_is_refused():
 
 
 def test_empty_instructions_are_refused():
-    with pytest.raises(ValueError, match="sem instrucoes"):
+    with pytest.raises(ValueError, match="no instructions"):
         _rubrica(instructions="   ")
 
 
@@ -71,7 +71,7 @@ def test_load_rubric_from_yaml(tmp_path):
 
 
 def test_load_rubric_missing_file_is_actionable(tmp_path):
-    with pytest.raises(FileNotFoundError, match="Rubrica nao encontrada"):
+    with pytest.raises(FileNotFoundError, match="Rubric not found"):
         load_rubric(tmp_path / "sumida.yaml")
 
 

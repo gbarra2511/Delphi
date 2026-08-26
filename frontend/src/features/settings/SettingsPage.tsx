@@ -108,7 +108,7 @@ function Formulario({
     try {
       const next = await platformApi.updateConfig(draft);
       onApplied(next);
-      setStatus({ text: "Aplicado aos dois modelos.", ok: true });
+      setStatus({ text: "Applied to both models.", ok: true });
       setTimeout(() => setStatus(null), 3000);
     } catch (err) {
       setStatus({ text: (err as Error).message, ok: false });
@@ -120,31 +120,31 @@ function Formulario({
   return (
     <PageContainer maxWidth="prose">
       <PageHeader
-        title="Parâmetros"
+        title="Parameters"
         subtitle={
           sujo ? (
             <StatusBadge
               status="degradado"
-              title="Há edição não aplicada. O servidor continua com os valores anteriores."
+              title="There are unapplied edits. The server is still running the previous values."
             >
-              não aplicado
+              not applied
             </StatusBadge>
           ) : (
-            "idênticos para os dois modelos"
+            "identical for both models"
           )
         }
       />
 
       <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
-        Estes parâmetros são aplicados{" "}
-        <strong className="font-semibold text-primary">aos dois modelos</strong>
-        . É o que garante que qualquer diferença entre as colunas venha do
-        treino, e não da configuração.
+        These parameters are applied{" "}
+        <strong className="font-semibold text-primary">to both models</strong>.
+        It is what makes any difference between the columns come from training
+        rather than from configuration.
       </p>
 
       <Secao
-        titulo="Instrucao"
-        descricao="O system prompt que abre toda conversa, identico nas duas colunas."
+        titulo="Instruction"
+        descricao="The system prompt that opens every conversation, identical in both columns."
       >
         <label htmlFor="system_prompt" className="sr-only">
           system prompt
@@ -161,10 +161,7 @@ function Formulario({
         />
       </Secao>
 
-      <Secao
-        titulo="Amostragem"
-        descricao="Como o modelo escolhe o proximo token."
-      >
+      <Secao titulo="Sampling" descricao="How the model picks the next token.">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {AMOSTRAGEM.map(({ key, label, hint, ...attrs }) => (
             <div key={key}>
@@ -189,8 +186,8 @@ function Formulario({
       </Secao>
 
       <Secao
-        titulo="Reproducibilidade"
-        descricao="A seed que alimenta a amostragem dos dois modelos."
+        titulo="Reproducibility"
+        descricao="The seed that feeds sampling for both models."
       >
         <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4 sm:items-start">
           <div>
@@ -239,8 +236,8 @@ function Formulario({
       </Secao>
 
       <Secao
-        titulo="Contexto"
-        descricao="Quantos tokens o modelo mantem em memoria — e o que isso custa de VRAM."
+        titulo="Context"
+        descricao="How many tokens the model keeps in memory — and what that costs in VRAM."
       >
         <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4 sm:items-start">
           <div>

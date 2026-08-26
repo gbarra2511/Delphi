@@ -281,7 +281,7 @@ def test_a_fully_invariant_judge_has_zero_flips():
 
 
 def test_mismatched_lengths_are_refused():
-    with pytest.raises(ValueError, match="tamanhos diferentes"):
+    with pytest.raises(ValueError, match="different lengths"):
         language_invariance(["a"], ["a", "b"])
 
 

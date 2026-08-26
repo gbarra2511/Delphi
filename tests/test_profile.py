@@ -279,5 +279,5 @@ def test_repeated_tool_names_are_refused(tmp_path):
 def test_malformed_tools_json_is_actionable(tmp_path):
     raiz = _escrever(tmp_path / "p", "name: p\n")
     (raiz / "ferramentas.json").write_text("{nao e json", encoding="utf-8")
-    with pytest.raises(ProfileError, match="nao e JSON valido"):
+    with pytest.raises(ProfileError, match="is not valid JSON"):
         load_profile(raiz)

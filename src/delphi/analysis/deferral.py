@@ -90,9 +90,9 @@ def quality(
         rotulos = labels.get(chave) or {}
         if modelo not in rotulos:
             raise MissingLabel(
-                f"Sem rotulo de '{modelo}' em {chave}. A qualidade conta a resposta "
-                "ENTREGUE; sem o rotulo dela, assumir suficiente inflaria a curva "
-                "exatamente onde ela escala."
+                f"No label for '{modelo}' at {chave}. Quality counts the "
+                "answer that was DELIVERED; without its label, assuming "
+                "sufficiency would inflate the curve exactly where it escalates."
             )
         rotulo = rotulos[modelo]
         if rotulo == AMBIGUOUS:

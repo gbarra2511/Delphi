@@ -57,7 +57,7 @@ def test_an_empty_training_set_is_refused():
     Aceitar em silencio produziria um run que se declara limpo sem ter
     checado nada — R2 da spec.
     """
-    with pytest.raises(MissingProvenance, match="vazia"):
+    with pytest.raises(MissingProvenance, match="Empty list of training conversations"):
         exclude_by_training_ids([_case("c1", "conv-1")], set())
 
 
@@ -136,5 +136,5 @@ def test_the_threshold_actually_moves_the_line():
 def test_an_empty_corpus_is_refused():
     caso = CaseRecord(id="c1", title="t", cluster_id="conv-1", axis="objective",
                       message="m")
-    with pytest.raises(MissingProvenance, match="vazio"):
+    with pytest.raises(MissingProvenance, match="Empty training corpus"):
         exclude_by_similarity([caso], [], threshold=0.8)

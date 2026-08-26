@@ -16,26 +16,26 @@ const SEQUENCIA = [
     n: 1,
     comando: "delphi generate --profile profiles/delphi --quick",
     texto:
-      "Os dois modelos respondem à bateria de referência. `--quick` roda uma fração do custo para você ver o caminho inteiro — e o run sai marcado como não-publicável, de propósito.",
+      "Both models answer the reference battery. `--quick` runs a fraction of the cost so you can see the whole path — and the run comes out marked non-publishable, on purpose.",
   },
   {
     n: 2,
     comando: "delphi judge --run runs/<id> --profile profiles/delphi",
     texto:
-      "O júri compara as respostas, nas duas ordens de apresentação. Precisa de uma chave de juiz.",
+      "The jury compares the answers, in both presentation orders. Needs a judge key.",
   },
   {
     n: 3,
     comando: null,
     texto:
-      "Volte aqui e abra Anotação. Você rotula uma amostra à mão, sem saber qual modelo é qual.",
+      "Come back here and open Label. You label a sample by hand, not knowing which model is which.",
   },
   {
     n: 4,
     comando:
       "delphi analyze --run runs/<id> --preregistration preregistro.yaml",
     texto:
-      "Sai o número, com intervalo e corrigido pelo erro do juiz. Copie `preregistro.example.yaml` antes — o desfecho primário fica fixado antes de você ver o resultado.",
+      "Out comes the number, with an interval, corrected for judge error. Copy `preregistro.example.yaml` first — the primary endpoint gets fixed before you see the result.",
   },
 ];
 
@@ -46,21 +46,21 @@ export function PassoRodada({ panorama }: { panorama: Panorama }) {
     <div className="space-y-6">
       <header className="space-y-3">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Passo 5 de 5
+          Step 5 of 5
         </p>
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-          A primeira rodada
+          The first run
           {temRodada && (
             <StatusBadge status="dado">
-              {panorama.runs.length} no disco
+              {panorama.runs.length} on disk
             </StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          Daqui em diante o terminal faz o trabalho pesado, e não é preguiça de
-          interface: um botão "Gerar" produziria uma rodada cuja origem ninguém
-          reconstrói seis meses depois. A proveniência só existe onde o comando
-          roda.
+          From here on the terminal does the heavy lifting, and that is not
+          interface laziness: a &ldquo;Generate&rdquo; button would produce a
+          run whose origin nobody can rebuild six months later. Provenance only
+          exists where the command runs.
         </p>
       </header>
 
@@ -97,17 +97,17 @@ export function PassoRodada({ panorama }: { panorama: Panorama }) {
             className="mt-0.5 flex-none text-primary"
           />
           <span className="min-w-0 max-w-[62ch]">
-            Você já tem {panorama.runs.length} rodada
-            {panorama.runs.length === 1 ? "" : "s"} no disco. Entre na
-            plataforma — a lista de Rodadas mostra o intervalo de cada uma sem
-            precisar abrir.
+            You already have {panorama.runs.length} run
+            {panorama.runs.length === 1 ? "" : "s"} on disk. Go into the
+            platform — the Runs list shows each interval without opening
+            anything.
           </span>
         </p>
       ) : (
         <p className="max-w-[62ch] rounded-lg border border-dashed border-strong bg-sunken p-4 text-sm leading-relaxed text-secondary">
-          Nenhuma rodada ainda. Você pode entrar na plataforma agora e voltar ao
-          terminal quando quiser — a tela de Rodadas repete estes comandos com o
-          identificador já preenchido.
+          No run yet. You can go into the platform now and come back to the
+          terminal whenever you like — the Runs screen repeats these commands
+          with the identifier already filled in.
         </p>
       )}
     </div>

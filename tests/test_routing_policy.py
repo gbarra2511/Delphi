@@ -115,7 +115,7 @@ def test_the_oracle_does_not_escalate_when_remote_also_fails():
     p = _oraculo({u.key: {"base": INS, "remoto": INS}})
     d = p.decide(u)
     assert d.destination == LOCAL
-    assert "o remoto tambem" in d.reason
+    assert "so did remote" in d.reason
 
 
 def test_the_oracle_does_not_escalate_when_local_already_sufficed():
@@ -144,7 +144,7 @@ def test_a_missing_unit_label_is_refused_not_guessed():
     """Tratar ausencia como 'nao escala' inflaria a qualidade da politica
     exatamente onde falta dado."""
     p = _oraculo({})
-    with pytest.raises(MissingLabel, match="Sem rotulo"):
+    with pytest.raises(MissingLabel, match="No label for"):
         p.decide(RoutingUnit(case_id="m1", sample_index=0))
 
 
@@ -199,7 +199,7 @@ def test_a_missing_confidence_is_refused():
     """Tratar ausencia como confianca alta esconderia justamente as mensagens
     em que o modelo nao soube se opinar."""
     p = SlmConfidencePolicy({}, threshold=0.5)
-    with pytest.raises(MissingLabel, match="Sem confianca"):
+    with pytest.raises(MissingLabel, match="No confidence recorded"):
         p.decide(RoutingUnit(case_id="m1", sample_index=0))
 
 

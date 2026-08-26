@@ -193,7 +193,7 @@ class ClaudeBackend:
         try:
             import anthropic
         except ImportError as exc:  # pragma: no cover - depende do ambiente
-            raise JudgeError("Pacote `anthropic` nao instalado. Rode `uv sync`.") from exc
+            raise JudgeError("The `anthropic` package is not installed. Run `uv sync`.") from exc
 
         try:
             client = anthropic.AnthropicFoundry() if self.via_foundry else anthropic.Anthropic()
@@ -218,11 +218,11 @@ class ClaudeBackend:
                 output_config={"effort": "medium"},
             )
         except anthropic.AuthenticationError as exc:
-            raise JudgeError(f"{self.label}: credencial invalida.") from exc
+            raise JudgeError(f"{self.label}: invalid credential.") from exc
         except anthropic.RateLimitError as exc:
             raise JudgeError(f"{self.label}: limite atingido. Tente em instantes.") from exc
         except anthropic.APIConnectionError as exc:
-            raise JudgeError(f"{self.label}: sem conexao.") from exc
+            raise JudgeError(f"{self.label}: no connection.") from exc
         except anthropic.APIStatusError as exc:
             raise JudgeError(f"{self.label} devolveu erro {exc.status_code}.") from exc
 
@@ -239,7 +239,7 @@ class ClaudeBackend:
         try:
             import anthropic
         except ImportError as exc:  # pragma: no cover - depende do ambiente
-            raise JudgeError("Pacote `anthropic` nao instalado. Rode `uv sync`.") from exc
+            raise JudgeError("The `anthropic` package is not installed. Run `uv sync`.") from exc
 
         try:
             client = anthropic.AnthropicFoundry() if self.via_foundry else anthropic.Anthropic()
@@ -254,11 +254,11 @@ class ClaudeBackend:
                 messages=[{"role": "user", "content": payload.user}],
             )
         except anthropic.AuthenticationError as exc:
-            raise JudgeError(f"{self.label}: credencial invalida.") from exc
+            raise JudgeError(f"{self.label}: invalid credential.") from exc
         except anthropic.RateLimitError as exc:
             raise JudgeError(f"{self.label}: limite atingido. Tente em instantes.") from exc
         except anthropic.APIConnectionError as exc:
-            raise JudgeError(f"{self.label}: sem conexao.") from exc
+            raise JudgeError(f"{self.label}: no connection.") from exc
         except anthropic.APIStatusError as exc:
             raise JudgeError(f"{self.label} devolveu erro {exc.status_code}.") from exc
 
@@ -352,10 +352,10 @@ class OpenAICompatBackend:
         try:
             resp = httpx.post(url, json=corpo, headers=headers, timeout=self.timeout)
         except httpx.RequestError as exc:
-            raise JudgeError(f"{self.label}: sem conexao ({exc.__class__.__name__}).") from exc
+            raise JudgeError(f"{self.label}: no connection ({exc.__class__.__name__}).") from exc
 
         if resp.status_code in (401, 403):
-            raise JudgeError(f"{self.label}: credencial invalida ou sem permissao.")
+            raise JudgeError(f"{self.label}: invalid credential, or no permission.")
         if resp.status_code == 429:
             raise JudgeError(f"{self.label}: limite atingido. Tente em instantes.")
         if resp.status_code >= 400:
@@ -364,7 +364,7 @@ class OpenAICompatBackend:
         try:
             return resp.json()
         except ValueError as exc:
-            raise JudgeError(f"{self.label}: resposta nao e JSON.") from exc
+            raise JudgeError(f"{self.label}: response is not JSON.") from exc
 
     def judge(
         self, payload: JudgePayload, schema: type[BaseModel] = Judgment
@@ -400,8 +400,8 @@ class OpenAICompatBackend:
             return schema.model_validate_json(conteudo)
         except ValueError as exc:
             raise JudgeError(
-                f"{self.label}: o veredito nao seguiu o schema. "
-                "O provedor pode nao suportar `response_format: json_schema`."
+                f"{self.label}: the verdict did not follow the schema. "
+                "The provider may not support `response_format: json_schema`."
             ) from exc
 
     def generate(self, payload: JudgePayload, *, max_tokens: int = 1024) -> str:
@@ -478,16 +478,16 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
         ]
         if faltando:
             raise JudgeError(
-                f"Backend 'compat' pedido, mas faltam variaveis: {', '.join(faltando)}."
+                f"Backend 'compat' requested, but these variables are missing: {', '.join(faltando)}."
             )
         return OpenAICompatBackend(base_url=base_url, api_key=chave, model=alvo)
 
     if provider == "foundry-claude":
         if not os.environ.get(_FOUNDRY_KEY):
-            raise JudgeError(f"Backend 'foundry-claude' pedido, mas {_FOUNDRY_KEY} nao esta definida.")
+            raise JudgeError(f"Backend 'foundry-claude' requested, but {_FOUNDRY_KEY} is not set.")
         if not (os.environ.get(_FOUNDRY_RESOURCE) or os.environ.get(_FOUNDRY_BASE_URL)):
             raise JudgeError(
-                f"Backend 'foundry-claude': falta {_FOUNDRY_RESOURCE} (ou {_FOUNDRY_BASE_URL})."
+                f"Backend 'foundry-claude': {_FOUNDRY_RESOURCE} (or {_FOUNDRY_BASE_URL}) is missing."
             )
         return ClaudeBackend(via_foundry=True, model=model or claude_model())
 
@@ -501,8 +501,8 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
     chave = conhecido.key()
     if not chave:
         raise JudgeError(
-            f"Backend '{provider}' pedido, mas nenhuma credencial encontrada. "
-            f"Exporte {' ou '.join(conhecido.key_envs)}."
+            f"Backend '{provider}' requested, but no credential was found. "
+            f"Export {' or '.join(conhecido.key_envs)}."
         )
 
     if conhecido.base_url is None:
@@ -577,7 +577,7 @@ def detect_backend() -> BackendInfo:
             return BackendInfo(
                 backend=None,
                 label="Endpoint compativel",
-                reason=f"Faltam variaveis: {', '.join(faltando)}.",
+                reason=f"Missing variables: {', '.join(faltando)}.",
                 also_available=disponiveis,
             )
         b = OpenAICompatBackend(base_url=base_url, api_key=compat_key, model=compat_model)
@@ -607,8 +607,8 @@ def detect_backend() -> BackendInfo:
                 backend=None,
                 label="Claude via Microsoft Foundry",
                 reason=(
-                    f"{_FOUNDRY_KEY} definida, mas falta {_FOUNDRY_RESOURCE} "
-                    f"(ou {_FOUNDRY_BASE_URL})."
+                    f"{_FOUNDRY_KEY} is set, but {_FOUNDRY_RESOURCE} "
+                    f"(or {_FOUNDRY_BASE_URL}) is missing."
                 ),
             )
         b = ClaudeBackend(via_foundry=True)
@@ -620,14 +620,14 @@ def detect_backend() -> BackendInfo:
         backend=None,
         label="—",
         reason=(
-            "Sem credencial para o juiz. Exporte uma destas:\n"
+            "No credential for the judge. Export one of these:\n"
             + "\n".join(
                 f"  {p.key_envs[0]:<24} {p.label}" for p in PROVIDERS
             )
-            + f"\n\nOu, para qualquer endpoint compativel com chat/completions:\n"
+            + f"\n\nOr, for any chat/completions-compatible endpoint:\n"
             f"  {_COMPAT_BASE_URL} + {_COMPAT_KEY} + {_COMPAT_MODEL}\n"
-            f"Ou, para Claude no Microsoft Foundry:\n"
+            f"Or, for Claude on Microsoft Foundry:\n"
             f"  {_FOUNDRY_KEY} + {_FOUNDRY_RESOURCE}\n\n"
-            f"Com mais de uma configurada, {_PROVIDER_ENV} escolhe qual."
+            f"With more than one configured, {_PROVIDER_ENV} picks which."
         ),
     )

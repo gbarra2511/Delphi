@@ -150,8 +150,8 @@ class Orchestrator:
                 yield ErrorEvent(
                     model_key=spec.key,
                     message=(
-                        f"O modelo atingiu o teto de {MAX_TOOL_ITERATIONS} iteracoes "
-                        f"de ferramenta neste turno. Encerrado para nao travar a sessao."
+                        f"The model hit the ceiling of {MAX_TOOL_ITERATIONS} tool "
+                        f"iterations this turn. Stopped so the session does not hang."
                     ),
                 )
                 if last_done is not None:

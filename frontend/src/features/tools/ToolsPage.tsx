@@ -81,7 +81,7 @@ function Contrato({
         <code className="ml-auto truncate font-mono text-tertiary">
           {Object.keys(
             (parameters as Record<string, unknown>)?.properties ?? {}
-          ).join(", ") || "sem parametros"}
+          ).join(", ") || "no parameters"}
         </code>
       </summary>
 
@@ -155,7 +155,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
 
   async function add() {
     if (!draft.name.trim()) {
-      setStatus({ text: "Informe um nome.", ok: false });
+      setStatus({ text: "Give it a name.", ok: false });
       return;
     }
     let parameters: unknown;
@@ -191,7 +191,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   return (
     <PageContainer maxWidth="prose">
       <PageHeader
-        title="Ferramentas"
+        title="Tools"
         subtitle={
           tools.length > 0 ? (
             <span className="inline-flex items-center gap-2">
@@ -201,7 +201,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
               {ativas === 0 && (
                 <StatusBadge
                   status="degradado"
-                  title="Sem ferramenta ativa, os modelos respondem só com o que sabem — e a comparação deixa de medir escolha de ferramenta."
+                  title="With no active tool, the models answer from what they know — and the comparison stops measuring tool choice."
                 >
                   nenhuma ativa
                 </StatusBadge>
@@ -212,18 +212,18 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
       />
 
       <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
-        O conjunto ativo é sempre idêntico entre os modelos comparados. Os
-        executores são mockados e determinísticos — resultado variável
-        invalidaria a comparação. O que se observa aqui é <em>qual</em>
-        ferramenta cada modelo escolheu chamar, e com quais argumentos.
+        The active set is always identical between the models being compared.
+        The executors are mocked and deterministic — a varying result would
+        invalidate the comparison. What is observed here is <em>which</em> tool
+        each model chose to call, and with which arguments.
       </p>
 
       {tools.length === 0 ? (
         <DataCard padding="none">
           <EmptyState
             icon={<ToolsIcon size={24} strokeWidth={1.75} />}
-            title="Nenhuma ferramenta registrada"
-            description="Sem ferramentas, os modelos respondem so com o que sabem. Cadastre a primeira no formulario abaixo."
+            title="No tool registered"
+            description="With no tools, the models answer from what they know. Register the first one in the form below."
           />
         </DataCard>
       ) : (
@@ -288,7 +288,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
       <DataCard padding="lg" className="space-y-4">
         <DataCardHeader
           title="Nova ferramenta"
-          subtitle="Ela entra ativa e visivel para os dois modelos."
+          subtitle="It goes in active and visible to both models."
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -314,7 +314,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
               id="new-tool-description"
               name="description"
               type="text"
-              placeholder="O que ela faz"
+              placeholder="What it does"
               value={draft.description}
               onChange={(e) =>
                 setDraft({ ...draft, description: e.target.value })

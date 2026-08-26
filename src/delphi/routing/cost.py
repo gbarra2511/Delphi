@@ -40,11 +40,11 @@ class PriceTable:
 
     def __post_init__(self) -> None:
         if self.input_per_mtok < 0 or self.output_per_mtok < 0:
-            raise ValueError("Preco negativo nao existe.")
+            raise ValueError("A negative price does not exist.")
         if not self.source or not self.retrieved_at:
             raise ValueError(
-                "PriceTable exige `source` e `retrieved_at`. Preco muda; sem eles "
-                "o custo reportado nao e verificavel em seis meses."
+                "PriceTable requires `source` and `retrieved_at`. Prices change; "
+                "without them the reported cost is not verifiable in six months."
             )
 
     def cost(self, input_tokens: int, output_tokens: int) -> float:
@@ -69,7 +69,7 @@ FREE = PriceTable(
     model="local",
     input_per_mtok=0.0,
     output_per_mtok=0.0,
-    source="execucao local, sem custo de API",
+    source="local execution, no API cost",
     retrieved_at="n/a",
 )
 

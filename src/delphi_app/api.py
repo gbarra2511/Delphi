@@ -369,7 +369,7 @@ def create_app(
         """
         cases = [c for c in load_battery(battery_path) if c.axis == "conversational"]
         if not cases:
-            return {"payload": None, "note": "Nenhum caso conversacional na bateria."}
+            return {"payload": None, "note": "No conversational case in the battery."}
         caso = cases[0]
         payload = render_payload(
             caso.title, caso.message,
@@ -433,8 +433,8 @@ def create_app(
         if not indice.exists():
             raise HTTPException(
                 503,
-                "O bundle do frontend nao esta compilado. "
-                "Rode `npm --prefix frontend install && npm --prefix frontend run build`.",
+                "The frontend bundle is not built. "
+                "Run `npm --prefix frontend install && npm --prefix frontend run build`.",
             )
         return FileResponse(indice)
 

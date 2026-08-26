@@ -61,7 +61,7 @@ function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
             size="sm"
             onClick={() => navegar("/annotate")}
           >
-            Sair da fila
+            Leave the queue
           </ActionButton>
         </div>
       </div>
@@ -77,8 +77,9 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
 
   const cabecalho = (
     <PageHeader
-      title="Anotação cega"
-      subtitle="Você julga pares de respostas sem saber qual modelo produziu qual — é isso que torna o rótulo utilizável como referência"
+      eyebrow="Study"
+      title="Label pairs"
+      description="You judge pairs of answers without knowing which model wrote which. The blinding is the point: it is what makes the label usable as ground truth."
     />
   );
 
@@ -109,8 +110,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             objeto. O `EmptyState` já se centra sozinho. */}
         <EmptyState
           icon={<AnnotateIcon size={24} strokeWidth={1.75} />}
-          title="Nenhuma rodada para anotar"
-          description="Nenhuma rodada tem pares completos gerados. A anotação lê as amostras da rodada para que humano e juiz julguem exatamente o mesmo texto — sem geração, não há o que julgar."
+          title="No run to label"
+          description="No run has complete pairs generated. Labelling reads the run's samples so that human and judge see exactly the same text — with no generation, there is nothing to judge."
         />
       </PageContainer>
     );
@@ -130,15 +131,15 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           lista e o relatório dizem RODADA.
         */}
         <DataCardHeader
-          title="Entrar na fila"
+          title="Join a queue"
           subtitle={`${contagem(runs.length)} ${
-            runs.length === 1 ? "rodada" : "rodadas"
-          } com pares completos`}
+            runs.length === 1 ? "run" : "runs"
+          } with complete pairs`}
         />
 
         <div>
           <label htmlFor="anot-run" className={LABEL}>
-            Rodada
+            Run
           </label>
           <select
             id="anot-run"
@@ -148,8 +149,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           >
             {runs.map((r) => (
               <option key={r.run_id} value={r.run_id}>
-                {r.run_id} — {r.pairs} {r.pairs === 1 ? "par" : "pares"}
-                {r.quick ? " (modo rápido)" : ""}
+                {r.run_id} — {r.pairs} {r.pairs === 1 ? "pair" : "pairs"}
+                {r.quick ? " (quick mode)" : ""}
               </option>
             ))}
           </select>
@@ -160,9 +161,9 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
               {escolhido.quick && (
                 <StatusBadge
                   status="invalido"
-                  title="Ordem única e sem júri: a análise recusa produzir tabela de artigo a partir dele."
+                  title="Single order and no jury: analysis refuses to produce a paper table from it."
                 >
-                  modo rápido
+                  quick mode
                 </StatusBadge>
               )}
             </p>
@@ -172,9 +173,9 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             <p className="mt-2 flex max-w-[66ch] items-start gap-2 text-xs text-degraded-fg">
               <AlertTriangleIcon size={14} className="mt-0.5 flex-none" />
               <span>
-                Serve para você treinar a mão, mas o relatório{" "}
-                <strong>recusa</strong> produzir tabela de artigo a partir dele
-                — melhor saber antes de gastar três horas.
+                Fine for practising, but the report <strong>refuses</strong> to
+                produce a paper table from it — better to know before spending
+                three hours.
               </span>
             </p>
           )}
@@ -182,19 +183,20 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
 
         <div>
           <label htmlFor="anot-quem" className={LABEL}>
-            Quem está anotando
+            Who is labelling
           </label>
           <input
             id="anot-quem"
             value={annotator}
             onChange={(e) => setAnnotator(e.target.value)}
-            placeholder="seu nome ou apelido"
+            placeholder="your name or handle"
             autoComplete="off"
             className={CAMPO}
           />
           <p className="mt-2 max-w-[66ch] text-xs text-secondary">
-            O nome define a sua fila e a ordem em que os pares aparecem. Use
-            sempre o mesmo — trocar cria uma fila nova e perde o progresso.
+            The name defines your queue and the order the pairs appear in. Use
+            the same one every time — changing it creates a new queue and loses
+            your progress.
           </p>
         </div>
 
@@ -217,11 +219,11 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
               )
             }
           >
-            Começar
+            Start
           </ActionButton>
           {!annotator.trim() && (
             <span className="text-xs text-secondary">
-              Escreva um nome acima para abrir a sua fila.
+              Write a name above to open your queue.
             </span>
           )}
         </div>

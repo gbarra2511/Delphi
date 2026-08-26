@@ -148,7 +148,7 @@ def build_assignments(
     if not 0.0 <= retest_fraction < 1.0:
         raise ValueError(f"retest_fraction deve estar em [0, 1), veio {retest_fraction}")
     if not annotators:
-        raise ValueError("Sem anotadores. O gold set precisa de ao menos um.")
+        raise ValueError("No annotators. The gold set needs at least one.")
 
     saida: list[Assignment] = []
 

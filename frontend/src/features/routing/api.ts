@@ -78,30 +78,32 @@ export const POLITICAS: {
   {
     id: "sempre-remoto",
     rotulo: "Sempre remoto",
-    papel: "o teto de qualidade, e o custo máximo",
+    papel: "the quality ceiling, and the maximum cost",
     baseline: true,
   },
   {
     id: "aleatorio",
-    rotulo: "Aleatório",
-    papel: "sorteia na mesma taxa — o baseline que separa mérito de sorte",
+    rotulo: "Random",
+    papel:
+      "flips a coin at the same rate — the baseline that separates merit from luck",
     baseline: true,
   },
   {
     id: "oraculo",
-    rotulo: "Oráculo",
-    papel: "escala só o que o local erraria; inatingível, e é o ponto",
+    rotulo: "Oracle",
+    papel:
+      "escalates only what the local model would get wrong; unreachable, and that is the point",
     baseline: true,
   },
   {
     id: "confianca-slm",
-    rotulo: "Confiança do SLM",
+    rotulo: "SLM confidence",
     papel: "escala quando o modelo local se mostra inseguro",
     baseline: false,
   },
 ];
 
 export const NOTA_AUC =
-  "Área sob a curva. Secundária e exploratória de propósito: ela mistura " +
-  "regiões operacionalmente irrelevantes — ninguém opera a 90% de escalação — " +
-  "com a faixa onde a decisão de verdade acontece.";
+  "Area under the curve. Secondary and exploratory on purpose: it mixes " +
+  "operationally irrelevant regions — nobody runs at 90% escalation — with " +
+  "the band where the real decision happens.";

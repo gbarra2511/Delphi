@@ -106,7 +106,7 @@ def test_open_reads_an_existing_run(tmp_path):
 
 
 def test_open_refuses_a_run_that_does_not_exist(tmp_path):
-    with pytest.raises(FileNotFoundError, match="Run nao encontrado"):
+    with pytest.raises(FileNotFoundError, match="Run not found"):
         RunStore.open(tmp_path / "nao-existe")
 
 

@@ -55,7 +55,7 @@ export function DeferralChart({
         viewBox={`0 0 ${LARGURA} ${ALTURA}`}
         className="h-auto w-full min-w-[36rem]"
         role="img"
-        aria-label="Curva de deferral: qualidade contra fração de mensagens escaladas ao modelo remoto."
+        aria-label="Deferral curve: quality against the fraction of messages escalated to the remote model."
       >
         {/* grade */}
         {grade.map((g) => (
@@ -101,7 +101,7 @@ export function DeferralChart({
           fill="var(--text-secondary)"
           fontSize={11}
         >
-          fração escalada ao remoto
+          fraction escalated to the remote model
         </text>
 
         {curvas.map(({ id, curva }) => {
@@ -164,8 +164,8 @@ export function DeferralChart({
       </svg>
 
       <p className="mt-2 text-2xs text-tertiary">
-        eixo vertical: qualidade · domínio fixo em 0–100% nos dois eixos, para
-        que uma curva medíocre não pareça boa num eixo comprimido
+        vertical axis: quality · both axes fixed to 0–100%, so a mediocre curve
+        cannot look good on a squeezed scale
       </p>
     </div>
   );

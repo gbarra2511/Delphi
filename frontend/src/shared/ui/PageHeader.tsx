@@ -17,7 +17,7 @@ export function PageHeader({
   meta,
   actions,
   backTo,
-  backLabel = "Voltar",
+  backLabel = "Back",
   eyebrow,
 }: {
   title: ReactNode;

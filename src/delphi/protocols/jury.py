@@ -41,16 +41,16 @@ class JuryProtocol:
 
     def __init__(self, members: list[JudgeProtocol]) -> None:
         if not members:
-            raise ValueError("Um juri precisa de ao menos um jurado.")
+            raise ValueError("A jury needs at least one juror.")
         self.members = list(members)
         self._por_jurado: dict[str, JudgeProtocol] = {}
         for membro in self.members:
             chave = _chave(membro)
             if chave in self._por_jurado:
                 raise ValueError(
-                    f"Chave de jurado repetida: '{chave}'. As respostas de um "
-                    "cairiam na conta do outro e a exclusao por inconsistencia "
-                    "apontaria para o jurado errado."
+                    f"Duplicate juror key: '{chave}'. One juror's answers "
+                    "would land in the other's tally, and exclusion for "
+                    "inconsistency would point at the wrong juror."
                 )
             self._por_jurado[chave] = membro
 
@@ -139,9 +139,9 @@ class JuryProtocol:
             chave = reply.request.meta.get("juror")
             if chave not in self._por_jurado:
                 raise ValueError(
-                    f"Resposta do jurado '{chave}', que nao esta no juri "
-                    f"{sorted(self._por_jurado)}. Ignorar mudaria o quorum em "
-                    "silencio."
+                    f"Answer from juror '{chave}', which is not in the jury "
+                    f"{sorted(self._por_jurado)}. Ignoring it would change the "
+                    "quorum silently."
                 )
             saida.setdefault(chave, []).append(reply)
         return saida
@@ -152,8 +152,8 @@ def _chave(membro: JudgeProtocol) -> str:
     chave = getattr(membro, "juror", None)
     if not chave:
         raise ValueError(
-            f"Jurado sem chave: {membro!r}. O roteamento das respostas usa "
-            "`meta['juror']`, que sai do atributo `juror` do protocolo."
+            f"Juror with no key: {membro!r}. Answer routing uses "
+            "`meta['juror']`, which comes from the protocol's `juror` attribute."
         )
     return str(chave)
 

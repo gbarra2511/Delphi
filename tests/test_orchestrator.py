@@ -189,7 +189,7 @@ async def test_tool_loop_stops_at_three_iterations():
     events = [e async for e in orch.run_turn("loop", ["a"], [], seed=1)]
 
     assert rt.rounds == 3
-    assert any(isinstance(e, ErrorEvent) and "iteracoes" in e.message for e in events)
+    assert any(isinstance(e, ErrorEvent) and "tool iterations" in e.message for e in events)
 
 
 async def test_hallucinated_tool_is_reported_not_crashed():

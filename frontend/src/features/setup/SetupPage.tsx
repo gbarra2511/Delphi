@@ -91,7 +91,7 @@ function OllamaNoAr() {
         className="h-1.5 w-1.5 flex-none rounded-full bg-decisive-dot"
         aria-hidden="true"
       />
-      Ollama no ar
+      Ollama up
       <span className="mono text-tertiary">localhost:11434</span>
     </p>
   );
@@ -101,17 +101,16 @@ function OllamaParado({ status }: { status: SetupStatus }) {
   return (
     <DataCard padding="lg" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold text-primary">O Ollama está</h2>
-        <StatusBadge status="invalido">parado</StatusBadge>
+        <h2 className="text-lg font-semibold text-primary">Ollama is</h2>
+        <StatusBadge status="invalido">not running</StatusBadge>
       </div>
       <p className="max-w-[66ch] text-sm text-secondary">
-        {status.ollama.error ??
-          "Não consegui falar com o Ollama em localhost:11434."}{" "}
-        É ele que carrega os modelos e gera as respostas — sem ele, não há o que
-        configurar aqui.
+        {status.ollama.error ?? "Could not reach Ollama at localhost:11434."} It
+        is Ollama that loads the models and generates the answers — without it
+        there is nothing to configure here.
       </p>
       <p className="text-sm text-secondary">
-        Instale em{" "}
+        Install it from{" "}
         <a
           href="https://ollama.com/download"
           target="_blank"
@@ -120,10 +119,10 @@ function OllamaParado({ status }: { status: SetupStatus }) {
         >
           ollama.com/download
         </a>{" "}
-        e depois rode, num terminal que fique aberto:
+        and then run this, in a terminal you leave open:
       </p>
       <Comando>ollama serve</Comando>
-      <p className="text-xs text-tertiary">Depois recarregue esta página.</p>
+      <p className="text-xs text-tertiary">Then reload this page.</p>
     </DataCard>
   );
 }
@@ -148,18 +147,18 @@ export function Comando({ children }: { children: string }) {
 const ORIGENS: { id: Origem; label: string; hint: string }[] = [
   {
     id: "instalado",
-    label: "Já no Ollama",
-    hint: "Escolha entre os modelos que este Ollama já tem.",
+    label: "Already in Ollama",
+    hint: "Pick from the models this Ollama already has.",
   },
   {
     id: "baixar",
-    label: "Baixar",
-    hint: "Puxa do registry do Ollama, com progresso.",
+    label: "Pull",
+    hint: "Pulls from the Ollama registry, with progress.",
   },
   {
     id: "arquivo",
-    label: "Arquivo .gguf",
-    hint: "Aponta para um arquivo no disco. Ele fica onde está.",
+    label: ".gguf file",
+    hint: "Points at a file on disk. It stays where it is.",
   },
 ];
 
@@ -179,7 +178,7 @@ function EscolhaDeOrigem({
         e o cabeçalho já usam para "um valor entre poucos".
       */}
       <SegmentedControl
-        ariaLabel="Origem do modelo"
+        ariaLabel="Model source"
         value={valor}
         onChange={(v) => onChange(v as Origem)}
         options={ORIGENS.map((o) => ({ value: o.id, label: o.label }))}
@@ -205,8 +204,7 @@ function ListaInstalados({
   if (modelos.length === 0) {
     return (
       <p className="text-sm text-secondary">
-        O Ollama não tem nenhum modelo ainda. Use <strong>Baixar</strong> ou
-        aponte para um arquivo.
+        Ollama has no models yet. Use <strong>Pull</strong>, or point at a file.
       </p>
     );
   }
@@ -249,9 +247,9 @@ function ListaInstalados({
               {!m.usable && (
                 <StatusBadge
                   status="degradado"
-                  title="Não achei o arquivo .gguf deste modelo no disco do Ollama. Ele serve para conversar, mas não para o estudo."
+                  title="I could not find this model's .gguf file in Ollama's store. It can chat, but it cannot enter the study."
                 >
-                  sem arquivo
+                  no file
                 </StatusBadge>
               )}
               {ativo && m.usable && (
@@ -294,12 +292,12 @@ function Baixar({
       if (progressoTemErro(progresso)) return;
       if (!resolvido) {
         toast.error(
-          "O modelo baixou, mas não achei o arquivo .gguf dele no disco. " +
-            "Ele serve para conversar, mas não para o estudo."
+          "The model downloaded, but I could not find its .gguf file on disk. " +
+            "It can chat, but it cannot enter the study."
         );
         return;
       }
-      toast.success(`${alvo} baixado.`);
+      toast.success(`${alvo} pulled.`);
       onPronto(alvo.trim(), resolvido);
     } catch (e) {
       toast.error((e as Error).message);
@@ -345,7 +343,7 @@ function Baixar({
 
       <div className="space-y-2">
         <label htmlFor="pull-nome" className={LABEL}>
-          Ou qualquer nome do registry
+          Or any name from the registry
         </label>
         <div className="flex flex-wrap gap-2">
           <input
@@ -364,11 +362,11 @@ function Baixar({
             disabled={!nome.trim()}
             icon={<DownloadIcon size={15} />}
           >
-            Baixar
+            Pull
           </ActionButton>
         </div>
         <p className="text-xs text-secondary">
-          O catálogo completo está em{" "}
+          The full catalogue is at{" "}
           <a
             href="https://ollama.com/library"
             target="_blank"
@@ -377,7 +375,7 @@ function Baixar({
           >
             ollama.com/library
           </a>
-          . A lista acima é sugestão, não limite.
+          . The list above is a suggestion, not a limit.
         </p>
       </div>
 
@@ -452,7 +450,7 @@ function ApontarArquivo({
     <div className="space-y-3">
       <div className="space-y-2">
         <label htmlFor="gguf-path" className={LABEL}>
-          Caminho do arquivo
+          File path
         </label>
         <div className="flex flex-wrap gap-2">
           <input
@@ -465,7 +463,7 @@ function ApontarArquivo({
             onKeyDown={(e) => {
               if (e.key === "Enter") void checar();
             }}
-            placeholder="/Users/voce/Downloads/modelo.Q4_K_M.gguf"
+            placeholder="/Users/you/Downloads/model.Q4_K_M.gguf"
             autoComplete="off"
             spellCheck={false}
             className={`${CAMPO} min-w-0 flex-1 font-mono`}
@@ -476,15 +474,15 @@ function ApontarArquivo({
             loading={checando}
             disabled={!caminho.trim()}
           >
-            Verificar
+            Check
           </ActionButton>
         </div>
         {/* Não há navegador de arquivos, e é decisão: uma rota que lista
             diretórios arbitrários abre o disco inteiro para qualquer coisa que
             alcance o localhost. Arrastar do Finder cola o caminho. */}
         <p className="text-xs text-secondary">
-          Arraste o arquivo do Finder para cá, ou cole o caminho. Ele fica onde
-          está — nada é copiado.
+          Drag the file in from Finder, or paste the path. It stays where it is
+          — nothing is copied.
         </p>
       </div>
 
@@ -550,7 +548,7 @@ export function Assento({
           </span>
           <div className="min-w-0">
             <h3 className="truncate text-base font-semibold text-primary">
-              {rascunho.label || `Assento ${rascunho.key.toUpperCase()}`}
+              {rascunho.label || `Seat ${rascunho.key.toUpperCase()}`}
             </h3>
             {rascunho.ollama_name && (
               <code className="mono block truncate text-xs text-tertiary">
@@ -558,11 +556,11 @@ export function Assento({
               </code>
             )}
           </div>
-          {pronto && <StatusBadge status="dado">pronto</StatusBadge>}
+          {pronto && <StatusBadge status="dado">ready</StatusBadge>}
         </div>
         {podeRemover && (
           <ActionButton variant="ghost" size="sm" onClick={onRemover}>
-            Remover
+            Remove
           </ActionButton>
         )}
       </div>
@@ -620,19 +618,19 @@ export function Assento({
         <div className="grid grid-cols-1 gap-4 border-t border-subtle pt-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor={`label-${rascunho.key}`} className={LABEL}>
-              Como chamar na interface
+              Display name
             </label>
             <input
               id={`label-${rascunho.key}`}
               value={rascunho.label}
               onChange={(e) => onChange({ ...rascunho, label: e.target.value })}
-              placeholder="Sem augmentation"
+              placeholder="No augmentation"
               className={CAMPO}
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor={`ollama-${rascunho.key}`} className={LABEL}>
-              Nome no Ollama
+              Name in Ollama
             </label>
             <input
               id={`ollama-${rascunho.key}`}
@@ -646,7 +644,7 @@ export function Assento({
           {/* O caminho aparecia como uma linha de mono sem rótulo — dado sem
               dizer de quê. Duas palavras resolvem. */}
           <p className="flex min-w-0 items-baseline gap-2 sm:col-span-2">
-            <span className="flex-none text-xs text-tertiary">arquivo</span>
+            <span className="flex-none text-xs text-tertiary">file</span>
             <code
               className="mono min-w-0 truncate text-xs text-secondary"
               title={rascunho.gguf_path}
@@ -763,14 +761,14 @@ export function SetupPage() {
         é capricho, é de onde sai a impressão digital.
       */}
       <PageHeader
-        eyebrow="Configuração"
-        title="Modelos"
+        eyebrow="Settings"
+        title="Models"
         description={
           <>
-            Os dois modelos que entram na comparação. Cada um precisa de um
-            arquivo <code className="mono text-primary">.gguf</code> no disco —
-            é dele que sai a impressão digital que torna o resultado
-            reproduzível.
+            The two models that go into the comparison. Each one needs a{" "}
+            <code className="mono text-primary">.gguf</code> file on disk — that
+            is where the fingerprint comes from, and the fingerprint is what
+            makes the result reproducible.
           </>
         }
         meta={s.ollama.available ? <OllamaNoAr /> : undefined}
@@ -779,11 +777,11 @@ export function SetupPage() {
       {s.ollama.available && (
         <>
           <Secao
-            titulo="Assentos"
-            descricao="Um modelo em cada. Se você está estudando o efeito de um fine-tune, o assento A costuma ser o base e o B o treinado — mas a plataforma não presume: compara o que você puser."
+            titulo="Seats"
+            descricao="One model in each. If you are studying the effect of a fine-tune, seat A is usually the base model and B the trained one — but the platform assumes nothing: it compares whatever you put in."
             acao={
               prontos.length >= 2 ? (
-                <StatusBadge status="dado">os dois de pé</StatusBadge>
+                <StatusBadge status="dado">both standing</StatusBadge>
               ) : undefined
             }
           >
@@ -830,12 +828,12 @@ export function SetupPage() {
                 disabled={!podeSalvar}
                 loading={salvando}
               >
-                Salvar {prontos.length} modelo{prontos.length === 1 ? "" : "s"}
+                Save {prontos.length} model{prontos.length === 1 ? "" : "s"}
               </ActionButton>
               <span className="text-xs text-secondary">
                 {prontos.length === 1
-                  ? "Com um modelo dá para conversar na Arena, mas não para comparar."
-                  : "Grava em "}
+                  ? "One model is enough to chat in the Arena, but not to compare."
+                  : "Writes to "}
                 {prontos.length !== 1 && (
                   <code className="mono">{s.models_yaml}</code>
                 )}
@@ -848,11 +846,11 @@ export function SetupPage() {
               // restart — o próximo run rodaria com o modelo antigo.
               <div className="space-y-2 rounded-lg bg-sunken p-3">
                 <p className="text-sm font-medium text-primary">
-                  Reinicie o servidor para valer
+                  Restart the server for this to take effect
                 </p>
                 <p className="text-xs text-secondary">
-                  Ele lê os modelos no boot. Pare com <kbd>Ctrl</kbd>
-                  <kbd>C</kbd> e rode de novo:
+                  It reads the models at boot. Stop it with <kbd>Ctrl</kbd>
+                  <kbd>C</kbd> and run again:
                 </p>
                 <Comando>uv run delphi</Comando>
               </div>

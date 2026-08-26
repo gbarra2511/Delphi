@@ -47,7 +47,7 @@ class Unit:
 def _percentile(valores: list[float], q: float) -> float:
     """Percentil por interpolacao linear. `q` em [0, 1]."""
     if not valores:
-        raise ValueError("Sem valores para o percentil")
+        raise ValueError("No values for the percentile")
     ordenados = sorted(valores)
     if len(ordenados) == 1:
         return ordenados[0]

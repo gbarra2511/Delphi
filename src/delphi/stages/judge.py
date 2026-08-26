@@ -255,7 +255,7 @@ async def _dispatch(
     juror = request.meta.get("juror", "default")
     backend = backends.get(juror)
     if backend is None:
-        return JudgeReply(request=request, error=f"Jurado '{juror}' sem backend registrado.")
+        return JudgeReply(request=request, error=f"Juror '{juror}' has no registered backend.")
 
     chave = cache_key(request, backend.model, protocol_name, rubric_sha)
     if cache is not None:

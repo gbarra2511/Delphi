@@ -22,9 +22,9 @@ export function JudgePage() {
 
   const cabecalho = (
     <PageHeader
-      eyebrow="Configuração"
-      title="Juiz"
-      description="Quem compara as respostas dos dois modelos. É o único ponto da plataforma em que algo deixa a sua máquina — e por isso ele nasce desligado e diz o que envia antes de enviar."
+      eyebrow="Settings"
+      title="Judge"
+      description="Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it starts switched off and says what it sends before sending it."
     />
   );
 
@@ -54,22 +54,22 @@ export function JudgePage() {
       </DataCard>
 
       <DataCard padding="lg" className="space-y-3">
-        <DataCardHeader title="Por que mais de uma família" />
+        <DataCardHeader title="Why more than one family" />
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-          A regra de composição do júri é dura: nenhum jurado da mesma família
-          dos candidatos, e famílias distintas entre si. Com um provedor só,
-          "júri" é o mesmo modelo respondendo três vezes — erros perfeitamente
-          correlacionados, e a concordância entre jurados sairia alta por
-          construção em vez de por acordo genuíno. A literatura mede cerca de
-          dois votos efetivamente independentes num painel de nove juízes
-          parecidos.
+          The jury composition rule is strict: no juror from the same family as
+          the candidates, and the families must differ from each other. With a
+          single provider, a &ldquo;jury&rdquo; is one model answering three
+          times — perfectly correlated errors, and inter-juror agreement would
+          come out high by construction rather than by genuine accord. The
+          literature measures roughly two effectively independent votes in a
+          panel of nine similar judges.
         </p>
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-          Cada assento do perfil declara o próprio provedor, e falta de
-          credencial num assento é{" "}
-          <strong className="font-semibold text-primary">erro</strong>, não
-          substituição silenciosa: um jurado que pediu Gemini e recebeu Claude
-          julgaria igual e mentiria no manifesto.
+          Every seat in the profile declares its own provider, and a missing
+          credential in a seat is an{" "}
+          <strong className="font-semibold text-primary">error</strong>, not a
+          silent substitution: a juror that asked for Gemini and got Claude
+          would judge anyway, and lie in the manifest.
         </p>
       </DataCard>
     </PageContainer>

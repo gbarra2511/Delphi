@@ -1,495 +1,500 @@
 # Delphi - LLM Oracle
 
-Você tem dois modelos de linguagem e quer saber qual é melhor. O Delphi
-responde isso com um número **que tem barra de erro** — e mede o quanto o
-próprio juiz erra antes de acreditar nele.
+You have two language models and want to know which one is better. Delphi
+answers that with a number **that carries an error bar** — and measures how
+wrong the judge itself is before believing it.
 
-A diferença para um framework de testes cabe numa frase: **aqui o juiz é um
-instrumento de medida com erro conhecido.** Ferramentas de QA devolvem "o
-modelo B ganhou 62%". Esta devolve "62% [48–75], corrigido por um juiz que
-concorda com humanos em 87% dos casos e prefere a primeira posição em 5%
-deles".
+The difference from a testing framework fits in one sentence: **here the judge
+is a measuring instrument with a known error.** QA tools hand back "model B won
+62%". This one hands back "62% [48–75], corrected for a judge that agrees with
+humans on 87% of cases and favours the first position on 5% of them".
 
-Nasceu para medir o efeito de *data augmentation* no fine-tune de um Qwen3-4B,
-mas o núcleo não sabe nada desse estudo: domínio, rubrica, casos e jurados
-vivem num perfil declarativo.
+It was born to measure the effect of *data augmentation* on a Qwen3-4B
+fine-tune, but the core knows nothing about that study: domain, rubric, cases
+and jurors all live in a declarative profile.
 
 ---
 
-## Comece aqui
+## Start here
 
-**Pré-requisitos:** [Ollama](https://ollama.com/download),
-[uv](https://docs.astral.sh/uv/) e Python 3.12+. Você **não** precisa ter um
-modelo ainda — a plataforma ajuda a baixar um.
+**Prerequisites:** [Ollama](https://ollama.com/download),
+[uv](https://docs.astral.sh/uv/) and Python 3.12+. You do **not** need a model
+yet — the platform helps you pull one.
 
 ```bash
-git clone <url-do-repo> && cd delphi
+git clone <repo-url> && cd delphi
 uv sync
 
-ollama serve      # num terminal, e deixe aberto
-uv run delphi     # noutro terminal
+ollama serve      # in one terminal, and leave it open
+uv run delphi     # in another
 ```
 
-Abra **http://localhost:8000**. Se ainda não há modelo configurado, ele leva
-direto para a tela **Modelos**, que é o passo zero.
+Open **http://localhost:8000**. If no model is configured yet, it takes you
+straight to the **Models** screen, which is step zero.
 
-> O servidor sobe mesmo com o ambiente incompleto, e isso é deliberado. Antes
-> ele recusava subir sem configuração válida — mas a tela que ensina a
-> configurar só existe dentro do servidor. A ferramenta exigia que o problema
-> já estivesse resolvido para poder ajudar a resolvê-lo.
+> The server boots even with an incomplete environment, and that is deliberate.
+> It used to refuse to start without valid configuration — but the screen that
+> teaches you how to configure it only exists inside the server. The tool
+> demanded the problem already be solved before it would help solve it.
 
-### Colocando um modelo para rodar
+### Getting a model running
 
-A tela **Modelos** aceita três origens, e as três terminam no mesmo lugar: um
-arquivo `.gguf` no disco.
+The **Models** screen accepts three sources, and all three end in the same
+place: a `.gguf` file on disk.
 
-| Origem | Quando usar |
+| Source | When to use it |
 |---|---|
-| **Já no Ollama** | você já rodou `ollama pull` ou `ollama create` antes |
-| **Baixar** | não tem modelo nenhum — escolha uma sugestão ou digite qualquer nome de [ollama.com/library](https://ollama.com/library) |
-| **Arquivo `.gguf`** | você treinou o seu, ou baixou do Hugging Face |
+| **Already in Ollama** | you have run `ollama pull` or `ollama create` before |
+| **Pull** | you have no model at all — pick a suggestion or type any name from [ollama.com/library](https://ollama.com/library) |
+| **`.gguf` file** | you trained your own, or downloaded one from Hugging Face |
 
-A convergência não é detalhe: é o `.gguf` que dá a impressão digital
-(SHA-256 + arquitetura + quantização + template) que torna o resultado
-reproduzível. Um modelo baixado do registry resolve para o blob real dentro de
-`~/.ollama`, então ele entra no estudo com a mesma proveniência de um arquivo
-colocado à mão.
+The convergence is not a detail: it is the `.gguf` that gives the fingerprint
+(SHA-256 + architecture + quantization + template) which makes the result
+reproducible. A model pulled from the registry resolves to the real blob inside
+`~/.ollama`, so it enters the study with the same provenance as a file placed
+by hand.
 
-A tela lê o header **antes** de aceitar e avisa se os dois assentos divergem em
-arquitetura ou quantização — descobrir isso aqui custa um clique, descobrir no
-meio da geração custa a bateria inteira.
+The screen reads the header **before** accepting, and warns you if the two
+seats diverge in architecture or quantization — finding that out here costs one
+click, finding it out mid-generation costs the whole battery.
 
-Depois de salvar, **reinicie o servidor**: ele lê os modelos no boot.
-
----
-
-## O que você faz com isto
-
-Quatro passos. Os dois primeiros produzem dado, o terceiro mede o instrumento,
-e o quarto junta tudo.
-
-```
-  ①  GERAR      cada modelo responde a mesma bateria de casos
-                └─ custa GPU e tempo
-
-  ②  JULGAR     um júri de LLMs compara as respostas, aos pares
-                └─ custa dinheiro de API
-
-  ③  ANOTAR     você rotula uma amostra à mão, às cegas
-                └─ custa a sua hora — e é o que torna ② confiável
-
-  ④  ANALISAR   sai o número, com intervalo e corrigido pelo erro do juiz
-                └─ não custa nada, e é recomputável para sempre
-```
-
-### Por que o passo ③ existe
-
-É o que mais confunde, e é o coração da plataforma.
-
-O passo ② produz um veredito, mas quem julgou foi um LLM — e LLM erra, prefere
-resposta longa, e prefere quem aparece primeiro. Sem o passo ③, o resultado do
-estudo é a opinião de um modelo sobre outro modelo, sem ninguém ter verificado
-se essa opinião vale alguma coisa.
-
-No passo ③ você rotula à mão **os mesmos pares**, sem saber qual modelo é qual.
-Comparando o seu rótulo com o do juiz sai a taxa de erro dele, e o passo ④
-**corrige o resultado por essa taxa**. É a diferença entre um número e uma
-medição.
-
-Você não anota tudo — uma amostra basta. A fração fica declarada no perfil.
-
-### Por que são comandos separados
-
-Os custos são diferentes, e um comando único obrigaria a pagar os três para
-refazer o terceiro. Como a análise só lê disco, você pode refazer um corte
-estatístico meses depois, sem GPU e sem API, de graça.
+After saving, **restart the server**: it reads the models at boot.
 
 ---
 
-## Um estudo, do início ao fim
+## What you do with this
+
+Four steps. The first two produce data, the third measures the instrument, and
+the fourth puts it together.
+
+```
+  ①  GENERATE   each model answers the same battery of cases
+                └─ costs GPU and time
+
+  ②  JUDGE      a jury of LLMs compares the answers, pair by pair
+                └─ costs API money
+
+  ③  LABEL      you label a sample by hand, blind
+                └─ costs your hour — and it is what makes ② trustworthy
+
+  ④  ANALYZE    out comes the number, with an interval, corrected for judge error
+                └─ costs nothing, and is recomputable forever
+```
+
+### Why step ③ exists
+
+It is the part that confuses people most, and it is the heart of the platform.
+
+Step ② produces a verdict, but what judged was an LLM — and an LLM errs,
+prefers the longer answer, and prefers whoever comes first. Without step ③, the
+result of the study is one model's opinion about another model, with nobody
+having checked whether that opinion is worth anything.
+
+In step ③ you label **the same pairs** by hand, not knowing which model is
+which. Comparing your label against the judge's gives its error rate, and step
+④ **corrects the result by that rate**. That is the difference between a number
+and a measurement.
+
+You do not label everything — a sample is enough. The fraction is declared in
+the profile.
+
+### Why they are separate commands
+
+The costs differ, and a single command would force you to pay for all three
+just to redo the third. Because analysis only reads disk, you can redo a
+statistical cut months later, with no GPU and no API, for free.
+
+---
+
+## A study, end to end
 
 ```bash
-# 1. Um perfil descreve o estudo inteiro. Comece pelo de referência.
-cp -r profiles/delphi profiles/meu-estudo
+# 1. A profile describes the whole study. Start from the reference one.
+cp -r profiles/delphi profiles/my-study
 
-# 2. Um plano de análise, fixado ANTES de ver qualquer resultado.
+# 2. An analysis plan, fixed BEFORE seeing any result.
 cp preregistro.example.yaml preregistro.yaml
-$EDITOR preregistro.yaml && git add preregistro.yaml && git commit -m "plano"
+$EDITOR preregistro.yaml && git add preregistro.yaml && git commit -m "plan"
 
-# 3. Gerar. Sai um diretório em runs/ com o carimbo de tempo no nome.
-uv run delphi generate --profile profiles/meu-estudo --allow-uncontaminated
+# 3. Generate. Out comes a directory under runs/ with a timestamp in its name.
+uv run delphi generate --profile profiles/my-study --allow-uncontaminated
 
-# 4. Julgar. Precisa de pelo menos uma chave de juiz no ambiente.
-uv run delphi judge --run runs/<id> --profile profiles/meu-estudo
+# 4. Judge. Needs at least one judge key in the environment.
+uv run delphi judge --run runs/<id> --profile profiles/my-study
 
-# 5. Anotar: abra http://localhost:8000/annotate e escolha o run.
+# 5. Label: open http://localhost:8000/annotate and pick the run.
 
-# 6. Analisar.
+# 6. Analyze.
 uv run delphi analyze --run runs/<id> --preregistration preregistro.yaml
 ```
 
-O relatório fica dentro do run, e a tela **Rodadas** o renderiza.
+The report lives inside the run, and the **Runs** screen renders it.
 
-**Antes de rodar de verdade**, use `--quick` para ensaiar o caminho inteiro com
-uma fração do custo. O run sai marcado como modo rápido e a análise **recusa**
-produzir tabela de artigo a partir dele — de propósito.
+**Before running for real**, use `--quick` to rehearse the whole path at a
+fraction of the cost. The run comes out marked as quick mode, and the analysis
+**refuses** to produce a paper table from it — on purpose.
 
-`--allow-uncontaminated` pula a checagem de contaminação e marca o run como
-exploratório. Num estudo de verdade, passe `--training-ids treino.txt` com os
-identificadores das conversas que entraram no treino: um caso que o modelo já
-viu não mede generalização, mede memorização.
+`--allow-uncontaminated` skips the contamination check and marks the run as
+exploratory. In a real study, pass `--training-ids treino.txt` with the
+identifiers of the conversations that went into training: a case the model has
+already seen does not measure generalization, it measures memorization.
 
-### Sem uma chave de juiz ainda?
+### No judge key yet?
 
-Dá para ver a plataforma inteira funcionando com um run sintético:
+You can see the whole platform working from a synthetic run:
 
 ```bash
 uv run python scripts/demo_run.py
 ```
 
-Ele gera quatro runs de brinquedo — um com efeito forte, um inconclusivo, um
-sem análise e um em modo rápido — que cobrem os quatro estados que as telas
-sabem desenhar. Os textos são inventados, mas o relatório sai do `analyze`
-real: os intervalos e a matriz de confusão são a matemática de produção.
+It generates four toy runs — one with a strong effect, one inconclusive, one
+with no analysis and one in quick mode — covering the four states the screens
+know how to draw. The texts are made up, but the report comes out of the real
+`analyze`: the intervals and the confusion matrix are production arithmetic.
 
 ---
 
-## As telas
+## The screens
 
-| Tela | Para que serve |
+| Screen | What it is for |
 |---|---|
-| **Rodadas** | os resultados. Qual modelo venceu, com intervalo, saúde do juiz e proveniência |
-| **Anotação** | rotular à mão, às cegas, para medir o quanto o juiz erra |
-| **Arena** | conversar com os dois modelos lado a lado, em streaming |
-| **Sondagem** | rodada rápida na memória — **não** produz run, serve para tatear |
-| **Modelos** | quais modelos entram na comparação |
-| **Ferramentas** | o que os modelos podem chamar, com mocks determinísticos |
-| **Parâmetros** | temperatura, contexto — idênticos para os dois modelos |
+| **Runs** | the results. Which model won, with an interval, judge health and provenance |
+| **Label** | labelling by hand, blind, to measure how wrong the judge is |
+| **Arena** | chatting with both models side by side, streaming |
+| **Probe** | a quick in-memory round — it does **not** produce a run, it is for poking around |
+| **Models** | which models go into the comparison |
+| **Tools** | what the models are allowed to call, with deterministic mocks |
+| **Parameters** | temperature, context — identical for both models |
 
-A barra lateral separa **Estudo** (Rodadas, Anotação) de **Explorar** (Arena,
-Sondagem), e a divisão é literal: só o primeiro grupo produz artefato
-publicável. A Sondagem roda sem swap, sem júri e sem bootstrap — ela existe
-para você olhar respostas rápido, não para sustentar afirmação.
+The sidebar separates **Study** (Runs, Label) from **Explore** (Arena, Probe),
+and the split is literal: only the first group produces a publishable artefact.
+Probe runs with no swap, no jury and no bootstrap — it exists so you can look
+at answers quickly, not to support a claim.
 
-> **Cuidado com a palavra "bateria".** Ela nomeia duas coisas: o *arquivo* de
-> casos do experimento, e a antiga tela de mesmo nome. A tela virou
-> **Sondagem** justamente por causa dessa colisão.
+> **Careful with the word "battery".** It names two things: the *file* of
+> experiment cases, and the screen that used to carry the same name. That
+> screen became **Probe** precisely because of the collision.
 
-A interface é um **leitor de artefatos**, não um painel de controle: os três
-estágios continuam na CLI porque é lá que a proveniência existe. Um botão
-"Rodar" produziria um run cuja origem ninguém reconstrói seis meses depois.
+The interface is an **artefact reader**, not a control panel: the three stages
+stay in the CLI because that is where provenance exists. A "Run" button would
+produce a run whose origin nobody can rebuild six months later.
 
-Cada run é uma URL — `/runs/<id>` se cola no chat.
+Every run is a URL — `/runs/<id>` pastes into a chat.
 
 ---
 
-## O run: o que fica no disco
+## The run: what stays on disk
 
 ```
-runs/2026-08-24T14-03-11--meu-estudo/
-  manifest.json     hashes dos GGUF, rubrica, jurados, git SHA, plataforma   ┐ publicável
-  report.json       os números, sempre recomputável                          ┘
+runs/2026-08-24T14-03-11--my-study/
+  manifest.json     GGUF hashes, rubric, jurors, git SHA, platform   ┐ publishable
+  report.json       the numbers, always recomputable                 ┘
   data/
-    cases.jsonl        a bateria, copiada — não referenciada
-    samples.jsonl      n gerações por (caso, modelo)
-    verdicts.jsonl     os vereditos, com as respostas cruas do juiz
-    annotations.jsonl  os seus rótulos
+    cases.jsonl        the battery, copied — not referenced
+    samples.jsonl      n generations per (case, model)
+    verdicts.jsonl     the verdicts, with the judge's raw answers
+    annotations.jsonl  your labels
 ```
 
-A divisão é estrutural, não convencional: **publicar é copiar a raiz**. `data/`
-nunca sai, porque carrega texto derivado do seu dataset — e a API de leitura
-respeita a mesma regra, servindo de `data/` apenas contagens.
+The split is structural, not conventional: **publishing is copying the root**.
+`data/` never leaves, because it carries text derived from your dataset — and
+the read API respects the same rule, serving only counts out of `data/`.
 
 ---
 
-## O perfil
+## The profile
 
-Um estudo se descreve por completo **sem código**. Estudo novo é diretório
-novo, não `if` novo.
+A study describes itself completely **without code**. A new study is a new
+directory, not a new `if`.
 
 ```
-profiles/meu-estudo/
-  profile.yaml               modelos, jurados, parâmetros, destino remoto
-  contexto.md                o system prompt e a fonte do gabarito
-  rubrica.yaml               critérios do julgamento pareado
-  rubrica-suficiencia.yaml   critérios do julgamento pontual (roteamento)
-  bateria.json               os casos
-  ferramentas.json           ferramentas e os dados dos mocks
+profiles/my-study/
+  profile.yaml               models, jurors, parameters, remote target
+  contexto.md                the system prompt and the source of the gold answers
+  rubrica.yaml               criteria for the pairwise judgment
+  rubrica-suficiencia.yaml   criteria for the pointwise judgment (routing)
+  bateria.json               the cases
+  ferramentas.json           tools and the data behind the mocks
 ```
 
-O hash do perfil entra no manifesto: editar um critério produz um run
-**distinguível** do anterior, em vez de dois runs que se dizem iguais e não são.
+The profile hash goes into the manifest: editing one criterion produces a run
+that is **distinguishable** from the previous one, rather than two runs that
+claim to be the same and are not.
 
-`profiles/delphi/` é o perfil de referência — a **Aurora Fibra**, um provedor
-de internet fictício, com 16 casos (8 objetivos, 8 conversacionais). Ele é o
-único versionado; todo o resto de `profiles/` está no `.gitignore`, de modo que
-um estudo com dado sensível fica fora do repositório por construção.
+`profiles/delphi/` is the reference profile — **Aurora Fibra**, a fictional
+internet provider, with 16 cases (8 objective, 8 conversational). It is the
+only one under version control; everything else in `profiles/` is in
+`.gitignore`, so a study with sensitive data stays out of the repository by
+construction.
 
 ---
 
-## O juiz
+## The judge
 
-### As três famílias
+### The three families
 
-Cada assento do júri declara o próprio provedor no perfil:
+Every jury seat declares its own provider in the profile:
 
-| Provedor | Credencial | Trocar o modelo |
+| Provider | Credential | Switch the model |
 |---|---|---|
 | Claude | `ANTHROPIC_API_KEY` | `JUDGE_CLAUDE_MODEL` |
 | OpenAI | `OPENAI_API_KEY` | `JUDGE_OPENAI_MODEL` |
 | Gemini | `GEMINI_API_KEY` | `JUDGE_GEMINI_MODEL` |
 
-Isso não é conveniência de fornecedor. Com um provedor só, "júri" é o mesmo
-modelo respondendo N vezes: erros perfeitamente correlacionados, e a
-concordância entre jurados sairia alta por construção em vez de por acordo
-genuíno. A literatura mede ~2 votos efetivamente independentes num painel de
-nove juízes parecidos.
+This is not vendor convenience. With a single provider, a "jury" is one model
+answering N times: perfectly correlated errors, and inter-juror agreement would
+come out high by construction rather than by genuine accord. The literature
+measures ~2 effectively independent votes in a panel of nine similar judges.
 
-**Falta de credencial num assento é erro, não substituição silenciosa** — um
-jurado que pediu Gemini e recebeu Claude julgaria igual e mentiria no
-manifesto. E o manifesto grava o modelo **resolvido**, não o declarado: perfil
-que omite o modelo recebe o default do provedor, e gravar `null` deixaria o run
-dizendo "não sei qual modelo julgou".
+**A missing credential in a seat is an error, not a silent substitution** — a
+juror that asked for Gemini and got Claude would judge anyway and lie in the
+manifest. And the manifest records the **resolved** model, not the declared
+one: a profile that omits the model gets the provider default, and writing
+`null` would leave the run saying "I do not know which model judged".
 
-Com mais de uma chave no ambiente — o caso comum —, a precedência decide e
-`JUDGE_PROVIDER` tem a palavra final. A alternativa disponível é **reportada**,
-não silenciada. Também existe `JUDGE_BASE_URL` + `JUDGE_API_KEY` +
-`JUDGE_MODEL` para qualquer endpoint que fale `chat/completions`, incluindo um
-modelo local.
+With more than one key in the environment — the common case — precedence
+decides and `JUDGE_PROVIDER` has the final word. The available alternative is
+**reported**, not silenced. There is also `JUDGE_BASE_URL` + `JUDGE_API_KEY` +
+`JUDGE_MODEL` for any endpoint that speaks `chat/completions`, including a
+local model.
 
-### Controle de viés
+### Bias control
 
-**Toda bateria de resultado roda nas duas ordens de apresentação.** Não é
-configurável para baixo, e a razão cabe num teste:
+**Every result battery runs in both presentation orders.** It is not
+configurable downwards, and the reason fits in a test:
 
-> Um juiz que sempre escolhe o primeiro apresentado produz `inconsistente` em
-> todos os pares. **Sem swap, esse mesmo juiz daria 100% de vitória a quem
-> calhasse de ocupar o primeiro assento** — um resultado limpo e completamente
-> falso.
+> A judge that always picks whichever came first produces `inconsistent` on
+> every pair. **Without the swap, that same judge would hand 100% of the wins
+> to whoever happened to occupy the first seat** — a clean and completely false
+> result.
 
-Do swap saem duas métricas diferentes e frequentemente confundidas: a **taxa de
-inconsistência** (em que fração dos pares as ordens discordam) e o **viés
-direcional** (se a primeira posição vence mais no agregado).
+The swap yields two different and frequently conflated metrics: the
+**inconsistency rate** (what fraction of pairs the two orders disagree on) and
+the **directional bias** (whether the first position wins more in aggregate).
 
-O juiz vira objeto de medição, não só instrumento: correlação
-verbosidade×vitória, invariância a troca de idioma e concordância entre
-jurados entram no relatório.
+The judge becomes an object of measurement, not only an instrument:
+verbosity×win correlation, invariance under a language swap, and inter-juror
+agreement all go into the report.
 
 ---
 
-## Calibração humana
+## Human calibration
 
-Um gold set anotado às cegas responde três perguntas diferentes:
+A blind-labelled gold set answers three different questions:
 
-| Pergunta | Medida |
+| Question | Measure |
 |---|---|
-| A rubrica é operacionalizável? | α de Krippendorff entre anotadores |
-| A tarefa tem teto? | confiabilidade intra-anotador, do reteste |
-| Quanto o juiz erra? | matriz de confusão → taxa corrigida |
+| Is the rubric operationalisable? | Krippendorff α between annotators |
+| Does the task have a ceiling? | intra-annotator reliability, from the retest |
+| How wrong is the judge? | confusion matrix → corrected rate |
 
-A tela de anotação é **cega duas vezes**. Quanto ao modelo, que é o óbvio. E
-quanto à **posição** — a ordem de apresentação é sorteada por anotador —, que é
-o esquecido: humano também tem viés de posição, e sem randomizar o κ herda esse
-viés e a correção do juiz aponta na direção do erro.
+The labelling screen is **blind twice over**. As to the model, which is the
+obvious one. And as to the **position** — presentation order is randomised per
+annotator — which is the forgotten one: humans have position bias too, and
+without randomising it, κ inherits that bias and the judge correction points in
+the direction of the error.
 
-Com dois anotadores, os desacordos vão para uma **sessão conjunta de
-adjudicação**, depois de os dois terminarem as próprias filas — nunca durante.
-
----
-
-## Estatística
-
-Os dados têm três níveis de variação aninhados, e tratá-los como independentes
-produz intervalo estreito e conclusão falsa:
-
-1. **Cluster de conversa** — vários casos saem da mesma conversa
-2. **Casos dentro do cluster**
-3. **As `n` gerações dentro do caso**
-
-Uma ferramenta só resolve os três: **bootstrap hierárquico**, reamostrando de
-fora para dentro. A correção do erro do juiz entra **dentro do laço** — a cada
-iteração o gold set também é reamostrado —, então o intervalo final carrega a
-incerteza do instrumento junto com a do experimento, sem álgebra de propagação.
-
-E como a reanálise é gratuita, ela exige **pré-registro**: o desfecho primário
-fica fixado antes de alguém ver o resultado, e toda execução de análise fica
-registrada no run. Comece por
-[`preregistro.example.yaml`](preregistro.example.yaml), que explica cada campo.
-
-> **Espere intervalos largos no começo.** Uma diferença de 62/38 não é
-> detectável com 30 pares — o bootstrap hierárquico alarga porque respeita o
-> agrupamento por conversa. Um intervalo que atravessa o nulo com `n`
-> suficiente é informação, não fracasso, e o campo
-> `null_result_acceptable` do pré-registro existe para você poder dizer isso
-> sem constrangimento.
+With two annotators, disagreements go to a **joint adjudication session**,
+after both have finished their own queues — never during.
 
 ---
 
-## Roteamento local↔remoto
+## Statistics
 
-Um módulo mede se vale mandar ao modelo remoto só as mensagens que precisam —
-e, mais interessante para um estudo, **se o data augmentation muda a
-*roteabilidade* do modelo**. Modelo melhor escala menos, e isso se traduz
-direto em dinheiro.
+The data has three nested levels of variation, and treating them as
+independent produces a narrow interval and a false conclusion:
+
+1. **Conversation cluster** — several cases come from the same conversation
+2. **Cases within the cluster**
+3. **The `n` generations within a case**
+
+One tool handles all three: a **hierarchical bootstrap**, resampling from the
+outside in. The judge-error correction happens **inside the loop** — every
+iteration resamples the gold set too — so the final interval carries the
+uncertainty of the instrument alongside that of the experiment, with no
+propagation algebra.
+
+And because reanalysis is free, it demands **preregistration**: the primary
+endpoint is fixed before anyone sees the result, and every analysis run is
+recorded in the run. Start from
+[`preregistro.example.yaml`](preregistro.example.yaml), which explains every
+field.
+
+> **Expect wide intervals at first.** A 62/38 difference is not detectable with
+> 30 pairs — the hierarchical bootstrap widens because it respects the
+> grouping by conversation. An interval that crosses the null with sufficient
+> `n` is information, not failure, and the `null_result_acceptable` field of
+> the preregistration exists so you can say so without embarrassment.
+
+---
+
+## Local↔remote routing
+
+A module measures whether it is worth sending only the messages that need it to
+the remote model — and, more interesting for a study, **whether data
+augmentation changes the model's *routability***. A better model escalates
+less, and that translates straight into money.
 
 ```bash
-uv run delphi label  --run <id> --profile <p>   # suficiência, por mensagem e por modelo
-uv run delphi remote --run <id> --profile <p>   # respostas do destino remoto
-uv run delphi route  --run <id> --profile <p>   # a curva de deferral
+uv run delphi label  --run <id> --profile <p>   # sufficiency, per message and per model
+uv run delphi remote --run <id> --profile <p>   # answers from the remote target
+uv run delphi route  --run <id> --profile <p>   # the deferral curve
 ```
 
-A saída é uma **curva de deferral** — qualidade contra fração escalada — com
-banda de confiança, mais os baselines obrigatórios: sempre-local,
-sempre-remoto, **aleatório na mesma taxa** e oráculo. O aleatório é o que quase
-todo mundo esquece e o mais importante: se um roteador não bate o sorteio na
-mesma taxa de escalação, ele não aprendeu nada sobre dificuldade — só descobriu
-que escalar ajuda.
+The output is a **deferral curve** — quality against the escalated fraction —
+with a confidence band, plus the mandatory baselines: always-local,
+always-remote, **random at the same rate**, and the oracle. Random is the one
+almost everyone forgets and the most important: if a router does not beat a
+coin flip at the same escalation rate, it learned nothing about difficulty — it
+only discovered that escalating helps.
 
-`route` não chama backend nenhum. Com respostas e rótulos em disco, toda
-política é seleção sobre uma tabela, e é isso que permite varrer o orçamento à
-vontade.
+`route` calls no backend at all. With answers and labels on disk, every policy
+is a selection over a table, and that is what makes it cheap to sweep the whole
+budget.
 
 ---
 
-## Detalhes de execução
+## Execution details
 
-### Arena e determinismo — leia antes de concluir qualquer coisa
+### Arena and determinism — read before concluding anything
 
-Medido em Apple M4 Pro / 24 GB com um Qwen3-4B Q4_K_M:
+Measured on an Apple M4 Pro / 24 GB with a Qwen3-4B Q4_K_M:
 
-| Cenário | tok/s por modelo |
+| Scenario | tok/s per model |
 |---|---|
-| Solo | 73,0 |
-| Dual concorrente | 42,9 / 42,4 |
+| Solo | 73.0 |
+| Concurrent dual | 42.9 / 42.4 |
 
-Para o modo dual, exporte antes de subir o Ollama:
+For dual mode, export this before starting Ollama:
 
 ```bash
 export OLLAMA_MAX_LOADED_MODELS=2
 ollama serve
 ```
 
-Com o **mesmo** modelo nas duas colunas:
+With the **same** model in both columns:
 
-- **Modo single, sequencial, mesma seed** → saída idêntica byte a byte.
-- **Modo dual, mesma seed** → as colunas podem divergir.
+- **Single mode, sequential, same seed** → byte-identical output.
+- **Dual mode, same seed** → the columns can diverge.
 
-A divergência não vem da seed nem da configuração: vem da concorrência na GPU.
-Dois modelos disputando os mesmos kernels alteram a ordem de redução em ponto
-flutuante, e a diferença minúscula se amplifica ao longo da amostragem.
+The divergence does not come from the seed or the configuration: it comes from
+contention on the GPU. Two models fighting over the same kernels change the
+floating-point reduction order, and the tiny difference amplifies along the
+sampling.
 
-Para a **demo ao vivo**, o modo dual está certo. Para **afirmar que um modelo é
-melhor**, use o pipeline: ele roda em modo single com seed fixa por amostra, e
-a variância entre gerações vira barra de erro em vez de problema escondido.
+For a **live demo**, dual mode is right. To **claim one model is better**, use
+the pipeline: it runs in single mode with a fixed seed per sample, and the
+variance between generations becomes an error bar instead of a hidden problem.
 
-### Aviso de CPU
+### CPU warning
 
-Se o Ollama cair para CPU, a interface mostra um banner e o manifesto registra.
-Em CPU o throughput cai ordens de grandeza, e **a análise se recusa a reportar
-os desfechos de latência** de um run assim. O relatório distingue "rodou em
-CPU" de "aceleração não determinada" — são razões diferentes para suprimir.
+If Ollama falls back to CPU, the interface shows a banner and the manifest
+records it. On CPU, throughput drops by orders of magnitude, and **the analysis
+refuses to report the latency endpoints** of such a run. The report
+distinguishes "ran on CPU" from "acceleration not determined" — those are
+different reasons to suppress.
 
-### Contexto
+### Context
 
-Fixado em **8192** tokens. Os GGUFs deste projeto declaram
-`context_length = 262144`; honrar esse valor faria o runtime tentar alocar
-cerca de 36 GiB de KV cache **por modelo** (144 KiB por token).
+Fixed at **8192** tokens. This project's GGUFs declare
+`context_length = 262144`; honouring that would make the runtime try to
+allocate about 36 GiB of KV cache **per model** (144 KiB per token).
 
 ---
 
-## Desenvolvimento
+## Development
 
-O bundle da interface **vem versionado** em `frontend/dist/`, de propósito:
-quem só vai rodar a plataforma não precisa ter Node instalado. Para mexer no
-frontend:
+The interface bundle **is committed** under `frontend/dist/`, on purpose:
+someone who only wants to run the platform does not need Node installed. To
+work on the frontend:
 
 ```bash
 npm --prefix frontend install
-npm --prefix frontend run dev     # Vite em :5173, com proxy de /api
-npm --prefix frontend run build   # recompile o bundle antes de commitar
+npm --prefix frontend run dev     # Vite on :5173, proxying /api
+npm --prefix frontend run build   # rebuild the bundle before committing
 npm --prefix frontend run format  # prettier
 ```
 
-Sem `dist/`, o servidor não tem plano B: ele responde dizendo qual comando
-rodar. É deliberado — a versão anterior caía num frontend antigo e subia a
-aplicação errada sem avisar.
+Without `dist/`, the server has no fallback: it answers by telling you which
+command to run. That is deliberate — an earlier version fell back to an old
+frontend and served the wrong application without saying so.
 
-O desenho da interface segue uma regra: **cor é estado epistêmico, nunca
-identidade.** Os modelos são distinguidos por forma (selo cheio contra vazado,
-filete contínuo contra tracejado), porque hue carrega valência e diria qual é o
-bom antes de o experimento dizer. Verde aparece num lugar só — quando o
-intervalo exclui o nulo. Está tudo em
-[`frontend/DESIGN.md`](frontend/DESIGN.md) e
+The interface design follows one rule: **colour is epistemic state, never
+identity.** The models are told apart by shape (filled seal against outlined,
+solid rule against hatched), because hue carries valence and would say which
+one is good before the experiment does. Green appears in exactly one place —
+when the interval excludes the null. It is all written down in
+[`frontend/DESIGN.md`](frontend/DESIGN.md) and
 [`frontend/ARCHITECTURE.md`](frontend/ARCHITECTURE.md).
 
-### Os dois pacotes
+### The two packages
 
 ```
-src/delphi/       o método   — schema, store, protocolos, estágios, estatística
-src/delphi_app/   a máquina  — CLI, servidor HTTP, adaptador do Ollama, ferramentas
+src/delphi/       the method   — schema, store, protocols, stages, statistics
+src/delphi_app/   the machine  — CLI, HTTP server, Ollama adapter, tools
 ```
 
-`delphi` não sabe que `delphi_app` existe, e um teste lê o AST de todo o núcleo
-para garantir. É a fronteira que torna o núcleo reutilizável: um `import` na
-direção errada faria o framework carregar servidor web e cliente de Ollama
-junto, e o próximo projeto que tentasse usar só o método descobriria isso tarde.
+`delphi` does not know `delphi_app` exists, and a test reads the AST of the
+whole core to guarantee it. That boundary is what makes the core reusable: an
+import in the wrong direction would make the framework drag in a web server and
+an Ollama client, and the next project that tried to use only the method would
+find out too late.
 
-Os dois são irmãos no topo de propósito. Aninhar a aplicação como `delphi.app`
-namespacearia melhor, mas enfraqueceria a parede: um import assim dentro do
-núcleo pareceria local e inocente numa revisão de código.
+The two are siblings at the top on purpose. Nesting the application as
+`delphi.app` would namespace better, but it would weaken the wall: an import
+like that inside the core would look local and innocent in a code review.
 
-### Testes
+### Tests
 
 ```bash
 uv run pytest
 ```
 
-Nenhum teste toca GPU, rede ou relógio. Toda função estatística tem *golden
-test* contra valor conhecido, com a aritmética escrita no próprio teste —
-código estatístico sem isso é passivo: erra em silêncio e o erro vira resultado
-publicado.
+No test touches GPU, network or clock. Every statistical function has a
+*golden test* against a known value, with the arithmetic written out in the
+test itself — statistical code without that is a liability: it fails silently
+and the failure becomes a published result.
 
-Além dos testes de comportamento, a suíte verifica **afirmações da
-documentação**: que o núcleo não importa a aplicação, que as regras de
-dependência do frontend valem, que nenhuma tela engole erro em silêncio, que
-nenhum arquivo de código está sendo comido pelo `.gitignore`, e que todo
-comando e arquivo citado neste README existe de verdade.
-
----
-
-## O que não está aqui
-
-Nem os pesos dos modelos, nem dados de treino, nem perfil de estudo real. Runs
-também ficam fora do versionamento: eles contêm cópias de casos, texto gerado
-sobre conversas reais e anotações humanas.
-
-Também não estão: execução real de ferramentas (os mocks são determinísticos
-por requisito, não por simplificação), autenticação, e deploy em nuvem — Delphi
-é instrumento de estudo, não middleware de produção.
+Beyond behavioural tests, the suite checks **claims made by the
+documentation**: that the core does not import the application, that the
+frontend dependency rules hold, that no screen swallows an error silently, that
+no source file is being eaten by `.gitignore`, and that every command and file
+cited in this README actually exists.
 
 ---
 
-## O nome
+## What is not here
 
-**Delphi** carrega dois significados, e os dois descrevem o que a plataforma
-faz.
+Neither model weights, nor training data, nor a real study profile. Runs are
+also kept out of version control: they contain copies of cases, text generated
+about real conversations, and human annotations.
 
-O primeiro é de engenharia de software. Um **test oracle** é o mecanismo que
-decide se um resultado está certo ou errado — a peça que dá o veredito quando
-não existe resposta óbvia para comparar. Um LLM-as-a-judge é exatamente isso:
-um oráculo de teste para saídas em linguagem natural, onde não há igualdade de
-string que resolva. O Oráculo de Delfos é a origem da palavra.
+Also absent: real tool execution (the mocks are deterministic by requirement,
+not by simplification), authentication, and cloud deployment — Delphi is a
+study instrument, not production middleware.
 
-O segundo é de metodologia de pesquisa. O **método Delphi** é uma técnica real
-de agregação de julgamento: um painel de especialistas emite avaliações
-independentes, que são combinadas em rodadas sucessivas até convergirem. É
-literalmente a arquitetura do júri desta plataforma — jurados de famílias
-diferentes julgam sem se ver, os vereditos são agregados, e a concordância
-entre eles é medida em vez de presumida.
+---
 
-Um nome, as duas metades do problema: **quem dá o veredito**, e **como vários
-vereditos viram um só**.
+## The name
 
-## Licença
+**Delphi** carries two meanings, and both describe what the platform does.
 
-MIT — veja [`LICENSE`](LICENSE).
+The first is from software engineering. A **test oracle** is the mechanism that
+decides whether a result is right or wrong — the piece that gives the verdict
+when there is no obvious answer to compare against. An LLM-as-a-judge is
+exactly that: a test oracle for natural-language output, where no string
+equality will settle it. The Oracle of Delphi is where the word comes from.
+
+The second is from research methodology. The **Delphi method** is a real
+technique for aggregating judgment: a panel of experts issues independent
+assessments, which are combined over successive rounds until they converge. It
+is literally the jury architecture of this platform — jurors from different
+families judge without seeing each other, the verdicts are aggregated, and the
+agreement between them is measured rather than assumed.
+
+One name, the two halves of the problem: **who gives the verdict**, and **how
+several verdicts become one**.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

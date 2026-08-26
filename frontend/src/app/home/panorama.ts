@@ -98,9 +98,9 @@ export function proximoPasso(p: Panorama): Passo {
   if (!p.setup.ollama.available) {
     return {
       id: "ollama",
-      titulo: "Inicie o Ollama",
+      titulo: "Start Ollama",
       porque:
-        "É ele que carrega os modelos e gera as respostas. Sem ele nada da plataforma funciona.",
+        "It is what loads the models and generates the answers. Without it, nothing in the platform works.",
       comando: "ollama serve",
       bloqueio: true,
     };
@@ -109,10 +109,10 @@ export function proximoPasso(p: Panorama): Passo {
   if (!p.setup.ready) {
     return {
       id: "modelos",
-      titulo: "Escolha os dois modelos",
+      titulo: "Pick the two models",
       porque:
-        "O Delphi compara dois. Cada um precisa de um arquivo .gguf no disco — é dele que sai a impressão digital que torna o resultado reproduzível.",
-      para: "/setup",
+        "Delphi compares two. Each needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
+      para: "/config/models",
       bloqueio: true,
     };
   }
@@ -120,9 +120,9 @@ export function proximoPasso(p: Panorama): Passo {
   if (p.runs.length === 0) {
     return {
       id: "gerar",
-      titulo: "Gere a primeira rodada",
+      titulo: "Generate the first run",
       porque:
-        "Os dois modelos respondem à mesma bateria de casos. Nasce na linha de comando porque é lá que a proveniência existe — SHA do git, plataforma, impressão digital dos GGUF.",
+        "Both models answer the same battery of cases. It is born on the command line because that is where provenance exists — the git SHA, the platform, the fingerprint of each GGUF.",
       comando: "delphi generate --profile profiles/delphi --quick",
     };
   }
@@ -132,18 +132,18 @@ export function proximoPasso(p: Panorama): Passo {
     if (!p.juiz.disponivel) {
       return {
         id: "credencial",
-        titulo: "Configure uma chave de juiz",
+        titulo: "Configure a judge key",
         porque:
-          "Há rodada gerada esperando julgamento, e nenhum provedor tem credencial. Exporte ANTHROPIC_API_KEY, OPENAI_API_KEY ou GEMINI_API_KEY.",
-        para: "/eval",
+          "There is a generated run waiting to be judged, and no provider has a credential. Export ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY.",
+        para: "/config/judge",
         bloqueio: true,
       };
     }
     return {
       id: "julgar",
-      titulo: "Julgue a rodada gerada",
+      titulo: "Judge the generated run",
       porque:
-        "Um júri de LLMs compara as respostas aos pares, nas duas ordens de apresentação.",
+        "A jury of LLMs compares the answers pair by pair, in both presentation orders.",
       comando: `delphi judge --run runs/${semJulgar[0].run_id} --profile profiles/delphi`,
     };
   }
@@ -154,9 +154,9 @@ export function proximoPasso(p: Panorama): Passo {
   if (julgadoSemGold.length > 0) {
     return {
       id: "anotar",
-      titulo: "Anote uma amostra à mão",
+      titulo: "Label a sample by hand",
       porque:
-        "É o que torna o julgamento confiável. Sem gold set, o resultado é a opinião de um LLM sobre outro LLM, sem ninguém ter verificado se ela vale alguma coisa.",
+        "It is what makes the judgment trustworthy. Without a gold set, the result is one LLM's opinion about another LLM, with nobody having checked whether it is worth anything.",
       para: `/annotate/${encodeURIComponent(julgadoSemGold[0].run_id)}`,
     };
   }
@@ -165,9 +165,9 @@ export function proximoPasso(p: Panorama): Passo {
   if (semAnalise.length > 0) {
     return {
       id: "analisar",
-      titulo: "Rode a análise",
+      titulo: "Run the analysis",
       porque:
-        "Não custa GPU nem API — só lê o run. Sai o número com intervalo, corrigido pelo erro do juiz.",
+        "Costs neither GPU nor API — it only reads the run. Out comes the number with an interval, corrected for judge error.",
       comando: `delphi analyze --run runs/${semAnalise[0].run_id} --preregistration preregistro.yaml`,
     };
   }
@@ -175,9 +175,9 @@ export function proximoPasso(p: Panorama): Passo {
   const analisado = p.runs.find((r) => r.stage === "analyzed");
   return {
     id: "ler",
-    titulo: "Leia o relatório",
+    titulo: "Read the report",
     porque:
-      "Todas as rodadas foram analisadas. O que resta é interpretar — e conferir a saúde do juiz antes de acreditar no número.",
+      "Every run has been analyzed. What is left is interpretation — and checking judge health before believing the number.",
     para: analisado ? `/runs/${encodeURIComponent(analisado.run_id)}` : "/runs",
   };
 }

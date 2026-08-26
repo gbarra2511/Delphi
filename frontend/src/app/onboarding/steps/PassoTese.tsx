@@ -16,34 +16,34 @@ import {
 const CICLO = [
   {
     n: 1,
-    nome: "Gerar",
-    texto: "os dois modelos respondem a mesma bateria de casos",
+    nome: "Generate",
+    texto: "both models answer the same battery of cases",
     custo: "custa GPU e tempo",
-    onde: "linha de comando",
+    onde: "command line",
     icon: TerminalIcon,
   },
   {
     n: 2,
-    nome: "Julgar",
-    texto: "um júri de LLMs compara as respostas, aos pares",
+    nome: "Judge",
+    texto: "a jury of LLMs compares the answers, pair by pair",
     custo: "custa dinheiro de API",
-    onde: "linha de comando",
+    onde: "command line",
     icon: JudgeIcon,
   },
   {
     n: 3,
-    nome: "Anotar",
-    texto: "você rotula uma amostra à mão, sem saber qual modelo é qual",
+    nome: "Label",
+    texto: "you label a sample by hand, not knowing which model is which",
     custo: "custa a sua hora",
-    onde: "aqui na tela",
+    onde: "here in the app",
     icon: AnnotateIcon,
   },
   {
     n: 4,
-    nome: "Analisar",
-    texto: "sai o número, com intervalo e corrigido pelo erro do juiz",
-    custo: "não custa nada",
-    onde: "linha de comando",
+    nome: "Analyze",
+    texto: "out comes the number, with an interval, corrected for judge error",
+    custo: "costs nothing",
+    onde: "command line",
     icon: RunsIcon,
   },
 ];
@@ -53,18 +53,17 @@ export function PassoTese() {
     <div className="space-y-8">
       <header className="space-y-4">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Passo 1 de 5
+          Step 1 of 5
         </p>
         <h1 className="balance max-w-[20ch] text-3xl font-semibold leading-tight tracking-tight text-primary sm:text-4xl">
-          Qual dos dois modelos é melhor — e o quanto dá para acreditar nisso
+          Which of two models is better — and how much you can believe it
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          Ferramentas de avaliação devolvem um número. O Delphi devolve um
-          número{" "}
+          Evaluation tools hand back a number. Delphi hands back a number{" "}
           <strong className="font-semibold text-primary">
-            com barra de erro
+            with an error bar
           </strong>{" "}
-          — e mede o quanto o próprio juiz erra antes de acreditar nele.
+          — and measures how wrong the judge itself is before believing it.
         </p>
       </header>
 
@@ -76,22 +75,22 @@ export function PassoTese() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-default bg-sunken p-4">
           <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-            Uma ferramenta comum diz
+            A typical tool says
           </p>
           <p className="mt-2 text-lg font-semibold tabular-nums text-tertiary">
-            o modelo B ganhou 62%
+            model B won 62%
           </p>
         </div>
         <div className="rounded-lg border border-default bg-card p-4">
           <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-            O Delphi diz
+            Delphi says
           </p>
           <p className="mt-2 text-lg font-semibold tabular-nums text-primary">
             62% [48–75]
           </p>
           <p className="mt-1 text-xs leading-snug text-secondary">
-            corrigido por um juiz que concorda com humanos em 87% dos casos e
-            prefere a primeira posição em 5% deles
+            corrected for a judge that agrees with humans on 87% of cases and
+            favours the first position on 5% of them
           </p>
         </div>
       </div>
@@ -99,13 +98,13 @@ export function PassoTese() {
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold text-primary">
-            Como isso acontece
+            How that happens
           </h2>
           <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-            Quatro passos. Os dois primeiros produzem dado, o terceiro mede o
-            instrumento, e o quarto junta tudo. São comandos separados porque os
-            custos são diferentes — um comando único obrigaria a pagar os três
-            para refazer o terceiro.
+            Four steps. The first two produce data, the third measures the
+            instrument, and the fourth puts it together. They are separate
+            commands because their costs differ — a single command would force
+            you to pay for all three just to redo the third.
           </p>
         </div>
 
@@ -149,14 +148,15 @@ export function PassoTese() {
       */}
       <div className="rounded-lg border-l-[3px] border-l-accent border-default bg-accent-soft p-4">
         <p className="text-sm font-semibold text-accent-on">
-          Por que você vai rotular à mão
+          Why you will label by hand
         </p>
         <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-accent-on">
-          Quem julga no passo 2 é um LLM — e LLM erra, prefere resposta longa e
-          prefere quem aparece primeiro. Sem o passo 3, o resultado do estudo é
-          a opinião de um modelo sobre outro modelo, sem ninguém ter verificado
-          se ela vale alguma coisa. Comparando o seu rótulo com o do juiz sai a
-          taxa de erro dele, e o passo 4 corrige o resultado por ela.
+          What judges in step 2 is an LLM — and an LLM errs, prefers the longer
+          answer, and prefers whoever comes first. Without step 3, the result of
+          the study is one model&rsquo;s opinion about another model, with
+          nobody having checked whether it is worth anything. Comparing your
+          label against the judge&rsquo;s gives its error rate, and step 4
+          corrects the result by it.
         </p>
       </div>
     </div>

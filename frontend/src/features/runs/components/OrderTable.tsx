@@ -33,38 +33,38 @@ type Categoria = {
 const CATEGORIAS: Categoria[] = [
   {
     chave: "n_aa",
-    rotulo: "Acordo em A",
-    leitura: "as duas ordens deram A",
+    rotulo: "Agreement on A",
+    leitura: "both orders chose A",
     grupo: "acordo",
   },
   {
     chave: "n_bb",
-    rotulo: "Acordo em B",
-    leitura: "as duas ordens deram B",
+    rotulo: "Agreement on B",
+    leitura: "both orders chose B",
     grupo: "acordo",
   },
   {
     chave: "n_ee",
-    rotulo: "Acordo em empate",
-    leitura: "as duas ordens empataram",
+    rotulo: "Agreement on tie",
+    leitura: "both orders tied",
     grupo: "acordo",
   },
   {
     chave: "n_ab",
-    rotulo: "Contradição A→B",
-    leitura: "a ordem AB deu A; a BA, B",
+    rotulo: "Contradiction A→B",
+    leitura: "order AB chose A, order BA chose B",
     grupo: "contradicao",
   },
   {
     chave: "n_ba",
-    rotulo: "Contradição B→A",
-    leitura: "a ordem AB deu B; a BA, A",
+    rotulo: "Contradiction B→A",
+    leitura: "order AB chose B, order BA chose A",
     grupo: "contradicao",
   },
   {
     chave: "n_mixed",
-    rotulo: "Misto",
-    leitura: "uma ordem empatou, a outra decidiu",
+    rotulo: "Mixed",
+    leitura: "one order tied, the other decided",
     grupo: "misto",
   },
 ];
@@ -88,7 +88,8 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
   if (total === 0) {
     return (
       <p className="text-sm text-secondary">
-        Nenhum par foi julgado nas duas ordens — sem swap não há o que auditar.
+        No pair was judged in both orders — with no swap there is nothing to
+        audit.
       </p>
     );
   }
@@ -104,7 +105,7 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
       {/* Barra empilhada: a proporção antes do detalhe. */}
       <div
         role="img"
-        aria-label={`De ${total} pares: ${porGrupo.acordo} em acordo, ${porGrupo.contradicao} em contradição, ${porGrupo.misto} mistos.`}
+        aria-label={`Of ${total} pairs: ${porGrupo.acordo} in agreement, ${porGrupo.contradicao} contradictory, ${porGrupo.misto} mixed.`}
         className="flex h-3 w-full overflow-hidden rounded-full bg-sunken"
       >
         {(["acordo", "contradicao", "misto"] as const).map((grupo) =>
@@ -129,7 +130,7 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
                 Pares
               </th>
               <th className="pb-2 text-right text-xs font-semibold uppercase tracking-wide text-secondary">
-                Fração
+                Share
               </th>
             </tr>
           </thead>

@@ -93,7 +93,7 @@ def create_annotation_router(
     def _store(run_id: str) -> RunStore:
         caminho = Path(runs_dir) / run_id
         if not caminho.is_dir():
-            raise HTTPException(404, f"Run '{run_id}' nao encontrado.")
+            raise HTTPException(404, f"Run '{run_id}' not found.")
         return RunStore.open(caminho)
 
     def _fila(run_id: str, quem: list[str] | None = None) -> list:
@@ -185,7 +185,7 @@ def create_annotation_router(
             None,
         )
         if alvo is None:
-            raise HTTPException(404, f"Atribuicao '{envio.assignment_id}' nao existe.")
+            raise HTTPException(404, f"Atribuicao '{envio.assignment_id}' does not exist.")
 
         assento = _SCREEN_TO_SEAT.get(envio.winner)
         if assento is None:

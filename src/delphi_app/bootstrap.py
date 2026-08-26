@@ -15,19 +15,19 @@ def install_hint() -> str:
     system = platform.system()
     if system == "Darwin":
         return (
-            "Instale o Ollama: https://ollama.com/download\n"
+            "Install Ollama: https://ollama.com/download\n"
             "  brew install ollama\n"
-            "Depois inicie: ollama serve"
+            "Then start it: ollama serve"
         )
     if system == "Windows":
         return (
-            "Instale o Ollama: https://ollama.com/download/windows\n"
-            "O instalador ja configura a aceleracao CUDA se houver GPU NVIDIA."
+            "Install Ollama: https://ollama.com/download/windows\n"
+            "The installer sets up CUDA acceleration if there is an NVIDIA GPU."
         )
     return (
-        "Instale o Ollama:\n"
+        "Install Ollama:\n"
         "  curl -fsSL https://ollama.com/install.sh | sh\n"
-        "Depois inicie: ollama serve"
+        "Then start it: ollama serve"
     )
 
 
@@ -53,18 +53,18 @@ class BootstrapReport:
 
     def summary(self) -> str:
         if self.ready:
-            return f"Ambiente pronto. {self.model_count} modelo(s) registrado(s)."
+            return f"Environment ready. {self.model_count} model(s) registered."
 
         lines: list[str] = []
         if not self.ollama_available:
-            lines.append(self.ollama_error or "Ollama indisponivel.")
+            lines.append(self.ollama_error or "Ollama unavailable.")
             lines.append(install_hint())
         for path in self.missing_ggufs:
-            lines.append(f"Arquivo GGUF nao encontrado: {path}")
+            lines.append(f"GGUF file not found: {path}")
         for err in self.registration_errors:
             lines.append(err)
         if self.model_count == 0 and self.ollama_available:
-            lines.append("Nenhum modelo declarado em models.yaml.")
+            lines.append("No model declared in models.yaml.")
         return "\n".join(lines)
 
     def to_dict(self) -> dict:

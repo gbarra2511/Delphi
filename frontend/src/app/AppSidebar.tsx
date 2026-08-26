@@ -44,28 +44,28 @@ export type ContagensDaNavegacao = {
 function grupos(c: ContagensDaNavegacao | null): Grupo[] {
   return [
     {
-      titulo: "Estudo",
+      titulo: "Study",
       itens: [
         {
           to: "/runs",
-          label: "Rodadas",
+          label: "Runs",
           icon: RunsIcon,
           contagem: c?.semAnalise,
         },
         {
           to: "/annotate",
-          label: "Anotação",
+          label: "Label",
           icon: AnnotateIcon,
           contagem: c?.semGoldSet,
         },
-        { to: "/routing", label: "Roteamento", icon: LayersIcon },
+        { to: "/routing", label: "Routing", icon: LayersIcon },
       ],
     },
     {
-      titulo: "Explorar",
+      titulo: "Explore",
       itens: [
         { to: "/arena", label: "Arena", icon: ArenaIcon },
-        { to: "/probe", label: "Sondagem", icon: GaugeIcon },
+        { to: "/probe", label: "Probe", icon: GaugeIcon },
       ],
     },
     /*
@@ -174,13 +174,13 @@ function Configuracao({
   compacto: boolean;
 }) {
   const problema = erro
-    ? "Ambiente não verificado"
+    ? "Environment not checked"
     : !status
       ? null
       : !status.ollama.available
-        ? "Ollama parado"
+        ? "Ollama is not running"
         : !status.ready
-          ? "Sem modelo configurado"
+          ? "No model configured"
           : null;
 
   const carregando = !status && !erro;
@@ -199,7 +199,7 @@ function Configuracao({
       <div className="px-2 pb-4">
         <NavLink
           to={destino}
-          title={problema ?? "Configuração"}
+          title={problema ?? "Settings"}
           className="relative mx-auto grid h-10 w-10 place-items-center rounded-xl bg-action text-action-fg shadow-sm transition-shadow duration-200 hover:shadow-md"
         >
           <SettingsIcon size={17} />
@@ -227,7 +227,7 @@ function Configuracao({
 
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-action-fg">
-              Configuração
+              Settings
             </span>
             {/*
               A segunda linha é o ESTADO, e ela muda de peso conforme o que
@@ -236,7 +236,7 @@ function Configuracao({
             */}
             {carregando ? (
               <span className="mono block truncate text-2xs text-action-fg opacity-50">
-                verificando…
+                checking…
               </span>
             ) : problema ? (
               <span className="flex items-center gap-1.5">
@@ -279,7 +279,7 @@ export function AppSidebar({
 }) {
   return (
     <nav
-      aria-label="Seções"
+      aria-label="Sections"
       className={`flex h-full flex-col bg-sunken ${compacto ? "w-16" : "w-60"}`}
     >
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin px-2 pb-3 pt-1">

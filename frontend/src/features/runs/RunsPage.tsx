@@ -63,7 +63,7 @@ function RunIntervalo({ runId }: { runId: string }) {
   if (recurso.status === "error") {
     return (
       <p className="text-xs text-secondary">
-        Não consegui ler o relatório desta rodada.
+        Could not read this run&rsquo;s report.
       </p>
     );
   }
@@ -75,7 +75,7 @@ function RunIntervalo({ runId }: { runId: string }) {
 
   return (
     <IntervalBar
-      label={`Taxa de vitória de ${positivo}`}
+      label={`Win rate of ${positivo}`}
       ponto={boot?.estimate ?? observado}
       baixo={boot?.ci_low ?? null}
       alto={boot?.ci_high ?? null}
@@ -129,9 +129,9 @@ function CartaoDeRun({ run }: { run: RunListing }) {
               <StatusBadge
                 status="inconclusivo"
                 size="sm"
-                title="Falta rodar `delphi analyze`."
+                title="Still needs `delphi analyze`."
               >
-                sem relatório
+                no report
               </StatusBadge>
             )}
           </div>
@@ -142,12 +142,12 @@ function CartaoDeRun({ run }: { run: RunListing }) {
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-secondary">
             <span>{dataHora(run.created_at)}</span>
-            <span className="tabular">{contagem(run.counts.cases)} casos</span>
+            <span className="tabular">{contagem(run.counts.cases)} cases</span>
             <span className="tabular">
-              {contagem(run.counts.samples)} amostras
+              {contagem(run.counts.samples)} samples
             </span>
             {run.jurors > 0 && (
-              <span className="tabular">júri de {contagem(run.jurors)}</span>
+              <span className="tabular">jury of {contagem(run.jurors)}</span>
             )}
             <span className="inline-flex items-center gap-1.5">
               <CommitIcon size={13} className="flex-none" />
@@ -170,7 +170,7 @@ function CartaoDeRun({ run }: { run: RunListing }) {
             <RunIntervalo runId={run.run_id} />
           ) : (
             <p className="text-sm leading-relaxed text-secondary">
-              Julgada, sem análise. O relatório aparece depois de{" "}
+              Judged, not analyzed. The report shows up after{" "}
               <code className="mono text-primary">delphi analyze</code>.
             </p>
           )}
@@ -185,7 +185,7 @@ function CartaoDeRun({ run }: { run: RunListing }) {
             iconAfter={<ChevronRightIcon size={14} />}
             onClick={() => navegar(`/runs/${encodeURIComponent(run.run_id)}`)}
           >
-            {run.has_report ? "Abrir relatório" : "Abrir rodada"}
+            {run.has_report ? "Open report" : "Open run"}
           </ActionButton>
         </div>
       </div>
@@ -220,9 +220,9 @@ export function RunsPage() {
   return (
     <PageContainer maxWidth="wide">
       <PageHeader
-        eyebrow="Estudo"
-        title="Rodadas"
-        description="Os resultados: qual modelo venceu, com barra de erro, saúde do juiz e proveniência. Cada rodada é um diretório imutável — e uma URL que se cola no chat."
+        eyebrow="Study"
+        title="Runs"
+        description="The results: which model won, with an error bar, judge health and provenance. Each run is an immutable directory — and a URL you can paste into a chat."
         meta={
           recurso.status === "ready" && total > 0 ? (
             <>
@@ -233,23 +233,23 @@ export function RunsPage() {
                 <StatusBadge
                   status="inconclusivo"
                   size="sm"
-                  title="Julgadas, mas sem relatório. Analisar não custa GPU nem API."
+                  title="Judged, but with no report. Analyzing costs neither GPU nor API."
                 >
-                  {contagem(semAnalise)} sem análise
+                  {contagem(semAnalise)} not analyzed
                 </StatusBadge>
               )}
               <SegmentedControl
-                ariaLabel="Filtro"
+                ariaLabel="Filter"
                 value={filtro}
                 onChange={(v) => setFiltro(v as Filtro)}
                 options={[
-                  { value: "todos", label: "Todas" },
+                  { value: "todos", label: "All" },
                   {
                     value: "publicavel",
-                    label: "Publicáveis",
-                    hint: "analisadas, fora do modo rápido e fora da CPU",
+                    label: "Publishable",
+                    hint: "analyzed, not quick mode, not CPU-only",
                   },
-                  { value: "pendente", label: "Sem análise" },
+                  { value: "pendente", label: "Not analyzed" },
                 ]}
               />
             </>
@@ -269,32 +269,28 @@ export function RunsPage() {
         <ErrorState
           error={recurso.error}
           retry={recurso.retry}
-          title="Não consegui listar as rodadas"
+          title="Could not list the runs"
         />
       )}
 
       {recurso.status === "ready" &&
         (total === 0 ? (
-          <DataCard padding="none">
-            <EmptyState
-              icon={<RunsIcon size={24} strokeWidth={1.75} />}
-              title="Nenhuma rodada ainda"
-              description="Uma rodada nasce na linha de comando, e não aqui: é lá que a proveniência existe — SHA do git, plataforma, impressão digital dos GGUF."
-            >
-              <Comando>delphi generate --profile profiles/delphi</Comando>
-            </EmptyState>
-          </DataCard>
+          <EmptyState
+            icon={<RunsIcon size={24} strokeWidth={1.75} />}
+            title="No run yet"
+            description="A run is born on the command line, not here: that is where provenance exists — the git SHA, the platform, the fingerprint of each GGUF."
+          >
+            <Comando>delphi generate --profile profiles/delphi</Comando>
+          </EmptyState>
         ) : runs.length === 0 ? (
-          <DataCard padding="none">
-            <EmptyState
-              title="Nenhuma rodada neste filtro"
-              description={
-                filtro === "publicavel"
-                  ? "Publicável exige análise rodada, fora do modo rápido e com GPU. Nenhuma das suas rodadas atende às três."
-                  : "Todas as rodadas já foram analisadas."
-              }
-            />
-          </DataCard>
+          <EmptyState
+            title="No run matches this filter"
+            description={
+              filtro === "publicavel"
+                ? "Publishable requires a finished analysis, outside quick mode, on a GPU. None of your runs meets all three."
+                : "Every run has already been analyzed."
+            }
+          />
         ) : (
           <div className="anim-stagger space-y-4">
             {runs.map((run) => (

@@ -54,7 +54,7 @@ export function useAnnotation(runId: string, annotator: string) {
       limparRascunho();
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Falha ao carregar o próximo par."
+        e instanceof Error ? e.message : "Failed to load the next pair."
       );
     } finally {
       setLoading(false);

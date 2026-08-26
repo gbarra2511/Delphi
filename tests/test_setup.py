@@ -165,7 +165,7 @@ def test_different_architectures_are_flagged(tmp_path):
     _gguf_falso(a, arquitetura=b"qwen3")
     _gguf_falso(b, arquitetura=b"llama")
     avisos = compare_slots([Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))])
-    assert any("Arquiteturas diferentes" in x for x in avisos)
+    assert any("Different architectures" in x for x in avisos)
 
 
 def test_different_quantizations_are_flagged(tmp_path):
@@ -174,7 +174,7 @@ def test_different_quantizations_are_flagged(tmp_path):
     _gguf_falso(a, quantizacao=15)  # Q4_K_M
     _gguf_falso(b, quantizacao=7)  # Q8_0
     avisos = compare_slots([Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))])
-    assert any("Quantizacoes diferentes" in x for x in avisos)
+    assert any("Different quantizations" in x for x in avisos)
 
 
 def test_a_single_slot_has_nothing_to_compare(tmp_path):
@@ -237,4 +237,4 @@ def test_the_written_file_says_where_it_came_from(tmp_path):
     _gguf_falso(gguf)
     destino = tmp_path / "models.yaml"
     save_models_yaml([Slot("a", "Base", "delphi-a", str(gguf))], destino)
-    assert "Configuracao do Delphi" in destino.read_text(encoding="utf-8")
+    assert "Delphi Settings screen" in destino.read_text(encoding="utf-8")

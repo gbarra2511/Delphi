@@ -36,7 +36,7 @@ import {
 
 const CONFIANCAS: { id: Confidence; label: string; tecla: string }[] = [
   { id: "baixa", label: "Baixa", tecla: "q" },
-  { id: "media", label: "Média", tecla: "w" },
+  { id: "media", label: "Medium", tecla: "w" },
   { id: "alta", label: "Alta", tecla: "e" },
 ];
 
@@ -213,8 +213,8 @@ export function Annotate({
       <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${RAIL}`}>
         <EmptyState
           icon={<CheckCircleIcon size={24} />}
-          title="Fila concluída"
-          description={`${a.completed} pares anotados. O próximo passo é a sessão conjunta de adjudicação — os desacordos entre anotadores ficam para vocês resolverem juntos, e é só depois disso que o consenso vira verdade fundamental.`}
+          title="Queue finished"
+          description={`${a.completed} pairs labelled. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`}
         />
       </div>
     );
@@ -225,8 +225,8 @@ export function Annotate({
       <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${RAIL}`}>
         <EmptyState
           icon={<AlertCircleIcon size={24} />}
-          title="Nada para anotar"
-          description={a.error ?? "Este run não tem pares completos gerados."}
+          title="Nothing to label"
+          description={a.error ?? "This run has no complete pairs generated."}
         />
       </div>
     );
@@ -326,7 +326,9 @@ export function Annotate({
               </div>
 
               <div>
-                <span className={LABEL}>Quanta confiança nessa escolha?</span>
+                <span className={LABEL}>
+                  How confident are you in that choice?
+                </span>
                 <div className="mt-2 flex gap-1 rounded-lg bg-sunken p-1">
                   {CONFIANCAS.map((c) => (
                     <Segmento
@@ -340,15 +342,15 @@ export function Annotate({
                   ))}
                 </div>
                 <p className="mt-2 max-w-[66ch] text-xs text-secondary">
-                  Marcar <strong>baixa</strong> não é fraqueza: é o que permite
-                  refazer a análise sem os casos duvidosos e mostrar que a
-                  conclusão não depende deles.
+                  Marking <strong>low</strong> is not weakness: it is what lets
+                  the analysis be redone without the doubtful cases, showing the
+                  conclusion does not depend on them.
                 </p>
               </div>
 
               <div>
                 <label htmlFor="anot-nota" className={LABEL}>
-                  Observação{" "}
+                  Note{" "}
                   <span className="font-normal normal-case">(opcional)</span>
                 </label>
                 <textarea
@@ -356,7 +358,7 @@ export function Annotate({
                   rows={2}
                   value={a.note}
                   onChange={(e) => a.setNote(e.target.value)}
-                  placeholder="Só se algo na rubrica não deu conta deste par."
+                  placeholder="Only if something in the rubric did not cover this pair."
                   className="mt-2 w-full resize-none rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 placeholder:text-tertiary focus:border-accent"
                 />
               </div>
@@ -377,7 +379,7 @@ export function Annotate({
                   <kbd className="rounded bg-sunken px-1 font-mono">Q</kbd>{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">W</kbd>{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">E</kbd>{" "}
-                  confiança ·{" "}
+                  confidence ·{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">Enter</kbd>{" "}
                   envia
                 </span>
@@ -387,7 +389,7 @@ export function Annotate({
                   loading={a.saving}
                   icon={a.saving ? undefined : <CheckCircleIcon size={16} />}
                 >
-                  {a.saving ? "Gravando" : "Próximo par"}
+                  {a.saving ? "Saving" : "Next pair"}
                 </ActionButton>
               </div>
             </div>

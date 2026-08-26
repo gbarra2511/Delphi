@@ -55,15 +55,15 @@ def exclude_by_training_ids(
     """
     if not training_ids:
         raise MissingProvenance(
-            "Lista de conversas de treino vazia. Quase sempre significa que a "
-            "lista nao foi carregada — e um run que se declara limpo sem ter "
-            "checado nada e pior que nenhum run (spec R2)."
+            "Empty list of training conversations. Almost always this means the "
+            "list was never loaded — and a run that declares itself clean without "
+            "having checked anything is worse than no run at all (spec R2)."
         )
 
     sem_cluster = [c.id for c in cases if not c.cluster_id]
     if sem_cluster:
         raise MissingProvenance(
-            "Casos sem cluster_id, impossivel checar contaminacao: "
+            "Cases with no cluster_id; contamination cannot be checked: "
             + ", ".join(sem_cluster)
         )
 
@@ -121,8 +121,8 @@ def exclude_by_similarity(
     """
     if not corpus:
         raise MissingProvenance(
-            "Corpus de treino vazio. Sem ele a checagem de quase-duplicata "
-            "nao roda, e o run nao pode se declarar limpo (spec R2)."
+            "Empty training corpus. Without it the near-duplicate check does "
+            "not run, and the run cannot declare itself clean (spec R2)."
         )
 
     corpus_shingles = [(cid, shingles(texto)) for cid, texto in corpus]

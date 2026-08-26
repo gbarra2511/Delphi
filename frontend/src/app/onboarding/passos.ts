@@ -33,28 +33,28 @@ export type DefinicaoDePasso = {
 export const PASSOS: DefinicaoDePasso[] = [
   {
     id: "tese",
-    titulo: "O que é o Delphi",
-    resumo: "dois modelos, um juiz, e a barra de erro",
+    titulo: "What Delphi is",
+    resumo: "two models, a judge, and the error bar",
     // Leitura não tem estado. Ela conta como feita assim que existe qualquer
     // sinal de que a pessoa já usou a plataforma.
     feito: (p) => p.setup.ready || p.runs.length > 0,
   },
   {
     id: "ollama",
-    titulo: "O motor",
-    resumo: "o Ollama precisa estar no ar",
+    titulo: "The engine",
+    resumo: "Ollama has to be up",
     feito: (p) => p.setup.ollama.available,
   },
   {
     id: "modelos",
-    titulo: "Os dois modelos",
-    resumo: "um em cada assento, com o .gguf no disco",
+    titulo: "The two models",
+    resumo: "one per seat, with its .gguf on disk",
     feito: (p) => p.setup.ready,
   },
   {
     id: "juiz",
-    titulo: "O juiz",
-    resumo: "quem compara as respostas",
+    titulo: "The judge",
+    resumo: "who compares the answers",
     feito: (p) => p.juiz.disponivel,
     // Dá para gerar sem juiz e julgar depois. Travar aqui obrigaria a ter
     // cartão de crédito antes de ver a ferramenta funcionar.
@@ -62,8 +62,8 @@ export const PASSOS: DefinicaoDePasso[] = [
   },
   {
     id: "rodada",
-    titulo: "A primeira rodada",
-    resumo: "gerar, julgar, anotar, analisar",
+    titulo: "The first run",
+    resumo: "generate, judge, label, analyze",
     feito: (p) => p.runs.length > 0,
     opcional: true,
   },

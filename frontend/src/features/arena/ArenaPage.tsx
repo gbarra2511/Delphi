@@ -106,7 +106,7 @@ export function ArenaPage() {
         className={`flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
       >
         <SegmentedControl
-          ariaLabel="Modelos alvo"
+          ariaLabel="Target models"
           value={target}
           onChange={(v) => setTarget(v as Target)}
           options={[
@@ -122,11 +122,11 @@ export function ArenaPage() {
             },
             {
               value: "both",
-              label: "Ambos",
+              label: "Both",
               // O aviso do R8 vira `title` em vez de parágrafo de largura
               // inteira. Ele importa, mas só quando este modo é escolhido — e
               // um bloco de texto permanente vira mobília que ninguém lê.
-              hint: "As colunas podem divergir com a mesma seed: dois modelos disputando a GPU alteram a ordem de redução em ponto flutuante. Para afirmar que um é melhor, rode uma coluna por vez.",
+              hint: "The columns can diverge on the same seed: two models contending for the GPU change the floating-point reduction order. To claim one is better, run one column at a time.",
             },
           ]}
         />
@@ -134,7 +134,7 @@ export function ArenaPage() {
         {config && (
           <Link
             to="/config/params"
-            title="Parâmetros ativos, idênticos para os dois modelos. Clique para editar."
+            title="Active parameters, identical for both models. Click to edit."
             className="mono hidden items-center gap-2.5 rounded-lg px-2.5 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
           >
             <span>temp {config.temperature}</span>
@@ -142,7 +142,7 @@ export function ArenaPage() {
             <span>ctx {config.num_ctx}</span>
             {drifted.length > 0 && (
               <span className="rounded bg-degraded-bg px-1.5 text-degraded-fg">
-                alterado
+                changed
               </span>
             )}
           </Link>
@@ -152,8 +152,8 @@ export function ArenaPage() {
           <IconButton
             icon={<TrashIcon size={15} />}
             size="sm"
-            aria-label="Limpar a conversa"
-            title="Limpar a conversa"
+            aria-label="Clear the conversation"
+            title="Clear the conversation"
             onClick={reset}
             disabled={vazio || busy}
             className={vazio || busy ? "pointer-events-none opacity-30" : ""}
@@ -185,18 +185,18 @@ export function ArenaPage() {
           <div className="w-full max-w-xl space-y-6 text-center">
             <div className="space-y-2">
               <h2 className="text-xl font-semibold tracking-tight text-primary">
-                A mesma pergunta, dois modelos
+                One question, two models
               </h2>
               <p className="mx-auto max-w-[46ch] text-sm leading-relaxed text-secondary">
-                Os parâmetros são idênticos nas duas colunas — a diferença que
-                você vir vem do treino.
+                The parameters are identical in both columns — any difference
+                you see comes from training.
               </p>
             </div>
 
             {scenarios.length > 0 && (
               <div className="space-y-2 text-left">
                 <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-                  Comece por um cenário
+                  Start from a scenario
                 </p>
                 <div className="grid gap-1.5">
                   {scenarios.map((s) => (
@@ -269,9 +269,7 @@ export function ArenaPage() {
               name="message"
               rows={1}
               placeholder={
-                models.length > 1
-                  ? "Pergunte aos dois modelos…"
-                  : "Pergunte ao modelo…"
+                models.length > 1 ? "Ask both models…" : "Ask the model…"
               }
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -286,7 +284,7 @@ export function ArenaPage() {
             <button
               type="submit"
               disabled={busy || !input.trim()}
-              aria-label={busy ? "Gerando resposta" : "Enviar pergunta"}
+              aria-label={busy ? "Generating an answer" : "Send question"}
               className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               {busy ? (
@@ -312,7 +310,7 @@ export function ArenaPage() {
             }`}
             aria-hidden={!input.trim()}
           >
-            <kbd>Enter</kbd> envia
+            <kbd>Enter</kbd> sends
           </p>
         </div>
       </form>

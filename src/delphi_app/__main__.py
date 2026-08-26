@@ -68,7 +68,7 @@ def serve() -> int:
         print(report.summary())
         if not report.ready:
             print(
-                "\nAbra http://localhost:8000/setup para corrigir pela interface.\n",
+                "\nOpen http://localhost:8000/start to fix it in the interface.\n",
                 file=sys.stderr,
             )
 

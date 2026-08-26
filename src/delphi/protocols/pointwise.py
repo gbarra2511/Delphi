@@ -70,7 +70,7 @@ class PointwiseProtocol:
         """
         if len(responses) != 1:
             raise ValueError(
-                f"Protocolo pontual julga uma resposta por vez, recebeu "
+                f"The pointwise protocol judges one answer at a time, got "
                 f"{len(responses)}: {sorted(responses)}"
             )
         model_key, texto = next(iter(responses.items()))

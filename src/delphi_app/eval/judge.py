@@ -143,7 +143,7 @@ def judge_pair(
     if backend is None:
         info = detect_backend()
         if info.backend is None:
-            raise JudgeUnavailable(info.reason or "Sem credencial para o juiz.")
+            raise JudgeUnavailable(info.reason or "No credential for the judge.")
         backend = info.backend
 
     key = _cache_key(payload, backend.model)

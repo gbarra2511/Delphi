@@ -117,19 +117,19 @@ def test_missing_keys_come_back_as_none(tmp_path):
 def test_a_file_that_is_not_gguf_fails_with_an_actionable_message(tmp_path):
     arquivo = tmp_path / "nao.gguf"
     arquivo.write_bytes(b"ISSO NAO E UM GGUF")
-    with pytest.raises(GGUFError, match="nao parece um arquivo GGUF"):
+    with pytest.raises(GGUFError, match="does not look like a GGUF file"):
         read_gguf_header(arquivo)
 
 
 def test_a_missing_file_fails_with_an_actionable_message(tmp_path):
-    with pytest.raises(GGUFError, match="nao encontrado"):
+    with pytest.raises(GGUFError, match="not found"):
         read_gguf_header(tmp_path / "sumido.gguf")
 
 
 def test_a_truncated_header_fails_instead_of_returning_garbage(tmp_path):
     arquivo = tmp_path / "m.gguf"
     arquivo.write_bytes(b"GGUF" + struct.pack("<I", 3))  # acaba antes dos contadores
-    with pytest.raises(GGUFError, match="truncado"):
+    with pytest.raises(GGUFError, match="Truncated GGUF header"):
         read_gguf_header(arquivo)
 
 

@@ -44,17 +44,17 @@ function Comando({ children }: { children: string }) {
 const PASSOS = [
   {
     comando: "delphi label --run runs/<id> --profile <perfil>",
-    faz: "Rotula, mensagem por mensagem, se o modelo local já resolve sozinho.",
+    faz: "Labels, message by message, whether the local model already handles it alone.",
     custa: true,
   },
   {
     comando: "delphi remote --run runs/<id> --profile <perfil>",
-    faz: "Gera as respostas do destino remoto, para ter com o que comparar.",
+    faz: "Generates the answers from the remote target, so there is something to compare against.",
     custa: true,
   },
   {
     comando: "delphi route --run runs/<id> --profile <perfil>",
-    faz: "Varre o orçamento de escalação e grava a curva. Só lê o disco.",
+    faz: "Sweeps the escalation budget and writes the curve. Reads the disk only.",
     custa: false,
   },
 ];
@@ -65,9 +65,9 @@ export function RoutingPage() {
 
   const cabecalho = (
     <PageHeader
-      eyebrow="Estudo"
-      title="Roteamento"
-      description="Vale mandar ao modelo remoto só as mensagens que precisam? E — mais interessante para um estudo — o data augmentation muda a roteabilidade do modelo? Modelo melhor escala menos, e isso vira dinheiro."
+      eyebrow="Study"
+      title="Routing"
+      description="Is it worth sending only the messages that need it to the remote model? And — more interesting for a study — does data augmentation change how routable the model is? A better model escalates less, and that turns into money."
     />
   );
 
@@ -105,8 +105,8 @@ export function RoutingPage() {
           instrução, e instrução se lê alinhada à esquerda.
         */
         <Secao
-          titulo="Nenhuma curva ainda"
-          descricao="Ela sai de três comandos, nesta ordem — cada um lê o que o anterior gravou. Rode-os num terminal, com uma rodada já julgada."
+          titulo="No curve yet"
+          descricao="It comes out of three commands, in this order — each reads what the previous one wrote. Run them in a terminal, against a run that has already been judged."
         >
           <ol className="space-y-3">
             {PASSOS.map((p, i) => (
@@ -122,7 +122,7 @@ export function RoutingPage() {
                   <p className="text-xs text-secondary">
                     {p.faz}
                     {p.custa && (
-                      <span className="text-degraded-fg"> Chama a API.</span>
+                      <span className="text-degraded-fg"> Calls the API.</span>
                     )}
                   </p>
                 </div>
@@ -143,7 +143,7 @@ export function RoutingPage() {
                   <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary">
                     <span>{dataHora(r.created_at)}</span>
                     <span className="tabular">
-                      {contagem(r.counts.decisions)} decisões gravadas
+                      {contagem(r.counts.decisions)} decisions on disk
                     </span>
                   </p>
                 </div>
@@ -155,7 +155,7 @@ export function RoutingPage() {
                     navegar(`/routing/${encodeURIComponent(r.run_id)}`)
                   }
                 >
-                  Abrir curva
+                  Open curve
                 </ActionButton>
               </div>
             </DataCard>
@@ -165,10 +165,10 @@ export function RoutingPage() {
 
       {semCurva.length > 0 && comCurva.length > 0 && (
         <p className="text-xs text-secondary">
-          {contagem(semCurva.length)} rodada
-          {semCurva.length === 1 ? "" : "s"} sem curva.{" "}
+          {contagem(semCurva.length)} run{semCurva.length === 1 ? "" : "s"} with
+          no curve.{" "}
           <StatusBadge status="inconclusivo" size="sm">
-            rode label · remote · route
+            run label · remote · route
           </StatusBadge>
         </p>
       )}

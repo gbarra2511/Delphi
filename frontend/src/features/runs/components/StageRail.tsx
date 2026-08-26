@@ -16,12 +16,12 @@ import type { RunStage } from "../api";
 const ETAPAS: { chave: RunStage; rotulo: string; comando: string }[] = [
   {
     chave: "frozen",
-    rotulo: "Congelado",
-    comando: "bateria copiada para dentro do run",
+    rotulo: "Frozen",
+    comando: "battery copied into the run",
   },
-  { chave: "generated", rotulo: "Gerado", comando: "delphi generate" },
-  { chave: "judged", rotulo: "Julgado", comando: "delphi judge" },
-  { chave: "analyzed", rotulo: "Analisado", comando: "delphi analyze" },
+  { chave: "generated", rotulo: "Generated", comando: "delphi generate" },
+  { chave: "judged", rotulo: "Judged", comando: "delphi judge" },
+  { chave: "analyzed", rotulo: "Analyzed", comando: "delphi analyze" },
 ];
 
 export function StageRail({
@@ -36,7 +36,7 @@ export function StageRail({
   return (
     <ol
       className={`flex items-center gap-1.5 ${className}`.trim()}
-      aria-label={`Estágio do run: ${ETAPAS[atingido]?.rotulo ?? stage}`}
+      aria-label={`Run stage: ${ETAPAS[atingido]?.rotulo ?? stage}`}
     >
       {ETAPAS.map((etapa, i) => {
         const feito = i <= atingido;

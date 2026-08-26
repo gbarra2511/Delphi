@@ -103,10 +103,10 @@ async function validado<T extends z.ZodTypeAny>(
   const r = schema.safeParse(bruto);
   if (!r.success) {
     throw new Error(
-      "A resposta do servidor não bateu com o contrato desta tela. " +
-        "Isto é um bug, não configuração errada.\n" +
+      "The server response did not match this screen's contract. " +
+        "This is a bug, not a misconfiguration.\n" +
         r.error.issues
-          .map((i) => `  ${i.path.join(".") || "(raiz)"}: ${i.message}`)
+          .map((i) => `  ${i.path.join(".") || "(root)"}: ${i.message}`)
           .join("\n")
     );
   }

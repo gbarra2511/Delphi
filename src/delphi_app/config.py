@@ -36,7 +36,7 @@ class GenerationParams:
         if not 0.0 < self.top_p <= 1.0:
             raise ValueError("top_p deve estar entre 0.0 (exclusivo) e 1.0")
         if self.top_k < 0:
-            raise ValueError("top_k nao pode ser negativo")
+            raise ValueError("top_k cannot be negative")
 
     def to_ollama_options(self) -> dict:
         """Traduz para o bloco `options` da API do Ollama."""
@@ -74,29 +74,29 @@ class AppConfig:
             if m.key == key:
                 return m
         known = ", ".join(m.key for m in self.models)
-        raise KeyError(f"Modelo '{key}' nao existe. Disponiveis: {known}")
+        raise KeyError(f"Model '{key}' does not exist. Available: {known}")
 
 
 def load_config(path: Path) -> AppConfig:
     """Carrega models.yaml. Falha com mensagem acionavel."""
     if not path.exists():
         raise FileNotFoundError(
-            f"Arquivo de configuracao nao encontrado: {path}\n"
-            f"Copie models.yaml.example para models.yaml e ajuste os caminhos "
-            f"dos arquivos .gguf."
+            f"Configuration file not found: {path}\n"
+            f"Copy models.yaml.example to models.yaml and adjust the paths to "
+            f"the .gguf files."
         )
 
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     entries = raw.get("models") or []
     if not entries:
-        raise ValueError(f"Nenhum modelo declarado em {path}")
+        raise ValueError(f"No model declared in {path}")
 
     models: list[ModelSpec] = []
     seen: set[str] = set()
     for entry in entries:
         key = entry["key"]
         if key in seen:
-            raise ValueError(f"Chave de modelo duplicada: '{key}'")
+            raise ValueError(f"Duplicate model key: '{key}'")
         seen.add(key)
         models.append(
             ModelSpec(

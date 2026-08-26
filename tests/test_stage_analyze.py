@@ -99,7 +99,7 @@ def test_the_report_is_produced_without_gpu_or_api(tmp_path):
 
 def test_a_quick_run_refuses_to_produce_an_article_table(tmp_path):
     """A recusa e testada, nao confiada a disciplina (spec §6.1, §10.3)."""
-    with pytest.raises(QuickRunRefused, match="modo rapido"):
+    with pytest.raises(QuickRunRefused, match="quick mode"):
         analyze(_run(tmp_path, quick=True), PREREG, seed=1, iterations=10)
 
 

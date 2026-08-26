@@ -187,11 +187,11 @@ export function ressalvas(run: RunListing): Ressalva[] {
   if (run.quick) {
     saida.push({
       status: "invalido",
-      rotulo: "modo rápido",
+      rotulo: "quick mode",
       porque:
-        "Rodou em ordem única e sem júri. A análise se recusa a produzir tabela " +
-        "de artigo a partir dele — um número saído daqui com cara de resultado " +
-        "é pior que número nenhum.",
+        "Ran in a single order and with no jury. Analysis refuses to produce a " +
+        "paper table from it — a number out of here wearing the face of a " +
+        "result is worse than no number at all.",
     });
   }
 
@@ -200,26 +200,27 @@ export function ressalvas(run: RunListing): Ressalva[] {
       status: "invalido",
       rotulo: "CPU",
       porque:
-        "Em CPU o throughput cai ordens de grandeza. Os desfechos de latência " +
-        "ficam suprimidos, porque qualquer número deles mentiria.",
+        "On CPU, throughput drops by orders of magnitude. The latency endpoints " +
+        "are suppressed, because any number from them would lie.",
     });
   } else if (run.using_gpu === null) {
     saida.push({
       status: "degradado",
-      rotulo: "aceleração não medida",
+      rotulo: "acceleration not measured",
       porque:
-        "Não se sabe se houve GPU neste run. Latência sem isso não é comparável " +
-        "com nada — que é uma razão diferente de ter rodado em CPU.",
+        "Whether a GPU was used here is unknown. Latency without that is " +
+        "comparable to nothing — which is a different reason from having run " +
+        "on CPU.",
     });
   }
 
   if (run.git_dirty) {
     saida.push({
       status: "degradado",
-      rotulo: "árvore suja",
+      rotulo: "dirty tree",
       porque:
-        "Havia mudança não commitada quando o run foi gerado. O SHA do " +
-        "manifesto não reconstrói o código que produziu estes números.",
+        "There were uncommitted changes when the run was generated. The SHA in " +
+        "the manifest does not rebuild the code that produced these numbers.",
     });
   }
 

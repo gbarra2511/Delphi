@@ -1,160 +1,187 @@
-# Arquitetura do frontend
+# Frontend architecture
 
-Este documento existe para responder uma pergunta antes que ela seja feita:
-**onde eu ponho isto?** Se a resposta não estiver aqui, o documento está
-incompleto — não a sua intuição errada.
+This document exists to answer one question before it gets asked: **where do I
+put this?** If the answer is not here, the document is incomplete — not your
+intuition wrong.
 
-O par dele é [`DESIGN.md`](DESIGN.md), que responde *com que aparência*.
+Its companion is [`DESIGN.md`](DESIGN.md), which answers *what should it look
+like*.
 
 ---
 
-## 1. O paradigma: leitor de artefato
+## 1. The paradigm: artefact reader
 
-Delphi não é um painel de controle. É um **leitor de artefatos** com dois
-cantos interativos.
+Delphi is not a control panel. It is an **artefact reader** with two
+interactive corners.
 
-A distinção não é filosófica, é operacional. Os três estágios do pipeline —
-`generate`, `judge`, `analyze` — vivem na CLI, e vão continuar lá. O motivo
-está na proveniência: um run precisa registrar o SHA do git, se a árvore estava
-suja, a plataforma e a impressão digital dos GGUF. Um botão "Rodar" numa página
-web produziria um run cuja origem ninguém consegue reconstruir seis meses
-depois, que é exatamente o quando alguém pergunta.
+The distinction is operational, not philosophical. The three pipeline stages —
+`generate`, `judge`, `analyze` — live in the CLI and will stay there. The
+reason is provenance: a run has to record the git SHA, whether the tree was
+dirty, the platform, and the fingerprint of each GGUF. A "Run" button on a web
+page would produce a run whose origin nobody can reconstruct six months later,
+which is exactly when someone asks.
 
-Então o que a aplicação faz:
+So what the application does:
 
-| O quê | Por que na web |
+| What | Why on the web |
 |---|---|
-| **Ler runs** — manifesto, relatório, proveniência | é onde os números viram leitura |
-| **Anotar** — o gold set humano, às cegas | não existe outra forma de um humano rotular |
-| **Conversar** — a arena, dois modelos lado a lado | demonstração ao vivo e exploração |
-| **Configurar** — ferramentas, parâmetros | edição de formulário é trabalho de tela |
+| **Read runs** — manifest, report, provenance | this is where numbers become reading |
+| **Label** — the human gold set, blind | there is no other way for a human to label |
+| **Chat** — the arena, two models side by side | live demonstration and exploration |
+| **Configure** — models, tools, parameters | form editing is screen work |
 
-E o que ela deliberadamente **não** faz: disparar geração, disparar
-julgamento, escrever em `data/`. A API de runs é somente leitura, e isso está
-testado em `tests/test_api_runs.py`.
+And what it deliberately does **not** do: trigger generation, trigger judging,
+write into `data/`. The runs API is read-only, and that is tested in
+`tests/test_api_runs.py`.
 
-### Consequência de projeto
+### Design consequence
 
-Um leitor de artefato é **read-mostly, URL-endereçável e livre de estado
-global**. Cada tela é uma função da URL mais o que ela buscou. Não há store,
-não há cache global, não há sincronização entre abas — porque não há nada
-mutando embaixo.
+An artefact reader is **read-mostly, URL-addressable and free of global
+state**. Every screen is a function of the URL plus what it fetched. There is
+no store, no global cache, no cross-tab synchronisation — because nothing is
+mutating underneath.
 
-Quando isso deixar de ser verdade (uma tela que escreve e outra que lê o mesmo
-recurso), a resposta é invalidar por chave no `useResource`, não introduzir
-Redux.
-
----
-
-## 2. Endereçamento: a URL é o produto
-
-O objeto central da plataforma é o **run**, e a coisa que se faz com um run é
-falar dele com outra pessoa. `?tab=eval` não endereça um run; `/runs/2026-08-24T14-03-11--piloto`
-endereça.
-
-```
-/                          → redireciona para /runs
-/runs                      lista de runs
-/runs/:runId               relatório, saúde do juiz, calibração, proveniência
-/annotate                  escolha de run e de anotador
-/annotate/:runId           a fila cega
-/arena                     conversa lado a lado
-/tools                     catálogo de ferramentas e mocks
-/settings                  parâmetros de geração
-```
-
-Regras:
-
-- **Todo estado que sobrevive a um F5 mora na URL.** Run selecionado, aba de
-  seção dentro do run, nome do anotador. Estado efêmero (texto sendo digitado,
-  acordeão aberto) mora em `useState`.
-- **Nenhuma rota tem estado de origem obrigatório.** Colar `/runs/x` numa aba
-  nova funciona; não existe "você precisa passar pela lista primeiro".
-- O roteador é `react-router-dom` v7 em modo `BrowserRouter`. O servidor
-  FastAPI faz fallback de SPA para `index.html`.
+When that stops being true (one screen writing and another reading the same
+resource), the answer is key-based invalidation in `useResource`, not
+introducing Redux.
 
 ---
 
-## 3. Estrutura de diretórios
+## 2. Addressing: the URL is the product
 
-Organização **por domínio**, não por tipo de arquivo. Um diretório de
-`components/` com 40 arquivos é um índice remissivo, não uma arquitetura: ele
-não diz o que pertence a quê, e a primeira coisa que se perde é saber o que
-pode ser apagado quando uma funcionalidade morre.
+The central object of the platform is the **run**, and the thing you do with a
+run is talk about it with someone else. `?tab=eval` does not address a run;
+`/runs/2026-08-24T14-03-11--pilot` does.
+
+```
+/                          the entry screen
+/start                     onboarding, step by step
+/runs                      list of runs
+/runs/:runId               report, judge health, calibration, provenance
+/annotate                  pick a run and an annotator
+/annotate/:runId           the blind queue
+/routing                   runs that have a deferral curve
+/routing/:runId            the curve, with its baselines
+/arena                     side-by-side conversation
+/probe                     the in-memory battery
+/config                    the settings hub
+/config/models             which two models enter the comparison
+/config/judge              judge providers
+/config/tools              tool catalogue and mocks
+/config/params             generation parameters
+```
+
+Rules:
+
+- **Every piece of state that survives an F5 lives in the URL.** Selected run,
+  section tab within a run, annotator name. Ephemeral state (text being typed,
+  an open accordion) lives in `useState`.
+- **No route has a mandatory origin state.** Pasting `/runs/x` into a fresh tab
+  works; there is no "you have to go through the list first".
+- The router is `react-router-dom` v7 in `BrowserRouter` mode. The FastAPI
+  server does the SPA fallback to `index.html`.
+
+---
+
+## 3. Directory structure
+
+Organised **by domain**, not by file type. A `components/` directory with 40
+files is an index, not an architecture: it does not say what belongs to what,
+and the first thing you lose is knowing what can be deleted when a feature
+dies.
 
 ```
 src/
-  app/                    composição — só aqui se conhece a aplicação inteira
-    AppShell.tsx          cabeçalho, navegação, <Outlet />
-    routes.tsx            o mapa de rotas, e nada mais
-    ThemeProvider.tsx     claro/escuro
+  app/                    composition — only here does anything know the whole app
+    AppShell.tsx          sidebar, top bar, <Outlet />
+    AppSidebar.tsx        navigation grouped by the method
+    routes.tsx            the route map, and nothing else
+    entrada/              the entry screen
+    onboarding/           the step-by-step, and its step definitions
+    config/               the settings hub
+    home/panorama.ts      platform state, composed from two features
 
-  features/               um diretório por noção do domínio
+  features/               one directory per notion of the domain
     runs/
-      RunsPage.tsx        rota /runs
-      RunPage.tsx         rota /runs/:runId
-      api.ts              chamadas e tipos DESTA feature
-      components/         componentes que só fazem sentido aqui
+      RunsPage.tsx        route /runs
+      RunPage.tsx         route /runs/:runId
+      api.ts              calls and types belonging to THIS feature
+      components/         components that only make sense here
         IntervalBar.tsx
         OrderTable.tsx
         StageRail.tsx
     annotate/
     arena/
-    tools/
+    eval/
+    routing/
+    setup/
     settings/
+    tools/
 
   shared/
-    ui/                   design system — cego ao domínio
-    lib/                  useResource, formatadores, SSE
+    ui/                   design system — blind to the domain
+    lib/                  useResource, formatters, http
 
   styles/
-    design-preset.js      tokens do Tailwind
-    base.css              paleta em CSS vars e camada base
+    design-preset.js      Tailwind tokens
+    base.css              base layer and the model-identity mechanism
+    ds/                   the design system tokens, three layers
 ```
 
-### As três regras de dependência
+### The three dependency rules
 
-1. **`shared/` não importa de `features/`.** Nunca. Um componente do design
-   system que conhece `RunListing` deixou de ser design system.
-2. **`features/a` não importa de `features/b`.** Se duas features precisam da
-   mesma coisa, ela sobe para `shared/`. Se elas precisam se falar, quem as
-   compõe é `app/`.
-3. **`app/` importa de todo mundo, e ninguém importa de `app/`.**
+1. **`shared/` does not import from `features/`.** Ever. A design-system
+   component that knows about `RunListing` has stopped being design system.
+2. **`features/a` does not import from `features/b`.** If two features need the
+   same thing, it moves up to `shared/`. If they need to talk to each other,
+   `app/` is what composes them.
+3. **`app/` imports from everyone, and nobody imports from `app/`.**
 
-Isto é verificável com um grep, e um grep que falha é um erro de arquitetura,
-não uma questão de gosto. **O grep roda**: `tests/test_frontend_architecture.py`
-verifica as três regras, mais duas outras afirmações deste documento — que
-nenhuma classe de layout viaja como prop, e que nenhuma tela engole erro em
-silêncio. Uma regra de arquitetura que ninguém executa é um comentário.
+This is verifiable with a grep, and a failing grep is an architecture error,
+not a matter of taste. **The grep runs**:
+`tests/test_frontend_architecture.py` checks the three rules, plus several
+other claims made by this document — that no layout class travels as a prop,
+that no screen swallows an error silently, that no screen hardcodes a hex or a
+pixel step, that violet never touches a number, and that no class names a CSS
+variable where a utility belongs. An architecture rule nobody executes is a
+comment.
 
-A segunda regra é a mais violada na prática, porque violar resolve o problema
-imediato: basta importar o tipo do vizinho. O custo aparece depois, quando
-apagar uma feature quebra outra que ninguém lembrava que dependia dela.
+The second rule is the most violated in practice, because violating it solves
+the immediate problem: just import the neighbour's type. The cost shows up
+later, when deleting one feature breaks another that nobody remembered depended
+on it.
 
-Os detectores operam no arquivo inteiro e ignoram comentário e template
-literal — não linha a linha. Um teste que procura `.catch(() => undefined)` numa
-linha deixa de achar nada no dia em que o formatador quebrar a expressão em
-três, e passa a aprovar tudo sem que ninguém perceba, porque teste que passa não
-chama atenção. Há um meta-teste para isso.
+The detectors operate on the whole file and ignore comments and template
+literals — not line by line. A test that looks for `.catch(() => undefined)` on
+one line stops finding anything the day the formatter breaks the expression
+across three, and starts approving everything without anyone noticing, because
+a passing test draws no attention. There is a meta-test for that.
 
-### Formatação
+### Formatting
 
-`npm run format` (Prettier, `printWidth: 80`). `npm run format:check` no CI.
-Formatação não é assunto de revisão de código.
+`npm run format` (Prettier, `printWidth: 80`). `npm run format:check` in CI.
+Formatting is not a code-review topic.
 
-### Onde ficam os tipos da API
+The token files under `src/styles/ds/` are in `.prettierignore`: they come
+verbatim from the design system kit, and Prettier would rewrap their trailing
+comments, producing diff noise in files you want to be able to compare against
+their source. `semantic.css` is the exception — it diverged on purpose, carries
+a note explaining why, and is edited here.
 
-Em `features/<x>/api.ts`, junto das funções que os produzem — **não** num
-`src/types.ts` central. O tipo `RunReport` só existe porque a rota `/api/runs`
-existe; separá-los faz com que uma mudança no backend toque dois arquivos que
-não se referenciam, e o tipo desatualizado sobrevive porque compila.
+### Where the API types live
+
+In `features/<x>/api.ts`, next to the functions that produce them — **not** in
+a central `src/types.ts`. The `RunReport` type only exists because the
+`/api/runs` route exists; separating them makes a backend change touch two
+files that do not reference each other, and the stale type survives because it
+compiles.
 
 ---
 
-## 4. A camada de dados
+## 4. The data layer
 
-Não há biblioteca. Há um hook, `shared/lib/useResource.ts`, e ele devolve uma
-**união discriminada**:
+There is no library. There is one hook, `shared/lib/useResource.ts`, and it
+returns a **discriminated union**:
 
 ```ts
 type Resource<T> =
@@ -163,78 +190,86 @@ type Resource<T> =
   | { status: "ready"; data: T; refresh: () => void };
 ```
 
-O tipo é a razão de existir do hook. Com `{data, loading, error}` — três campos
-independentes — nada impede a tela de renderizar `data` enquanto `error` está
-preenchido, e o `data?.` acaba espalhado por toda parte. Com a união, **o
-TypeScript recusa** ler `data` fora do ramo `ready`, e os três estados que o
-design system exige (carregando, erro, vazio) deixam de depender de disciplina.
+The type is the reason the hook exists. With `{data, loading, error}` — three
+independent fields — nothing stops a screen from rendering `data` while `error`
+is populated, and `data?.` ends up scattered everywhere. With the union,
+**TypeScript refuses** to read `data` outside the `ready` branch, and the three
+states the design system requires (loading, error, empty) stop depending on
+discipline.
 
-O padrão anterior — `api.tools().then(setTools).catch(() => undefined)` —
-aparecia em três lugares e engolia o erro em silêncio: a tela ficava vazia sem
-dizer por quê. Isso agora é impossível de escrever.
+The earlier pattern — `api.tools().then(setTools).catch(() => undefined)` —
+appeared in three places and swallowed the error silently: the screen went
+blank without saying why. That is now impossible to write.
 
-**Sem cache, de propósito.** São seis endpoints em localhost lendo arquivo de
-disco. Um cache aqui resolveria um problema que não temos e criaria um que
-teríamos: invalidação. Quando um endpoint ficar caro, ele ganha cache — um, com
-nome, e um comentário dizendo por quê.
+**No cache, on purpose.** These are six endpoints on localhost reading files
+from disk. A cache here would solve a problem we do not have and create one we
+would: invalidation. When an endpoint becomes expensive, it gets a cache — one,
+with a name, and a comment saying why.
 
 ### Streaming
 
-Chat e bateria são SSE, e não passam pelo `useResource`: eles não têm um
-"resultado", têm uma sequência. Ficam em `shared/lib/sse.ts` com um callback
-por evento, e a tela acumula. Ver `features/arena/useArena.ts`.
+Chat and the battery are SSE, and they do not go through `useResource`: they do
+not have a "result", they have a sequence. They live next to the feature that
+consumes them, with one callback per event, and the screen accumulates. See
+`features/arena/useArena.ts`.
 
 ---
 
-## 5. Composição de tela
+## 5. Screen composition
 
-Ordem fixa, e ela sai do design system:
+Fixed order, and it comes from the design system:
 
 ```tsx
-<PageContainer>          {/* px lateral, max-w, mx-auto, space-y-6 */}
-  <PageHeader title subtitle actions backTo />
-  {/* KPI, se houver */}
-  {/* conteúdo */}
+<PageContainer>          {/* side padding, max-w, mx-auto, space-y-6 */}
+  <PageHeader eyebrow title description meta actions backTo />
+  {/* KPI, if any */}
+  {/* content */}
 </PageContainer>
 ```
 
-`PageContainer` existe para matar um antipadrão específico que este código
-tinha: a constante `RAIL = "px-4 sm:px-6 lg:px-8"` passada como prop `rail`
-para cinco componentes. Isso é uma primitiva de layout viajando como dado — o
-sintoma exato de que o componente de layout não existia. Se um dia a régua
-lateral mudar, ela muda em um arquivo.
+`PageContainer` exists to kill a specific anti-pattern this code had: the
+constant `RAIL = "px-4 sm:px-6 lg:px-8"` passed as a `rail` prop to five
+components. That is a layout primitive travelling as data — the exact symptom
+of a missing layout component. If the side rail ever changes, it changes in one
+file.
 
-**Todo conteúdo assíncrono escreve os três estados**: `Skeleton` com a forma da
-caixa real, `EmptyState` com uma ação, `ErrorState` com o `retry` que o
-`Resource` já carrega.
+`DataCard` is for what is an **object** — a run in the list, a model seat, a
+provider. Things you can count, click, remove. `Secao` is for what is
+**grouping** — "judge health", "human calibration". Grouping is done with a
+title and a hairline; a card border around that is the same information given
+twice.
 
----
-
-## 6. O servidor
-
-O bundle compilado é servido pelo próprio FastAPI (`delphi_app/api.py`), montado em
-`/static`, com fallback de SPA para `index.html`.
-
-Em desenvolvimento, `npm run dev` sobe o Vite em `:5173` com proxy de `/api`
-para `:8000` — ver `vite.config.ts`.
-
-> **Havia um segundo frontend.** `web/` era a versão vanilla da v1, e
-> `api.py` caía nela quando `frontend/dist/index.html` não existia. O fallback
-> era uma armadilha: com o bundle desatualizado ou ausente, o servidor subia a
-> aplicação **errada** sem avisar, e o sintoma era "minha mudança não
-> apareceu". Preferimos falhar dizendo `rode npm run build`.
+**Every asynchronous piece of content writes all three states**: `Skeleton` in
+the shape of the real box, `EmptyState` with an action, `ErrorState` with the
+`retry` the `Resource` already carries.
 
 ---
 
-## 7. Acessibilidade e mobile
+## 6. The server
 
-As regras completas estão no design system `gustavo-frontend`; o resumo
-operável é curto:
+The compiled bundle is served by FastAPI itself (`delphi_app/api.py`), mounted
+at `/static`, with an SPA fallback to `index.html`.
 
-- Alvo de toque mínimo 44px de altura em qualquer coisa clicável.
-- Grid começa em `grid-cols-1` e sobe por breakpoint.
-- `min-w-0` em toda coluna de conteúdo — sem isso um hash de 64 caracteres
-  empurra o layout para fora da tela.
-- Tabela sempre dentro de um wrapper com rolagem horizontal.
-- Nenhuma informação só por cor. Ver a seção de estado epistêmico do
-  `DESIGN.md`: cor **acompanha** um rótulo, nunca o substitui.
+In development, `npm run dev` starts Vite on `:5173` proxying `/api` to
+`:8000` — see `vite.config.ts`.
+
+> **There used to be a second frontend.** `web/` was the vanilla v1, and
+> `api.py` fell back to it when `frontend/dist/index.html` did not exist. The
+> fallback was a trap: with the bundle stale or missing, the server would serve
+> the **wrong** application without warning, and the symptom was "my change did
+> not show up". We prefer to fail saying `run npm run build`.
+
+---
+
+## 7. Accessibility and mobile
+
+The full rules are in the `gustavo-frontend` design system; the operable
+summary is short:
+
+- Minimum touch target of 44px height on anything clickable.
+- Grids start at `grid-cols-1` and step up by breakpoint.
+- `min-w-0` on every content column — without it a 64-character hash pushes the
+  layout off screen.
+- Tables always inside a horizontally scrolling wrapper.
+- No information by colour alone. See the epistemic-state section of
+  `DESIGN.md`: colour **accompanies** a label, it never replaces one.

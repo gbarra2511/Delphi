@@ -148,12 +148,12 @@ def test_a_reply_from_an_unknown_juror_is_refused():
 
 def test_two_jurors_with_the_same_key_are_refused():
     """Chave repetida quebra o roteamento: as respostas de um cairiam no outro."""
-    with pytest.raises(ValueError, match="repetida"):
+    with pytest.raises(ValueError, match="Duplicate juror key"):
         _juri("j1", "j1")
 
 
 def test_a_jury_without_members_is_refused():
-    with pytest.raises(ValueError, match="ao menos um jurado"):
+    with pytest.raises(ValueError, match="at least one juror"):
         JuryProtocol([])
 
 

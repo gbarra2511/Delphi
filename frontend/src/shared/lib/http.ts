@@ -12,7 +12,7 @@ export async function json<T>(url: string, init?: RequestInit): Promise<T> {
     resp = await fetch(url, init);
   } catch (causa) {
     throw new Error(
-      `Não consegui falar com o servidor (${url}). Ele está no ar? ` +
+      `Could not reach the server (${url}). Is it up? ` +
         `Suba com \`uv run delphi\`.`,
       { cause: causa }
     );
@@ -20,9 +20,7 @@ export async function json<T>(url: string, init?: RequestInit): Promise<T> {
 
   if (!resp.ok) {
     const corpo = await resp.json().catch(() => ({ detail: resp.statusText }));
-    throw new Error(
-      corpo.detail ?? `Falha na requisição (HTTP ${resp.status}).`
-    );
+    throw new Error(corpo.detail ?? `Request failed (HTTP ${resp.status}).`);
   }
 
   return resp.json() as Promise<T>;

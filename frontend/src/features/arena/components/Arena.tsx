@@ -38,7 +38,7 @@ function Metrics({ t, best }: { t: Timings; best: boolean }) {
           ? "bg-[color:var(--m-soft)] text-[color:var(--m)] ring-1 ring-[color:var(--m-line)]"
           : "bg-sunken text-secondary"
       }`}
-      title={best ? "Mais rapido do turno" : undefined}
+      title={best ? "Fastest this turn" : undefined}
     >
       <span className="inline-flex items-center gap-1.5">
         {best && <BoltIcon size={12} className="flex-none" />}
@@ -49,7 +49,7 @@ function Metrics({ t, best }: { t: Timings; best: boolean }) {
       </span>
       <span>
         <b className="font-semibold text-primary">{Math.round(t.ttft_ms)}ms</b>{" "}
-        ate o 1º
+        to first token
       </span>
       <span>
         <b className="font-semibold text-primary">{t.tokens_generated}</b>{" "}
@@ -84,10 +84,10 @@ function Trace({ entry }: { entry: TraceEntry }) {
   const arrow = entry.kind === "call" ? "→" : isError ? "✕" : "←";
   const label =
     entry.kind === "call"
-      ? `chamou ${entry.tool}`
+      ? `called ${entry.tool}`
       : isError
         ? `${entry.tool} — ${String(entry.payload.error)}`
-        : `${entry.tool} respondeu`;
+        : `${entry.tool} replied`;
 
   return (
     <details
@@ -219,7 +219,7 @@ function ExchangeView({
                 <AnswerView answer={answer} best={best} />
               ) : (
                 <p className="m-0 text-sm italic text-tertiary">
-                  Nao participou deste turno.
+                  Did not take part in this turn.
                 </p>
               )}
             </div>
@@ -300,7 +300,7 @@ export function Arena({
 
               {streaming && (
                 <span className="flex-none whitespace-nowrap rounded-full bg-action px-2 py-0.5 text-xs font-medium text-white">
-                  gerando…
+                  generating…
                 </span>
               )}
             </div>
@@ -315,15 +315,14 @@ export function Arena({
           icon={<ArenaIcon size={24} strokeWidth={1.75} />}
           title={
             models.length > 1
-              ? "A mesma pergunta, dois modelos"
-              : `Conversando com ${models[0]?.label ?? "o modelo"}`
+              ? "One question, two models"
+              : `Chatting with ${models[0]?.label ?? "the model"}`
           }
           description={
             <>
-              Escolha um cenário acima, ou escreva abaixo e pressione{" "}
-              <kbd>Enter</kbd>.
+              Pick a scenario above, or write below and press <kbd>Enter</kbd>.
               {models.length > 1 &&
-                " Os parâmetros são idênticos nas duas colunas."}
+                " The parameters are identical in both columns."}
             </>
           }
         />

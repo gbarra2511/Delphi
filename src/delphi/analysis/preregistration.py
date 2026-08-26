@@ -55,7 +55,7 @@ class Preregistration:
 
     def __post_init__(self) -> None:
         if not self.primary_endpoint.strip():
-            raise ValueError("Pre-registro precisa de um desfecho primario.")
+            raise ValueError("A preregistration needs a primary endpoint.")
         if self.tie_handling not in TIE_HANDLING:
             raise ValueError(
                 f"tie_handling deve ser um de {TIE_HANDLING}, veio {self.tie_handling!r}"
@@ -84,9 +84,9 @@ def load_preregistration(path: Path) -> Preregistration:
     caminho = Path(path)
     if not caminho.exists():
         raise PreregistrationMissing(
-            f"Plano de analise nao encontrado: {caminho}\n"
-            "O relatorio nao e gerado sem ele. Escreva o arquivo, commite ANTES "
-            "de rodar a bateria completa, e so entao gere o relatorio (spec §8.6)."
+            f"Analysis plan not found: {caminho}\n"
+            "No report is produced without it. Write the file, commit it BEFORE "
+            "running the full battery, and only then generate the report (spec §8.6)."
         )
     bruto = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
     return Preregistration(

@@ -1,212 +1,220 @@
-# Linguagem visual
+# Visual language
 
-O par deste documento é [`ARCHITECTURE.md`](ARCHITECTURE.md), que responde
-*onde eu ponho isto*. Aqui a pergunta é **com que aparência**, e a resposta
-nunca é "o que ficou bonito": é uma regra que se pode citar numa revisão.
+The companion to this document is [`ARCHITECTURE.md`](ARCHITECTURE.md), which
+answers *where do I put this*. Here the question is **what should it look
+like**, and the answer is never "whatever looked nice": it is a rule you can
+cite in a review.
 
-A base é o design system `gustavo-frontend` — escalas de tipografia, espaço,
-elevação, os arquétipos de tela e as armadilhas de mobile. Este arquivo
-registra o que é **específico do Delphi**, e onde ele diverge do sistema de
-propósito.
-
----
-
-## 1. A premissa
-
-Esta interface serve para ler medições **das quais é preciso poder
-desconfiar**. Isso não é uma figura de linguagem: metade do que a plataforma
-reporta é sobre o próprio instrumento — o juiz erra, e o quanto ele erra é um
-número na tela ao lado do resultado.
-
-Uma tela que apresenta "62% de vitória" com a mesma confiança visual com que
-apresenta "o juiz concorda com humanos em 71% dos casos" está mentindo pela
-diagramação. A hierarquia visual precisa carregar a hierarquia epistêmica.
-
-Daí saem as duas leis abaixo. Elas não são estilo; são a tradução do método
-para pixels.
+The base is the `gustavo-frontend` design system — typography, spacing and
+elevation scales, the screen archetypes and the mobile traps. This file records
+what is **specific to Delphi**, and where it diverges from the system on
+purpose.
 
 ---
 
-## 2. Primeira lei — cor é estado epistêmico, nunca identidade
+## 1. The premise
 
-> **O acromático diz o que foi medido. O cromático diz o quanto se pode
-> confiar na medição.**
+This interface exists to read measurements **you have to be able to distrust**.
+That is not a figure of speech: half of what the platform reports is about the
+instrument itself — the judge errs, and how much it errs is a number on screen
+next to the result.
 
-O Delphi é preto e branco por decisão, e a decisão tem motivo. Se o modelo A
-fosse azul e o B laranja, a interface teria dito qual é o bom antes de o
-experimento dizer — cor carrega valência, e valência aplicada a *identidade* é
-exatamente o viés que a plataforma existe para medir. Um leitor que já viu o
-verde não lê mais o intervalo de confiança.
+A screen that presents "62% win rate" with the same visual confidence it gives
+to "the judge agrees with humans on 71% of cases" is lying through layout. The
+visual hierarchy has to carry the epistemic hierarchy.
 
-Então a cor é reservada, e o que ela significa é fixo:
+The two laws below come out of that. They are not style; they are the method
+translated into pixels.
 
-| Cor | Significa | Onde aparece |
+---
+
+## 2. First law — colour is epistemic state, never identity
+
+> **Achromatic says what was measured. Chromatic says how much you can trust
+> the measurement.**
+
+Delphi is black and white by decision, and the decision has a reason. If model
+A were blue and B orange, the interface would have said which one is good
+before the experiment did — hue carries valence, and valence applied to
+*identity* is exactly the bias the platform exists to measure. A reader who has
+already seen the green does not read the confidence interval any more.
+
+So colour is rationed, and what it means is fixed:
+
+| Colour | Means | Where it appears |
 |---|---|---|
-| **acromático** (preto, branco, cinza) | **dado** — modelos, runs, contagens, texto, hashes | tudo, por padrão |
-| **âmbar** | o **instrumento está degradado** — mas o run vale | inconsistência alta, viés posicional significativo, correlação com verbosidade, α abaixo do limiar, árvore de git suja |
-| **vermelho** | o run **não sustenta afirmação** | modo rápido, rodou em CPU, manifesto incompleto, juiz indisponível |
-| **verde** | o desfecho é **decisivo** — o IC exclui o nulo | e em nenhum outro lugar |
-| **cinza** | **inconclusivo** — o padrão honesto | IC que atravessa o nulo, métrica não estimável |
+| **achromatic** (black, white, grey) | **data** — models, runs, counts, text, hashes | everywhere, by default |
+| **amber** | the **instrument is degraded** — but the run still counts | high inconsistency, significant position bias, verbosity correlation, α below threshold, dirty git tree |
+| **red** | the run **supports no claim** | quick mode, ran on CPU, incomplete manifest, judge unavailable |
+| **green** | the endpoint is **decisive** — the CI excludes the null | and nowhere else |
+| **grey** | **inconclusive** — the honest default | a CI that crosses the null, a metric that is not estimable |
 
-Três consequências que valem escrever:
+Three consequences worth writing down:
 
-**Verde é raro e caro.** Ele aparece quando o intervalo de confiança não
-contém 0,5, e em nenhuma outra situação. Não existe verde de "deu tudo certo",
-não existe verde de sucesso de operação. Gastar verde em "salvo com sucesso"
-gasta o significado que ele precisa ter na única tela que importa.
+**Green is rare and expensive.** It appears when the confidence interval does
+not contain 0.5, and in no other situation. There is no "everything went fine"
+green, no operation-success green. Spending green on "saved successfully"
+spends the meaning it needs to have on the one screen that matters.
 
-**Nunca só cor.** Toda marca cromática acompanha um rótulo em texto. Um IC
-decisivo diz "decisivo"; um run em CPU diz "CPU". A cor acelera a leitura de
-quem já sabe o que procura — ela não é o canal.
+**Never colour alone.** Every chromatic mark comes with a text label. A
+decisive CI says "decisive"; a run on CPU says "CPU". Colour speeds up reading
+for someone who already knows what to look for — it is not the channel.
 
-**O acento é quase preto.** `accent-600` = `#0E131F`. Marca, ação primária,
-anel de foco e item ativo de navegação usam a escala `accent` como qualquer
-projeto do design system usaria; aqui ela simplesmente não tem matiz. A regra
-"onde a cor aparece" do sistema continua valendo — o que muda é que, no
-Delphi, aparecer significa aparecer em preto.
+**The accent is near-black.** `ink-600` = `#0E131F`. Brand, primary action,
+focus ring and the active navigation item use the action scale the way any
+project in the design system would; here it simply has no hue. The system's
+"where colour appears" rule still holds — what changes is that in Delphi,
+appearing means appearing in black.
+
+Violet (`#7C56FF`) is the one exception, and it is **interface chrome only**:
+focus ring, links, selection, the streaming cursor. It never touches a number.
 
 ---
 
-## 3. Segunda lei — forma é identidade
+## 3. Second law — shape is identity
 
-Sem matiz para separar duas séries, quem separa é a **forma**. O mecanismo já
-existe em `base.css` e toda tela nova deve usá-lo em vez de inventar outro:
+With no hue to separate two series, what separates them is **shape**. The
+mechanism already exists in `base.css` and every new screen must use it rather
+than inventing another:
 
 ```html
 <div data-model="a"> … </div>
 ```
 
-O elemento publica `--m`, `--m-soft`, `--m-line` e `--m-dash`, e os filhos
-consomem:
+The element publishes `--m`, `--m-soft`, `--m-line` and `--m-dash`, and the
+children consume them:
 
-| Elemento | Modelo A | Modelo B |
+| Element | Model A | Model B |
 |---|---|---|
-| selo | preenchido | contornado |
-| ponto (`.dot-model`) | sólido | vazado, anel de 2px |
-| filete (`.rail-model`) | contínuo | tracejado |
+| seal | filled | outlined |
+| dot (`.dot-model`) | solid | hollow, 2px ring |
+| rule (`.rail-model`) | solid | dashed |
 
-Amarrar ponto, filete, cursor e realce à **mesma** variável é o que impede que
-a coluna B seja sólida num componente e tracejada em outro. Se um componente
-novo precisa distinguir A de B, ele lê `--m`; não escolhe um cinza.
+Tying dot, rule, cursor and highlight to the **same** variable is what stops
+column B from being solid in one component and dashed in another. If a new
+component needs to tell A from B, it reads `--m`; it does not pick a grey.
 
-E o motivo de não bastar cinza-contra-preto: a 375px, com as colunas
-empilhadas, cinza lê como "texto secundário", não como "modelo B". A forma
-sobrevive ao empilhamento; a densidade de cinza não.
+And the reason grey-against-black is not enough: at 375px, with the columns
+stacked, grey reads as "secondary text", not as "model B". Shape survives the
+stacking; grey density does not.
 
 ---
 
-## 4. Números
+## 4. Numbers
 
-Metade desta interface é número, e número mal formatado mente com precisão
-falsa. As regras:
+Half of this interface is numbers, and a badly formatted number lies with false
+precision. The rules:
 
-| Grandeza | Formato | Exemplo |
+| Quantity | Format | Example |
 |---|---|---|
-| Proporção (taxa de vitória, cobertura) | percentual; **a precisão segue o n** | `62%` com n<100, `61,7%` com n≥100 |
-| Coeficiente (α, κ, τ_b, δ de Cliff, lift) | 2 casas, com sinal explícito quando pode ser negativo | `−0,08`, `0,71` |
-| Valor-p | 3 casas; abaixo disso, `p < 0,001` | `p = 0,034` |
-| Contagem | inteiro | `24` |
-| SHA de git | 7 caracteres, mono, completo no `title` | `abc1234` |
-| SHA-256 | 12 caracteres, mono, completo no `title` | `9f2a1b3c4d5e` |
+| Proportion (win rate, coverage) | percentage; **precision follows n** | `62%` with n<100, `61.7%` with n≥100 |
+| Coefficient (α, κ, τ_b, Cliff's δ, lift) | 2 decimals, explicit sign when it can be negative | `−0.08`, `0.71` |
+| p-value | 3 decimals; below that, `p < 0.001` | `p = 0.034` |
+| Count | integer | `24` |
+| git SHA | 7 characters, mono, full text in `title` | `abc1234` |
+| SHA-256 | 12 characters, mono, full text in `title` | `9f2a1b3c4d5e` |
 
-**Precisão segue o n** é a regra menos óbvia e a mais importante. Uma taxa de
-vitória calculada sobre 24 pares não sustenta `62,5%` — a terceira casa é
-ruído de amostragem tipografado como se fosse medida. Mostrar `62%` não é
-imprecisão, é honestidade sobre a resolução do experimento.
+**Precision follows n** is the least obvious rule and the most important. A win
+rate computed over 24 pairs does not support `62.5%` — the third digit is
+sampling noise typeset as if it were a measurement. Showing `62%` is not
+imprecision, it is honesty about the resolution of the experiment.
 
-**Todo número que se compara leva `tabular-nums`.** Coluna de tabela, pilha de
-KPI, os dois lados de um intervalo. Sem isso os dígitos dançam linha a linha e
-a comparação vertical, que é a razão de a tabela existir, para de funcionar.
+**Every number that gets compared carries `tabular-nums`.** Table column, KPI
+stack, both sides of an interval. Without it the digits dance line to line and
+the vertical comparison, which is why the table exists, stops working.
 
-**`—` para ausente, e nunca `0`.** A distinção percorre a plataforma inteira:
-`null` é "não medido", `0` é "medido e deu zero", e `false` é "rodou em CPU".
-Em `analyze.py` isso decide se a latência é suprimida e por qual razão. Um
-componente que renderiza `null` como `0` apaga a diferença — e apaga
-justamente no caso em que ela importa.
+**`—` for absent, and never `0`.** The distinction runs through the whole
+platform: `null` is "not measured", `0` is "measured and came out zero", and
+`false` is "ran on CPU". In `analyze.py` that decides whether latency is
+suppressed and for which reason. A component that renders `null` as `0` erases
+the difference — and erases it exactly where it matters.
 
-**Intervalo se escreve como intervalo**, nunca como três números soltos:
-`62% [48–75]`. O ponto e os limites são um objeto; separá-los convida a citar
-o ponto sem o intervalo, que é o hábito que a plataforma existe para combater.
+**An interval is written as an interval**, never as three loose numbers:
+`62% [48–75]`. The point and the bounds are one object; separating them invites
+citing the point without the interval, which is the habit the platform exists
+to fight.
 
 ---
 
-## 5. Os componentes de assinatura
+## 5. The signature components
 
-Três componentes carregam a tese da plataforma. Eles são a razão de esta
-interface não ser um CRUD.
+Three components carry the platform's thesis. They are why this interface is
+not a CRUD.
 
-### `IntervalBar` — a barra de intervalo
+### `IntervalBar` — the interval bar
 
-O componente mais importante do produto. Desenha um IC sobre um trilho de
-0…1, com a **linha do nulo em 0,5** marcada.
+The most important component in the product. It draws a CI over a 0…1 track,
+with the **null line at 0.5** marked.
 
 ```
-   0        0,25        0,5        0,75         1
+   0        0.25        0.5        0.75         1
    ├──────────┼──────────┼──────────┼──────────┤
                          ╎   ▐████●████▌
                          ╎   48%  62%   75%
-                       nulo
+                        null
 ```
 
-O que ele torna imediato e nenhuma tabela torna: **o intervalo cruza a linha
-do nulo?** Essa é a pergunta que decide se existe resultado, e ela vira uma
-relação espacial em vez de uma comparação mental entre dois decimais.
+What it makes immediate and no table does: **does the interval cross the null
+line?** That is the question that decides whether there is a result at all, and
+it becomes a spatial relationship instead of a mental comparison between two
+decimals.
 
-Regras:
+Rules:
 
-- **Domínio fixo em 0…1**, sempre. Escala automática comprimiria o eixo e faria
-  um intervalo largo parecer estreito — o gráfico mentiria a favor do
-  resultado.
-- **Decisivo** (não cruza o nulo): barra sólida, marca verde, rótulo
-  "decisivo".
-- **Inconclusivo**: barra hachurada, cinza, rótulo "atravessa o nulo".
-- **Observado e corrigido empilhados**, quando há gold set. A correção pelo
-  erro do juiz aparece como deslocamento e alargamento — que é o argumento
-  inteiro da plataforma, visível de relance.
+- **Domain fixed at 0…1**, always. Auto-scaling would compress the axis and
+  make a wide interval look narrow — the chart would lie in favour of the
+  result.
+- **Decisive** (does not cross the null): solid bar, green mark, label
+  "decisive".
+- **Inconclusive**: hatched bar, grey, label "crosses the null".
+- **Observed and corrected stacked**, when there is a gold set. The
+  judge-error correction shows up as a shift and a widening — which is the
+  platform's whole argument, visible at a glance.
 
-### `StageRail` — até onde o run chegou
+### `StageRail` — how far the run got
 
-Quatro degraus — congelado, gerado, julgado, analisado — com o alcançado
-preenchido. O estágio é derivado do disco, não de um campo de estado, e a
-barra herda essa honestidade: um run parado no julgamento **parece** parado.
+Four steps — frozen, generated, judged, analyzed — with the reached one filled.
+The stage is derived from disk, not from a stored state field, and the rail
+inherits that honesty: a run stalled at judging **looks** stalled.
 
-### `OrderTable` — a matriz 3×3 do swap
+### `OrderTable` — the 3×3 swap matrix
 
-As duas ordens de apresentação cruzadas. A diagonal é acordo, o resto é
-inconsistência. Sem esta tabela, "taxa de inconsistência: 12%" é um número que
-ninguém consegue auditar; com ela, dá para ver de onde os 12% saíram.
+The two presentation orders crossed. The diagonal is agreement, the rest is
+inconsistency. Without this table, "inconsistency rate: 12%" is a number nobody
+can audit; with it, you can see where the 12% came from.
 
 ---
 
-## 6. Os três estados, escritos
+## 6. The three states, written out
 
-Todo conteúdo assíncrono tem os três, e o tipo `Resource<T>` do
-`useResource` obriga:
+Every asynchronous piece of content has all three, and the `Resource<T>` type
+from `useResource` enforces it:
 
-| Estado | Componente | Regra |
+| State | Component | Rule |
 |---|---|---|
-| carregando | `Skeleton` | com a **forma da caixa real** — nunca um spinner centralizado |
-| vazio | `EmptyState` | com uma ação, e ícone em tile sólido; nunca cinza claro solto |
-| erro | `ErrorState` | com a mensagem do servidor e o `retry` que o `Resource` carrega |
+| loading | `Skeleton` | in the **shape of the real box** — never a centred spinner |
+| empty | `EmptyState` | with an action, and the icon in a solid tile; never loose light grey |
+| error | `ErrorState` | with the server message and the `retry` the `Resource` carries |
 
-O estado vazio desta plataforma quase sempre tem uma ação de **linha de
-comando**, não um botão — "rode `delphi analyze --run <id>`". Mostrá-la como
-comando copiável é mais útil que um botão que a interface não pode honrar.
+The empty state of this platform almost always has a **command line** action,
+not a button — "run `delphi analyze --run <id>`". Showing it as a copyable
+command is more useful than a button the interface cannot honour.
 
 ---
 
-## 7. Antipadrões, com nome
+## 7. Anti-patterns, by name
 
-Além dos da tabela do design system, estes são do Delphi:
+Beyond the ones in the design system's table, these are Delphi's own:
 
-| Erro | Correção |
+| Mistake | Correction |
 |---|---|
-| Matiz distinguindo modelo A de modelo B | forma: `data-model` + `.dot-model` / `.rail-model` |
-| Verde em "salvo com sucesso" | verde é só IC decisivo; sucesso de operação é acromático |
-| `null` renderizado como `0` ou como `0%` | `—`, e um `title` dizendo por que não foi medido |
-| Ponto sem intervalo | `62% [48–75]`, sempre juntos |
-| Casas decimais além do que o n sustenta | precisão segue o n |
-| Eixo do gráfico com escala automática | domínio fixo 0…1 |
-| Hash de 64 caracteres inteiro na tela | 12 caracteres + `title`, e `min-w-0` no contêiner |
-| Classe de layout viajando como prop (`rail`) | `PageContainer` |
-| `text-gray-500` como cor de "aviso" | âmbar tem significado; cinza é ausência de estado |
+| Hue distinguishing model A from model B | shape: `data-model` + `.dot-model` / `.rail-model` |
+| Green on "saved successfully" | green is only a decisive CI; operation success is achromatic |
+| `null` rendered as `0` or `0%` | `—`, and a `title` saying why it was not measured |
+| A point with no interval | `62% [48–75]`, always together |
+| More decimals than n supports | precision follows n |
+| A chart axis with auto scale | fixed 0…1 domain |
+| A full 64-character hash on screen | 12 characters + `title`, and `min-w-0` on the container |
+| A layout class travelling as a prop (`rail`) | `PageContainer` |
+| `text-gray-500` as a "warning" colour | amber has meaning; grey is the absence of state |
+| A class naming the CSS variable (`bg-surface-inverse`) | the axis is already in the prefix: `bg-inverse` |

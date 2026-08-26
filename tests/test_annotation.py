@@ -76,7 +76,7 @@ def test_the_same_seed_reproduces_the_queue():
 
 
 def test_no_annotators_is_refused():
-    with pytest.raises(ValueError, match="Sem anotadores"):
+    with pytest.raises(ValueError, match="No annotators"):
         build_assignments(PARES, [], seed=1)
 
 

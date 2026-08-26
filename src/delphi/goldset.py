@@ -73,8 +73,8 @@ def partition_clusters(
     sem_cluster = [c.id for c in cases if not c.cluster_id]
     if sem_cluster:
         raise MissingProvenance(
-            "Casos sem cluster_id, impossivel particionar sem vazar conversa "
-            "entre gold set e bateria: " + ", ".join(sem_cluster)
+            "Cases with no cluster_id; cannot partition without leaking a "
+            "conversation between gold set and battery: " + ", ".join(sem_cluster)
         )
 
     clusters = sorted({c.cluster_id for c in cases})
@@ -111,7 +111,7 @@ def stratify(
     faltando = [c.id for c in conversacionais if c.id not in responses]
     if faltando:
         raise ValueError(
-            "Sem respostas para estratificar estes casos: " + ", ".join(faltando)
+            "No answers to stratify these cases: " + ", ".join(faltando)
         )
 
     # Cada caso cai num estrato pela dissimilaridade entre as duas respostas.

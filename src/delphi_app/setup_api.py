@@ -177,7 +177,7 @@ def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
         try:
             modelos = await list_local_models()
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(503, f"Nao consegui listar os modelos do Ollama: {exc}") from exc
+            raise HTTPException(503, f"Could not list the Ollama models: {exc}") from exc
         return [m.to_dict() for m in modelos]
 
     @router.get("/suggestions")
@@ -225,7 +225,7 @@ def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
         """
         chaves = [s.key for s in pedido.slots]
         if len(set(chaves)) != len(chaves):
-            raise HTTPException(422, f"Chaves de modelo repetidas: {chaves}")
+            raise HTTPException(422, f"Repeated model keys: {chaves}")
 
         for s in pedido.slots:
             insp = inspect_gguf(s.gguf_path)
@@ -238,7 +238,7 @@ def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
         try:
             save_models_yaml(slots, models_yaml)
         except OSError as exc:
-            raise HTTPException(500, f"Nao consegui escrever {models_yaml}: {exc}") from exc
+            raise HTTPException(500, f"Could not write {models_yaml}: {exc}") from exc
 
         return {
             "ok": True,

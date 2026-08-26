@@ -54,13 +54,13 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
                 : "ANTHROPIC_FOUNDRY_API_KEY"}
             </span>
           </span>
-          <StatusBadge status="dado">em uso</StatusBadge>
+          <StatusBadge status="dado">in use</StatusBadge>
         </div>
       )}
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-          {foraDaLista ? "Outras famílias" : "Provedores de juiz"}
+          {foraDaLista ? "Other families" : "Judge providers"}
         </p>
         {/*
           O contador diz o que CONTA. "0 de 3 com credencial" sozinho parecia
@@ -68,15 +68,15 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
           outra coisa — e é a que decide se dá para formar júri.
         */}
         <p className="text-xs tabular-nums text-secondary">
-          {configurados} de {judge.providers.length} famílias com chave
+          {configurados} of {judge.providers.length} families with a key
         </p>
       </div>
 
       {foraDaLista && (
         <p className="max-w-[62ch] text-xs leading-relaxed text-secondary">
-          O provedor acima não entra nesta contagem: ele é um deployment de
-          Claude, não uma família nova. Tratá-lo como uma faria a regra do júri
-          aprovar um painel de erros correlacionados.
+          The provider above does not count here: it is a deployment of Claude,
+          not a new family. Treating it as one would let the jury rule approve a
+          panel of correlated errors.
         </p>
       )}
 
@@ -103,7 +103,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
               >
                 {p.label}
                 <span className="ml-2 text-xs font-normal text-tertiary">
-                  família {p.family}
+                  {p.family} family
                 </span>
               </span>
               <span className="block font-mono text-xs text-secondary">
@@ -112,11 +112,11 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
                     {p.default_model}
                     <span className="text-tertiary">
                       {" "}
-                      · troque com {p.model_env}
+                      · switch with {p.model_env}
                     </span>
                   </>
                 ) : (
-                  <>exporte {p.key_env}</>
+                  <>export {p.key_env}</>
                 )}
               </span>
             </span>
@@ -124,9 +124,9 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
             {p.selected && (
               <StatusBadge
                 status="dado"
-                title="É este que roda quando o juiz está ligado. JUDGE_PROVIDER troca."
+                title="This is the one that runs when the judge is on. JUDGE_PROVIDER switches it."
               >
-                em uso
+                in use
               </StatusBadge>
             )}
           </li>
@@ -135,20 +135,20 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
 
       {configurados > 1 && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-secondary">
-          Com mais de um configurado, a precedência escolhe — e{" "}
-          <code className="font-mono">JUDGE_PROVIDER</code> tem a palavra final.
-          Para o júri, o assento manda: cada jurado do perfil declara o próprio
-          provedor, e falta de credencial num assento é erro, não substituição
-          silenciosa.
+          With more than one configured, precedence decides — and{" "}
+          <code className="font-mono">JUDGE_PROVIDER</code> has the final word.
+          For the jury the seat rules: every juror in the profile declares its
+          own provider, and a missing credential in a seat is an error, not a
+          silent substitution.
         </p>
       )}
 
       {configurados <= 1 && !foraDaLista && (
-        <p className="max-w-[66ch] text-xs leading-relaxed text-yellow-700 dark:text-yellow-400">
-          Só uma família disponível. Dá para julgar, mas não dá para formar
-          júri: três assentos do mesmo provedor têm erro correlacionado, e a
-          concordância entre jurados sairia alta por construção em vez de por
-          acordo genuíno.
+        <p className="max-w-[66ch] text-xs leading-relaxed text-degraded-fg">
+          Only one family available. Enough to judge, but not to form a jury:
+          three seats from the same provider have correlated error, and
+          inter-juror agreement would come out high by construction rather than
+          by genuine accord.
         </p>
       )}
     </div>

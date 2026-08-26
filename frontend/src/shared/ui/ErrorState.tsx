@@ -13,7 +13,7 @@ import { AlertCircleIcon, UndoIcon } from "./Icons";
  * perdendo o resto do estado.
  */
 export function ErrorState({
-  title = "Não consegui carregar",
+  title = "Could not load",
   error,
   retry,
 }: {

@@ -64,7 +64,7 @@ class RunStore:
     def open(cls, root: Path) -> RunStore:
         root = Path(root)
         if not root.is_dir():
-            raise FileNotFoundError(f"Run nao encontrado: {root}")
+            raise FileNotFoundError(f"Run not found: {root}")
         return cls(root)
 
     # ── bateria congelada ────────────────────────────────────────────────
@@ -158,7 +158,7 @@ class RunStore:
     def read_manifest(self) -> RunManifest:
         caminho = self.root / MANIFEST_FILE
         if not caminho.exists():
-            raise FileNotFoundError(f"Run sem manifesto: {caminho}")
+            raise FileNotFoundError(f"Run with no manifest: {caminho}")
         return RunManifest.from_dict(json.loads(caminho.read_text(encoding="utf-8")))
 
     # ── publicacao ───────────────────────────────────────────────────────

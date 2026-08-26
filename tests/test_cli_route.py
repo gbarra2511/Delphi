@@ -176,7 +176,7 @@ def test_route_refuses_a_quick_run(tmp_path, capsys):
     store = _run(tmp_path, quick=True)
     codigo = cmd_route(_ROUTE(store, _perfil(tmp_path)))
     assert codigo == 1
-    assert "modo rapido" in capsys.readouterr().err
+    assert "quick mode" in capsys.readouterr().err
 
 
 def test_route_accepts_a_quick_run_when_explicitly_exploratory(tmp_path):

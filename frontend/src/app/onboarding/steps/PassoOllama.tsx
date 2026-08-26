@@ -42,16 +42,16 @@ export function PassoOllama({
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
           O motor
           {ok ? (
-            <StatusBadge status="dado">no ar</StatusBadge>
+            <StatusBadge status="dado">up</StatusBadge>
           ) : (
-            <StatusBadge status="invalido">parado</StatusBadge>
+            <StatusBadge status="invalido">not running</StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          É o <strong className="font-semibold text-primary">Ollama</strong> que
-          carrega os modelos e gera as respostas. A plataforma nunca fala direto
-          com a GPU — ela pede ao Ollama, e é por isso que o mesmo estudo roda
-          igual num Mac e numa máquina com placa NVIDIA.
+          It is <strong className="font-semibold text-primary">Ollama</strong>{" "}
+          that loads the models and generates the answers. The platform never
+          talks to the GPU directly — it asks Ollama, which is why the same
+          study runs the same on a Mac and on a machine with an NVIDIA card.
         </p>
       </header>
 
@@ -62,14 +62,14 @@ export function PassoOllama({
             className="mt-0.5 flex-none text-primary"
           />
           <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-            Está respondendo. Nada a fazer aqui — siga para escolher os modelos.
+            It is answering. Nothing to do here — move on to picking the models.
           </p>
         </div>
       ) : (
         <div className="space-y-5">
           <div className="space-y-3 rounded-lg border border-default bg-card p-5">
             <p className="text-sm font-semibold text-primary">
-              1. Instale, se ainda não tiver
+              1. Install it, if you have not already
             </p>
             <p className="text-sm text-secondary">
               <a
@@ -80,18 +80,19 @@ export function PassoOllama({
               >
                 ollama.com/download
               </a>{" "}
-              — ou, no Mac,
+              — or, on a Mac,
             </p>
             <Comando>brew install ollama</Comando>
           </div>
 
           <div className="space-y-3 rounded-lg border border-default bg-card p-5">
             <p className="text-sm font-semibold text-primary">
-              2. Deixe rodando num terminal
+              2. Leave it running in a terminal
             </p>
             <Comando>ollama serve</Comando>
             <p className="text-xs text-tertiary">
-              O terminal fica ocupado — é assim mesmo. Deixe essa janela aberta.
+              The terminal stays busy — that is expected. Leave that window
+              open.
             </p>
           </div>
 
