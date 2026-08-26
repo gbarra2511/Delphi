@@ -554,3 +554,160 @@ def test_every_frontend_call_uses_a_method_the_backend_serves():
     assert erradas == [], (
         "chamada com metodo que a rota nao aceita:\n  " + "\n  ".join(erradas)
     )
+
+
+# ── credencial: entra pela API, e NUNCA volta ─────────────────────────────
+
+
+@pytest.fixture
+def credencial(tmp_path, monkeypatch):
+    """Cliente + modulo, com o arquivo num temporario e o ambiente RESTAURADO.
+
+    A restauracao e manual e explicita porque `monkeypatch` nao alcanca este
+    caso: a rota escreve `os.environ` por dentro, em variavel que o teste nunca
+    tocou, e `monkeypatch.delenv(..., raising=False)` de uma variavel ausente
+    nao registra nada para desfazer.
+
+    Sem isto, esta bateria vazou `ANTHROPIC_API_KEY` para `test_eval.py`, que
+    passou a detectar o provedor errado — quatro testes vermelhos a dez arquivos
+    de distancia, e nenhum deles sobre credencial.
+    """
+    import os
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from delphi.backends import PROVIDERS
+    from delphi_app import credenciais
+    from delphi_app.credenciais_api import create_credentials_router
+
+    monkeypatch.setattr(credenciais, "ARQUIVO", tmp_path / "credentials.json")
+
+    variaveis = {nome for p in PROVIDERS for nome in p.key_envs}
+    antes = {nome: os.environ.get(nome) for nome in variaveis}
+    for nome in variaveis:
+        os.environ.pop(nome, None)
+
+    app = FastAPI()
+    app.include_router(create_credentials_router())
+    try:
+        yield TestClient(app), credenciais
+    finally:
+        for nome, valor in antes.items():
+            if valor is None:
+                os.environ.pop(nome, None)
+            else:
+                os.environ[nome] = valor
+
+
+SEGREDO = "sk-ESTA-CHAVE-NAO-PODE-VOLTAR-NUNCA"
+
+
+def test_a_saved_key_never_comes_back_out_of_the_api(credencial):
+    """A chave ENTRA pela API e nao SAI. E a metade da regra que ficou.
+
+    A regra antiga era "credencial nunca atravessa a API", e ela tornava a
+    plataforma inutilizavel para o caso principal: sem chave, `judge` e `remote`
+    nao rodam e a curva de deferimento nao existe. A unica saida era `export`
+    num shell e reiniciar o servidor — uma regra de seguranca que obriga a
+    reiniciar o processo para usar a ferramenta e uma regra que vai ser
+    contornada.
+
+    O que sobreviveu, e e o que este teste guarda: nenhuma resposta contem o
+    valor. Nem a que salva, nem a que lista, nem a que apaga.
+    """
+    cliente, _ = credencial
+
+    salvar = cliente.post("/api/credentials/anthropic", json={"key": SEGREDO})
+    assert salvar.status_code == 200
+    assert SEGREDO not in salvar.text, "a chave voltou na resposta do POST"
+
+    listar = cliente.get("/api/credentials")
+    assert listar.status_code == 200
+    assert SEGREDO not in listar.text, "a chave voltou na listagem"
+
+    apagar = cliente.delete("/api/credentials/anthropic")
+    assert apagar.status_code == 200
+    assert SEGREDO not in apagar.text, "a chave voltou na resposta do DELETE"
+
+
+def test_saving_a_key_makes_the_backend_see_it(credencial):
+    """Salvar aplica AGORA, sem reiniciar.
+
+    Todo o codigo de backend le `os.environ` — `detect_backend`,
+    `build_backend`, o juri, o alvo remoto do roteamento. Escrever ali e o que
+    faz o roteamento funcionar sem tocar em nenhum caminho existente, e e o
+    ponto inteiro desta feature.
+    """
+    import os
+
+    cliente, _ = credencial
+    assert os.environ.get("ANTHROPIC_API_KEY") is None
+
+    cliente.post("/api/credentials/anthropic", json={"key": SEGREDO})
+    assert os.environ["ANTHROPIC_API_KEY"] == SEGREDO
+
+    from delphi.backends import PROVIDERS
+
+    claude = next(p for p in PROVIDERS if p.name == "anthropic")
+    assert claude.key() == SEGREDO, "o provedor nao viu a chave recem-salva"
+
+
+def test_the_credentials_file_is_not_readable_by_anyone_else(credencial):
+    """0600, e criado JA com 0600.
+
+    Criar com o padrao do sistema e ajustar depois deixa uma janela em que o
+    arquivo com a chave e legivel por outro usuario da maquina. A janela e curta
+    e existe.
+    """
+    import stat
+
+    cliente, credenciais = credencial
+    cliente.post("/api/credentials/openai", json={"key": SEGREDO})
+
+    modo = stat.S_IMODE(credenciais.ARQUIVO.stat().st_mode)
+    assert modo == 0o600, f"permissao {oct(modo)}, esperado 0o600"
+
+
+def test_the_shell_wins_over_the_saved_file(credencial):
+    """Variavel ja exportada nao e sobrescrita pelo que estava salvo.
+
+    Quem exportou no shell fez a escolha mais explicita das duas. Uma sessao de
+    estudo que precisa de uma chave especifica nao pode ser silenciosamente
+    trocada por algo que ficou salvo semanas atras — e o efeito seria um estudo
+    rodado com o juiz errado, que e o tipo de erro que nao aparece no resultado.
+    """
+    import os
+
+    cliente, credenciais = credencial
+    cliente.post("/api/credentials/openai", json={"key": "do-arquivo"})
+
+    # `os.environ` direto, e NAO `monkeypatch.setenv`.
+    #
+    # A ordem de teardown morde aqui: `monkeypatch` e montado antes da fixture
+    # `credencial` (ela depende dele), entao e desmontado DEPOIS. Ele gravaria
+    # como "valor original" o `do-arquivo` que a linha acima acabou de escrever,
+    # e no teardown reporia esse valor por cima da restauracao da fixture — a
+    # chave vazava para `test_eval.py` e quebrava quatro testes a dez arquivos
+    # de distancia, nenhum deles sobre credencial.
+    os.environ["OPENAI_API_KEY"] = "do-shell"
+    credenciais.carregar_do_disco()
+    assert os.environ["OPENAI_API_KEY"] == "do-shell"
+
+    situacao = {s.provider: s for s in credenciais.situacao()}
+    assert situacao["openai"].source == "shell"
+
+
+def test_an_unknown_provider_is_a_404_not_a_500(credencial):
+    """Provedor inventado e 404, e a chave nao vaza na mensagem de erro."""
+    cliente, _ = credencial
+    resp = cliente.post("/api/credentials/inventado", json={"key": SEGREDO})
+    assert resp.status_code == 404
+    assert SEGREDO not in resp.text
+
+
+def test_an_empty_key_is_refused(credencial):
+    """Chave vazia deixaria a tela dizendo "configurado" para nada."""
+    cliente, _ = credencial
+    assert cliente.post("/api/credentials/openai", json={"key": ""}).status_code == 422
+    assert cliente.post("/api/credentials/openai", json={"key": "   "}).status_code == 422

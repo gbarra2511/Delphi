@@ -29,6 +29,8 @@ from delphi.backends import PROVIDERS, detect_backend
 from delphi_app.eval.judge import JudgeCache, render_payload
 from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
+from delphi_app import credenciais
+from delphi_app.credenciais_api import create_credentials_router
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
@@ -200,6 +202,13 @@ def create_app(
     # Perfis de estudo, somente leitura. A tela de nova rodada precisa deles
     # para montar o comando; o CONTEUDO dos casos nunca sai.
     app.include_router(create_profiles_router(_ROOT / "profiles"))
+
+    # Credencial de provedor. A chave ENTRA por aqui e nunca sai — ver a nota do
+    # modulo `credenciais`. O que estava salvo em `~/.delphi/credentials.json` e
+    # aplicado agora, no boot, e variavel que ja existe no ambiente nao e
+    # sobrescrita: quem exportou no shell fez a escolha mais explicita das duas.
+    credenciais.carregar_do_disco()
+    app.include_router(create_credentials_router())
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)
