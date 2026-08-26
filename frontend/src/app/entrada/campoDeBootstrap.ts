@@ -83,8 +83,12 @@ const SUBIDA = { inicio: 0.12, alcance: 0.3 };
  * se dissolve em ~300px logo depois da dobra e o resto da página é a textura no
  * piso, valha ela 400px ou 4000. A página termina em textura em vez de terminar
  * num corte — e sem virar um bloco.
+ *
+ * O valor caiu de 0,13 para 0,07 depois de os cards existirem. Sozinho, 0,13
+ * lia como textura; com seis cards de texto por cima, lia como ruído atrás da
+ * leitura. O piso serve para o fundo não morrer, não para ser notado.
  */
-const RESTO = 0.13;
+const RESTO = 0.07;
 
 export type Intensidade = (px: number, y: number) => number;
 
