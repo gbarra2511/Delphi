@@ -415,3 +415,142 @@ def test_inspecting_an_impossibly_long_path_is_not_a_500():
     resultado = inspect_gguf("/tmp/" + "a" * 600 + ".gguf")
     assert resultado.exists is False
     assert resultado.error and "not found" in resultado.error.lower()
+
+
+# ── contrato de metodo entre frontend e backend ────────────────────────────
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _rotas_do_backend() -> set[tuple[str, str]]:
+    """`{(METODO, caminho)}` do FastAPI, resolvendo o prefixo dos routers."""
+    import re
+
+    app_dir = ROOT / "src" / "delphi_app"
+    saida: set[tuple[str, str]] = set()
+    for arquivo in app_dir.glob("*.py"):
+        texto = arquivo.read_text(encoding="utf-8")
+        # UM arquivo pode declarar VARIOS routers — `setup_api` tem
+        # `/api/profiles` e `/api/setup`. Por isso o prefixo e resolvido pelo
+        # ultimo `APIRouter(prefix=...)` visto ANTES de cada decorador, e nao
+        # por arquivo: um prefixo por arquivo casaria `/api/profiles/status`,
+        # que nao existe, e deixaria `/api/setup/status` de fora.
+        prefixo = ""
+        for m in re.finditer(
+            r'APIRouter\(prefix="([^"]+)"\)'
+            r'|@(?:app|router)\.(get|post|put|delete)\("([^"]*)"\)',
+            texto,
+        ):
+            if m.group(1) is not None:
+                prefixo = m.group(1)
+                continue
+            saida.add((m.group(2).upper(), (prefixo + m.group(3)) or "/"))
+    return saida
+
+
+def _chamadas_do_frontend() -> list[tuple[str, str, str]]:
+    """`[(METODO, caminho, arquivo:linha)]` do que o frontend chama.
+
+    A extracao le a chamada INTEIRA, com parenteses balanceados, e nao um
+    padrao de "caminho seguido do helper". A primeira versao deste teste usava
+    o padrao e era VAZIA: em `annotate/api.ts` ha um comentario de tres linhas
+    entre o caminho e o `asPost`, o regex nao casava, e a chamada simplesmente
+    nao era conferida. Descobri isso reintroduzindo o defeito de proposito — o
+    teste continuou verde.
+    """
+    import re
+
+    src = ROOT / "frontend" / "src"
+    saida = []
+    for arquivo in sorted(src.rglob("*.ts")):
+        texto = arquivo.read_text(encoding="utf-8")
+        for m in re.finditer(r"\bjson\s*(?:<[^>(]*>)?\s*\(", texto):
+            # Anda do `(` de abertura ate o fechamento, contando profundidade.
+            i, profundidade = m.end(), 1
+            while i < len(texto) and profundidade:
+                if texto[i] == "(":
+                    profundidade += 1
+                elif texto[i] == ")":
+                    profundidade -= 1
+                i += 1
+            corpo = texto[m.end() : i - 1]
+
+            alvo = re.search(r"[`\"]([^`\"]*\/api\/[^`\"]*)[`\"]", corpo)
+            if not alvo:
+                continue  # nao e chamada de API (helper interno, por exemplo)
+
+            if "asPost(" in corpo:
+                metodo = "POST"
+            elif "asPut(" in corpo:
+                metodo = "PUT"
+            else:
+                explicito = re.search(r'method:\s*"(\w+)"', corpo)
+                metodo = explicito.group(1).upper() if explicito else "GET"
+
+            # `${...}` -> `{p}`, para casar com o parametro da rota do FastAPI.
+            caminho = re.sub(r"\$\{[^}]*\}", "{p}", alvo.group(1))
+            # A query nao faz parte do caminho da rota.
+            caminho = caminho.split("?")[0]
+            linha = texto[: m.start()].count("\n") + 1
+            saida.append((metodo, caminho, f"{arquivo.relative_to(src)}:{linha}"))
+    return saida
+
+
+def test_the_call_extractor_actually_sees_the_calls():
+    """Meta-teste: o extrator tem de ENCONTRAR as chamadas.
+
+    Um extrator que nao casa nada faz o teste de contrato passar sempre, e foi
+    exatamente o que aconteceu na primeira versao. Estas asserções sao o piso:
+    se o formato do codigo mudar de um jeito que o extrator deixe de ver, o
+    teste falha aqui em vez de virar decoracao verde.
+    """
+    chamadas = _chamadas_do_frontend()
+    assert len(chamadas) >= 15, f"o extrator viu so {len(chamadas)} chamadas"
+
+    caminhos = {(m, c) for m, c, _ in chamadas}
+    # O envio da anotacao e o caso que originou tudo: `POST`, com um comentario
+    # de tres linhas entre o caminho e o helper.
+    assert ("POST", "/api/annotate/{p}/submit") in caminhos, (
+        "o extrator perdeu a chamada de envio da anotacao — e ela e o motivo "
+        "de este teste existir"
+    )
+    assert ("PUT", "/api/config") in caminhos
+    assert ("GET", "/api/runs") in caminhos
+
+
+def test_every_frontend_call_uses_a_method_the_backend_serves():
+    """O metodo que a tela manda tem de ser o metodo que a rota aceita.
+
+    Este teste existe por um defeito que quebrou o fluxo inteiro de rotulagem
+    humana sem que nada explodisse: havia um helper `asJson(body)` que fixava
+    `method: "PUT"`. Ele foi escrito para `PUT /api/config`, servia para
+    `PUT /api/tools/{name}`, e a tela de anotacao o reusou para
+    `POST /api/annotate/{id}/submit`.
+
+    O envio saia como PUT, o FastAPI devolvia 405, e a tela mostrava "Method Not
+    Allowed" — jargao de HTTP em vermelho embaixo de um par que a pessoa acabou
+    de julgar. Nada era gravado. E nao havia como suspeitar do helper: o nome
+    dele nao menciona metodo nenhum.
+
+    A correcao foi por o metodo no nome (`asPost`/`asPut`). Este teste e o que
+    impede o proximo helper silencioso.
+    """
+    backend = _rotas_do_backend()
+    assert backend, "nao consegui extrair rota nenhuma do backend"
+
+    def normaliza(caminho: str) -> str:
+        import re
+
+        return re.sub(r"\{[^}]*\}", "{p}", caminho)
+
+    disponivel = {(m, normaliza(c)) for m, c in backend}
+
+    erradas = [
+        f"{onde}: {metodo} {caminho}"
+        for metodo, caminho, onde in _chamadas_do_frontend()
+        if (metodo, normaliza(caminho)) not in disponivel
+    ]
+    assert erradas == [], (
+        "chamada com metodo que a rota nao aceita:\n  " + "\n  ".join(erradas)
+    )

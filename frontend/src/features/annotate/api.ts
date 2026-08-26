@@ -1,4 +1,4 @@
-import { json, asJson } from "../../shared/lib/http";
+import { json, asPost } from "../../shared/lib/http";
 
 /**
  * Contrato de `arena/annotation_api.py`.
@@ -57,7 +57,10 @@ export const annotateApi = {
   submit: (runId: string, body: AnnotationPayload) =>
     json<{ ok: boolean }>(
       `/api/annotate/${encodeURIComponent(runId)}/submit`,
-      asJson(body)
+      // POST, e não PUT: `POST /api/annotate/{id}/submit`. O helper antigo
+      // fixava PUT e este era o único call site que discordava da rota —
+      // resultado: 405 e o fluxo de rotulagem inteiro sem gravar nada.
+      asPost(body)
     ),
 
   progress: (runId: string) =>

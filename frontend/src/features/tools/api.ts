@@ -1,4 +1,4 @@
-import { json, asJson } from "../../shared/lib/http";
+import { json, asPost, asPut } from "../../shared/lib/http";
 
 export type Tool = {
   name: string;
@@ -12,16 +12,12 @@ export const toolsApi = {
   list: () => json<Tool[]>("/api/tools"),
 
   toggle: (name: string, enabled: boolean) =>
-    json(`/api/tools/${encodeURIComponent(name)}/toggle`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled }),
-    }),
+    json(`/api/tools/${encodeURIComponent(name)}/toggle`, asPost({ enabled })),
 
   upsert: (
     name: string,
     body: { description: string; parameters: unknown; mock_result: unknown }
-  ) => json(`/api/tools/${encodeURIComponent(name)}`, asJson(body)),
+  ) => json(`/api/tools/${encodeURIComponent(name)}`, asPut(body)),
 
   remove: (name: string) =>
     json(`/api/tools/${encodeURIComponent(name)}`, { method: "DELETE" }),

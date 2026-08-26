@@ -724,3 +724,88 @@ def test_text_white_never_sits_on_a_flipping_surface():
         "branco no branco no tema escuro — use `text-action-fg`:\n  "
         + "\n  ".join(ofensores)
     )
+
+
+# ── i18n ──────────────────────────────────────────────────────────────────
+
+
+def test_the_dictionary_coverage_is_enforced_by_the_compiler():
+    """Chave que falta no portugues tem de ser erro de COMPILACAO.
+
+    O truque e frágil de um jeito especifico: `EN` e declarado SEM `as const`,
+    entao `typeof EN` tem `string` em cada folha em vez do literal, e
+    `PT: Dicionario` passa a exigir todas as chaves aceitando qualquer valor.
+
+    Duas edicoes inocentes matam a garantia sem quebrar nada:
+
+    - por `as const` no `EN` — o `PT` passaria a ter de repetir os literais
+      INGLESES, o que e absurdo, e a saida mais rapida seria tirar a anotacao
+    - tirar a anotacao `: Dicionario` do `PT` — a partir dai chave faltando e
+      `undefined`, e `undefined` renderiza como nada: a tela fica com um buraco
+      no lugar do texto, num idioma so, e ninguem procura um bug que so existe
+      em portugues
+
+    Este teste le a forma das duas.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+
+    assert "const EN = {" in fonte, "`EN` mudou de nome ou de forma"
+    assert "const EN = {" in fonte and "} as const" not in fonte.split(
+        "export type Dicionario"
+    )[0], (
+        "`EN` ganhou `as const`: o portugues passaria a ter de repetir os "
+        "literais ingleses, e a saida rapida seria tirar a anotacao do `PT`"
+    )
+    assert "export type Dicionario = typeof EN;" in fonte, (
+        "`Dicionario` deixou de ser derivado do `EN`"
+    )
+    assert "const PT: Dicionario = {" in fonte, (
+        "o `PT` perdeu a anotacao `: Dicionario`. Sem ela, chave faltando "
+        "deixa de ser erro de compilacao e passa a ser um buraco na tela"
+    )
+
+
+def test_the_language_provider_sits_above_the_router():
+    """O provider de idioma cobre as DUAS arvores.
+
+    A tela de entrada mora fora do shell — e outra rota, sem barra lateral — e
+    era exatamente por isso que a escolha de idioma nao atravessava: ela tinha o
+    proprio `useState` e a propria chave de `localStorage`.
+
+    Se o provider descer para dentro do `AppShell`, a entrada volta a ficar de
+    fora e o defeito volta, com o mesmo sintoma de antes: o botao diz PT e o
+    aplicativo continua em ingles.
+    """
+    main = (SRC / "main.tsx").read_text(encoding="utf-8")
+    assert "IdiomaProvider" in main, "o provider saiu de `main.tsx`"
+    assert main.index("<IdiomaProvider>") < main.index("<RouterProvider"), (
+        "o `IdiomaProvider` ficou DENTRO do roteador, e a tela de entrada "
+        "voltou a ficar fora dele"
+    )
+
+
+def test_no_screen_keeps_its_own_copy_of_a_preference_key():
+    """Chave de `localStorage` de tema e idioma mora num lugar so.
+
+    `delphi:tema` estava em tres: `EntradaPage`, o script de `index.html` e (por
+    pouco) Configuracao. `delphi:idioma` estava em dois. Duas copias de uma
+    regra de preferencia divergem em silencio, e a divergencia aparece como a
+    tela piscando ao contrario ou como metade da aplicacao noutra lingua.
+
+    Os donos: `shared/lib/tema.ts`, `shared/i18n/idioma.ts`, e o script em linha
+    de `index.html` — que e legitimo porque aplica a classe ANTES do bundle.
+    """
+    donos = {
+        "shared/lib/tema.ts",
+        "shared/i18n/idioma.ts",
+    }
+    intrusos = []
+    for arquivo in _fontes("app") + _fontes("features") + _fontes("shared"):
+        rel = str(arquivo.relative_to(SRC))
+        if rel in donos:
+            continue
+        texto = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for chave in ("delphi:tema", "delphi:idioma"):
+            if chave in texto:
+                intrusos.append(f"{rel}: {chave}")
+    assert intrusos == [], f"copia de chave de preferencia em: {intrusos}"
