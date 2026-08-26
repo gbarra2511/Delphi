@@ -1,5 +1,6 @@
 import type { JudgeInfo } from "../api";
 import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
+import { useT } from "../../../shared/i18n";
 
 /**
  * Quais provedores de juiz estão configurados, e o que falta para os outros.
@@ -14,6 +15,7 @@ import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
  * modelo respondendo N vezes — erros correlacionados, painel de fachada.
  */
 export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
+  const t = useT();
   const configurados = judge.providers.filter((p) => p.configured).length;
 
   /*
@@ -60,7 +62,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-          {foraDaLista ? "Other families" : "Judge providers"}
+          {foraDaLista ? t.bench.outrasFamilias : t.bench.provedoresJuiz}
         </p>
         {/*
           O contador diz o que CONTA. "0 de 3 com credencial" sozinho parecia
@@ -122,10 +124,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
             </span>
 
             {p.selected && (
-              <StatusBadge
-                status="dado"
-                title="This is the one that runs when the judge is on. JUDGE_PROVIDER switches it."
-              >
+              <StatusBadge status="dado" title={t.bench.emUsoDica}>
                 in use
               </StatusBadge>
             )}

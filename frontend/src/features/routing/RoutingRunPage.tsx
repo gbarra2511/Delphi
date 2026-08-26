@@ -4,6 +4,7 @@ import { routingApi, POLITICAS, NOTA_AUC } from "./api";
 import { DeferralChart, LegendaDaCurva } from "./components/DeferralChart";
 import { useResource } from "../../shared/lib/useResource";
 import { contagem, percentual } from "../../shared/lib/format";
+import { useT } from "../../shared/i18n";
 import {
   DataCard,
   DataCardHeader,
@@ -27,16 +28,17 @@ import {
  * "aprendi a reconhecer dificuldade" de "descobri que escalar ajuda".
  */
 export function RoutingRunPage() {
+  const t = useT();
   const { runId = "" } = useParams();
   const recurso = useResource(() => routingApi.curva(runId), [runId]);
   const [destaque, setDestaque] = useState<string>("todas");
 
   const cabecalho = (
     <PageHeader
-      eyebrow="Roteamento"
+      eyebrow={t.nav.routing}
       title={runId}
       backTo="/routing"
-      backLabel="All curves"
+      backLabel={t.routing.todasAsCurvas}
     />
   );
 
@@ -55,7 +57,7 @@ export function RoutingRunPage() {
         <ErrorState
           error={recurso.error}
           retry={recurso.retry}
-          title="This run has no curve"
+          title={t.routing.semCurvaErro}
         />
       </PageContainer>
     );
@@ -94,11 +96,11 @@ export function RoutingRunPage() {
 
       <DataCard padding="lg" className="space-y-5">
         <DataCardHeader
-          title="Curva de deferral"
-          subtitle="Quality against the fraction of messages sent to the remote model"
+          title={t.routing.curvaDeDeferral}
+          subtitle={t.routing.curvaSubtitulo}
           action={
             <SegmentedControl
-              ariaLabel="Highlight a policy"
+              ariaLabel={t.routing.destacarPolitica}
               value={destaque}
               onChange={setDestaque}
               options={[
@@ -125,23 +127,23 @@ export function RoutingRunPage() {
       */}
       {politica && aleatorio && (
         <Secao
-          titulo="Does the policy beat the coin flip?"
-          descricao="The one comparison that separates merit from luck"
+          titulo={t.routing.bateOSorteio}
+          descricao={t.routing.bateOSorteioDescricao}
           className="space-y-4"
         >
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
             <Metric
-              label="SLM confidence"
+              label={t.routing.confiancaSLM}
               value={percentual(politica.auc)}
-              hint="area under the curve"
+              hint={t.routing.areaSobACurva}
             />
             <Metric
-              label="Random"
+              label={t.routing.aleatorio}
               value={percentual(aleatorio.auc)}
               hint="sorteando na mesma taxa"
             />
             <Metric
-              label="Difference"
+              label={t.routing.diferenca}
               value={
                 politica.auc !== null && aleatorio.auc !== null
                   ? percentual(politica.auc - aleatorio.auc)
@@ -154,13 +156,13 @@ export function RoutingRunPage() {
                   <StatusBadge
                     status="degradado"
                     size="sm"
-                    title="The policy does not beat random at the same rate: it learned nothing about difficulty."
+                    title={t.routing.naoSuperaDica}
                   >
                     does not beat
                   </StatusBadge>
                 ) : undefined
               }
-              hint="if this is not positive, the policy only discovered that escalating helps"
+              hint={t.routing.diferencaDica}
             />
           </div>
           <p className="max-w-[62ch] border-t border-subtle pt-4 text-xs leading-relaxed text-secondary">

@@ -1,6 +1,7 @@
 import { evalApi } from "./api";
 import { JudgeProviders } from "./components/JudgeProviders";
 import { useResource } from "../../shared/lib/useResource";
+import { useT } from "../../shared/i18n";
 import {
   DataCard,
   DataCardHeader,
@@ -18,13 +19,14 @@ import {
  * saber por que o julgamento não rodava precisava entrar na tela errada.
  */
 export function JudgePage() {
+  const t = useT();
   const recurso = useResource(() => evalApi.battery(), []);
 
   const cabecalho = (
     <PageHeader
-      eyebrow="Settings"
+      eyebrow={t.nav.settings}
       title="Judge"
-      description="Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it starts switched off and says what it sends before sending it."
+      description={t.bench.juizDescricao}
     />
   );
 
@@ -54,7 +56,7 @@ export function JudgePage() {
       </DataCard>
 
       <DataCard padding="lg" className="space-y-3">
-        <DataCardHeader title="Why more than one family" />
+        <DataCardHeader title={t.bench.porqueMaisDeUmaFamilia} />
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
           The jury composition rule is strict: no juror from the same family as
           the candidates, and the families must differ from each other. With a

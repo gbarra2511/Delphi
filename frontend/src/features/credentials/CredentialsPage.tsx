@@ -14,6 +14,7 @@ import {
   StatusBadge,
   TrashIcon,
 } from "../../shared/ui";
+import { useT, type Dicionario } from "../../shared/i18n";
 
 /**
  * As chaves de API, configuráveis por aqui.
@@ -45,9 +46,11 @@ import {
 function Linha({
   p,
   aoAtualizar,
+  t,
 }: {
   p: Provedor;
   aoAtualizar: (lista: Provedor[]) => void;
+  t: Dicionario;
 }) {
   const [chave, setChave] = useState("");
   const [persistir, setPersistir] = useState(true);
@@ -64,7 +67,7 @@ function Linha({
       // a mantém visível no DOM e numa captura de tela, sem ganho nenhum: ela
       // já está aplicada, e reenviar a mesma chave não faz nada.
       setChave("");
-      toast.success(`${p.label} key applied.`);
+      toast.success(t.chaves.aplicada(p.label));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -89,17 +92,13 @@ function Linha({
             <StatusBadge
               status={doShell ? "dado" : "decisivo"}
               size="sm"
-              title={
-                doShell
-                  ? "Exported in the shell before the server started. This screen cannot remove it."
-                  : "Saved on this machine, in ~/.delphi/credentials.json (0600)."
-              }
+              title={doShell ? t.chaves.doShellDica : t.chaves.salvaDica}
             >
-              {doShell ? "from the shell" : "saved"}
+              {doShell ? t.chaves.doShell : t.chaves.salva}
             </StatusBadge>
           ) : (
             <StatusBadge status="inconclusivo" size="sm">
-              not configured
+              {t.chaves.naoConfigurada}
             </StatusBadge>
           )}
         </div>
@@ -121,8 +120,8 @@ function Linha({
           onKeyDown={(e) => {
             if (e.key === "Enter") void salvar();
           }}
-          placeholder={p.configured ? "Replace the key…" : "Paste the key…"}
-          aria-label={`${p.label} API key`}
+          placeholder={p.configured ? t.chaves.substituir : t.chaves.colar}
+          aria-label={t.chaves.campoAriaLabel(p.label)}
           className="min-w-0 flex-1 rounded-lg border border-default bg-page px-3 py-2 font-mono text-sm text-primary placeholder:text-tertiary"
         />
         <ActionButton
@@ -131,7 +130,7 @@ function Linha({
           disabled={!chave.trim() || salvando}
           onClick={() => void salvar()}
         >
-          Apply
+          {t.chaves.aplicar}
         </ActionButton>
         {p.configured && !doShell && (
           <ActionButton
@@ -140,7 +139,7 @@ function Linha({
             icon={<TrashIcon size={15} />}
             onClick={() => void remover()}
           >
-            Remove
+            {t.chaves.remover}
           </ActionButton>
         )}
       </div>
@@ -152,23 +151,21 @@ function Linha({
           onChange={(e) => setPersistir(e.target.checked)}
           className="h-4 w-4 rounded border-default"
         />
-        Keep it on this machine for the next boot
+        {t.chaves.guardar}
       </label>
     </DataCard>
   );
 }
 
 export function CredentialsPage() {
+  const t = useT();
   const recurso = useResource(() => credentialsApi.list(), []);
   const [lista, setLista] = useState<Provedor[] | null>(null);
 
   const atualizar = useCallback((nova: Provedor[]) => setLista(nova), []);
 
   const cabecalho = (
-    <PageHeader
-      title="API keys"
-      description="The judge and the remote routing target need a key. Without one, judging, analysis and the deferral curve have nothing to run against."
-    />
+    <PageHeader title={t.chaves.titulo} description={t.chaves.descricao} />
   );
 
   if (recurso.status === "loading") {
@@ -199,12 +196,12 @@ export function CredentialsPage() {
       {cabecalho}
 
       <Secao
-        titulo="Providers"
-        descricao="Three distinct families, and that is the point: jurors whose errors correlate are one juror counted three times."
+        titulo={t.chaves.provedores}
+        descricao={t.chaves.provedoresDescricao}
       >
         <div className="space-y-3">
           {provedores.map((p) => (
-            <Linha key={p.provider} p={p} aoAtualizar={atualizar} />
+            <Linha key={p.provider} p={p} aoAtualizar={atualizar} t={t} />
           ))}
         </div>
       </Secao>
@@ -216,32 +213,22 @@ export function CredentialsPage() {
         para esta tela existir, e quem usa merece saber exatamente o que passou
         a ser verdade — em vez de descobrir lendo o código.
       */}
-      <Secao titulo="What happens to the key">
+      <Secao titulo={t.chaves.oQueAcontece}>
         <ul className="max-w-[70ch] space-y-2 text-sm leading-relaxed text-secondary">
-          <li>
-            It is applied to the running server immediately — no restart. Every
-            code path reads the environment, so judging and routing see it at
-            once.
-          </li>
+          <li>{t.chaves.aplicadaAgora}</li>
           <li>
             <strong className="font-semibold text-primary">
-              It never comes back out.
+              {t.chaves.nuncaVolta}
             </strong>{" "}
-            No route returns the value: this screen only ever learns whether a
-            key is present and where it came from.
+            {t.chaves.nuncaVoltaFim}
           </li>
           <li>
-            With the checkbox on, it is written to{" "}
+            {t.chaves.ondeFicaInicio}{" "}
             <code className="mono text-xs">~/.delphi/credentials.json</code>{" "}
-            with permission <code className="mono text-xs">0600</code> — outside
-            the repository, so no <code className="mono text-xs">git add</code>{" "}
-            can ever publish it.
+            {t.chaves.ondeFicaMeio} <code className="mono text-xs">0600</code>{" "}
+            {t.chaves.ondeFicaFim}
           </li>
-          <li>
-            A key exported in your shell wins over the saved one, and shows as{" "}
-            <em>from the shell</em>. A study that needs a specific key must not
-            be silently switched to something saved weeks ago.
-          </li>
+          <li>{t.chaves.shellGanha}</li>
         </ul>
       </Secao>
     </PageContainer>

@@ -1,4 +1,5 @@
 import { percentual } from "../../../shared/lib/format";
+import { useT } from "../../../shared/i18n";
 import type { Curva } from "../api";
 
 /**
@@ -47,6 +48,7 @@ export function DeferralChart({
   curvas: { id: string; rotulo: string; curva: Curva }[];
   destaque?: string;
 }) {
+  const t = useT();
   const grade = [0, 0.25, 0.5, 0.75, 1];
 
   return (
@@ -55,7 +57,7 @@ export function DeferralChart({
         viewBox={`0 0 ${LARGURA} ${ALTURA}`}
         className="h-auto w-full min-w-[36rem]"
         role="img"
-        aria-label="Deferral curve: quality against the fraction of messages escalated to the remote model."
+        aria-label={t.routing.graficoAriaLabel}
       >
         {/* grade */}
         {grade.map((g) => (
@@ -101,7 +103,7 @@ export function DeferralChart({
           fill="var(--text-secondary)"
           fontSize={11}
         >
-          fraction escalated to the remote model
+          {t.routing.eixoEscalacao}
         </text>
 
         {curvas.map(({ id, curva }) => {
@@ -163,10 +165,7 @@ export function DeferralChart({
         })}
       </svg>
 
-      <p className="mt-2 text-2xs text-tertiary">
-        vertical axis: quality · both axes fixed to 0–100%, so a mediocre curve
-        cannot look good on a squeezed scale
-      </p>
+      <p className="mt-2 text-2xs text-tertiary">{t.routing.legendaEixos}</p>
     </div>
   );
 }

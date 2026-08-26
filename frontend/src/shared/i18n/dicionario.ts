@@ -310,6 +310,7 @@ const EN = {
     filaTerminadaDescricao: (n: string) =>
       `${n} pairs labelled. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`,
     nadaParaRotular: "Nothing to label",
+    nadaParaRotularDescricao: "This run has no complete pairs generated.",
     semParesCompletos: "This run has no complete pairs generated.",
     qualRespondeuMelhor: "Which one answered better?",
     primeira: "First",
@@ -535,6 +536,8 @@ const EN = {
     assentoSufixo:
       ", not a silent substitution: a juror that asked for Gemini and got Claude would judge anyway, and lie in the manifest.",
     emUso: "in use",
+    emUsoDica:
+      "This is the one that runs when the judge is on. JUDGE_PROVIDER switches it.",
     outrasFamilias: "Other families",
     provedoresJuiz: "Judge providers",
     familiasComChave: (configurados: number, total: number) =>
@@ -549,6 +552,64 @@ const EN = {
       "has the final word. For the jury the seat rules: every juror in the profile declares its own provider, and a missing credential in a seat is an error, not a silent substitution.",
     apenasUmaFamilia:
       "Only one family available. Enough to judge, but not to form a jury: three seats from the same provider have correlated error, and inter-juror agreement would come out high by construction rather than by genuine accord.",
+  },
+
+  config: {
+    titulo: "Settings",
+    descricao:
+      "What has to be standing before you can study anything. It happens once and is rarely revisited — which is why it does not share menu space with the day-to-day work.",
+    chaves: "API keys",
+    chavesTexto:
+      "Claude, OpenAI and Gemini. The judge and the remote routing target need one — and the key never comes back out of the API.",
+    semChave: "no key",
+    modelos: "Models",
+    modelosTexto:
+      "Which two models go into the comparison, and where each one's .gguf comes from.",
+    naoConfigurado: "not configured",
+    juiz: "Judge",
+    juizTexto:
+      "Who compares the answers. The only point where anything leaves your machine.",
+    ferramentas: "Tools",
+    ferramentasTexto:
+      "What the models are allowed to call. The executors are mocked and deterministic by requirement.",
+    parametros: "Parameters",
+    parametrosTexto:
+      "Temperature, context and seed, applied identically to both models. It is what makes any difference come from training.",
+  },
+
+  chaves: {
+    titulo: "API keys",
+    descricao:
+      "The judge and the remote routing target need a key. Without one, judging, analysis and the deferral curve have nothing to run against.",
+    provedores: "Providers",
+    provedoresDescricao:
+      "Three distinct families, and that is the point: jurors whose errors correlate are one juror counted three times.",
+    doShell: "from the shell",
+    doShellDica:
+      "Exported in the shell before the server started. This screen cannot remove it.",
+    salva: "saved",
+    salvaDica:
+      "Saved on this machine, in ~/.delphi/credentials.json (0600).",
+    naoConfigurada: "not configured",
+    substituir: "Replace the key…",
+    colar: "Paste the key…",
+    campoAriaLabel: (label: string) => `${label} API key`,
+    aplicar: "Apply",
+    remover: "Remove",
+    guardar: "Keep it on this machine for the next boot",
+    aplicada: (label: string) => `${label} key applied.`,
+    oQueAcontece: "What happens to the key",
+    aplicadaAgora:
+      "It is applied to the running server immediately — no restart. Every code path reads the environment, so judging and routing see it at once.",
+    nuncaVolta: "It never comes back out.",
+    nuncaVoltaFim:
+      "No route returns the value: this screen only ever learns whether a key is present and where it came from.",
+    ondeFicaInicio: "With the checkbox on, it is written to",
+    ondeFicaMeio: "with permission",
+    ondeFicaFim:
+      "— outside the repository, so no `git add` can ever publish it.",
+    shellGanha:
+      "A key exported in your shell wins over the saved one, and shows as “from the shell”. A study that needs a specific key must not be silently switched to something saved weeks ago.",
   },
 } satisfies Record<string, Record<string, unknown>>;
 
@@ -843,6 +904,7 @@ const PT: Dicionario = {
     filaTerminadaDescricao: (n: string) =>
       `${n} pares rotulados. A seguir vem a sessão de adjudicação conjunta — as divergências entre anotadores ficam para você resolver junto com os outros, e só depois disso o consenso se torna verdade de referência.`,
     nadaParaRotular: "Nada para rotular",
+    nadaParaRotularDescricao: "Esta rodada não tem nenhum par completo gerado.",
     semParesCompletos: "Esta rodada não tem pares completos gerados.",
     qualRespondeuMelhor: "Qual respondeu melhor?",
     primeira: "Primeira",
@@ -1066,6 +1128,8 @@ const PT: Dicionario = {
     assentoSufixo:
       ", não uma substituição silenciosa: um jurado que pediu Gemini e recebeu Claude julgaria assim mesmo, e mentiria no manifesto.",
     emUso: "em uso",
+    emUsoDica:
+      "É este que roda quando o juiz está ligado. JUDGE_PROVIDER troca qual é.",
     outrasFamilias: "Outras famílias",
     provedoresJuiz: "Provedores de juiz",
     familiasComChave: (configurados: number, total: number) =>
@@ -1079,6 +1143,64 @@ const PT: Dicionario = {
       "tem a palavra final. Para o júri valem as regras de assento: cada jurado do perfil declara o próprio provedor, e uma credencial faltando num assento é um erro, não uma substituição silenciosa.",
     apenasUmaFamilia:
       "Só uma família disponível. Basta para julgar, mas não para formar júri: três assentos do mesmo provedor têm erro correlacionado, e a concordância entre jurados sairia alta por construção, não por acordo genuíno.",
+  },
+
+  config: {
+    titulo: "Configuração",
+    descricao:
+      "O que precisa estar de pé antes de você poder estudar qualquer coisa. Acontece uma vez e raramente se revisita — e é por isso que não divide espaço de menu com o trabalho do dia a dia.",
+    chaves: "Chaves de API",
+    chavesTexto:
+      "Claude, OpenAI e Gemini. O juiz e o alvo remoto do roteamento precisam de uma — e a chave nunca volta pela API.",
+    semChave: "sem chave",
+    modelos: "Modelos",
+    modelosTexto:
+      "Quais dois modelos entram na comparação, e de onde vem o .gguf de cada um.",
+    naoConfigurado: "não configurado",
+    juiz: "Juiz",
+    juizTexto:
+      "Quem compara as respostas. O único ponto onde algo sai da sua máquina.",
+    ferramentas: "Ferramentas",
+    ferramentasTexto:
+      "O que os modelos podem chamar. Os executores são simulados e determinísticos por requisito.",
+    parametros: "Parâmetros",
+    parametrosTexto:
+      "Temperatura, contexto e semente, aplicados igualmente aos dois modelos. É o que faz qualquer diferença vir do treino.",
+  },
+
+  chaves: {
+    titulo: "Chaves de API",
+    descricao:
+      "O juiz e o alvo remoto do roteamento precisam de uma chave. Sem ela, julgar, analisar e a curva de deferimento não têm com o que rodar.",
+    provedores: "Provedores",
+    provedoresDescricao:
+      "Três famílias distintas, e é justamente o ponto: jurados cujos erros se correlacionam são um jurado contado três vezes.",
+    doShell: "do shell",
+    doShellDica:
+      "Exportada no shell antes de o servidor subir. Esta tela não consegue removê-la.",
+    salva: "salva",
+    salvaDica:
+      "Salva nesta máquina, em ~/.delphi/credentials.json (0600).",
+    naoConfigurada: "não configurada",
+    substituir: "Trocar a chave…",
+    colar: "Cole a chave…",
+    campoAriaLabel: (label: string) => `Chave de API do ${label}`,
+    aplicar: "Aplicar",
+    remover: "Remover",
+    guardar: "Guardar nesta máquina para o próximo boot",
+    aplicada: (label: string) => `Chave do ${label} aplicada.`,
+    oQueAcontece: "O que acontece com a chave",
+    aplicadaAgora:
+      "É aplicada ao servidor em execução na hora — sem reiniciar. Todo o código lê o ambiente, então julgamento e roteamento veem de imediato.",
+    nuncaVolta: "Ela nunca volta.",
+    nuncaVoltaFim:
+      "Nenhuma rota devolve o valor: esta tela só sabe se existe chave e de onde ela veio.",
+    ondeFicaInicio: "Com a caixa marcada, ela é gravada em",
+    ondeFicaMeio: "com permissão",
+    ondeFicaFim:
+      "— fora do repositório, então nenhum `git add` consegue publicá-la.",
+    shellGanha:
+      "Uma chave exportada no seu shell ganha da salva, e aparece como “do shell”. Um estudo que precisa de uma chave específica não pode ser trocado em silêncio por algo salvo semanas atrás.",
   },
 };
 

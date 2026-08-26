@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { Confidence, ScreenWinner } from "../api";
 import { useAnnotation } from "../useAnnotation";
+import { useT } from "../../../shared/i18n";
 import {
   ActionButton,
   AlertCircleIcon,
@@ -97,7 +98,9 @@ function Resposta({
   notas: Record<string, { first: number; second: number }>;
   onNota: (criterio: string, valor: number) => void;
 }) {
-  const titulo = posicao === "first" ? "First answer" : "Second answer";
+  const t = useT();
+  const titulo =
+    posicao === "first" ? t.label.primeiraResposta : t.label.segundaResposta;
 
   return (
     <div className={`flex min-w-0 flex-col ${SUPERFICIE}`}>
@@ -159,6 +162,7 @@ export function Annotate({
   runId: string;
   annotator: string;
 }) {
+  const t = useT();
   const a = useAnnotation(runId, annotator);
 
   // Atalhos. Sem eles, 115 anotações viram 115 viagens ao mouse.
@@ -213,7 +217,7 @@ export function Annotate({
       <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${RAIL}`}>
         <EmptyState
           icon={<CheckCircleIcon size={24} />}
-          title="Queue finished"
+          title={t.label.filaTerminada}
           description={`${a.completed} pairs labelled. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`}
         />
       </div>
@@ -225,8 +229,8 @@ export function Annotate({
       <div className={`mx-auto w-full min-w-0 max-w-2xl py-12 ${RAIL}`}>
         <EmptyState
           icon={<AlertCircleIcon size={24} />}
-          title="Nothing to label"
-          description={a.error ?? "This run has no complete pairs generated."}
+          title={t.label.nadaParaRotular}
+          description={a.error ?? t.label.nadaParaRotularDescricao}
         />
       </div>
     );
@@ -296,7 +300,7 @@ export function Annotate({
           <DataCard>
             <div className="space-y-5">
               <div>
-                <span className={LABEL}>Qual respondeu melhor?</span>
+                <span className={LABEL}>{t.label.qualRespondeuMelhor}</span>
                 <div className="mt-2 flex gap-1 rounded-lg bg-sunken p-1">
                   {/* "Empate" no CENTRO: alinhado com o que significa, e a
                       rubrica trata empate como resposta esperada, não como
@@ -358,7 +362,7 @@ export function Annotate({
                   rows={2}
                   value={a.note}
                   onChange={(e) => a.setNote(e.target.value)}
-                  placeholder="Only if something in the rubric did not cover this pair."
+                  placeholder="{t.label.notaPlaceholder}"
                   className="mt-2 w-full resize-none rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 placeholder:text-tertiary focus:border-accent"
                 />
               </div>
@@ -389,7 +393,7 @@ export function Annotate({
                   loading={a.saving}
                   icon={a.saving ? undefined : <CheckCircleIcon size={16} />}
                 >
-                  {a.saving ? "Saving" : "Next pair"}
+                  {a.saving ? t.label.salvando : t.label.proximoPar}
                 </ActionButton>
               </div>
             </div>

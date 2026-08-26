@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { JudgeProviders } from "./components/JudgeProviders";
+import { useT } from "../../shared/i18n";
 import {
   evalApi,
   runEval,
@@ -55,6 +56,7 @@ function LinhaCaso({
   result: EvalResult;
   models: string[];
 }) {
+  const t = useT();
   const objetivo = result.case.axis === "objective";
 
   return (
@@ -173,10 +175,10 @@ function LinhaCaso({
         {result.judgment && (
           <div className="space-y-2 rounded-lg border border-default bg-card p-4">
             <div className="flex items-center gap-2">
-              <p className={LABEL}>Judge</p>
+              <p className={LABEL}>{t.bench.juiz}</p>
               {result.judged_from_cache && (
                 <span className="rounded bg-sunken px-1.5 py-0.5 text-xs text-secondary">
-                  from cache
+                  {t.bench.doCache}
                 </span>
               )}
             </div>
@@ -197,12 +199,18 @@ function LinhaCaso({
                 <thead>
                   <tr className="border-b border-subtle">
                     <th className="pb-1.5 pr-4 text-left text-2xs font-semibold uppercase tracking-wider text-tertiary">
-                      Criterion
+                      {t.bench.criterio}
                     </th>
-                    <th className="w-10 pb-1.5 text-right" aria-label="Model A">
+                    <th
+                      className="w-10 pb-1.5 text-right"
+                      aria-label={t.bench.modeloA}
+                    >
                       <ModelSeal modelKey="a" size={16} className="ml-auto" />
                     </th>
-                    <th className="w-10 pb-1.5 text-right" aria-label="Model B">
+                    <th
+                      className="w-10 pb-1.5 text-right"
+                      aria-label={t.bench.modeloB}
+                    >
                       <ModelSeal modelKey="b" size={16} className="ml-auto" />
                     </th>
                   </tr>
@@ -244,6 +252,7 @@ function LinhaCaso({
 }
 
 export function EvalPage() {
+  const t = useT();
   const [battery, setBattery] = useState<BatteryInfo | null>(null);
   const [useJudge, setUseJudge] = useState(false);
   const [preview, setPreview] = useState<JudgePreview | null>(null);
@@ -301,12 +310,12 @@ export function EvalPage() {
         subtítulo a seed que o cabeçalho já dizia.
       */}
       <PageHeader
-        eyebrow="Explore"
-        title="Battery"
+        eyebrow={t.nav.grupoExplorar}
+        title={t.bench.titulo}
         subtitle={
           battery
             ? `${objetivos} objective · ${conversacionais} conversational · fixed seed ${battery.seed}`
-            : "Loading…"
+            : t.comum.carregando
         }
         description={
           <>
@@ -423,7 +432,7 @@ export function EvalPage() {
                 }
                 className="text-xs font-medium text-secondary underline underline-offset-2 hover:text-primary"
               >
-                {preview ? "Hide" : "See exactly what leaves the machine"}
+                {preview ? t.bench.esconder : t.bench.verOQueSai}
               </button>
               {preview?.payload && (
                 <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-card p-3 font-mono text-xs leading-relaxed text-secondary">
@@ -444,7 +453,7 @@ export function EvalPage() {
           <DataCard padding="lg">
             <div className="mb-3 flex items-center gap-2">
               <GaugeIcon size={16} className="text-tertiary" />
-              <p className={LABEL}>Objective axis</p>
+              <p className={LABEL}>{t.bench.eixoObjetivo}</p>
             </div>
             <div className="space-y-2">
               {models.map((k) => (
@@ -467,7 +476,7 @@ export function EvalPage() {
           <DataCard padding="lg">
             <div className="mb-3 flex items-center gap-2">
               <BoltIcon size={16} className="text-tertiary" />
-              <p className={LABEL}>Conversational axis</p>
+              <p className={LABEL}>{t.bench.eixoConversacional}</p>
             </div>
             {summary.conversational.judged === 0 ? (
               <p className="text-sm text-secondary">
@@ -506,8 +515,8 @@ export function EvalPage() {
         !running && (
           <EmptyState
             icon={<GaugeIcon size={24} strokeWidth={1.75} />}
-            title="Battery not run yet"
-            description="Run it to compare the two models case by case, with a gold answer on the objective axis."
+            title={t.bench.loteNaoRodado}
+            description={t.bench.loteDescricao}
           />
         )
       )}

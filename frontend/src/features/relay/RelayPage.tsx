@@ -87,7 +87,7 @@ export function RelayPage() {
         className={`flex flex-none flex-wrap items-center gap-x-5 gap-y-2 border-b border-subtle py-2.5 ${RAIL}`}
       >
         <SegmentedControl
-          ariaLabel="When the routing decision is taken"
+          ariaLabel={t.relay.quandoDecideAriaLabel}
           value={momento}
           onChange={(v) => setMomento(v as Momento)}
           options={[
@@ -115,9 +115,9 @@ export function RelayPage() {
           */}
           <span
             className="cursor-help text-xs font-medium text-secondary underline decoration-dotted decoration-from-font underline-offset-2"
-            title="The threshold compares against the judge's SCORE, not its label. They can disagree: the label is the judge's own bar, the threshold is yours. Above it the turn stays local; below it, it escalates. The score is what the deferral curve sweeps, which is why the threshold — and not the label — is the knob."
+            title={t.relay.limiarTooltip}
           >
-            Threshold
+            {t.relay.limiarRotulo}
           </span>
           <input
             type="range"
@@ -127,7 +127,7 @@ export function RelayPage() {
             value={limiar}
             onChange={(e) => setLimiar(Number(e.target.value))}
             className="h-1 w-32 cursor-pointer accent-ink-600"
-            aria-label="Escalation threshold"
+            aria-label={t.relay.limiarAriaLabel}
           />
           <span className="mono w-9 tabular-nums text-xs text-primary">
             {Math.round(limiar * 100)}%
@@ -152,7 +152,7 @@ export function RelayPage() {
           {pronto?.judge.available && (
             <span
               className="mono hidden text-2xs text-tertiary sm:inline"
-              title="The judge runs once per turn, and every run is a paid API call."
+              title={t.relay.juizCustaTooltip}
             >
               judge {pronto.judge.model}
             </span>
@@ -160,8 +160,8 @@ export function RelayPage() {
           <IconButton
             icon={<TrashIcon size={15} />}
             size="sm"
-            aria-label="Clear the conversation"
-            title="Clear the conversation"
+            aria-label={t.relay.limparConversa}
+            title={t.relay.limparConversa}
             onClick={reset}
             disabled={turnos.length === 0 || busy}
             className={
@@ -269,8 +269,8 @@ export function RelayPage() {
               disabled={!pronto?.ready}
               placeholder={
                 pronto?.ready
-                  ? "Ask, and watch the router decide…"
-                  : "The router is not available"
+                  ? t.relay.perguntarPronto
+                  : t.relay.roteadorIndisponivel
               }
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -285,7 +285,7 @@ export function RelayPage() {
             <button
               type="submit"
               disabled={busy || !input.trim() || !pronto?.ready}
-              aria-label={busy ? "Running the turn" : "Send"}
+              aria-label={busy ? t.relay.rodandoTurno : t.relay.enviar}
               className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0"
             >
               {busy ? (
@@ -327,21 +327,13 @@ function Abertura({ pronto }: { pronto: RelayStatus | null }) {
       {pronto?.ready && (
         <ol className="w-full space-y-1.5 text-left">
           {[
-            [
-              "local",
-              pronto.local_label ?? "—",
-              "answers every turn, on your machine",
-            ],
-            [
-              "judge",
-              pronto.judge.model ?? "—",
-              "scores sufficiency · one API call per turn",
-            ],
+            ["local", pronto.local_label ?? "—", "{t.relay.notaLocal}"],
+            ["judge", pronto.judge.model ?? "—", "{t.relay.notaJuiz}"],
             [
               "remote",
               pronto.remote?.model ?? "unavailable",
               pronto.remote
-                ? "answers only when the score is below the threshold"
+                ? "{t.relay.notaRemoto}"
                 : (pronto.remote_reason ?? ""),
             ],
           ].map(([papel, nome, nota]) => (
@@ -403,7 +395,9 @@ function TurnoView({
       {virou && (
         <p className="flex items-center gap-2 text-2xs font-medium uppercase tracking-wider text-tertiary">
           <span className="h-px flex-1 bg-default" aria-hidden="true" />
-          {aqui === "remote" ? "handed up to remote" : "handed back to local"}
+          {aqui === "remote"
+            ? t.relay.passouParaRemoto
+            : t.relay.voltouParaLocal}
           <span className="h-px flex-1 bg-default" aria-hidden="true" />
         </p>
       )}

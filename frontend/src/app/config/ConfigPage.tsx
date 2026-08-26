@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Aparencia } from "./Aparencia";
 import { carregarPanorama } from "../home/panorama";
 import { useResource } from "../../shared/lib/useResource";
+import { useT } from "../../shared/i18n";
 import {
   ChevronRightIcon,
   KeyIcon,
@@ -29,6 +30,7 @@ import {
  * modelo, e "Ferramentas" não dizia quantas estavam ativas.
  */
 export function ConfigPage() {
+  const t = useT();
   const recurso = useResource(() => carregarPanorama(), []);
 
   const itens = [
@@ -42,22 +44,20 @@ export function ConfigPage() {
       */
       to: "/config/keys",
       icon: KeyIcon,
-      titulo: "API keys",
-      texto:
-        "Claude, OpenAI and Gemini. The judge and the remote routing target need one — and the key never comes back out of the API.",
+      titulo: t.config.chaves,
+      texto: t.config.chavesTexto,
       estado:
         recurso.status === "ready"
           ? recurso.data.juiz.disponivel
             ? { status: "dado" as const, texto: recurso.data.juiz.rotulo }
-            : { status: "invalido" as const, texto: "no key" }
+            : { status: "invalido" as const, texto: t.config.semChave }
           : null,
     },
     {
       to: "/config/models",
       icon: SettingsIcon,
-      titulo: "Models",
-      texto:
-        "Which two models go into the comparison, and where each one's .gguf comes from.",
+      titulo: t.config.modelos,
+      texto: t.config.modelosTexto,
       estado:
         recurso.status === "ready"
           ? recurso.data.setup.ready
@@ -67,15 +67,14 @@ export function ConfigPage() {
                   .map((m) => m.key.toUpperCase())
                   .join(" · "),
               }
-            : { status: "invalido" as const, texto: "not configured" }
+            : { status: "invalido" as const, texto: t.config.naoConfigurado }
           : null,
     },
     {
       to: "/config/judge",
       icon: JudgeIcon,
-      titulo: "Judge",
-      texto:
-        "Who compares the answers. The only point where anything leaves your machine.",
+      titulo: t.config.juiz,
+      texto: t.config.juizTexto,
       estado:
         recurso.status === "ready"
           ? recurso.data.juiz.disponivel
@@ -86,27 +85,22 @@ export function ConfigPage() {
     {
       to: "/config/tools",
       icon: ToolsIcon,
-      titulo: "Tools",
-      texto:
-        "What the models are allowed to call. The executors are mocked and deterministic by requirement.",
+      titulo: t.config.ferramentas,
+      texto: t.config.ferramentasTexto,
       estado: null,
     },
     {
       to: "/config/params",
       icon: SlidersIcon,
-      titulo: "Parameters",
-      texto:
-        "Temperature, context and seed, applied identically to both models. It is what makes any difference come from training.",
+      titulo: t.config.parametros,
+      texto: t.config.parametrosTexto,
       estado: null,
     },
   ];
 
   return (
     <PageContainer maxWidth="prose">
-      <PageHeader
-        title="Settings"
-        description="What has to be standing before you can study anything. It happens once and is rarely revisited — which is why it does not share menu space with the day-to-day work."
-      />
+      <PageHeader title={t.config.titulo} description={t.config.descricao} />
 
       <div className="anim-stagger space-y-3">
         {itens.map((i) => {

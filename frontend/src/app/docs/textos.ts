@@ -30,6 +30,106 @@ type Passo = {
   telaLabel?: string;
 };
 
+/**
+ * Os sete passos, como TIPO.
+ *
+ * Nasce aqui e não em `passos.ts` porque é a prosa que define quais passos
+ * existem: um passo sem texto não tem o que mostrar. `passos.ts` importa.
+ */
+export type IdDoPasso =
+  "ambiente" | "perfil" | "plano" | "gerar" | "julgar" | "rotular" | "analisar";
+
+/**
+ * ANOTADO como `Record<IdDoPasso, Passo>`, e não inferido.
+ *
+ * Inferido, cada passo fica com o tipo exato do que escreveram nele — um tem
+ * `ressalva`, outro não —, e a união resultante não tem `ressalva` em lugar
+ * nenhum: `texto.ressalva` deixa de compilar mesmo nos passos que a têm. A
+ * anotação dá a todos a forma completa, com os campos opcionais opcionais, e
+ * continua exigindo os sete: faltar um é erro de compilação.
+ */
+type Passos = Record<IdDoPasso, Passo>;
+
+const PASSOS_EN: Passos = {
+  ambiente: {
+    titulo: "Get a model answering",
+    diz: "Ollama running, and at least two models pulled — one per seat. Without this, nothing on the other screens works.",
+    deixa: "Settings shows both seats standing",
+    telaLabel: "Open the guided setup",
+  },
+  perfil: {
+    titulo: "Copy the profile",
+    diz: "A profile describes the whole study: the battery, the rubric, the jurors, the two candidates. Start from the reference one instead of writing it from scratch.",
+  },
+  plano: {
+    titulo: "Write the analysis plan — before any result",
+    diz: "The pre-registration fixes what counts as the primary outcome and what the null is. Written after seeing the numbers, it is not a plan: it is a description of the numbers you liked.",
+    ressalva:
+      "The commit is the point: it is the timestamp that says the plan came first.",
+  },
+  gerar: {
+    titulo: "Generate",
+    diz: "Every candidate answers every case in the battery, n times each. The battery is copied into the run, not referenced — so the run stays readable when the source moves.",
+    ressalva:
+      "`--allow-uncontaminated` skips the contamination check and marks the run exploratory. In a real study pass `--training-ids treino.txt`: a case the model already saw measures memorization, not generalization.",
+  },
+  julgar: {
+    titulo: "Judge",
+    diz: "The jury votes on every pair, in both orders. Needs at least one key configured — and jurors from distinct families, or their errors correlate.",
+    telaLabel: "Open API keys",
+  },
+  rotular: {
+    titulo: "Label by hand",
+    diz: "Label a sample yourself, blind, to measure how wrong the judge is. Without a gold set the judge's error rate is an assumption, and the correction cannot be applied.",
+    telaLabel: "Open Label",
+  },
+  analisar: {
+    titulo: "Analyze",
+    diz: "The statistical cut: hierarchical bootstrap over cases and judges, the judge-error correction, and the decision. Reads the disk only — no GPU, no API, free, months later.",
+    telaLabel: "Open Runs",
+  },
+};
+
+const PASSOS_PT: Passos = {
+  ambiente: {
+    titulo: "Ponha um modelo respondendo",
+    diz: "Ollama rodando, e pelo menos dois modelos baixados — um por assento. Sem isto, nada nas outras telas funciona.",
+    deixa: "Configuração mostra os dois assentos de pé",
+    telaLabel: "Abrir o preparo guiado",
+  },
+  perfil: {
+    titulo: "Copie o perfil",
+    diz: "O perfil descreve o estudo inteiro: a bateria, a rubrica, os jurados, os dois candidatos. Comece do de referência em vez de escrever um da estaca zero.",
+  },
+  plano: {
+    titulo: "Escreva o plano de análise — antes de qualquer resultado",
+    diz: "O pré-registro fixa o que conta como desfecho primário e qual é o nulo. Escrito depois de ver os números, não é plano: é a descrição dos números que você gostou.",
+    ressalva:
+      "O commit é o ponto: é o carimbo de tempo que diz que o plano veio primeiro.",
+  },
+  gerar: {
+    titulo: "Gere",
+    diz: "Cada candidato responde cada caso da bateria, n vezes. A bateria é copiada para dentro da rodada, não referenciada — assim a rodada continua legível quando a origem mudar de lugar.",
+    ressalva:
+      "`--allow-uncontaminated` pula a checagem de contaminação e marca a rodada como exploratória. Num estudo de verdade passe `--training-ids treino.txt`: um caso que o modelo já viu mede memorização, não generalização.",
+  },
+  julgar: {
+    titulo: "Julgue",
+    diz: "O júri vota em cada par, nas duas ordens. Precisa de pelo menos uma chave configurada — e de jurados de famílias distintas, senão os erros deles se correlacionam.",
+    telaLabel: "Abrir as chaves de API",
+  },
+  rotular: {
+    titulo: "Rotule à mão",
+    diz: "Rotule uma amostra você mesmo, às cegas, para medir o quanto o juiz erra. Sem gold set, o erro do juiz é suposição, e a correção não pode ser aplicada.",
+    telaLabel: "Abrir Rotular",
+  },
+  analisar: {
+    titulo: "Analise",
+    diz: "O corte estatístico: bootstrap hierárquico sobre casos e juízes, a correção do erro do juiz, e a decisão. Só lê o disco — sem GPU, sem API, de graça, meses depois.",
+    telaLabel: "Abrir Rodadas",
+  },
+};
+
 const EN = {
   eyebrow: "Step by step",
   titulo: "From nothing to a publishable table",
@@ -63,45 +163,7 @@ const EN = {
   seguraGpuTitulo:
     "This step runs the local models and holds the GPU for as long as it takes.",
 
-  passos: {
-    ambiente: {
-      titulo: "Get a model answering",
-      diz: "Ollama running, and at least two models pulled — one per seat. Without this, nothing on the other screens works.",
-      deixa: "Settings shows both seats standing",
-      telaLabel: "Open the guided setup",
-    },
-    perfil: {
-      titulo: "Copy the profile",
-      diz: "A profile describes the whole study: the battery, the rubric, the jurors, the two candidates. Start from the reference one instead of writing it from scratch.",
-    },
-    plano: {
-      titulo: "Write the analysis plan — before any result",
-      diz: "The pre-registration fixes what counts as the primary outcome and what the null is. Written after seeing the numbers, it is not a plan: it is a description of the numbers you liked.",
-      ressalva:
-        "The commit is the point: it is the timestamp that says the plan came first.",
-    },
-    gerar: {
-      titulo: "Generate",
-      diz: "Every candidate answers every case in the battery, n times each. The battery is copied into the run, not referenced — so the run stays readable when the source moves.",
-      ressalva:
-        "`--allow-uncontaminated` skips the contamination check and marks the run exploratory. In a real study pass `--training-ids treino.txt`: a case the model already saw measures memorization, not generalization.",
-    },
-    julgar: {
-      titulo: "Judge",
-      diz: "The jury votes on every pair, in both orders. Needs at least one key configured — and jurors from distinct families, or their errors correlate.",
-      telaLabel: "Open API keys",
-    },
-    rotular: {
-      titulo: "Label by hand",
-      diz: "Label a sample yourself, blind, to measure how wrong the judge is. Without a gold set the judge's error rate is an assumption, and the correction cannot be applied.",
-      telaLabel: "Open Label",
-    },
-    analisar: {
-      titulo: "Analyze",
-      diz: "The statistical cut: hierarchical bootstrap over cases and judges, the judge-error correction, and the decision. Reads the disk only — no GPU, no API, free, months later.",
-      telaLabel: "Open Runs",
-    },
-  },
+  passos: PASSOS_EN,
 
   ensaio: {
     titulo: "Rehearse before it costs",
@@ -167,45 +229,7 @@ const PT: TextosDosDocs = {
   seguraGpuTitulo:
     "Este passo roda os modelos locais e segura a GPU pelo tempo que levar.",
 
-  passos: {
-    ambiente: {
-      titulo: "Ponha um modelo respondendo",
-      diz: "Ollama rodando, e pelo menos dois modelos baixados — um por assento. Sem isto, nada nas outras telas funciona.",
-      deixa: "Configuração mostra os dois assentos de pé",
-      telaLabel: "Abrir o preparo guiado",
-    },
-    perfil: {
-      titulo: "Copie o perfil",
-      diz: "O perfil descreve o estudo inteiro: a bateria, a rubrica, os jurados, os dois candidatos. Comece do de referência em vez de escrever um da estaca zero.",
-    },
-    plano: {
-      titulo: "Escreva o plano de análise — antes de qualquer resultado",
-      diz: "O pré-registro fixa o que conta como desfecho primário e qual é o nulo. Escrito depois de ver os números, não é plano: é a descrição dos números que você gostou.",
-      ressalva:
-        "O commit é o ponto: é o carimbo de tempo que diz que o plano veio primeiro.",
-    },
-    gerar: {
-      titulo: "Gere",
-      diz: "Cada candidato responde cada caso da bateria, n vezes. A bateria é copiada para dentro da rodada, não referenciada — assim a rodada continua legível quando a origem mudar de lugar.",
-      ressalva:
-        "`--allow-uncontaminated` pula a checagem de contaminação e marca a rodada como exploratória. Num estudo de verdade passe `--training-ids treino.txt`: um caso que o modelo já viu mede memorização, não generalização.",
-    },
-    julgar: {
-      titulo: "Julgue",
-      diz: "O júri vota em cada par, nas duas ordens. Precisa de pelo menos uma chave configurada — e de jurados de famílias distintas, senão os erros deles se correlacionam.",
-      telaLabel: "Abrir as chaves de API",
-    },
-    rotular: {
-      titulo: "Rotule à mão",
-      diz: "Rotule uma amostra você mesmo, às cegas, para medir o quanto o juiz erra. Sem gold set, o erro do juiz é suposição, e a correção não pode ser aplicada.",
-      telaLabel: "Abrir Rotular",
-    },
-    analisar: {
-      titulo: "Analise",
-      diz: "O corte estatístico: bootstrap hierárquico sobre casos e juízes, a correção do erro do juiz, e a decisão. Só lê o disco — sem GPU, sem API, de graça, meses depois.",
-      telaLabel: "Abrir Rodadas",
-    },
-  },
+  passos: PASSOS_PT,
 
   ensaio: {
     titulo: "Ensaie antes de custar",

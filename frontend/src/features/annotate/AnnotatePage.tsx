@@ -134,7 +134,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           lista e o relatório dizem RODADA.
         */}
         <DataCardHeader
-          title="Join a queue"
+          title={t.label.entrarNaFila}
           subtitle={`${contagem(runs.length)} ${
             runs.length === 1 ? "run" : "runs"
           } with complete pairs`}
@@ -192,7 +192,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             id="anot-quem"
             value={annotator}
             onChange={(e) => setAnnotator(e.target.value)}
-            placeholder="your name or handle"
+            placeholder={t.label.placeholderNome}
             autoComplete="off"
             className={CAMPO}
           />

@@ -13,6 +13,7 @@ import {
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
+import { useT, type Dicionario } from "../../shared/i18n";
 
 /**
  * Roteamento — a lista.
@@ -44,30 +45,31 @@ function Comando({ children }: { children: string }) {
 const PASSOS = [
   {
     comando: "delphi label --run runs/<id> --profile <perfil>",
-    faz: "Labels, message by message, whether the local model already handles it alone.",
+    faz: (t: Dicionario) => t.routing.passoLabel,
     custa: true,
   },
   {
     comando: "delphi remote --run runs/<id> --profile <perfil>",
-    faz: "Generates the answers from the remote target, so there is something to compare against.",
+    faz: (t: Dicionario) => t.routing.passoRemote,
     custa: true,
   },
   {
     comando: "delphi route --run runs/<id> --profile <perfil>",
-    faz: "Sweeps the escalation budget and writes the curve. Reads the disk only.",
+    faz: (t: Dicionario) => t.routing.passoRoute,
     custa: false,
   },
 ];
 
 export function RoutingPage() {
+  const t = useT();
   const navegar = useNavigate();
   const recurso = useResource(() => listarRuns(), []);
 
   const cabecalho = (
     <PageHeader
-      eyebrow="Study"
-      title="Routing"
-      description="Is it worth sending only the messages that need it to the remote model? And — more interesting for a study — does data augmentation change how routable the model is? A better model escalates less, and that turns into money."
+      eyebrow={t.nav.grupoEstudo}
+      title={t.nav.routing}
+      description={t.routing.descricao}
     />
   );
 
@@ -105,8 +107,8 @@ export function RoutingPage() {
           instrução, e instrução se lê alinhada à esquerda.
         */
         <Secao
-          titulo="No curve yet"
-          descricao="The curve is a measurement over a frozen run, and it comes out of three commands — each reads what the previous one wrote. If what you want is to SEE the router decide, that happens in Relay, turn by turn."
+          titulo={t.routing.semCurvaTitulo}
+          descricao={t.routing.semCurvaDescricao(t.nav.relay)}
           acao={
             <ActionButton
               variant="outline"
@@ -114,7 +116,7 @@ export function RoutingPage() {
               iconAfter={<ChevronRightIcon size={14} />}
               onClick={() => navegar("/relay")}
             >
-              Open Relay
+              {t.routing.abrirRelay(t.nav.relay)}
             </ActionButton>
           }
         >
@@ -139,9 +141,12 @@ export function RoutingPage() {
                 <div className="min-w-0 flex-1 space-y-1">
                   <Comando>{p.comando}</Comando>
                   <p className="text-xs text-secondary">
-                    {p.faz}
+                    {p.faz(t)}
                     {p.custa && (
-                      <span className="text-degraded-fg"> Calls the API.</span>
+                      <span className="text-degraded-fg">
+                        {" "}
+                        {t.comum.custaApi}
+                      </span>
                     )}
                   </p>
                 </div>
@@ -174,7 +179,7 @@ export function RoutingPage() {
                     navegar(`/routing/${encodeURIComponent(r.run_id)}`)
                   }
                 >
-                  Open curve
+                  {t.routing.abrirCurva}
                 </ActionButton>
               </div>
             </DataCard>
@@ -184,8 +189,10 @@ export function RoutingPage() {
 
       {semCurva.length > 0 && comCurva.length > 0 && (
         <p className="text-xs text-secondary">
-          {contagem(semCurva.length)} run{semCurva.length === 1 ? "" : "s"} with
-          no curve.{" "}
+          {t.routing.semCurvaContagem(
+            semCurva.length,
+            contagem(semCurva.length)
+          )}{" "}
           <StatusBadge status="inconclusivo" size="sm">
             run label · remote · route
           </StatusBadge>
