@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { AppPreview } from "./components/AppPreview";
 import { Controles } from "./components/Controles";
+import { Features } from "./components/Features";
 import { Lockup } from "./components/Lockup";
+import { Rodape } from "./components/Rodape";
 import { PROVEDORES } from "./dados";
 import { TEXTOS, type Idioma } from "./textos";
 import { useBootstrapDome } from "./useBootstrapDome";
@@ -224,22 +226,29 @@ export function EntradaPage() {
         </section>
 
         {/*
-        SEGUNDA DOBRA — a plataforma DE VERDADE, com o mesmo `IntervalBar` do
-        relatório e os mesmos números.
+          ABAIXO DA DOBRA — a plataforma de verdade, o que cada tela garante, e
+          o fim.
 
-        Sem padding embaixo: o cartão termina onde a página termina, sem borda
-        inferior, como uma janela que continua. É o convite a entrar feito por
-        recorte em vez de por seta.
-      */}
-        <section
-          className="relative mx-auto w-full max-w-6xl px-fluid-md transition-all duration-700 ease-fluid"
-          style={{
-            opacity: estagio >= 3 ? 1 : 0,
-            transform: estagio >= 3 ? "none" : "translateY(1.25rem)",
-          }}
-        >
-          <AppPreview />
-        </section>
+          Uma coluna de leitura só para os três, com um passo de espaço entre
+          eles. A animação de entrada para aqui: os cards e o rodapé nascem
+          abaixo da dobra, e encenar a chegada de algo que ninguém está vendo
+          gasta o risco de o cronômetro morrer e a metade de baixo da página
+          ficar invisível.
+        */}
+        <div className="relative mx-auto grid w-full max-w-6xl gap-fluid-lg px-fluid-md pb-fluid-md">
+          <div
+            className="transition-all duration-700 ease-fluid"
+            style={{
+              opacity: estagio >= 3 ? 1 : 0,
+              transform: estagio >= 3 ? "none" : "translateY(1.25rem)",
+            }}
+          >
+            <AppPreview />
+          </div>
+
+          <Features t={t} />
+          <Rodape t={t} />
+        </div>
       </div>
     </div>
   );

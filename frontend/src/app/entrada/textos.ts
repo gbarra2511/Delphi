@@ -1,3 +1,5 @@
+import type { Tela } from "./dados";
+
 /**
  * Os dois idiomas da tela de entrada.
  *
@@ -12,6 +14,10 @@
  */
 
 export type Idioma = "en" | "pt";
+
+/** O que cada card de feature diz. `saida` é o artefato — o que fica no disco
+ *  depois, ou o que a tela promete e o que ela não promete. */
+type Feature = { diz: string; saida: string };
 
 export const TEXTOS = {
   en: {
@@ -29,6 +35,43 @@ export const TEXTOS = {
     cupula: "2000 hierarchical bootstrap resamples of the win rate",
     jurados: "Jurors from four distinct families · local candidates",
     semAssento: "runs the candidates, so it cannot judge",
+    telas: "What each screen is for",
+    /**
+     * O texto dos cards, e ele é o MÉTODO — não o rótulo outra vez.
+     *
+     * Cada card diz o que a tela garante que um script caseiro não garante, e
+     * termina no artefato. A barra lateral da miniatura carregava uma linha de
+     * dica por item e ela saiu: com os cards aqui, a dica lá era a mesma
+     * informação dita duas vezes, e a barra real não tem dica nenhuma.
+     */
+    features: {
+      Runs: {
+        diz: "Every number ships with its interval. The bootstrap resamples cases and judges, so the bar counts both sources of error instead of one.",
+        saida: "report.md · decision.json",
+      },
+      Label: {
+        diz: "Label a sample by hand and the judge's own error rate stops being an assumption: it gets measured, and then corrected for.",
+        saida: "κ · confusion matrix",
+      },
+      Routing: {
+        diz: "How much traffic the local model can keep before quality moves — read against the baseline of escalating at the same rate, at random.",
+        saida: "deferral.json",
+      },
+      Arena: {
+        diz: "Both models on one prompt, blind, with the order swapped. A preference for whichever answer came first cannot become the result.",
+        saida: "A/B · position swap",
+      },
+      Relay: {
+        diz: "The router deciding turn by turn, in the open: score, threshold, escalate or not — with the context carried across the handoff.",
+        saida: "local ⇄ remote",
+      },
+      Bench: {
+        diz: "A quick batch on the bench: no jury, no swap, no bootstrap. The screen says so, so nothing from here leaves as a finding.",
+        saida: "not publishable",
+      },
+    },
+    autoria: "Gustavo Felizardo · 2026",
+    rodape: "A measurement instrument, not a leaderboard.",
   },
   pt: {
     entrar: "Entrar",
@@ -39,5 +82,37 @@ export const TEXTOS = {
     cupula: "2000 reamostragens da taxa de vitória, por bootstrap hierárquico",
     jurados: "Jurados de quatro famílias distintas · candidatos locais",
     semAssento: "roda os candidatos, então não pode julgar",
+    telas: "Para que serve cada tela",
+    features: {
+      Runs: {
+        diz: "Todo número sai com o intervalo dele. O bootstrap reamostra casos e juízes, então a barra conta as duas fontes de erro em vez de uma.",
+        saida: "report.md · decision.json",
+      },
+      Label: {
+        diz: "Rotule uma amostra à mão e o erro do próprio juiz deixa de ser suposição: passa a ser medido, e depois descontado.",
+        saida: "κ · matriz de confusão",
+      },
+      Routing: {
+        diz: "Quanto do tráfego o modelo local aguenta antes de a qualidade mexer — lido contra a linha de base de escalar na mesma taxa, ao acaso.",
+        saida: "deferral.json",
+      },
+      Arena: {
+        diz: "Os dois modelos num prompt, às cegas, com a ordem trocada. Preferir a resposta que veio primeiro não pode virar o resultado.",
+        saida: "A/B · troca de posição",
+      },
+      Relay: {
+        diz: "O roteador decidindo turno a turno, à vista: nota, limiar, escalar ou não — com o contexto atravessando a passagem de bastão.",
+        saida: "local ⇄ remoto",
+      },
+      Bench: {
+        diz: "Um lote na bancada: sem júri, sem troca de posição, sem bootstrap. A tela diz isso, e nada daqui sai como achado.",
+        saida: "não publicável",
+      },
+    },
+    autoria: "Gustavo Felizardo · 2026",
+    rodape: "Um instrumento de medição, não um ranking.",
   },
-} as const satisfies Record<Idioma, Record<string, unknown>>;
+} as const satisfies Record<
+  Idioma,
+  { features: Record<Tela, Feature> } & Record<string, unknown>
+>;

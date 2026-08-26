@@ -1,4 +1,4 @@
-import { ModelSeal, StatusBadge } from "../../../shared/ui";
+import { DelphiMark, ModelSeal, StatusBadge } from "../../../shared/ui";
 import { IntervalBar } from "../../../features/runs/components/IntervalBar";
 import {
   CONFIGURACAO_DO_APP,
@@ -17,9 +17,12 @@ import { percentual } from "../../../shared/lib/format";
  * página inicial continuaria mostrando a versão de seis meses atrás, prometendo
  * uma interface que não existe mais.
  *
- * Sai da borda de baixo de propósito (`border-bottom: none`), como uma janela
- * que continua abaixo da dobra. É o convite a entrar, feito por recorte em vez
- * de por seta.
+ * ## O cartão FECHOU embaixo
+ *
+ * Ele saía pela borda de baixo sem borda inferior, como uma janela que continua
+ * — o convite a entrar, feito por recorte em vez de por seta. O recorte só lê
+ * como convite quando não há nada depois: agora há os cards e o rodapé, e uma
+ * borda que falta no meio da página lê como defeito, não como gesto.
  */
 /**
  * Um item da barra, e o ativo é uma PÍLULA ELEVADA — não um filete colorido.
@@ -50,16 +53,13 @@ function Item({ item }: { item: ItemDaNav }) {
       >
         {item.label}
       </span>
-      <span className="text-[0.69rem] leading-snug text-secondary">
-        {item.hint}
-      </span>
     </div>
   );
 }
 
 export function AppPreview() {
   return (
-    <div className="mx-auto grid max-w-[60rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-t-lg border border-b-0 border-strong bg-card shadow-md sm:grid-cols-[11.75rem_minmax(0,1fr)]">
+    <div className="mx-auto grid max-w-[60rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-lg border border-strong bg-card shadow-md sm:grid-cols-[11.75rem_minmax(0,1fr)]">
       {/*
         A barra some abaixo de `sm`. Numa tela de 375px ela comeria metade da
         largura e o cartão de resultado — que é o que a miniatura existe para
@@ -71,8 +71,17 @@ export function AppPreview() {
       */}
       <div className="hidden content-start gap-1 border-r border-subtle bg-sunken p-3 sm:grid">
         <div className="flex items-center gap-2.5 px-1 pb-3">
-          <span className="grid h-[22px] w-[22px] place-items-center rounded-md bg-action font-heading text-xs font-bold text-action-fg">
-            D
+          {/*
+            A MARCA no ladrilho, não a letra `D`.
+
+            O `D` era um marcador de posição de quando a marca não existia. Ele
+            também contradizia o desenho: o arco de cinco assentos com o
+            intervalo embaixo diz o que a plataforma faz, e uma inicial não diz
+            nada. Mesmo argumento do `DelphiMark`, aplicado no único lugar que
+            tinha ficado para trás.
+          */}
+          <span className="grid h-[22px] w-[22px] place-items-center rounded-md bg-action text-action-fg">
+            <DelphiMark size={14} />
           </span>
           <span className="font-heading text-[0.84rem] font-semibold text-primary">
             Delphi
@@ -95,12 +104,9 @@ export function AppPreview() {
           Configuração no PÉ e em preto, como na barra real: é o único destino
           que a plataforma exige antes de tudo, e ação primária aqui é preta.
         */}
-        <div className="mt-3 grid gap-px rounded-md bg-action px-2 py-1.5">
+        <div className="mt-3 rounded-md bg-action px-2 py-1.5">
           <span className="text-[0.78rem] font-semibold text-action-fg">
             {CONFIGURACAO_DO_APP.label}
-          </span>
-          <span className="text-[0.69rem] leading-snug text-action-fg opacity-70">
-            {CONFIGURACAO_DO_APP.hint}
           </span>
         </div>
       </div>

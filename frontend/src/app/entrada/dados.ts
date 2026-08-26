@@ -33,7 +33,16 @@ export const DESFECHO = {
   corrigido: { ponto: 0.617, baixo: 0.542, alto: 0.691 },
 };
 
-export type ItemDaNav = { label: string; hint: string; active?: boolean };
+/**
+ * As telas que a página inicial anuncia, como TIPO e não como string.
+ *
+ * A união é o que faz `textos.ts` ter de falar das seis nos dois idiomas: um
+ * `Record<Tela, …>` incompleto é erro de compilação. Antes disso a garantia era
+ * um teste, e um teste só reclama depois — o compilador reclama na hora.
+ */
+export type Tela = "Runs" | "Label" | "Routing" | "Arena" | "Relay" | "Bench";
+
+export type ItemDaNav = { label: Tela; active?: boolean };
 
 /**
  * A navegação da plataforma, como ela aparece na miniatura.
@@ -46,32 +55,31 @@ export type ItemDaNav = { label: string; hint: string; active?: boolean };
  * produz número publicável, `Explore` é o que se olha sem publicar. Quem chega
  * aprende a divisão do método antes de entrar.
  *
- * As dicas existem AQUI e não na barra real: na barra elas viraram um muro de
- * dezoito linhas de cinza claro competindo com o conteúdo. Numa miniatura de
- * apresentação elas são o que explica para que cada tela serve.
- *
- * E ficam em INGLÊS mesmo quando a entrada está em português. A miniatura é o
- * retrato do aplicativo, e o aplicativo é em inglês — traduzir aqui prometeria
- * uma tela que não existe do outro lado do botão.
+ * **A linha de dica por item saiu.** Ela existia porque a miniatura era o único
+ * lugar que explicava as telas; com os cards mais abaixo dizendo o que cada uma
+ * garante, a dica aqui virou a mesma informação dita duas vezes — e a barra real
+ * não tem dica nenhuma, então a miniatura estava também mentindo sobre ela.
  */
 export const NAV_DO_APP: { grupo: string; itens: ItemDaNav[] }[] = [
   {
     grupo: "Study",
     itens: [
-      { label: "Runs", hint: "results, with the error bar", active: true },
-      { label: "Label", hint: "hand-label to measure judge error" },
-      { label: "Routing", hint: "the deferral curve over a frozen run" },
+      { label: "Runs", active: true },
+      { label: "Label" },
+      { label: "Routing" },
     ],
   },
   {
     grupo: "Explore",
-    itens: [
-      { label: "Arena", hint: "talk to both models, blind" },
-      { label: "Relay", hint: "the router deciding turn by turn" },
-      { label: "Bench", hint: "a quick batch — no jury, no swap" },
-    ],
+    itens: [{ label: "Arena" }, { label: "Relay" }, { label: "Bench" }],
   },
 ];
+
+/** A ordem em que os cards saem — a mesma da barra, achatada. Uma lista só, para
+ *  que adicionar tela na barra a faça aparecer nos cards sem um segundo lugar. */
+export const TELAS: Tela[] = NAV_DO_APP.flatMap((g) =>
+  g.itens.map((i) => i.label)
+);
 
 /**
  * Configuração fica fora dos grupos, e em PRETO — igual à barra real.
@@ -80,10 +88,7 @@ export const NAV_DO_APP: { grupo: string; itens: ItemDaNav[] }[] = [
  * configurado, nada nas outras seis telas funciona. Desenhar isso na miniatura
  * conta a ordem de uso sem uma frase de instrução.
  */
-export const CONFIGURACAO_DO_APP: ItemDaNav = {
-  label: "Settings",
-  hint: "models, judge, tools",
-};
+export const CONFIGURACAO_DO_APP = { label: "Settings" };
 
 /**
  * Os assentos do júri.
