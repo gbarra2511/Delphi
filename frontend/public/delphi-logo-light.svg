@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" role="img" aria-label="Delphi">
+  <!-- delphi-logo-LIGHT — a marca em TINTA, para fundo CLARO.
+       O nome diz o FUNDO, nao a cor do traco: e a convencao que evita usar o
+       arquivo errado, que e o unico jeito de uma marca de uma cor dar errado. -->
+  <g fill="#0E131F" stroke="#0E131F">
+    <circle cx="3.6" cy="13.4" r="1.55"/>
+    <circle cx="6.4" cy="8.6" r="1.55"/>
+    <circle cx="12" cy="6.9" r="1.55"/>
+    <circle cx="17.6" cy="8.6" r="1.55"/>
+    <circle cx="20.4" cy="13.4" r="1.55"/>
+    <path d="M5.5 19h13" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M5.5 16.9v4.2M18.5 16.9v4.2" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="12" cy="19" r="2.5"/>
+  </g>
+</svg>
