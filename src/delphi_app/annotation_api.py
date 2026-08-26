@@ -92,7 +92,12 @@ def create_annotation_router(
 
     def _store(run_id: str) -> RunStore:
         caminho = Path(runs_dir) / run_id
-        if not caminho.is_dir():
+        # Ver a nota em `runs_api._store`: nome longo demais levanta OSError.
+        try:
+            existe = caminho.is_dir()
+        except OSError:
+            existe = False
+        if not existe:
             raise HTTPException(404, f"Run '{run_id}' not found.")
         return RunStore.open(caminho)
 

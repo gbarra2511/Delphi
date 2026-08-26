@@ -47,10 +47,24 @@ _ROOT = Path(__file__).resolve().parent.parent.parent
 WEB_DIR = _ROOT / "frontend" / "dist"
 
 
+class MensagemDoHistorico(BaseModel):
+    """Uma volta da conversa.
+
+    Existe porque `build_messages` fazia `m["role"]` num dicionario cru, e um
+    historico com a chave errada levantava `KeyError` DENTRO do gerador do
+    stream: a resposta abria com 200, os tokens nunca vinham, e o cliente
+    recebia um stream truncado sem evento de erro. Falhar na entrada com 422 e
+    a mesma recusa, no lugar onde ela pode ser lida.
+    """
+
+    role: str = Field(min_length=1)
+    content: str
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     targets: list[str] = Field(min_length=1)
-    history: list[dict] = Field(default_factory=list)
+    history: list[MensagemDoHistorico] = Field(default_factory=list)
     seed: int | None = None
     session_id: str | None = None
 
@@ -84,7 +98,7 @@ class RelayRequest(BaseModel):
     """
 
     message: str
-    history: list[dict] = Field(default_factory=list)
+    history: list[MensagemDoHistorico] = Field(default_factory=list)
     threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     #: `depois` mede a resposta local; `antes` preve pela mensagem e gera UMA
     #: vez. Ver `delphi/routing/live.py:MOMENTOS`.
@@ -101,6 +115,16 @@ class ToolUpsert(BaseModel):
     description: str
     parameters: dict = Field(default_factory=dict)
     mock_result: dict = Field(default_factory=dict)
+
+
+def _historico(mensagens: list["MensagemDoHistorico"]) -> list[dict]:
+    """De modelo validado para o dicionario que o orquestrador espera.
+
+    A validacao acontece na borda; o interior continua falando dicionario, que e
+    o que `build_messages` e os payloads do relay consomem. Trocar isso por
+    modelo la dentro espalharia pydantic por codigo que nao precisa dele.
+    """
+    return [{"role": m.role, "content": m.content} for m in mensagens]
 
 
 def event_to_sse(event: StreamEvent) -> str:
@@ -250,7 +274,7 @@ def create_app(
             pending_args: dict[tuple[str, str], dict] = {}
 
             async for event in orchestrator().run_turn(
-                req.message, req.targets, req.history, seed
+                req.message, req.targets, _historico(req.history), seed
             ):
                 if isinstance(event, TokenEvent):
                     texts[event.model_key] = texts.get(event.model_key, "") + event.text
@@ -417,7 +441,7 @@ def create_app(
 
         turno = Turno(
             message=req.message,
-            historico=req.history,
+            historico=_historico(req.history),
             limiar=req.threshold,
             momento=req.moment,
         )
@@ -477,6 +501,15 @@ def create_app(
 
     @app.delete("/api/tools/{name}")
     def delete_tool(name: str) -> dict:
+        """Apagar o que nao existe NAO e sucesso.
+
+        Devolvia `{"status": "ok"}` para qualquer nome, e a tela mostrava
+        "removida" para uma ferramenta que nunca existiu — o mesmo desenho que
+        esconde um erro de digitacao no nome. `toggle` ja recusava; a diferenca
+        entre os dois era acidente, nao decisao.
+        """
+        if not any(t.name == name for t in registry.list()):
+            raise HTTPException(404, f"Ferramenta '{name}' nao registrada.")
         registry.delete(name)
         return {"status": "ok"}
 

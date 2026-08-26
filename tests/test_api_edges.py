@@ -1,0 +1,363 @@
+"""Casos de BORDA por tela, no ponto em que a tela toca a realidade.
+
+Nao ha runner de JS aqui, e a fronteira que decide se uma tela mente e a API:
+e dela que vem `null` onde a tela espera numero, lista vazia onde ela espera
+item, e o 500 que a tela desenha como "erro desconhecido".
+
+Tres destes testes nasceram de bugs ACHADOS sondando o servidor com entrada
+degenerada, e cada um tem o sintoma escrito no docstring — o valor de um teste
+de borda esta em dizer o que aconteceu, nao em existir.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from delphi.run.schema import ModelFingerprint, RunManifest
+from delphi.run.store import RunStore
+from delphi_app.annotation_api import create_annotation_router
+from delphi_app.api import create_app
+from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+from delphi_app.runs_api import create_runs_router
+from delphi_app.runtime.base import Timings
+from delphi_app.runtime.ollama import AccelerationReport
+from delphi_app.tools.registry import ToolDefinition, ToolRegistry
+from tests.fakes import FakeRuntime
+
+MODELO = ModelSpec(key="a", label="A", ollama_name="m-a", gguf_path="/tmp/a.gguf")
+
+
+class RuntimeDaBorda(FakeRuntime):
+    async def detect_acceleration(self):
+        return AccelerationReport(using_gpu=True)
+
+
+@pytest.fixture
+def app_cliente(tmp_path):
+    registry = ToolRegistry()
+    registry.upsert(
+        ToolDefinition(name="busca", description="d", parameters={}, mock_result={})
+    )
+    app = create_app(
+        AppConfig(models=[MODELO], params=GenerationParams()),
+        RuntimeDaBorda(scripts={"a": ["ok"]}),
+        registry,
+        tmp_path / "sem_cenarios.json",
+        tmp_path / "sessoes",
+        tmp_path / "bateria.json",
+        tmp_path / "cache.json",
+        tmp_path / "runs",
+        tmp_path / "models.yaml",
+        tmp_path / "perfil_inexistente",
+    )
+    return TestClient(app), registry
+
+
+@pytest.fixture
+def runs_cliente(tmp_path):
+    app = FastAPI()
+    app.include_router(create_runs_router(tmp_path))
+    return TestClient(app), tmp_path
+
+
+def _manifesto(run_id: str, **extra) -> RunManifest:
+    base = dict(
+        run_id=run_id,
+        created_at="2026-08-24T14:03:11Z",
+        quick=False,
+        models=[
+            ModelFingerprint(
+                key="a", label="A", ollama_name="a", gguf_path="/tmp/a.gguf",
+                sha256="aa", quantization="Q4_K_M",
+            )
+        ],
+        generation={"seed": 1},
+        battery_sha256="b1",
+        profile_sha256="p1",
+        contamination={},
+        git_sha="abc123",
+        git_dirty=False,
+        platform={"os": "Darwin"},
+        acceleration={"using_gpu": True},
+    )
+    base.update(extra)
+    return RunManifest(**base)
+
+
+# ── Rodadas ──────────────────────────────────────────────────────────────
+
+
+def test_a_run_id_longer_than_the_filesystem_allows_is_a_404_not_a_500(runs_cliente):
+    """ACHADO SONDANDO: um id de 300 caracteres devolvia 500.
+
+    `Path.is_dir()` LEVANTA `OSError: [Errno 63] File name too long` em vez de
+    devolver `False`, e o erro subia como Internal Server Error. A tela desenha
+    500 como "o servidor quebrou"; o que houve foi um id que nao existe — e um
+    nome que o disco nao consegue nomear e exatamente isso.
+    """
+    cliente, _ = runs_cliente
+    resp = cliente.get("/api/runs/" + "a" * 300)
+    assert resp.status_code == 404, resp.text
+
+
+def test_a_run_id_with_a_null_byte_does_not_reach_the_filesystem(runs_cliente):
+    """Byte nulo em caminho levanta `ValueError` no `open`, nao `OSError`."""
+    cliente, _ = runs_cliente
+    resp = cliente.get("/api/runs/" + "ab%00cd")
+    assert resp.status_code in (400, 404), resp.text
+
+
+def test_a_run_with_zero_cases_reports_zero_and_not_an_error(runs_cliente):
+    """Rodada vazia e um estado legitimo, nao um defeito.
+
+    Acontece quando a checagem de contaminacao exclui todos os casos. A lista
+    tem que mostra-la — some-la faria a rodada desaparecer sem ninguem saber
+    por que.
+    """
+    cliente, raiz = runs_cliente
+    store = RunStore.create(raiz, "2026-01-01T00-00-00--vazio")
+    store.write_manifest(_manifesto("2026-01-01T00-00-00--vazio"))
+
+    listagem = cliente.get("/api/runs").json()
+    assert len(listagem) == 1
+    # `decisions` entra junto: a listagem serve as cinco contagens que as telas
+    # leem, e afirmar as cinco e o que faz este teste falhar se uma sumir.
+    assert listagem[0]["counts"] == {
+        "cases": 0, "samples": 0, "verdicts": 0, "annotations": 0, "decisions": 0,
+    }
+
+
+def test_a_run_id_that_starts_with_a_dot_is_refused(runs_cliente):
+    """Id comecando com ponto e recusado pela guarda de travessia.
+
+    `.` e `..` sozinhos NAO chegam aqui: o cliente HTTP normaliza a URL antes de
+    enviar, e `/api/runs/.` vira `/api/runs/` — a rota de listagem. Testa-los
+    mediria o normalizador do httpx, nao a guarda; o que se pode testar e o que
+    de fato atravessa.
+    """
+    cliente, _ = runs_cliente
+    for suspeito in ("...", ".oculto", ".git"):
+        resp = cliente.get(f"/api/runs/{suspeito}")
+        assert resp.status_code in (400, 404), f"{suspeito}: {resp.status_code}"
+
+
+# ── Anotação ─────────────────────────────────────────────────────────────
+
+
+def test_an_annotation_run_id_too_long_is_a_404_not_a_500(tmp_path):
+    """A mesma armadilha do `is_dir()`, no roteador de anotacao.
+
+    Os dois roteadores montam caminho a partir da URL, e corrigir um so deixaria
+    o outro devolvendo 500 pela mesma razao.
+    """
+    app = FastAPI()
+    app.include_router(create_annotation_router(tmp_path, annotators=["*"], allow_any_annotator=True))
+    cliente = TestClient(app)
+    resp = cliente.get("/api/annotate/" + "b" * 300 + "/next", params={"annotator": "x"})
+    assert resp.status_code == 404, resp.text
+
+
+# ── Arena e Relay: o histórico ───────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "historico",
+    [
+        [{"papel": "user", "content": "oi"}],   # sem `role`
+        [{"role": "user"}],                     # sem `content`
+        [{"role": "", "content": "oi"}],        # `role` vazio
+        ["nao e objeto"],
+        [None],
+    ],
+)
+def test_a_malformed_history_is_refused_at_the_door_not_mid_stream(app_cliente, historico):
+    """ACHADO SONDANDO: `KeyError: 'role'` DENTRO do gerador do stream.
+
+    `build_messages` fazia `m["role"]` num dicionario cru. Com a chave errada o
+    endpoint respondia **200**, abria o `text/event-stream`, e morria no meio:
+    o cliente recebia um stream truncado, sem evento de erro, e a tela ficava
+    esperando token para sempre.
+
+    Falhar com 422 e a mesma recusa, no lugar onde da para ler.
+    """
+    cliente, _ = app_cliente
+    resp = cliente.post(
+        "/api/chat",
+        json={"message": "oi", "targets": ["a"], "history": historico},
+    )
+    assert resp.status_code == 422, resp.text
+
+
+def test_a_well_formed_history_still_gets_through(app_cliente):
+    """Meta: a validacao nao pode recusar o caso normal.
+
+    Sem este par, o teste acima passaria com um endpoint que recusa TUDO.
+    """
+    cliente, _ = app_cliente
+    resp = cliente.post(
+        "/api/chat",
+        json={
+            "message": "oi",
+            "targets": ["a"],
+            "history": [{"role": "user", "content": "antes"}],
+        },
+    )
+    assert resp.status_code == 200, resp.text
+
+
+def test_an_empty_message_is_refused(app_cliente):
+    """Turno sem pergunta gera resposta a nada. `min_length=1` recusa."""
+    cliente, _ = app_cliente
+    resp = cliente.post("/api/chat", json={"message": "", "targets": ["a"]})
+    assert resp.status_code == 422
+
+
+def test_a_message_of_whitespace_only_reaches_the_model(app_cliente):
+    """DOCUMENTA o limite: `min_length` nao vê espaço em branco.
+
+    Nao e o comportamento ideal, e o teste existe para registrar qual e — a
+    alternativa (aparar no servidor) mudaria o que o modelo recebe, e o cliente
+    ja apara antes de enviar.
+    """
+    cliente, _ = app_cliente
+    resp = cliente.post("/api/chat", json={"message": "   ", "targets": ["a"]})
+    assert resp.status_code == 200
+
+
+# ── Ferramentas ──────────────────────────────────────────────────────────
+
+
+def test_deleting_a_tool_that_does_not_exist_is_a_404_not_an_ok(app_cliente):
+    """ACHADO SONDANDO: apagar o inexistente devolvia `{"status": "ok"}`.
+
+    A tela mostrava "removida" para uma ferramenta que nunca existiu — o mesmo
+    desenho que esconde um erro de digitacao no nome. `toggle` ja recusava, e a
+    diferenca entre os dois era acidente.
+    """
+    cliente, _ = app_cliente
+    assert cliente.delete("/api/tools/nunca-existiu").status_code == 404
+
+
+def test_deleting_a_tool_that_exists_still_works(app_cliente):
+    """Meta do teste acima: a guarda nao pode quebrar o caminho normal."""
+    cliente, registry = app_cliente
+    antes = {t.name for t in registry.list()}
+    assert "busca" in antes
+    assert cliente.delete("/api/tools/busca").status_code == 200
+    # `ToolRegistry()` nasce semeado com as ferramentas do perfil de referencia,
+    # entao a assercao e sobre a DIFERENCA e nao sobre a lista ficar vazia.
+    assert {t.name for t in registry.list()} == antes - {"busca"}
+
+
+def test_a_tool_with_a_non_object_schema_is_refused(app_cliente):
+    """`parameters` e o que o modelo le para saber como chamar.
+
+    String no lugar do schema produziria uma ferramenta que o Ollama recusa —
+    e a recusa apareceria como "o modelo nao chamou a ferramenta".
+    """
+    cliente, _ = app_cliente
+    resp = cliente.put(
+        "/api/tools/nova",
+        json={"description": "d", "parameters": "nao e objeto", "mock_result": {}},
+    )
+    assert resp.status_code == 422
+
+
+# ── Parâmetros ───────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "campo,valor,esperado",
+    [
+        ("temperature", 0.0, 200),    # deterministico e valido
+        ("temperature", 2.0, 200),    # topo da faixa
+        ("temperature", 2.01, 422),
+        ("temperature", -0.01, 422),
+        ("top_p", 1.0, 200),
+        ("top_p", 0.0, 422),          # zero nao amostra nada
+        ("top_k", 0, 200),            # zero = desligado
+        ("top_k", -1, 422),
+        ("num_ctx", 1, 200),
+        ("num_ctx", 0, 422),
+        ("seed", 0, 200),
+    ],
+)
+def test_the_parameter_bounds_are_the_declared_ones(app_cliente, campo, valor, esperado):
+    """Os limites dos parametros, um por um.
+
+    Nao e zelo: `temperature` fora da faixa e aceita pelo Ollama e muda a
+    saida, entao um valor invalido que passasse produziria uma rodada cuja
+    geracao nao se reproduz a partir do manifesto.
+    """
+    cliente, _ = app_cliente
+    resp = cliente.put("/api/config", json={campo: valor})
+    assert resp.status_code == esperado, f"{campo}={valor}: {resp.text}"
+
+
+# ── Relay ────────────────────────────────────────────────────────────────
+
+
+def test_relay_status_says_what_is_missing_instead_of_failing(app_cliente):
+    """Perfil inexistente NAO derruba a tela.
+
+    O `app_cliente` aponta para um perfil que nao existe de proposito. A tela
+    precisa abrir e dizer o que falta — se ela quebrar, a pessoa nao tem onde
+    ler qual e o conserto.
+    """
+    cliente, _ = app_cliente
+    corpo = cliente.get("/api/relay/status").json()
+    assert corpo["ready"] is False
+    assert corpo["reason"], "recusou sem dizer por que"
+    assert corpo["default_threshold"] == pytest.approx(0.5)
+
+
+def test_relay_refuses_a_moment_it_does_not_know(app_cliente):
+    """Momento e um par fechado. Um terceiro valor cairia num `else` implicito
+    e rodaria o modo `depois` sem ninguem ter pedido."""
+    cliente, _ = app_cliente
+    resp = cliente.post(
+        "/api/relay", json={"message": "oi", "moment": "quando-der"}
+    )
+    assert resp.status_code == 422
+
+
+@pytest.mark.parametrize("limiar,esperado", [(-0.01, 422), (0.0, 503), (1.0, 503), (1.01, 422)])
+def test_the_relay_threshold_bounds(app_cliente, limiar, esperado):
+    """0 e 1 sao limiares VALIDOS — as duas pontas da curva de deferral.
+
+    0 e "nunca escala", 1 e "sempre escala", e os dois sao baselines que o
+    estudo precisa. Recusa-los truncaria a varredura. Aqui eles passam da
+    validacao e param no 503 do perfil ausente, que e o que este `app` tem.
+    """
+    cliente, _ = app_cliente
+    resp = cliente.post(
+        "/api/relay", json={"message": "oi", "threshold": limiar}
+    )
+    assert resp.status_code == esperado, resp.text
+
+
+# ── Bench ────────────────────────────────────────────────────────────────
+
+
+def test_an_empty_battery_does_not_take_down_the_screen(app_cliente):
+    """Bateria ausente e o estado de quem ainda nao tem perfil.
+
+    A tela mostra "nenhum caso" — o que ela nao pode fazer e devolver 500 e
+    virar uma pagina de erro em cima de um arquivo que so nao existe ainda.
+    """
+    cliente, _ = app_cliente
+    resp = cliente.get("/api/eval/battery")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cases"] == []
+
+
+def test_previewing_the_judge_payload_with_no_conversational_case_says_so(app_cliente):
+    """Sem caso conversacional nao ha payload — e o botao de consentimento
+    precisa dizer isso em vez de mostrar caixa vazia."""
+    cliente, _ = app_cliente
+    corpo = cliente.post("/api/eval/preview-judge").json()
+    assert corpo["payload"] is None
+    assert corpo["note"]

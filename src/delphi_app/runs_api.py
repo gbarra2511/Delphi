@@ -114,7 +114,16 @@ def create_runs_router(runs_dir: Path) -> APIRouter:
         if "/" in run_id or "\\" in run_id or run_id.startswith("."):
             raise HTTPException(400, f"Identificador de run invalido: {run_id!r}")
         caminho = Path(runs_dir) / run_id
-        if not caminho.is_dir():
+        # `is_dir()` LEVANTA em vez de devolver `False` quando o nome nao cabe
+        # no sistema de arquivos: um id de 300 caracteres dava
+        # `OSError: [Errno 63] File name too long`, e o cliente recebia 500 —
+        # que le como "o servidor quebrou" quando o que houve foi um id que nao
+        # existe. Um nome que o disco nao consegue nomear e um run ausente.
+        try:
+            existe = caminho.is_dir()
+        except OSError:
+            existe = False
+        if not existe:
             raise HTTPException(404, f"Run '{run_id}' nao encontrado.")
         return RunStore.open(caminho)
 
