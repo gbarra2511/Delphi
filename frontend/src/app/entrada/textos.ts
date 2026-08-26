@@ -31,10 +31,12 @@ export const TEXTOS = {
     /** "Step by step" e não "Docs": o que está do outro lado é uma sequência
      *  que se lê do início ao fim, e "Docs" prometeria uma referência. */
     docs: "Step by step",
-    /** O rótulo é o idioma de DESTINO, não o atual. Ver `Controles`. */
-    idioma: "PT",
+    /** O rótulo é o idioma ATUAL. Ver a nota em `Controles`. */
+    idioma: "EN",
     idiomaTitulo: "Mudar para português",
-    tema: (escuro: boolean) => (escuro ? "Light" : "Dark"),
+    tema: (escuro: boolean) => (escuro ? "Dark" : "Light"),
+    temaTitulo: (escuro: boolean): string =>
+      escuro ? "Switch to the light theme" : "Switch to the dark theme",
     /** Uma linha, e ela é a tese. Nada de manchete de marketing. */
     tese: "Which of these models is better — and how much you can believe it.",
     /**
@@ -85,9 +87,11 @@ export const TEXTOS = {
   pt: {
     entrar: "Entrar",
     docs: "Passo a passo",
-    idioma: "EN",
+    idioma: "PT",
     idiomaTitulo: "Switch to English",
-    tema: (escuro: boolean) => (escuro ? "Claro" : "Escuro"),
+    tema: (escuro: boolean) => (escuro ? "Escuro" : "Claro"),
+    temaTitulo: (escuro: boolean): string =>
+      escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro",
     tese: "Qual destes modelos é melhor — e o quanto dá para acreditar nisso.",
     cupula: "2000 reamostragens da taxa de vitória, por bootstrap hierárquico",
     jurados: "Jurados de quatro famílias distintas · candidatos locais",

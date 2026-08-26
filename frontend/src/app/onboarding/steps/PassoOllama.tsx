@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Panorama } from "../../home/panorama";
 import { Comando } from "../../../features/setup/SetupPage";
+import { useT } from "../../../shared/i18n";
 import {
   ActionButton,
   CheckCircleIcon,
@@ -24,6 +25,7 @@ export function PassoOllama({
   panorama: Panorama;
   recarregar: () => void;
 }) {
+  const t = useT();
   const ok = panorama.setup.ollama.available;
   const [checando, setChecando] = useState(false);
 
@@ -44,7 +46,9 @@ export function PassoOllama({
           {ok ? (
             <StatusBadge status="dado">up</StatusBadge>
           ) : (
-            <StatusBadge status="invalido">not running</StatusBadge>
+            <StatusBadge status="invalido">
+              {t.onboarding.naoRodando}
+            </StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">

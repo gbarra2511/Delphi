@@ -59,6 +59,16 @@ export type ItemDaNav = { label: Tela; active?: boolean };
  * lugar que explicava as telas; com os cards mais abaixo dizendo o que cada uma
  * garante, a dica aqui virou a mesma informação dita duas vezes — e a barra real
  * não tem dica nenhuma, então a miniatura estava também mentindo sobre ela.
+ *
+ * **Os rótulos são TRADUZIDOS, e antes não eram.** O comentário aqui dizia que
+ * eles ficavam em inglês "porque a miniatura é o retrato do aplicativo, e o
+ * aplicativo é em inglês". Essa razão expirou quando a plataforma passou a falar
+ * os dois idiomas: com a página em português, a miniatura mostrava `STUDY` e
+ * `Runs` enquanto a barra real, a dois cliques de distância, mostrava `ESTUDO` e
+ * `Rodadas`. O retrato passou a mentir ao contrário.
+ *
+ * O `label` continua sendo a chave (`Tela`), e a tradução acontece na
+ * renderização — ver `AppPreview`. A chave é identificador; o rótulo é texto.
  */
 export const NAV_DO_APP: { grupo: string; itens: ItemDaNav[] }[] = [
   {

@@ -1,6 +1,7 @@
 import type { Panorama } from "../../home/panorama";
 import { Comando } from "../../../features/setup/SetupPage";
 import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
+import { useT } from "../../../shared/i18n";
 
 /**
  * Passo 4. Quem compara as respostas.
@@ -17,6 +18,7 @@ const PROVEDORES = [
 ];
 
 export function PassoJuiz({ panorama }: { panorama: Panorama }) {
+  const t = useT();
   const { juiz } = panorama;
 
   return (
@@ -30,7 +32,9 @@ export function PassoJuiz({ panorama }: { panorama: Panorama }) {
           {juiz.disponivel ? (
             <StatusBadge status="dado">{juiz.rotulo}</StatusBadge>
           ) : (
-            <StatusBadge status="inconclusivo">not configured</StatusBadge>
+            <StatusBadge status="inconclusivo">
+              {t.onboarding.naoConfigurado}
+            </StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">

@@ -1,6 +1,7 @@
 import type { Panorama } from "../../home/panorama";
 import { Comando } from "../../../features/setup/SetupPage";
 import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
+import { useT } from "../../../shared/i18n";
 
 /**
  * Passo 5. A primeira rodada.
@@ -11,35 +12,35 @@ import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
  * digital dos GGUF) só existe onde o comando roda.
  */
 
+/*
+  A sequência, e `texto` é nome de CHAVE.
+
+  O comando fica aqui porque comando é identificador: `delphi generate` não roda
+  traduzido, e ter comando e prosa no mesmo objeto é o convite para alguém
+  traduzir os dois juntos na próxima passada.
+*/
 const SEQUENCIA = [
   {
     n: 1,
     comando: "delphi generate --profile profiles/delphi --quick",
-    texto:
-      "Both models answer the reference battery. `--quick` runs a fraction of the cost so you can see the whole path — and the run comes out marked non-publishable, on purpose.",
+    texto: "rodadaGerar" as const,
   },
   {
     n: 2,
     comando: "delphi judge --run runs/<id> --profile profiles/delphi",
-    texto:
-      "The jury compares the answers, in both presentation orders. Needs a judge key.",
+    texto: "rodadaJulgar" as const,
   },
-  {
-    n: 3,
-    comando: null,
-    texto:
-      "Come back here and open Label. You label a sample by hand, not knowing which model is which.",
-  },
+  { n: 3, comando: null, texto: "rodadaRotular" as const },
   {
     n: 4,
     comando:
       "delphi analyze --run runs/<id> --preregistration preregistro.yaml",
-    texto:
-      "Out comes the number, with an interval, corrected for judge error. Copy `preregistro.example.yaml` first — the primary endpoint gets fixed before you see the result.",
+    texto: "rodadaAnalisar" as const,
   },
-];
+] as const;
 
 export function PassoRodada({ panorama }: { panorama: Panorama }) {
+  const t = useT();
   const temRodada = panorama.runs.length > 0;
 
   return (
@@ -78,7 +79,7 @@ export function PassoRodada({ panorama }: { panorama: Panorama }) {
             </span>
             <span className="min-w-0 flex-1 space-y-2">
               <span className="block max-w-[62ch] text-sm leading-relaxed text-secondary">
-                {s.texto}
+                {t.onboarding[s.texto]}
               </span>
               {s.comando && (
                 <span className="block overflow-x-auto">

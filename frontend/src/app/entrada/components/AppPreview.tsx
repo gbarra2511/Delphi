@@ -1,13 +1,14 @@
 import { DelphiMark, ModelSeal, StatusBadge } from "../../../shared/ui";
 import { IntervalBar } from "../../../features/runs/components/IntervalBar";
 import {
-  CONFIGURACAO_DO_APP,
   DESFECHO,
   NAV_DO_APP,
   RANKING,
   type ItemDaNav,
+  type Tela,
 } from "../dados";
 import { percentual } from "../../../shared/lib/format";
+import { useT, type Dicionario } from "../../../shared/i18n";
 
 /**
  * A miniatura da plataforma, e ela é a PLATAFORMA — não um `.png`.
@@ -37,7 +38,25 @@ import { percentual } from "../../../shared/lib/format";
  * um degrau sobre a coluna recuada, e o olho lê "você está aqui" sem comparar
  * tons. É o que a barra real faz.
  */
-function Item({ item }: { item: ItemDaNav }) {
+/**
+ * Da chave da tela para a chave do dicionário.
+ *
+ * As duas existem porque são coisas diferentes: `Tela` é identificador — ele
+ * casa com a rota e com o teste que une a barra à vitrine — e `nav.*` é texto,
+ * que muda de idioma. Um mapa explícito de sete linhas é mais barato que
+ * qualquer normalização automática, e falha na compilação se uma tela nova
+ * aparecer sem rótulo.
+ */
+const CHAVE_DA_NAV: Record<Tela, keyof Dicionario["nav"]> = {
+  Runs: "runs",
+  Label: "label",
+  Routing: "routing",
+  Arena: "arena",
+  Relay: "relay",
+  Bench: "bench",
+};
+
+function Item({ item, t }: { item: ItemDaNav; t: Dicionario }) {
   return (
     <div
       className={`grid gap-px rounded-md px-2 py-1.5 ${
@@ -51,13 +70,14 @@ function Item({ item }: { item: ItemDaNav }) {
             : "font-medium text-secondary"
         }`}
       >
-        {item.label}
+        {t.nav[CHAVE_DA_NAV[item.label]]}
       </span>
     </div>
   );
 }
 
 export function AppPreview() {
+  const t = useT();
   return (
     <div className="mx-auto grid max-w-[60rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-lg border border-strong bg-card shadow-md sm:grid-cols-[11.75rem_minmax(0,1fr)]">
       {/*
@@ -90,11 +110,11 @@ export function AppPreview() {
         {NAV_DO_APP.map((g, i) => (
           <div key={g.grupo} className={i > 0 ? "pt-3" : undefined}>
             <p className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-              {g.grupo}
+              {g.grupo === "Study" ? t.nav.grupoEstudo : t.nav.grupoExplorar}
             </p>
             <div className="grid gap-1">
               {g.itens.map((item) => (
-                <Item key={item.label} item={item} />
+                <Item key={item.label} item={item} t={t} />
               ))}
             </div>
           </div>
@@ -106,7 +126,7 @@ export function AppPreview() {
         */}
         <div className="mt-3 rounded-md bg-action px-2 py-1.5">
           <span className="text-[0.78rem] font-semibold text-action-fg">
-            {CONFIGURACAO_DO_APP.label}
+            {t.nav.settings}
           </span>
         </div>
       </div>

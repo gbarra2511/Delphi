@@ -4,6 +4,7 @@ import {
   RunsIcon,
   TerminalIcon,
 } from "../../../shared/ui";
+import { useT } from "../../../shared/i18n";
 
 /**
  * Passo 1. A única tela do fluxo que não pede nada — ela explica.
@@ -13,42 +14,52 @@ import {
  * ferramenta parecer arbitrária. Primeiro o porquê, depois o quê.
  */
 
+/*
+  Os quatro passos do ciclo, e o CUSTO de cada um — é o que decide se a pessoa
+  começa hoje.
+
+  `texto`, `custo` e `onde` são nomes de CHAVE do dicionário, não frases. O
+  nome do passo (`Generate`, `Judge`) fica: é o comando, e comando não se
+  traduz. `as const` no array é obrigatório — sem ele o literal de cada
+  propriedade é alargado para `string` e indexar o dicionário deixa de compilar.
+*/
 const CICLO = [
   {
     n: 1,
     nome: "Generate",
-    texto: "both models answer the same battery of cases",
-    custo: "custa GPU e tempo",
-    onde: "command line",
+    texto: "teseGerar",
+    custo: "teseGerarCusto",
+    onde: "ondeLinhaDeComando",
     icon: TerminalIcon,
   },
   {
     n: 2,
     nome: "Judge",
-    texto: "a jury of LLMs compares the answers, pair by pair",
-    custo: "custa dinheiro de API",
-    onde: "command line",
+    texto: "teseJulgar",
+    custo: "teseJulgarCusto",
+    onde: "ondeLinhaDeComando",
     icon: JudgeIcon,
   },
   {
     n: 3,
     nome: "Label",
-    texto: "you label a sample by hand, not knowing which model is which",
-    custo: "custa a sua hora",
-    onde: "here in the app",
+    texto: "teseRotular",
+    custo: "teseRotularCusto",
+    onde: "ondeAqui",
     icon: AnnotateIcon,
   },
   {
     n: 4,
     nome: "Analyze",
-    texto: "out comes the number, with an interval, corrected for judge error",
-    custo: "costs nothing",
-    onde: "command line",
+    texto: "teseAnalisar",
+    custo: "teseAnalisarCusto",
+    onde: "ondeLinhaDeComando",
     icon: RunsIcon,
   },
-];
+] as const;
 
 export function PassoTese() {
+  const t = useT();
   return (
     <div className="space-y-8">
       <header className="space-y-4">
@@ -127,10 +138,10 @@ export function PassoTese() {
                     {c.nome}
                   </span>
                   <span className="block text-sm leading-snug text-secondary">
-                    {c.texto}
+                    {t.onboarding[c.texto]}
                   </span>
                   <span className="mt-1 block text-2xs text-tertiary">
-                    {c.custo} · {c.onde}
+                    {t.onboarding[c.custo]} · {t.onboarding[c.onde]}
                   </span>
                 </span>
                 <Icon size={16} className="mt-0.5 flex-none text-tertiary" />

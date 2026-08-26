@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Panorama } from "../../home/panorama";
+import { useT } from "../../../shared/i18n";
 import {
   Assento,
   VAZIO,
@@ -32,6 +33,7 @@ export function PassoModelos({
   panorama: Panorama;
   recarregar: () => void;
 }) {
+  const t = useT();
   const [instalados, setInstalados] = useState<ModeloLocal[]>([]);
   const [sugestoes, setSugestoes] = useState<Sugestao[]>([]);
   const [slots, setSlots] = useState<Rascunho[]>(() =>
@@ -74,7 +76,7 @@ export function PassoModelos({
         }))
       );
       r.warnings.forEach((w) => toast.warning(w, { duration: 12000 }));
-      toast.success("Models saved.");
+      toast.success(t.onboarding.modelosSalvos);
       recarregar();
     } catch (e) {
       toast.error((e as Error).message);

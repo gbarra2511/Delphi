@@ -9,6 +9,7 @@ import { PassoModelos } from "./steps/PassoModelos";
 import { PassoJuiz } from "./steps/PassoJuiz";
 import { PassoRodada } from "./steps/PassoRodada";
 import { useResource } from "../../shared/lib/useResource";
+import { useT } from "../../shared/i18n";
 import {
   ActionButton,
   BackIcon,
@@ -107,6 +108,7 @@ function Trilho({
 }
 
 export function OnboardingPage() {
+  const t = useT();
   const navegar = useNavigate();
   const recurso = useResource(() => carregarPanorama(), []);
   const [atual, setAtual] = useState<number | null>(null);
@@ -143,7 +145,7 @@ export function OnboardingPage() {
         <ErrorState
           error={recurso.error}
           retry={recurso.retry}
-          title="Could not read the platform state"
+          title={t.onboarding.naoLeuEstado}
         />
       </div>
     );
@@ -176,7 +178,9 @@ export function OnboardingPage() {
             <span className="block font-heading text-sm font-semibold tracking-tight text-primary">
               Delphi
             </span>
-            <span className="block text-2xs text-tertiary">first steps</span>
+            <span className="block text-2xs text-tertiary">
+              {t.onboarding.primeirosPassos}
+            </span>
           </span>
         </span>
 
@@ -236,7 +240,9 @@ export function OnboardingPage() {
                   disabled={!podeAvancar}
                   onClick={avancar}
                 >
-                  {ultimo ? "Entrar na plataforma" : "Continuar"}
+                  {ultimo
+                    ? t.onboarding.entrarNaPlataforma
+                    : t.onboarding.continuar}
                 </ActionButton>
               </div>
             </div>

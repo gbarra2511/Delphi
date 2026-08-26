@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useResource } from "../../shared/lib/useResource";
 import { toolsApi, type Tool } from "./api";
+import { useT } from "../../shared/i18n";
 import {
   ActionButton,
   AlertCircleIcon,
@@ -145,6 +146,7 @@ export function ToolsPage() {
 }
 
 function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
+  const t = useT();
   const [draft, setDraft] = useState(BLANK);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
     null
@@ -155,7 +157,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
 
   async function add() {
     if (!draft.name.trim()) {
-      setStatus({ text: "Give it a name.", ok: false });
+      setStatus({ text: t.ferramentas.deNome, ok: false });
       return;
     }
     let parameters: unknown;
@@ -179,7 +181,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
         mock_result: mock,
       });
       setDraft(BLANK);
-      setStatus({ text: "Tool added.", ok: true });
+      setStatus({ text: t.ferramentas.adicionada, ok: true });
       reload();
     } catch (err) {
       setStatus({ text: (err as Error).message, ok: false });
@@ -191,19 +193,19 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   return (
     <PageContainer maxWidth="prose">
       <PageHeader
-        title="Tools"
+        title={t.ferramentas.titulo}
         subtitle={
           tools.length > 0 ? (
             <span className="inline-flex items-center gap-2">
               <span className="tabular-nums">
-                {ativas} de {tools.length} ativa{tools.length > 1 ? "s" : ""}
+                {t.ferramentas.ativasDeTotal(ativas, tools.length)}
               </span>
               {ativas === 0 && (
                 <StatusBadge
                   status="degradado"
-                  title="With no active tool, the models answer from what they know — and the comparison stops measuring tool choice."
+                  title={t.ferramentas.semAtivaDica}
                 >
-                  nenhuma ativa
+                  {t.ferramentas.nenhumaAtiva}
                 </StatusBadge>
               )}
             </span>
@@ -222,7 +224,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
         <DataCard padding="none">
           <EmptyState
             icon={<ToolsIcon size={24} strokeWidth={1.75} />}
-            title="No tool registered"
+            title={t.ferramentas.nenhumaTitulo}
             description="With no tools, the models answer from what they know. Register the first one in the form below."
           />
         </DataCard>
@@ -287,8 +289,8 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
 
       <DataCard padding="lg" className="space-y-4">
         <DataCardHeader
-          title="New tool"
-          subtitle="It goes in active and visible to both models."
+          title={t.ferramentas.nova}
+          subtitle={t.ferramentas.novaSubtitulo}
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -300,7 +302,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
               id="new-tool-name"
               name="name"
               type="text"
-              placeholder="minhaFerramenta"
+              placeholder={t.ferramentas.placeholderNome}
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               className={`${INPUT} mt-2`}

@@ -84,7 +84,10 @@ export const ROTEAMENTO = [
     comando: "uv run delphi remote --run <id> --profile <p>",
     custo: "api" as const,
   },
-  { id: "curva" as const, comando: "uv run delphi route  --run <id> --profile <p>" },
+  {
+    id: "curva" as const,
+    comando: "uv run delphi route  --run <id> --profile <p>",
+  },
 ];
 
 /** O que fica no disco. `caminho` é nome de arquivo: nunca traduzido. */
@@ -93,7 +96,11 @@ export const DISCO = [
   { id: "report" as const, caminho: "report.json", publicavel: true },
   { id: "cases" as const, caminho: "data/cases.jsonl", publicavel: false },
   { id: "samples" as const, caminho: "data/samples.jsonl", publicavel: false },
-  { id: "verdicts" as const, caminho: "data/verdicts.jsonl", publicavel: false },
+  {
+    id: "verdicts" as const,
+    caminho: "data/verdicts.jsonl",
+    publicavel: false,
+  },
   {
     id: "annotations" as const,
     caminho: "data/annotations.jsonl",

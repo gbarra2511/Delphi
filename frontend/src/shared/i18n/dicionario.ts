@@ -588,8 +588,7 @@ const EN = {
     doShellDica:
       "Exported in the shell before the server started. This screen cannot remove it.",
     salva: "saved",
-    salvaDica:
-      "Saved on this machine, in ~/.delphi/credentials.json (0600).",
+    salvaDica: "Saved on this machine, in ~/.delphi/credentials.json (0600).",
     naoConfigurada: "not configured",
     substituir: "Replace the key…",
     colar: "Paste the key…",
@@ -610,6 +609,92 @@ const EN = {
       "— outside the repository, so no `git add` can ever publish it.",
     shellGanha:
       "A key exported in your shell wins over the saved one, and shows as “from the shell”. A study that needs a specific key must not be silently switched to something saved weeks ago.",
+  },
+
+  ferramentas: {
+    titulo: "Tools",
+    descricao:
+      "With no active tool, the models answer from what they know — and the comparison stops measuring what you wanted to measure.",
+    semParametro: "no parameters",
+    deNome: "Give it a name.",
+    adicionada: "Tool added.",
+    nenhumaTitulo: "No tool registered",
+    nenhumaDescricao:
+      "With no tools, the models answer from what they know. Register the first one below.",
+    nova: "New tool",
+    novaSubtitulo: "It goes in active and visible to both models.",
+    campoNome: "Name",
+    placeholderNome: "myTool",
+    campoOQueFaz: "What it does",
+    ativasDeTotal: (ativas: number, total: number) =>
+      `${ativas} of ${total} active`,
+    nenhumaAtiva: "none active",
+    semAtivaDica:
+      "With no active tool, the models answer from what they know — and the comparison stops measuring tool choice.",
+    apagar: "Delete",
+    confirmarApagar: (nome: string) =>
+      `Delete “${nome}”? Both models stop being able to call it.`,
+  },
+
+  parametros: {
+    titulo: "Parameters",
+    naoAplicado: "not applied",
+    naoAplicadoDica:
+      "There are unapplied edits. The server is still running the previous values.",
+    identicos: "identical for both models",
+    aplicados: "Applied to both models.",
+    prefacio: "These parameters are applied",
+    prefacioForte: "to both models",
+    prefacioFim:
+      ". It is what makes any difference between the columns come from training rather than from configuration.",
+    instrucao: "Instruction",
+    instrucaoDescricao:
+      "The system prompt that opens every conversation, identical in both columns.",
+    amostragem: "Sampling",
+    amostragemDescricao: "How the model picks the next token.",
+    reprodutibilidade: "Reproducibility",
+    reprodutibilidadeDescricao: "The seed that feeds sampling for both models.",
+    aleatoria: "random",
+    vazioAleatorio: "Empty = random per turn",
+    contexto: "Context",
+    contextoDescricao:
+      "How many tokens the model keeps in memory — and what that costs in VRAM.",
+    aleatoriedade: "Randomness",
+    massaAcumulada: "Cumulative mass",
+    candidatos: "Candidates",
+  },
+
+  onboarding: {
+    primeirosPassos: "first steps",
+    naoLeuEstado: "Could not read the platform state",
+    entrarNaPlataforma: "Enter the platform",
+    continuar: "Continue",
+    naoConfigurado: "not configured",
+    naoRodando: "not running",
+    modelosSalvos: "Models saved.",
+
+    // Os quatro passos da tese, e o que cada um CUSTA — é o que decide se a
+    // pessoa começa hoje.
+    teseGerar: "both models answer the same battery of cases",
+    teseGerarCusto: "costs GPU and time",
+    teseJulgar: "a jury of LLMs compares the answers, pair by pair",
+    teseJulgarCusto: "costs API money",
+    teseRotular: "you label a sample by hand, not knowing which model is which",
+    teseRotularCusto: "costs your hour",
+    teseAnalisar:
+      "out comes the number, with an interval, corrected for judge error",
+    teseAnalisarCusto: "costs nothing",
+    ondeLinhaDeComando: "command line",
+    ondeAqui: "here in the app",
+
+    rodadaGerar:
+      "Both models answer the reference battery. `--quick` runs a fraction of the cost so you can see the whole path — and the run comes out marked non-publishable, on purpose.",
+    rodadaJulgar:
+      "The jury compares the answers, in both presentation orders. Needs a judge key.",
+    rodadaRotular:
+      "Come back here and open Label. You label a sample by hand, not knowing which model is which.",
+    rodadaAnalisar:
+      "Out comes the number, with an interval, corrected for judge error. Copy `preregistro.example.yaml` first — the primary endpoint gets fixed before you see the result.",
   },
 } satisfies Record<string, Record<string, unknown>>;
 
@@ -1179,8 +1264,7 @@ const PT: Dicionario = {
     doShellDica:
       "Exportada no shell antes de o servidor subir. Esta tela não consegue removê-la.",
     salva: "salva",
-    salvaDica:
-      "Salva nesta máquina, em ~/.delphi/credentials.json (0600).",
+    salvaDica: "Salva nesta máquina, em ~/.delphi/credentials.json (0600).",
     naoConfigurada: "não configurada",
     substituir: "Trocar a chave…",
     colar: "Cole a chave…",
@@ -1201,6 +1285,90 @@ const PT: Dicionario = {
       "— fora do repositório, então nenhum `git add` consegue publicá-la.",
     shellGanha:
       "Uma chave exportada no seu shell ganha da salva, e aparece como “do shell”. Um estudo que precisa de uma chave específica não pode ser trocado em silêncio por algo salvo semanas atrás.",
+  },
+
+  ferramentas: {
+    titulo: "Ferramentas",
+    descricao:
+      "Sem nenhuma ferramenta ativa, os modelos respondem do que já sabem — e a comparação deixa de medir o que você queria medir.",
+    semParametro: "sem parâmetros",
+    deNome: "Dê um nome a ela.",
+    adicionada: "Ferramenta adicionada.",
+    nenhumaTitulo: "Nenhuma ferramenta registrada",
+    nenhumaDescricao:
+      "Sem ferramentas, os modelos respondem do que já sabem. Registre a primeira abaixo.",
+    nova: "Nova ferramenta",
+    novaSubtitulo: "Entra ativa e visível para os dois modelos.",
+    campoNome: "Nome",
+    placeholderNome: "minhaFerramenta",
+    campoOQueFaz: "O que ela faz",
+    ativasDeTotal: (ativas: number, total: number) =>
+      `${ativas} de ${total} ativas`,
+    nenhumaAtiva: "nenhuma ativa",
+    semAtivaDica:
+      "Sem nenhuma ferramenta ativa, os modelos respondem do que já sabem — e a comparação deixa de medir escolha de ferramenta.",
+    apagar: "Apagar",
+    confirmarApagar: (nome: string) =>
+      `Apagar “${nome}”? Os dois modelos deixam de poder chamá-la.`,
+  },
+
+  parametros: {
+    titulo: "Parâmetros",
+    naoAplicado: "não aplicado",
+    naoAplicadoDica:
+      "Há edições não aplicadas. O servidor ainda está rodando com os valores anteriores.",
+    identicos: "idênticos para os dois modelos",
+    aplicados: "Aplicados aos dois modelos.",
+    prefacio: "Estes parâmetros são aplicados",
+    prefacioForte: "aos dois modelos",
+    prefacioFim:
+      ". É o que faz qualquer diferença entre as colunas vir do treino, e não da configuração.",
+    instrucao: "Instrução",
+    instrucaoDescricao:
+      "O prompt de sistema que abre toda conversa, idêntico nas duas colunas.",
+    amostragem: "Amostragem",
+    amostragemDescricao: "Como o modelo escolhe o próximo token.",
+    reprodutibilidade: "Reprodutibilidade",
+    reprodutibilidadeDescricao:
+      "A semente que alimenta a amostragem dos dois modelos.",
+    aleatoria: "aleatória",
+    vazioAleatorio: "Vazio = aleatória por turno",
+    contexto: "Contexto",
+    contextoDescricao:
+      "Quantos tokens o modelo mantém em memória — e o que isso custa de VRAM.",
+    aleatoriedade: "Aleatoriedade",
+    massaAcumulada: "Massa acumulada",
+    candidatos: "Candidatos",
+  },
+
+  onboarding: {
+    primeirosPassos: "primeiros passos",
+    naoLeuEstado: "Não foi possível ler o estado da plataforma",
+    entrarNaPlataforma: "Entrar na plataforma",
+    continuar: "Continuar",
+    naoConfigurado: "não configurado",
+    naoRodando: "não está rodando",
+    modelosSalvos: "Modelos salvos.",
+
+    teseGerar: "os dois modelos respondem a mesma bateria de casos",
+    teseGerarCusto: "custa GPU e tempo",
+    teseJulgar: "um júri de LLMs compara as respostas, par por par",
+    teseJulgarCusto: "custa dinheiro de API",
+    teseRotular: "você rotula uma amostra à mão, sem saber qual modelo é qual",
+    teseRotularCusto: "custa a sua hora",
+    teseAnalisar: "sai o número, com intervalo, corrigido pelo erro do juiz",
+    teseAnalisarCusto: "não custa nada",
+    ondeLinhaDeComando: "linha de comando",
+    ondeAqui: "aqui no aplicativo",
+
+    rodadaGerar:
+      "Os dois modelos respondem a bateria de referência. `--quick` roda uma fração do custo para você ver o caminho inteiro — e a rodada sai marcada como não publicável, de propósito.",
+    rodadaJulgar:
+      "O júri compara as respostas, nas duas ordens de apresentação. Precisa de uma chave de juiz.",
+    rodadaRotular:
+      "Volte aqui e abra Rotular. Você rotula uma amostra à mão, sem saber qual modelo é qual.",
+    rodadaAnalisar:
+      "Sai o número, com intervalo, corrigido pelo erro do juiz. Copie o `preregistro.example.yaml` antes — o desfecho primário é fixado antes de você ver o resultado.",
   },
 };
 

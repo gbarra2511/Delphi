@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useResource } from "../../shared/lib/useResource";
 import { platformApi } from "../../shared/lib/platform";
 import type { Config } from "../../shared/lib/domain";
+import { useT } from "../../shared/i18n";
 import {
   ActionButton,
   AlertCircleIcon,
@@ -34,7 +35,7 @@ const AMOSTRAGEM = [
     step: 0.05,
     min: 0,
     max: 2,
-    hint: "Aleatoriedade",
+    hint: "aleatoriedade" as const,
   },
   {
     key: "top_p",
@@ -42,9 +43,15 @@ const AMOSTRAGEM = [
     step: 0.05,
     min: 0.01,
     max: 1,
-    hint: "Massa acumulada",
+    hint: "massaAcumulada" as const,
   },
-  { key: "top_k", label: "top_k", step: 1, min: 0, hint: "Candidatos" },
+  {
+    key: "top_k",
+    label: "top_k",
+    step: 1,
+    min: 0,
+    hint: "candidatos" as const,
+  },
 ] as const;
 
 /** KV cache do Qwen3-4B: 36 camadas x 2 x (8 x 128) x 2 bytes = 144 KiB/token. */
@@ -92,6 +99,7 @@ function Formulario({
   config: Config;
   onApplied: (next: Config) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<Config>(config);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
     null
@@ -108,7 +116,7 @@ function Formulario({
     try {
       const next = await platformApi.updateConfig(draft);
       onApplied(next);
-      setStatus({ text: "Applied to both models.", ok: true });
+      setStatus({ text: t.parametros.aplicados, ok: true });
       setTimeout(() => setStatus(null), 3000);
     } catch (err) {
       setStatus({ text: (err as Error).message, ok: false });
@@ -120,31 +128,32 @@ function Formulario({
   return (
     <PageContainer maxWidth="prose">
       <PageHeader
-        title="Parameters"
+        title={t.parametros.titulo}
         subtitle={
           sujo ? (
             <StatusBadge
               status="degradado"
-              title="There are unapplied edits. The server is still running the previous values."
+              title={t.parametros.naoAplicadoDica}
             >
-              not applied
+              {t.parametros.naoAplicado}
             </StatusBadge>
           ) : (
-            "identical for both models"
+            t.parametros.identicos
           )
         }
       />
 
       <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
-        These parameters are applied{" "}
-        <strong className="font-semibold text-primary">to both models</strong>.
-        It is what makes any difference between the columns come from training
-        rather than from configuration.
+        {t.parametros.prefacio}{" "}
+        <strong className="font-semibold text-primary">
+          {t.parametros.prefacioForte}
+        </strong>
+        .{t.parametros.prefacioFim}
       </p>
 
       <Secao
-        titulo="Instruction"
-        descricao="The system prompt that opens every conversation, identical in both columns."
+        titulo={t.parametros.instrucao}
+        descricao={t.parametros.instrucaoDescricao}
       >
         <label htmlFor="system_prompt" className="sr-only">
           system prompt
@@ -161,7 +170,10 @@ function Formulario({
         />
       </Secao>
 
-      <Secao titulo="Sampling" descricao="How the model picks the next token.">
+      <Secao
+        titulo={t.parametros.amostragem}
+        descricao={t.parametros.amostragemDescricao}
+      >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {AMOSTRAGEM.map(({ key, label, hint, ...attrs }) => (
             <div key={key}>
@@ -179,15 +191,17 @@ function Formulario({
                 }
                 className={`${INPUT} mt-2`}
               />
-              <p className="mt-1.5 text-xs text-secondary">{hint}</p>
+              <p className="mt-1.5 text-xs text-secondary">
+                {t.parametros[hint]}
+              </p>
             </div>
           ))}
         </div>
       </Secao>
 
       <Secao
-        titulo="Reproducibility"
-        descricao="The seed that feeds sampling for both models."
+        titulo={t.parametros.reprodutibilidade}
+        descricao={t.parametros.reprodutibilidadeDescricao}
       >
         <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4 sm:items-start">
           <div>
@@ -199,7 +213,7 @@ function Formulario({
               name="seed"
               type="number"
               min={0}
-              placeholder="aleatoria"
+              placeholder={t.parametros.aleatoria}
               value={draft.seed ?? ""}
               onChange={(e) =>
                 setDraft({
@@ -210,7 +224,7 @@ function Formulario({
               className={`${INPUT} mt-2`}
             />
             <p className="mt-1.5 text-xs text-secondary">
-              Vazio = aleatoria por turno
+              {t.parametros.vazioAleatorio}
             </p>
           </div>
 
@@ -236,8 +250,8 @@ function Formulario({
       </Secao>
 
       <Secao
-        titulo="Context"
-        descricao="How many tokens the model keeps in memory — and what that costs in VRAM."
+        titulo={t.parametros.contexto}
+        descricao={t.parametros.contextoDescricao}
       >
         <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4 sm:items-start">
           <div>
@@ -295,7 +309,7 @@ function Formulario({
           disabled={!sujo}
           onClick={() => setDraft(config)}
         >
-          Descartar
+          {t.comum.descartar}
         </ActionButton>
         {status && (
           <span

@@ -36,11 +36,20 @@ export function Controles({
   return (
     <div className="flex items-center justify-end gap-1.5">
       {/*
-        O rótulo do botão é o idioma de DESTINO, não o atual.
+        OS DOIS RÓTULOS SÃO O ESTADO ATUAL, e antes eram o destino.
 
-        Um botão que mostra "EN" estando em inglês faz metade das pessoas clicar
-        achando que vai mudar PARA inglês. Mostrar o destino é o que torna o
-        clique previsível.
+        A ideia do destino tem lógica — "clique aqui para ir para EN" — e ela
+        falha por causa do arranjo: dois botões lado a lado, sem verbo e sem
+        ícone, formam um PAR DE STATUS. "EN · Claro" numa página em português e
+        escura lê como uma afirmação sobre a página, e uma afirmação errada duas
+        vezes.
+
+        Também ficou inconsistente com Configuração, que ganhou controle
+        segmentado com o atual marcado. Duas telas dizendo o oposto sobre a mesma
+        preferência é pior que qualquer uma das duas convenções.
+
+        O que o clique faz vai no `title` — e é o único lugar onde caber uma
+        frase com verbo.
       */}
       <ActionButton
         variant="ghost"
@@ -50,7 +59,12 @@ export function Controles({
       >
         {t.idioma}
       </ActionButton>
-      <ActionButton variant="ghost" size="sm" onClick={aoTrocarTema}>
+      <ActionButton
+        variant="ghost"
+        size="sm"
+        onClick={aoTrocarTema}
+        title={t.temaTitulo(escuro)}
+      >
         {t.tema(escuro)}
       </ActionButton>
     </div>
