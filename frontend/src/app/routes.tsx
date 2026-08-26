@@ -10,6 +10,7 @@ import { RoutingPage } from "../features/routing/RoutingPage";
 import { RoutingRunPage } from "../features/routing/RoutingRunPage";
 import { AnnotatePage } from "../features/annotate/AnnotatePage";
 import { ArenaPage } from "../features/arena/ArenaPage";
+import { RelayPage } from "../features/relay/RelayPage";
 import { EvalPage } from "../features/eval/EvalPage";
 import { JudgePage } from "../features/eval/JudgePage";
 import { ToolsPage } from "../features/tools/ToolsPage";
@@ -60,6 +61,7 @@ export const router = createBrowserRouter([
 
       // ── explorar ────────────────────────────────────────────────────
       { path: "arena", element: <ArenaPage /> },
+      { path: "relay", element: <RelayPage /> },
       { path: "probe", element: <EvalPage /> },
 
       // ── configuração ────────────────────────────────────────────────

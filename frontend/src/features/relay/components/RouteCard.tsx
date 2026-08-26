@@ -1,0 +1,138 @@
+import type { Rota } from "../useRelay";
+import { StatusBadge } from "../../../shared/ui";
+
+/**
+ * A decisão do roteador, com o limiar desenhado.
+ *
+ * **A gramática é a do `IntervalBar`, de propósito.** Domínio fixo em 0…1, uma
+ * linha de referência marcada, e a pergunta vira relação espacial: *a
+ * confiança caiu à esquerda do limiar?* É a mesma leitura que o relatório pede
+ * para "o intervalo cruza o nulo?", e reusar a forma é o que faz as duas telas
+ * parecerem o mesmo instrumento em vez de dois gráficos.
+ *
+ * O número é ACROMÁTICO. Confiança é dado, não veredito epistêmico — quem
+ * carrega cor aqui é o selo de destino, e mesmo ele em âmbar: escalar não é
+ * erro, é custo.
+ */
+export function RouteCard({
+  rota,
+  limiarAtual,
+  remotoLabel,
+}: {
+  rota: Rota;
+  /**
+   * O limiar que está no controle AGORA, que pode não ser o que decidiu.
+   * Quando divergem, o cartão diz o que aconteceria — sem fingir que
+   * aconteceu.
+   */
+  limiarAtual: number;
+  remotoLabel: string | null;
+}) {
+  const abstencao = rota.confidence === null;
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+  // O que ESTE limiar faria com a confiança registrada. Mesma regra de
+  // `routing/live.py:redecidir` — aritmética, não chamada nova.
+  const escalariaAgora = abstencao || (rota.confidence ?? 0) < limiarAtual;
+  const mudou = escalariaAgora !== rota.escalate;
+
+  return (
+    <div className="rounded-xl border border-default bg-sunken p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
+          Router
+        </p>
+        {rota.escalate ? (
+          <StatusBadge
+            status="degradado"
+            title="The remote model answered this turn. Escalating is not an error — it is cost."
+          >
+            escalated{remotoLabel ? ` → ${remotoLabel}` : ""}
+          </StatusBadge>
+        ) : (
+          <StatusBadge status="dado">kept local</StatusBadge>
+        )}
+      </div>
+
+      {/* ── a medida ─────────────────────────────────────────────────────── */}
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-heading text-3xl font-bold tabular-nums tracking-tight text-primary">
+          {abstencao ? "—" : pct(rota.confidence as number)}
+        </span>
+        <span className="text-sm text-secondary">
+          confidence · threshold{" "}
+          <span className="tabular-nums font-medium text-primary">
+            {pct(rota.threshold)}
+          </span>
+        </span>
+        {rota.label && (
+          <span className="mono text-xs text-tertiary">{rota.label}</span>
+        )}
+      </div>
+
+      {/* ── o trilho ─────────────────────────────────────────────────────── */}
+      {abstencao ? (
+        /*
+          Sem confiança não há onde pôr o ponto, e desenhar o trilho vazio
+          sugeriria uma leitura de zero. Zero é "a resposta é ruim"; ausência é
+          "o juiz não disse" — e escalar por um ou por outro tem conserto
+          diferente.
+        */
+        <p className="mt-3 text-sm text-degraded-fg">
+          The judge produced no usable label, so the turn escalated on
+          precaution rather than on a low score.
+        </p>
+      ) : (
+        <div className="mt-3">
+          <div className="relative h-3 w-full rounded-full bg-pressed">
+            {/* A parte abaixo do limiar: a região que escala. */}
+            <div
+              className="absolute inset-y-0 left-0 rounded-l-full bg-degraded-bg"
+              style={{ width: `${rota.threshold * 100}%` }}
+              aria-hidden="true"
+            />
+            {/* O limiar, como linha — o "nulo" desta tela. */}
+            <div
+              className="absolute -inset-y-1 w-px bg-primary"
+              style={{ left: `${rota.threshold * 100}%` }}
+              aria-hidden="true"
+            />
+            {/* A confiança medida. */}
+            <div
+              className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-action ring-2 ring-card"
+              style={{ left: `${(rota.confidence as number) * 100}%` }}
+              aria-hidden="true"
+            />
+          </div>
+          <div className="mono mt-1 flex justify-between text-2xs text-tertiary">
+            <span>0</span>
+            <span>escalates ← | → stays</span>
+            <span>100%</span>
+          </div>
+        </div>
+      )}
+
+      {rota.rationale && (
+        <p className="mt-3 max-w-[62ch] border-t border-default pt-3 text-sm leading-relaxed text-secondary">
+          “{rota.rationale}”
+        </p>
+      )}
+
+      {/*
+        O CONTRAFACTUAL, quando o controle já foi movido.
+        
+        A resposta entregue não muda — ela já foi dada. Dizer "agora ficaria
+        local" sem essa distinção faria a tela parecer reescrever o passado.
+      */}
+      {mudou && (
+        <p className="mono mt-2 text-2xs text-tertiary">
+          at the current threshold of {pct(limiarAtual)} this turn would{" "}
+          {escalariaAgora ? "have escalated" : "have stayed local"} — the answer
+          above is what was actually delivered
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default RouteCard;

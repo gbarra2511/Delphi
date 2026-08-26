@@ -1,0 +1,401 @@
+import { useEffect, useRef, useState } from "react";
+import { relayApi, type RelayStatus } from "./api";
+import { useRelay, type Turno } from "./useRelay";
+import { RouteCard } from "./components/RouteCard";
+import { useResource } from "../../shared/lib/useResource";
+import { taxa } from "../../shared/lib/format";
+import {
+  ErrorState,
+  IconButton,
+  LayersIcon,
+  RAIL,
+  SendIcon,
+  Skeleton,
+  SpinnerIcon,
+  StatusBadge,
+  TrashIcon,
+} from "../../shared/ui";
+import { Banner } from "../../app/Banner";
+
+/**
+ * Roteamento ao vivo: uma conversa, e o roteador decidindo à vista.
+ *
+ * A tela de Routing responde "quanto se economiza a cada taxa de escalação".
+ * Esta responde a outra pergunta, e é a que se olha antes de acreditar na
+ * primeira: **o que acontece com ESTA mensagem?**
+ *
+ * Três coisas ficam explícitas porque escondê-las seria vender o mecanismo
+ * como algo que ele não é:
+ *
+ * 1. **O modelo local responde sempre.** O sinal de confiança é um julgamento
+ *    da resposta local — não há como decidir antes de tê-la. O que a escalação
+ *    economiza é a chamada remota, não as duas.
+ * 2. **O juiz custa uma chamada de API por turno.** Está escrito no cabeçalho,
+ *    não numa nota de rodapé.
+ * 3. **O contexto é um só.** O histórico que os dois modelos recebem carrega a
+ *    resposta ENTREGUE de cada turno, então trocar de modelo no meio da
+ *    conversa não perde o fio.
+ */
+export function RelayPage() {
+  const status = useResource(() => relayApi.status(), []);
+  const { turnos, busy, error, send, reset, setError } = useRelay();
+  const [input, setInput] = useState("");
+  const [limiar, setLimiar] = useState(0.5);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const pronto = status.status === "ready" ? status.data : null;
+
+  useEffect(() => {
+    if (pronto) setLimiar(pronto.default_threshold);
+  }, [pronto?.default_threshold]);
+
+  useEffect(() => {
+    const n = scroller.current;
+    if (n) n.scrollTop = n.scrollHeight;
+  }, [turnos]);
+
+  if (status.status === "error") {
+    return (
+      <div className={`mx-auto w-full max-w-2xl py-16 ${RAIL}`}>
+        <ErrorState error={status.error} retry={status.retry} />
+      </div>
+    );
+  }
+
+  const escaladas = turnos.filter((t) => t.rota?.escalate).length;
+  const decididos = turnos.filter((t) => t.rota !== null).length;
+  const remotoLabel = pronto?.remote?.model ?? null;
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col">
+      {/* ── controle, uma linha ──────────────────────────────────────────── */}
+      <div
+        className={`flex flex-none flex-wrap items-center gap-x-5 gap-y-2 border-b border-subtle py-2.5 ${RAIL}`}
+      >
+        <label className="flex items-center gap-2.5">
+          <span className="text-xs font-medium text-secondary">Threshold</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={limiar}
+            onChange={(e) => setLimiar(Number(e.target.value))}
+            className="h-1 w-32 cursor-pointer accent-ink-600"
+            aria-label="Escalation threshold"
+          />
+          <span className="mono w-9 tabular-nums text-xs text-primary">
+            {Math.round(limiar * 100)}%
+          </span>
+        </label>
+
+        {/*
+          A taxa de escalação é a MESMA grandeza do eixo da curva de deferral.
+          Mostrá-la aqui é o que liga as duas telas: você move o limiar, vê a
+          taxa mudar num punhado de turnos, e então mede a curva inteira.
+        */}
+        {decididos > 0 && (
+          <span className="text-xs text-secondary">
+            <span className="tabular-nums font-medium text-primary">
+              {taxa(escaladas, decididos)}
+            </span>{" "}
+            escalated · {decididos} {decididos === 1 ? "turn" : "turns"}
+          </span>
+        )}
+
+        <span className="ml-auto flex items-center gap-3">
+          {pronto?.judge.available && (
+            <span
+              className="mono hidden text-2xs text-tertiary sm:inline"
+              title="The judge runs once per turn, and every run is a paid API call."
+            >
+              judge {pronto.judge.model}
+            </span>
+          )}
+          <IconButton
+            icon={<TrashIcon size={15} />}
+            size="sm"
+            aria-label="Clear the conversation"
+            title="Clear the conversation"
+            onClick={reset}
+            disabled={turnos.length === 0 || busy}
+            className={
+              turnos.length === 0 || busy
+                ? "pointer-events-none opacity-30"
+                : ""
+            }
+          />
+        </span>
+      </div>
+
+      {/* ── avisos que impedem, ou encarecem ─────────────────────────────── */}
+      {(pronto && !pronto.ready) || error || (pronto && !pronto.remote) ? (
+        <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
+          {pronto && !pronto.ready && (
+            <Banner kind="error">The router cannot run: {pronto.reason}</Banner>
+          )}
+          {pronto?.ready && !pronto.remote && (
+            <Banner kind="warning">
+              No remote target available — {pronto.remote_reason}. The router
+              still measures sufficiency, and a turn that escalates will say it
+              had nowhere to go.
+            </Banner>
+          )}
+          {error && <Banner kind="error">{error}</Banner>}
+        </div>
+      ) : null}
+
+      {/* ── a conversa ───────────────────────────────────────────────────── */}
+      <div
+        ref={scroller}
+        className={`min-h-0 flex-1 overflow-y-auto scrollbar-thin pb-6 ${RAIL}`}
+      >
+        {status.status === "loading" ? (
+          <div className="space-y-4 pt-6">
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+          </div>
+        ) : turnos.length === 0 ? (
+          <Abertura pronto={pronto} />
+        ) : (
+          <div className="mx-auto w-full max-w-3xl space-y-8 pt-6">
+            {turnos.map((t) => (
+              <TurnoView
+                key={t.id}
+                turno={t}
+                limiarAtual={limiar}
+                localLabel={pronto?.local_label ?? "local"}
+                remotoLabel={remotoLabel}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── compositor ───────────────────────────────────────────────────── */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = input;
+          setInput("");
+          setError(null);
+          void send(v, limiar);
+        }}
+        className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
+      >
+        <div className="mx-auto w-full min-w-0 max-w-3xl">
+          <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
+            <label htmlFor="relay-input" className="sr-only">
+              Message
+            </label>
+            <textarea
+              id="relay-input"
+              rows={1}
+              disabled={!pronto?.ready}
+              placeholder={
+                pronto?.ready
+                  ? "Ask, and watch the router decide…"
+                  : "The router is not available"
+              }
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-inverse-muted focus-visible:ring-0"
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim() || !pronto?.ready}
+              aria-label={busy ? "Running the turn" : "Send"}
+              className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0"
+            >
+              {busy ? (
+                <SpinnerIcon size={16} className="animate-spin" />
+              ) : (
+                <SendIcon size={16} />
+              )}
+            </button>
+          </div>
+          <p className="mt-2 text-center text-2xs text-tertiary">
+            The local model answers every turn — the judge then decides whether
+            to escalate.
+          </p>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** O estado vazio explica o mecanismo, porque é o que a tela existe para mostrar. */
+function Abertura({ pronto }: { pronto: RelayStatus | null }) {
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-xl flex-col items-center justify-center gap-6 py-12 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-tertiary">
+        <LayersIcon size={22} strokeWidth={1.75} />
+      </span>
+      <div className="space-y-2">
+        <h2 className="text-xl font-semibold tracking-tight text-primary">
+          One conversation, two models, a decision per turn
+        </h2>
+        <p className="mx-auto max-w-[52ch] text-sm leading-relaxed text-secondary">
+          The local model answers. A pointwise judge scores whether that answer
+          is enough. Below the threshold, the turn escalates to the remote model
+          — which receives the same conversation, so nothing is lost in the
+          handoff.
+        </p>
+      </div>
+
+      {pronto?.ready && (
+        <ol className="w-full space-y-1.5 text-left">
+          {[
+            [
+              "local",
+              pronto.local_label ?? "—",
+              "answers every turn, on your machine",
+            ],
+            [
+              "judge",
+              pronto.judge.model ?? "—",
+              "scores sufficiency · one API call per turn",
+            ],
+            [
+              "remote",
+              pronto.remote?.model ?? "unavailable",
+              pronto.remote
+                ? "answers only when the score is below the threshold"
+                : (pronto.remote_reason ?? ""),
+            ],
+          ].map(([papel, nome, nota]) => (
+            <li
+              key={papel}
+              className="flex flex-wrap items-baseline gap-x-3 rounded-lg bg-card px-3.5 py-2.5 shadow-sm ring-1 ring-black/[0.04]"
+            >
+              <span className="mono w-14 flex-none text-2xs uppercase tracking-wider text-tertiary">
+                {papel}
+              </span>
+              <span className="mono min-w-0 flex-1 truncate text-sm text-primary">
+                {nome}
+              </span>
+              <span className="text-xs text-secondary">{nota}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function TurnoView({
+  turno,
+  limiarAtual,
+  localLabel,
+  remotoLabel,
+}: {
+  turno: Turno;
+  limiarAtual: number;
+  localLabel: string;
+  remotoLabel: string | null;
+}) {
+  return (
+    <article className="space-y-3">
+      {/* A pergunta como balão à direita: a posição substitui o rótulo. */}
+      <div className="flex justify-end">
+        <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-action-fg [overflow-wrap:anywhere] sm:max-w-[70%]">
+          {turno.question}
+        </p>
+      </div>
+
+      <Resposta
+        papel="local"
+        nome={localLabel}
+        resposta={turno.local}
+        entregue={turno.entregue === "local"}
+      />
+
+      {turno.rota && (
+        <RouteCard
+          rota={turno.rota}
+          limiarAtual={limiarAtual}
+          remotoLabel={remotoLabel}
+        />
+      )}
+
+      {turno.remote && (
+        <Resposta
+          papel="remote"
+          nome={turno.remote.model ?? remotoLabel ?? "remote"}
+          resposta={turno.remote}
+          entregue={turno.entregue === "remote"}
+        />
+      )}
+
+      {turno.aviso && <Banner kind="warning">{turno.aviso}</Banner>}
+    </article>
+  );
+}
+
+/**
+ * Uma resposta, com o selo de ENTREGUE.
+ *
+ * O selo é o que impede a leitura errada: num turno que escalou, as duas
+ * respostas estão na tela, e sem dizer qual foi entregue a pessoa lê a
+ * primeira — que é justamente a que foi descartada.
+ */
+function Resposta({
+  papel,
+  nome,
+  resposta,
+  entregue,
+}: {
+  papel: "local" | "remote";
+  nome: string;
+  resposta: { text: string; streaming: boolean; error?: string; ms?: number };
+  entregue: boolean;
+}) {
+  return (
+    <div
+      data-model={papel === "local" ? "a" : "b"}
+      className={`rail-model min-w-0 border-l-2 pl-4 ${
+        entregue ? "border-[color:var(--m)]" : "border-[color:var(--m-line)]"
+      }`}
+    >
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="mono text-2xs uppercase tracking-wider text-tertiary">
+          {papel}
+        </span>
+        <span className="mono min-w-0 truncate text-xs text-secondary">
+          {nome}
+        </span>
+        {entregue && (
+          <StatusBadge status="dado" size="sm">
+            delivered
+          </StatusBadge>
+        )}
+        {resposta.ms !== undefined && (
+          <span className="mono text-2xs tabular-nums text-tertiary">
+            {(resposta.ms / 1000).toFixed(1)}s
+          </span>
+        )}
+      </div>
+
+      {resposta.error ? (
+        <p role="alert" className="text-sm text-invalid-fg">
+          {resposta.error}
+        </p>
+      ) : (
+        <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
+          {resposta.text}
+          {resposta.streaming && (
+            <span className="cursor-stream" aria-hidden="true" />
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default RelayPage;

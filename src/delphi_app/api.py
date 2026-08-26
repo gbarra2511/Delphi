@@ -74,6 +74,22 @@ class EvalRunRequest(BaseModel):
     seed: int | None = None
 
 
+class RelayRequest(BaseModel):
+    """Um turno do roteador.
+
+    `history` traz o que foi ENTREGUE em cada turno anterior — local quando
+    ficou, remoto quando escalou. Nao ha campo separado para "o que o local
+    respondeu e nao foi usado": o historico e o real, e guardar o descartado
+    junto convidaria a manda-lo por engano.
+    """
+
+    message: str
+    history: list[dict] = Field(default_factory=list)
+    threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    local: str | None = None
+    seed: int | None = Field(default=None, ge=0)
+
+
 class ToggleRequest(BaseModel):
     enabled: bool
 
@@ -122,6 +138,7 @@ def create_app(
     judge_cache_path: Path = Path(".judge-cache.json"),
     runs_dir: Path = Path("runs"),
     models_yaml: Path = Path("models.yaml"),
+    profile_path: Path = Path("profiles/delphi"),
     annotators: list[str] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Delphi")
@@ -271,6 +288,147 @@ def create_app(
 
         return StreamingResponse(
             stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    # ── roteamento ao vivo ───────────────────────────────────────────────
+    #
+    # O perfil e lido A CADA turno, nao no boot. Ele carrega a rubrica de
+    # suficiencia e o destino remoto, e as duas coisas sao o que a pessoa mexe
+    # enquanto explora o roteamento — reler custa a leitura de dois YAML e
+    # evita "editei a rubrica e nada mudou".
+
+    def _perfil():
+        from delphi.profile import ProfileError, load_profile
+
+        try:
+            return load_profile(profile_path)
+        except ProfileError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    def _remoto(perfil):
+        """O backend do destino remoto, ou por que ele nao existe.
+
+        DUAS ausencias diferentes, e a tela precisa distinguir: o perfil nao
+        declara `remote` (falta configurar o estudo) ou declara e a credencial
+        nao esta no ambiente (falta exportar uma chave). Colapsar as duas em
+        "sem remoto" manda a pessoa procurar no lugar errado.
+
+        `build_backend` LEVANTA quando falta credencial, e aqui isso nao pode
+        derrubar o turno: o roteador ainda mede a suficiencia, e um turno que
+        escalou sem ter para onde e informacao — dizer nada deixaria parecer
+        que a resposta local passou no limiar.
+        """
+        from delphi.backends import JudgeError, build_backend
+
+        if perfil.remote is None:
+            return None, "the profile declares no `remote` target"
+        try:
+            return build_backend(perfil.remote.backend, perfil.remote.model).backend, None
+        except JudgeError as exc:
+            return None, str(exc)
+
+    @app.get("/api/relay/status")
+    def relay_status() -> dict:
+        """O que o roteador precisa, e o que falta. Antes de custar dinheiro.
+
+        Existe porque as tres dependencias falham de formas diferentes — sem
+        rubrica de suficiencia, sem credencial de juiz, sem destino remoto — e
+        descobrir isso no meio do turno gasta a chamada local para nada.
+        """
+        from delphi.backends import detect_backend
+        from delphi.routing.live import LIMIAR_PADRAO
+
+        try:
+            perfil = _perfil()
+        except HTTPException as exc:
+            return {
+                "ready": False,
+                "reason": str(exc.detail),
+                "default_threshold": LIMIAR_PADRAO,
+            }
+
+        info = detect_backend()
+        local = next((m.key for m in state["config"].models), None)
+        faltando: list[str] = []
+        if perfil.sufficiency_rubric is None:
+            faltando.append(
+                "the profile has no rubrica-suficiencia.yaml — it is what the "
+                "router reads to decide whether an answer is enough"
+            )
+        if info.backend is None:
+            faltando.append(info.reason or "no credential for the judge")
+        if local is None:
+            faltando.append("no local model configured")
+
+        return {
+            "ready": not faltando,
+            "reason": None if not faltando else " · ".join(faltando),
+            "default_threshold": LIMIAR_PADRAO,
+            "local": local,
+            "local_label": next(
+                (m.label for m in state["config"].models if m.key == local), None
+            ),
+            "judge": {"available": info.backend is not None, "label": info.label,
+                      "model": info.model},
+            # O remoto e opcional: sem ele o roteador ainda MEDE a suficiencia,
+            # e a tela mostra o turno que teria escalado sem ter para onde.
+            "remote": perfil.remote.to_dict() if perfil.remote else None,
+            "remote_reason": _remoto(perfil)[1],
+            "profile": str(profile_path),
+        }
+
+    @app.post("/api/relay")
+    async def relay(req: RelayRequest) -> StreamingResponse:
+        from delphi.backends import detect_backend
+        from delphi_app.relay import Turno, rodar_turno
+
+        perfil = _perfil()
+        if perfil.sufficiency_rubric is None:
+            raise HTTPException(
+                422,
+                "The profile has no `rubrica-suficiencia.yaml`. The router asks "
+                "'is this answer enough?', which is a different question from the "
+                "pairwise rubric — reusing that one would judge something else.",
+            )
+
+        info = detect_backend()
+        if info.backend is None:
+            raise HTTPException(503, info.reason or "No credential for the judge.")
+
+        local = req.local or next((m.key for m in state["config"].models), None)
+        if local is None:
+            raise HTTPException(503, "No local model configured.")
+
+        remoto, _ = _remoto(perfil)
+
+        seed = (
+            req.seed
+            if req.seed is not None
+            else state["config"].params.seed
+            if state["config"].params.seed is not None
+            else random.randint(1, 2**31 - 1)
+        )
+
+        turno = Turno(
+            message=req.message,
+            historico=req.history,
+            limiar=req.threshold,
+        )
+
+        return StreamingResponse(
+            rodar_turno(
+                turno,
+                orquestrador=orchestrator(),
+                local_key=local,
+                juiz=info.backend,
+                rubric=perfil.sufficiency_rubric,
+                remoto=remoto,
+                remoto_label=perfil.remote.model if perfil.remote else "",
+                system_prompt=state["config"].params.system_prompt,
+                seed=seed,
+            ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

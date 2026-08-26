@@ -83,6 +83,7 @@ def serve() -> int:
         ROOT / ".judge-cache.json",
         ROOT / "runs",
         config_path,
+        ROOT / "profiles" / "delphi",
     )
 
     print("\nDelphi em http://localhost:8000\n")

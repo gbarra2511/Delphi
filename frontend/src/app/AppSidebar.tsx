@@ -5,6 +5,7 @@ import {
   ChevronRightIcon,
   GaugeIcon,
   LayersIcon,
+  RelayIcon,
   RunsIcon,
   SettingsIcon,
 } from "../shared/ui";
@@ -65,7 +66,24 @@ function grupos(c: ContagensDaNavegacao | null): Grupo[] {
       titulo: "Explore",
       itens: [
         { to: "/arena", label: "Arena", icon: ArenaIcon },
-        { to: "/probe", label: "Probe", icon: GaugeIcon },
+        /*
+         * "Relay" — o roteamento ao vivo.
+         *
+         * O nome descreve o mecanismo em vez de nomear a feature: num revezamento
+         * o bastao passa de um corredor para o outro SEM parar a corrida, que e
+         * exatamente o que acontece quando o roteador entrega o turno ao modelo
+         * remoto levando o contexto junto. "Routing" ja e a tela que MEDE a
+         * curva; usar a mesma palavra nas duas faria a navegacao ter dois itens
+         * que parecem o mesmo lugar.
+         */
+        { to: "/relay", label: "Relay", icon: RelayIcon },
+        /*
+         * "Probe" saiu. Ele nomeava o ato de sondar e nao dizia o que a tela
+         * entrega: um lote de casos rodado rapido, sem swap, sem juri e sem
+         * bootstrap — modelo na bancada. "Bench" carrega as duas leituras que
+         * importam, bancada e benchmark, e diz que o resultado nao sai publicado.
+         */
+        { to: "/probe", label: "Bench", icon: GaugeIcon },
       ],
     },
     /*

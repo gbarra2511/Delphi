@@ -61,6 +61,13 @@ export {
   Terminal as TerminalIcon,
   Copy as CopyIcon,
   Layers as LayersIcon,
+  /*
+   * `Shuffle` para o Relay: duas setas que se cruzam e trocam de faixa. E o
+   * desenho do que a tela faz — o turno passa de uma perna para a outra — e
+   * distingue de `Layers`, que fica com Routing porque la o objeto e a curva
+   * empilhada de politicas.
+   */
+  Shuffle as RelayIcon,
   Search as SearchIcon,
   Play as PlayIcon,
   Scale as JudgeIcon,

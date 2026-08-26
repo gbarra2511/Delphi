@@ -68,6 +68,23 @@ export function valorP(valor: number | null | undefined): string {
   return `p = ${valor.toFixed(3)}`;
 }
 
+/**
+ * Uma fração de contagens, como percentual. `—` quando o total é zero.
+ *
+ * Zero de zero NÃO é 0%: "nada escalou" numa conversa que não aconteceu é uma
+ * afirmação sobre turnos que não existem. A mesma distinção que
+ * `routing/live.py:taxa_de_escalacao` faz no servidor, e ela existe nos dois
+ * lados porque a tela também calcula a taxa enquanto o turno corre.
+ */
+export function taxa(
+  parte: number | null | undefined,
+  total: number | null | undefined
+): string {
+  if (!total || total <= 0) return AUSENTE;
+  if (parte === null || parte === undefined) return AUSENTE;
+  return percentual(parte / total, total);
+}
+
 /** Contagem inteira. Zero é um valor legítimo e aparece como `0`. */
 export function contagem(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor))
