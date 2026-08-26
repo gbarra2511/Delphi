@@ -14,6 +14,7 @@ import {
   BackIcon,
   CheckIcon,
   ChevronRightIcon,
+  DelphiMark,
   ErrorState,
   Skeleton,
 } from "../../shared/ui";
@@ -167,16 +168,15 @@ export function OnboardingPage() {
       {/* Cabeçalho mínimo: a marca, e a saída. Nenhum destino. */}
       <header className="flex flex-none items-center justify-between gap-4 px-6 py-4 sm:px-10">
         <span className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-action font-heading text-sm font-bold text-action-fg">
-            D
+          {/* A marca, não a inicial — ver a nota em `AppShell`. */}
+          <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-action text-action-fg">
+            <DelphiMark size={16} />
           </span>
           <span className="min-w-0">
             <span className="block font-heading text-sm font-semibold tracking-tight text-primary">
               Delphi
             </span>
-            <span className="block text-2xs text-tertiary">
-              primeiros passos
-            </span>
+            <span className="block text-2xs text-tertiary">first steps</span>
           </span>
         </span>
 

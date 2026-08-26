@@ -5,7 +5,13 @@ import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
 import { listarRuns } from "../shared/lib/runs";
 import type { ContagensDaNavegacao } from "./AppSidebar";
-import { MenuIcon, PanelLeftIcon, SearchIcon, XIcon } from "../shared/ui";
+import {
+  DelphiMark,
+  MenuIcon,
+  PanelLeftIcon,
+  SearchIcon,
+  XIcon,
+} from "../shared/ui";
 import "../styles/base.css";
 
 /**
@@ -255,8 +261,18 @@ function Marca({
         title={compacto ? "Delphi" : undefined}
         className="flex min-w-0 items-center gap-2.5"
       >
-        <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-action font-heading text-sm font-bold text-action-fg">
-          D
+        {/*
+          A MARCA no ladrilho, não a letra `D`.
+
+          O `D` era marcador de posição de quando a marca não existia, e ele
+          contradizia o próprio desenho: o arco de cinco assentos com o
+          intervalo embaixo diz o que a plataforma faz, e uma inicial não diz
+          nada. Aqui o custo era maior que na entrada — este é o cabeçalho que
+          aparece em TODA tela, e era a única letra sobrando num produto que já
+          tinha marca.
+        */}
+        <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-action text-action-fg">
+          <DelphiMark size={18} />
         </span>
         {!compacto && (
           <span className="min-w-0">

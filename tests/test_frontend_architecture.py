@@ -627,3 +627,39 @@ def test_the_landing_shows_every_screen_of_the_platform():
     assert faltando == [], (
         f"telas que existem na barra e nao na pagina inicial: {faltando}"
     )
+
+
+def test_no_screen_puts_a_LETTER_where_the_mark_goes():
+    """O ladrilho da marca leva `DelphiMark`, nunca a inicial.
+
+    O `D` num quadrado preto era marcador de posicao de quando a marca nao
+    existia. Ele sobreviveu em TRES lugares depois de a marca ser desenhada — o
+    cabecalho da barra (que aparece em toda tela), o do onboarding e o da
+    miniatura da entrada — porque cada um foi escrito numa hora diferente e
+    nenhum deles quebra ao ficar velho.
+
+    A inicial tambem contradiz o desenho: o arco de cinco assentos com o
+    intervalo embaixo diz o que a plataforma FAZ, e uma letra nao diz nada.
+    """
+    tijolo = re.compile(r"bg-action[^\"]*\"[^>]*>\s*[A-Z]\s*<", re.S)
+    ofensores = [
+        str(arquivo.relative_to(SRC))
+        for arquivo in _fontes("app") + _fontes("features") + _fontes("shared")
+        if tijolo.search(arquivo.read_text(encoding="utf-8"))
+    ]
+    assert ofensores == [], f"letra no ladrilho da marca em: {ofensores}"
+
+
+def test_the_letter_tile_detector_catches_the_shape_it_was_born_from():
+    """Meta-teste: a forma exata que existia tem que ser pega."""
+    tijolo = re.compile(r"bg-action[^\"]*\"[^>]*>\s*[A-Z]\s*<", re.S)
+    antes = (
+        '<span className="grid h-8 w-8 flex-none place-items-center rounded-xl '
+        'bg-action font-heading text-sm font-bold text-action-fg">\n  D\n</span>'
+    )
+    depois = (
+        '<span className="grid h-8 w-8 flex-none place-items-center rounded-xl '
+        'bg-action text-action-fg">\n  <DelphiMark size={18} />\n</span>'
+    )
+    assert tijolo.search(antes), "o detector nao pega o que existia"
+    assert not tijolo.search(depois), "o detector acusa a correcao"
