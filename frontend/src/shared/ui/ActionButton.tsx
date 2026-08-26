@@ -37,10 +37,18 @@ const variantClasses = {
   outline:
     "border border-default bg-card text-primary hover:bg-raised active:bg-pressed",
   ghost: "text-secondary hover:bg-sunken active:bg-pressed",
-  danger:
-    "text-red-600 hover:bg-red-50 active:bg-red-100 dark:text-red-400 dark:hover:bg-red-900/30",
+  // `invalid` é o token de "não sustenta afirmação", e é o mesmo vermelho
+  // que o `StatusBadge` e o `ErrorState` usam. A escala crua que estava aqui
+  // escrevia o par claro/escuro à mão, então cada lugar podia divergir.
+  danger: "text-invalid-fg hover:bg-invalid-bg active:bg-invalid-bg",
 };
 
+/*
+  As alturas são as do PONTEIRO FINO. No toque, `touch-target` (ver
+  `base.css`) levanta o piso para 44px via `pointer: coarse` — sem isso o
+  `sm`, que é o tamanho mais usado da aplicação, dava um alvo de 32px no
+  celular e o toque caía ao lado do botão.
+*/
 const sizeClasses = {
   sm: "px-3 py-1.5 min-h-[32px] text-xs",
   md: "px-4 py-2 min-h-[40px] text-sm",
@@ -68,7 +76,7 @@ export function ActionButton({
    * ferramenta que reporta medição não deve saltar.
    */
   const base =
-    "inline-flex items-center justify-center gap-2 font-semibold rounded-lg transition-all duration-200 touch-manipulation whitespace-nowrap";
+    "inline-flex items-center justify-center gap-2 font-semibold rounded-lg transition-all duration-200 touch-manipulation touch-target whitespace-nowrap";
   const state = disabled || loading ? "opacity-40 cursor-not-allowed" : "";
 
   return (

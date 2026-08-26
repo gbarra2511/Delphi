@@ -1,4 +1,9 @@
-import { excluiONulo, percentual, AUSENTE } from "../../../shared/lib/format";
+import {
+  excluiONulo,
+  intervalo,
+  percentual,
+  AUSENTE,
+} from "../../../shared/lib/format";
 import { StatusBadge } from "../../../shared/ui";
 
 /**
@@ -100,9 +105,20 @@ export function IntervalBar({
   const temIntervalo = ponto !== null && baixo !== null && alto !== null;
   const decisivo = excluiONulo(baixo, alto, nulo);
 
-  const leitura = temIntervalo
-    ? `${percentual(ponto, n)} [${percentual(baixo, n)}–${percentual(alto, n)}]`
-    : AUSENTE;
+  /*
+    `intervalo()` de `format.ts`, e não a string montada à mão.
+
+    A função existia exatamente para isto — o comentário dela diz "separá-los
+    na tela convida a citar o ponto sem o intervalo" — e tinha ZERO
+    consumidores em toda a base, enquanto o componente que o `DESIGN.md` chama
+    de mais importante do produto reconstruía a mesma string aqui.
+
+    O risco não é estético: o travessão entre os limites é `–` (en dash) nos
+    dois lugares hoje, e nada impediria a próxima edição de trocar por `-` em
+    um só. Duas grafias do mesmo intervalo na mesma tela, e nenhum teste
+    reclamando.
+  */
+  const leitura = temIntervalo ? intervalo(ponto, baixo, alto, n) : AUSENTE;
 
   return (
     <div className="space-y-3">

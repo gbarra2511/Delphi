@@ -243,7 +243,18 @@ def inspect_gguf(caminho: str) -> InspecaoGGUF:
     inteira ter sido preparada.
     """
     p = Path(caminho).expanduser()
-    if not p.is_file():
+    # `is_file()` LEVANTA em vez de devolver `False` quando o nome nao cabe no
+    # sistema de arquivos: um caminho de 600 caracteres dava
+    # `OSError: [Errno 63] File name too long` e a tela recebia 500, que le como
+    # "o servidor quebrou" quando o que houve foi um caminho que nao existe.
+    #
+    # E o mesmo defeito que `runs_api` ja tinha corrigido para `is_dir()`, no
+    # mesmo mes, sem que ninguem procurasse os outros `is_*` do projeto.
+    try:
+        existe = p.is_file()
+    except OSError:
+        existe = False
+    if not existe:
         return InspecaoGGUF(
             path=str(p),
             exists=False,

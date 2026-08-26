@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ModelInfo, Timings } from "../api";
 import type { Answer, Exchange, TraceEntry } from "../useArena";
 import { ArenaIcon, BoltIcon, EmptyState, RAIL } from "../../../shared/ui";
+import { duracaoMs } from "../../../shared/lib/format";
 
 /**
  * Rótulo do modelo.
@@ -56,9 +57,7 @@ function Metrics({ t, best }: { t: Timings; best: boolean }) {
         tokens
       </span>
       <span>
-        <b className="font-semibold text-primary">
-          {(t.total_ms / 1000).toFixed(1)}s
-        </b>
+        <b className="font-semibold text-primary">{duracaoMs(t.total_ms)}</b>
       </span>
     </div>
   );
@@ -175,7 +174,7 @@ function ExchangeView({
         argumento inteiro da arena.
       */}
       <div className="flex justify-end">
-        <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%]">
+        <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-action-fg [overflow-wrap:anywhere] sm:max-w-[70%]">
           {exchange.question}
         </p>
       </div>
@@ -299,7 +298,7 @@ export function Arena({
               </div>
 
               {streaming && (
-                <span className="flex-none whitespace-nowrap rounded-full bg-action px-2 py-0.5 text-xs font-medium text-white">
+                <span className="flex-none whitespace-nowrap rounded-full bg-action px-2 py-0.5 text-xs font-medium text-action-fg">
                   generating…
                 </span>
               )}

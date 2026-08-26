@@ -83,7 +83,7 @@ function LinhaCaso({
             ))}
           </div>
         ) : result.judgment ? (
-          <span className="flex-none rounded-full bg-action px-2.5 py-0.5 text-xs font-medium text-white">
+          <span className="flex-none rounded-full bg-action px-2.5 py-0.5 text-xs font-medium text-action-fg">
             {result.judgment.winner === "empate"
               ? "tie"
               : `${result.judgment.winner.toUpperCase()} wins`}
@@ -171,7 +171,7 @@ function LinhaCaso({
         </div>
 
         {result.judgment && (
-          <div className="rounded-lg border border-default bg-card p-4">
+          <div className="space-y-2 rounded-lg border border-default bg-card p-4">
             <div className="flex items-center gap-2">
               <p className={LABEL}>Judge</p>
               {result.judged_from_cache && (
@@ -180,22 +180,53 @@ function LinhaCaso({
                 </span>
               )}
             </div>
-            <table className="mt-2 w-full text-sm">
-              <tbody>
-                {result.judgment.scores.map((s) => (
-                  <tr key={s.criterion}>
-                    <td className="py-1 pr-4 text-secondary">{s.criterion}</td>
-                    <td className="w-10 py-1 text-right font-mono tabular-nums font-semibold">
-                      {s.a}
-                    </td>
-                    <td className="w-10 py-1 text-right font-mono tabular-nums font-semibold">
-                      {s.b}
-                    </td>
+            {/*
+              A TABELA TINHA DUAS COLUNAS DE NÚMERO E NENHUM CABEÇALHO.
+
+              `s.a` e `s.b` saíam lado a lado sem nada dizendo qual era qual:
+              a nota estava na tela e a identidade do modelo, não. Quem lia
+              tinha de adivinhar pela ordem, e ordem não é rótulo.
+
+              O cabeçalho usa `ModelSeal`, que é como o resto da aplicação diz
+              A e B — selo cheio e selo contornado. Forma, não matiz: a lei do
+              `DESIGN.md` §3 existe porque cor aplicada a identidade é
+              justamente o viés que a plataforma mede.
+            */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-subtle">
+                    <th className="pb-1.5 pr-4 text-left text-2xs font-semibold uppercase tracking-wider text-tertiary">
+                      Criterion
+                    </th>
+                    <th className="w-10 pb-1.5 text-right" aria-label="Model A">
+                      <ModelSeal modelKey="a" size={16} className="ml-auto" />
+                    </th>
+                    <th className="w-10 pb-1.5 text-right" aria-label="Model B">
+                      <ModelSeal modelKey="b" size={16} className="ml-auto" />
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-2 text-sm text-secondary">
+                </thead>
+                <tbody>
+                  {result.judgment.scores.map((s) => (
+                    <tr key={s.criterion}>
+                      <td className="py-1 pr-4 text-secondary">
+                        {s.criterion}
+                      </td>
+                      <td className="w-10 py-1 text-right font-mono font-semibold tabular-nums">
+                        {s.a}
+                      </td>
+                      <td className="w-10 py-1 text-right font-mono font-semibold tabular-nums">
+                        {s.b}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Largura de leitura: a justificativa do juiz é prosa, e prosa
+                atravessando o cartão inteiro faz o olho perder a linha. */}
+            <p className="max-w-[70ch] text-sm text-secondary">
               {result.judgment.rationale}
             </p>
           </div>

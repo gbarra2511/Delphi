@@ -28,6 +28,8 @@ from delphi.annotation import (
     unswap_winner,
 )
 from delphi.run.store import RunStore
+
+from .run_lookup import abrir_run
 from delphi.stages.judge import pair_samples
 
 
@@ -91,15 +93,15 @@ def create_annotation_router(
         return allow_any_annotator or annotator in annotators
 
     def _store(run_id: str) -> RunStore:
-        caminho = Path(runs_dir) / run_id
-        # Ver a nota em `runs_api._store`: nome longo demais levanta OSError.
-        try:
-            existe = caminho.is_dir()
-        except OSError:
-            existe = False
-        if not existe:
-            raise HTTPException(404, f"Run '{run_id}' not found.")
-        return RunStore.open(caminho)
+        # FALTAVA A GUARDA DE TRAVESSIA, e esta rota ESCREVE no disco.
+        #
+        # O codigo antigo copiou de `runs_api._store` a protecao do nome longo e
+        # deixou a de travessia atras, com um comentario mandando "ver a nota em
+        # `runs_api._store`" — a metade nao copiada era a que importava.
+        # `/api/annotate/%2e%2e/progress` devolvia 200 enquanto
+        # `/api/runs/%2e%2e` devolvia 400, para o mesmo id; e `/submit` chama
+        # `append_annotation`, que faz `mkdir(parents=True)` antes de escrever.
+        return abrir_run(runs_dir, run_id)
 
     def _fila(run_id: str, quem: list[str] | None = None) -> list:
         """Reconstroi a fila. Deterministica, entao nao precisa ser persistida."""

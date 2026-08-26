@@ -179,7 +179,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
         mock_result: mock,
       });
       setDraft(BLANK);
-      setStatus({ text: "Ferramenta adicionada.", ok: true });
+      setStatus({ text: "Tool added.", ok: true });
       reload();
     } catch (err) {
       setStatus({ text: (err as Error).message, ok: false });
@@ -287,7 +287,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
 
       <DataCard padding="lg" className="space-y-4">
         <DataCardHeader
-          title="Nova ferramenta"
+          title="New tool"
           subtitle="It goes in active and visible to both models."
         />
 

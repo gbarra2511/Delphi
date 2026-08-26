@@ -192,6 +192,8 @@ export async function pullModel(
 export function tamanho(bytes: number | null | undefined): string {
   if (!bytes || bytes <= 0) return "—";
   const gb = bytes / 1024 ** 3;
-  if (gb >= 1) return `${gb.toFixed(1).replace(".", ",")} GB`;
+  // Ponto decimal, não vírgula: a plataforma é em inglês, e `2,5 GB` lê
+  // como dois valores separados por vírgula para quem espera ponto.
+  if (gb >= 1) return `${gb.toFixed(1)} GB`;
   return `${Math.round(bytes / 1024 ** 2)} MB`;
 }

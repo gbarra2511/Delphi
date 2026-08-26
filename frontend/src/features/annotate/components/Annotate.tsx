@@ -97,7 +97,7 @@ function Resposta({
   notas: Record<string, { first: number; second: number }>;
   onNota: (criterio: string, valor: number) => void;
 }) {
-  const titulo = posicao === "first" ? "Primeira resposta" : "Segunda resposta";
+  const titulo = posicao === "first" ? "First answer" : "Second answer";
 
   return (
     <div className={`flex min-w-0 flex-col ${SUPERFICIE}`}>
@@ -268,7 +268,7 @@ export function Annotate({
           {/* A mensagem do cliente, no mesmo vocabulário da arena: balão
               escuro alinhado à direita = foi o usuário que disse. */}
           <div className="flex justify-end">
-            <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere] sm:max-w-[70%]">
+            <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-action-fg [overflow-wrap:anywhere] sm:max-w-[70%]">
               {assignment.message}
             </p>
           </div>

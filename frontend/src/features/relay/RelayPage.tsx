@@ -5,7 +5,7 @@ import { RouteCard } from "./components/RouteCard";
 import { PipelineRail } from "./components/PipelineRail";
 import { RoutingTape } from "./components/RoutingTape";
 import { useResource } from "../../shared/lib/useResource";
-import { taxa } from "../../shared/lib/format";
+import { duracaoMs, taxa } from "../../shared/lib/format";
 import {
   ErrorState,
   IconButton,
@@ -494,7 +494,7 @@ function Resposta({
         )}
         {resposta.ms !== undefined && (
           <span className="mono text-2xs tabular-nums text-tertiary">
-            {(resposta.ms / 1000).toFixed(1)}s
+            {duracaoMs(resposta.ms)}
           </span>
         )}
       </div>

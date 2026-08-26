@@ -361,3 +361,57 @@ def test_previewing_the_judge_payload_with_no_conversational_case_says_so(app_cl
     corpo = cliente.post("/api/eval/preview-judge").json()
     assert corpo["payload"] is None
     assert corpo["note"]
+
+
+# ── travessia de caminho, e a metade da guarda que nao foi copiada ─────────
+
+
+def test_annotation_routes_reject_a_traversing_run_id(tmp_path):
+    """`/api/annotate/../...` e 400, igual a `/api/runs/..`.
+
+    O defeito: `runs_api._store` tinha DUAS guardas — travessia de caminho e
+    nome longo demais — e `annotation_api._store` copiou so a segunda, com um
+    comentario dizendo "ver a nota em `runs_api._store`". A metade nao copiada
+    era a que importava.
+
+    O resultado ficou no ar: `/api/annotate/%2e%2e/progress` devolvia 200
+    enquanto `/api/runs/%2e%2e` devolvia 400, para o MESMO id. E anotacao e a
+    unica familia de rotas que ESCREVE no disco — `append_annotation` faz
+    `mkdir(parents=True)` antes de gravar, entao um `submit` com `..` criaria
+    `data/annotations.jsonl` fora do diretorio de runs.
+
+    Hoje as duas rotas chamam `run_lookup.abrir_run`. Este teste existe para o
+    dia em que alguem "simplificar" uma delas de volta.
+    """
+    from fastapi.testclient import TestClient
+
+    from delphi_app.annotation_api import create_annotation_router
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    app.include_router(
+        create_annotation_router(tmp_path, annotators=["ana"], allow_any_annotator=True)
+    )
+    cliente = TestClient(app)
+
+    for id_ruim in ("..", "%2e%2e", "../..", "a/b", ".oculto"):
+        r = cliente.get(f"/api/annotate/{id_ruim}/progress")
+        assert r.status_code in (400, 404), (
+            f"id {id_ruim!r} devolveu {r.status_code}; travessia aceita"
+        )
+
+
+def test_inspecting_an_impossibly_long_path_is_not_a_500():
+    """Caminho de 600 caracteres nao derruba o `inspect`.
+
+    `Path.is_file()` LEVANTA `OSError: [Errno 63] File name too long` em vez de
+    devolver `False`. `runs_api` ja tinha corrigido isso para `is_dir()`; o
+    mesmo padrao seguiu vivo em `setup.inspect_gguf`, e a tela recebia 500 —
+    que le como "o servidor quebrou" quando o que houve foi um caminho que nao
+    existe.
+    """
+    from delphi_app.setup import inspect_gguf
+
+    resultado = inspect_gguf("/tmp/" + "a" * 600 + ".gguf")
+    assert resultado.exists is False
+    assert resultado.error and "not found" in resultado.error.lower()

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from delphi_app.api import create_app, event_to_sse
@@ -304,17 +306,35 @@ def test_the_battery_lists_every_judge_provider():
         }
 
 
-def test_no_credential_ever_crosses_the_api(monkeypatch):
+#: Toda rota que consulta provedor remoto. A lista existe porque o teste abaixo
+#: cobria UMA delas enquanto o nome prometia "a API" inteira — e as tres chamam
+#: `detect_backend`/`build_backend`, entao qualquer uma pode crescer um campo de
+#: diagnostico com a chave dentro.
+ROTAS_QUE_VEEM_CREDENCIAL = [
+    "/api/eval/battery",
+    "/api/relay/status",
+    "/api/setup/status",
+]
+
+
+@pytest.mark.parametrize("rota", ROTAS_QUE_VEEM_CREDENCIAL)
+def test_no_credential_ever_crosses_the_api(monkeypatch, rota):
     """Chave de API nao passa pela interface (spec §5).
 
     O que a rota devolve e o NOME da variavel e um booleano — nunca o valor.
     Sem este teste, acrescentar um campo de diagnostico com a chave dentro
     passaria numa revisao distraida.
+
+    Parametrizado em tres rotas depois de uma auditoria notar que ele varria so
+    `/api/eval/battery`: o nome afirmava uma propriedade da API e verificava um
+    endpoint. Nao havia vazamento nas outras duas — mas a garantia era menor do
+    que o nome dizia, e e o nome que faz alguem confiar.
     """
     segredo = "sk-NUNCA-DEVE-APARECER-NA-RESPOSTA"
     monkeypatch.setenv("OPENAI_API_KEY", segredo)
     monkeypatch.setenv("GEMINI_API_KEY", segredo + "-2")
-    bruto = _client().get("/api/eval/battery").text
+    monkeypatch.setenv("ANTHROPIC_API_KEY", segredo + "-3")
+    bruto = _client().get(rota).text
     assert segredo not in bruto
 
 

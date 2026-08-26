@@ -165,6 +165,33 @@
   }
 
   /*
+   * ── Alvo de toque ──────────────────────────────────────────────────────
+   *
+   * 44px onde o ponteiro é um DEDO, e o tamanho desenhado onde é um mouse.
+   *
+   * Os botões pequenos da aplicação têm 32px de altura mínima e os médios 40px.
+   * No mouse isso está certo: um alvo de 32px com um cursor de um pixel é
+   * confortável, e inflar tudo para 44px deixaria a interface parecendo feita
+   * para outra tela. No toque, 32px é abaixo do piso que a WCAG 2.5.5 e as duas
+   * diretrizes de plataforma pedem — e o custo não é estético, é o toque que
+   * cai ao lado do botão.
+   *
+   * `pointer: coarse` é a pergunta certa e não `max-width`: um tablet grande
+   * tem dedo e um laptop pequeno tem mouse, e largura de tela não distingue os
+   * dois. O bloco vazio existe para a classe existir no ponteiro fino sem
+   * mudar nada — assim o call site é sempre o mesmo.
+   */
+  .touch-target {
+    /* nada: no ponteiro fino o tamanho desenhado é o correto */
+  }
+  @media (pointer: coarse) {
+    .touch-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  /*
    * ── Identidade por FORMA, nunca por matiz ──────────────────────────────
    *
    * A carrega ponto sólido e filete contínuo; B, ponto vazado e filete

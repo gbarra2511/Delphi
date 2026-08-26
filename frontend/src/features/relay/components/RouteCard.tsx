@@ -42,7 +42,15 @@ export function RouteCard({
     !abstencao && Boolean(rota.label) && rotuloDizQueBasta === rota.escalate;
 
   return (
-    <div className="rounded-xl border border-default bg-sunken p-4">
+    /*
+      O RITMO VEM DAQUI, não de cinco `mt-3` empilhados.
+
+      Cada bloco abaixo carregava a própria margem superior. São cinco
+      lugares para o próximo ajuste esquecer um, e o esquecido não quebra
+      nada: fica só com o espaço errado, e ninguém percebe porque os cinco
+      nunca aparecem juntos na tela (dois deles são exclusivos entre si).
+    */
+    <div className="space-y-3 rounded-xl border border-default bg-sunken p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Router
@@ -72,7 +80,7 @@ export function RouteCard({
       </div>
 
       {/* ── a medida ─────────────────────────────────────────────────────── */}
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-heading text-3xl font-bold tabular-nums tracking-tight text-primary">
           {abstencao ? "—" : pct(rota.confidence as number)}
         </span>
@@ -95,12 +103,12 @@ export function RouteCard({
           "o juiz não disse" — e escalar por um ou por outro tem conserto
           diferente.
         */
-        <p className="mt-3 text-sm text-degraded-fg">
+        <p className="text-sm text-degraded-fg">
           The judge produced no usable label, so the turn escalated on
           precaution rather than on a low score.
         </p>
       ) : (
-        <div className="mt-3">
+        <div>
           <div className="relative h-3 w-full rounded-full bg-pressed">
             {/* A parte abaixo do limiar: a região que escala. */}
             <div
@@ -142,7 +150,7 @@ export function RouteCard({
         calibração da rubrica, e é o que diz para onde mover o limiar.
       */}
       {discordam && (
-        <p className="mt-3 rounded-lg bg-card px-3 py-2 text-xs leading-relaxed text-secondary">
+        <p className="rounded-lg bg-card px-3 py-2 text-xs leading-relaxed text-secondary">
           The judge called this{" "}
           <strong className="font-semibold text-primary">{rota.label}</strong>,
           and the score {rota.escalate ? "fell below" : "cleared"} your
@@ -153,7 +161,7 @@ export function RouteCard({
       )}
 
       {rota.rationale && (
-        <p className="mt-3 max-w-[62ch] border-t border-default pt-3 text-sm leading-relaxed text-secondary">
+        <p className="max-w-[62ch] border-t border-default pt-3 text-sm leading-relaxed text-secondary">
           “{rota.rationale}”
         </p>
       )}

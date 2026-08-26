@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppSidebar } from "./AppSidebar";
@@ -121,6 +121,72 @@ export function AppShell() {
   // tela nova com o menu ainda por cima dela.
   useEffect(() => setMenuAberto(false), [pathname]);
 
+  /*
+    A GAVETA É UM DIÁLOGO, e faltava tudo que faz um diálogo se comportar.
+
+    Ela abria como um `<div>` por cima da tela e mais nada: `Escape` não
+    fechava, a página atrás continuava rolando, `Tab` saía do menu e passeava
+    pelo conteúdo invisível atrás do overlay, e ao fechar o foco caía em lugar
+    nenhum em vez de voltar ao botão que abriu.
+
+    Nenhuma dessas quatro coisas aparece num teste de tela nem numa captura.
+    Todas aparecem para quem navega por teclado, e essa pessoa fica presa: o
+    foco está num menu que ela não vê mais, e não há atalho para sair.
+
+    O ciclo de `Tab` é feito à mão porque `inert` ainda não é confiável no
+    Safari que este projeto precisa suportar, e uma dependência de foco-trap
+    para uma gaveta seria peso maior que o problema.
+  */
+  const gatilhoDoMenu = useRef<HTMLButtonElement | null>(null);
+  const painelDoMenu = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuAberto) return;
+
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focaveis = () =>
+      Array.from(
+        painelDoMenu.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+
+    // O primeiro item recebe o foco: abrir um menu e deixar o foco atrás dele
+    // é o mesmo que não abrir, para quem usa teclado.
+    focaveis()[0]?.focus();
+
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMenuAberto(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const lista = focaveis();
+      if (lista.length === 0) return;
+      const primeiro = lista[0];
+      const ultimo = lista[lista.length - 1];
+      const ativo = document.activeElement;
+      if (e.shiftKey && ativo === primeiro) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && ativo === ultimo) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    }
+
+    document.addEventListener("keydown", aoTeclar);
+    return () => {
+      document.removeEventListener("keydown", aoTeclar);
+      document.body.style.overflow = anterior;
+      // Devolve o foco ao gatilho. Sem isto, fechar a gaveta larga o foco no
+      // `<body>` e o próximo `Tab` recomeça do topo da página.
+      gatilhoDoMenu.current?.focus();
+    };
+  }, [menuAberto]);
+
   return (
     <div className="flex h-full min-h-0 bg-sunken">
       {/*
@@ -160,14 +226,22 @@ export function AppShell() {
       </div>
 
       {menuAberto && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div
+          className="fixed inset-0 z-40 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sections"
+        >
           <button
             type="button"
             aria-label="Close menu"
             onClick={() => setMenuAberto(false)}
             className="absolute inset-0 bg-action/40 backdrop-blur-sm"
           />
-          <div className="absolute inset-y-0 left-0 flex w-60 flex-col bg-sunken shadow-xl">
+          <div
+            ref={painelDoMenu}
+            className="absolute inset-y-0 left-0 flex w-60 flex-col bg-sunken shadow-xl"
+          >
             <Marca aoFechar={() => setMenuAberto(false)} />
             <div className="min-h-0 flex-1">
               <AppSidebar
@@ -193,6 +267,7 @@ export function AppShell() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-page lg:rounded-2xl lg:shadow-sm lg:ring-1 lg:ring-black/[0.04]">
           <header className="flex flex-none items-center gap-3 border-b border-subtle px-4 py-2.5 sm:px-5">
             <button
+              ref={gatilhoDoMenu}
               type="button"
               onClick={() => setMenuAberto((v) => !v)}
               aria-label="Open menu"

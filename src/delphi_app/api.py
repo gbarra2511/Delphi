@@ -352,7 +352,18 @@ def create_app(
         if perfil.remote is None:
             return None, "the profile declares no `remote` target"
         try:
-            return build_backend(perfil.remote.backend, perfil.remote.model).backend, None
+            # `build_backend` DEVOLVE o backend; `detect_backend` devolve um
+            # informe com `.backend` dentro. O `.backend` que estava aqui era o
+            # idioma da segunda aplicado na primeira, e levantava
+            # `AttributeError: 'ClaudeBackend' object has no attribute 'backend'`.
+            #
+            # Ficou meses invisivel porque so dispara com credencial PRESENTE: o
+            # perfil de referencia declara `backend: anthropic` e o ambiente
+            # daqui tem `ANTHROPIC_FOUNDRY_API_KEY`, entao `build_backend`
+            # levantava `JudgeError` antes de chegar na linha. O caminho de erro
+            # escondia o caminho de sucesso — configurar a variavel certa
+            # quebraria as duas rotas do relay de uma vez.
+            return build_backend(perfil.remote.backend, perfil.remote.model), None
         except JudgeError as exc:
             return None, str(exc)
 

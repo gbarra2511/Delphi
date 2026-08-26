@@ -24,10 +24,10 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 p-4 sm:p-6 dark:border-red-900 dark:bg-red-900/20"
+      className="rounded-lg border border-invalid-border bg-invalid-bg p-4 sm:p-6"
     >
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-red-600">
+        <span className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-invalid-dot">
           <AlertCircleIcon
             size={18}
             className="text-white"
@@ -36,10 +36,8 @@ export function ErrorState({
         </span>
         <div className="min-w-0 space-y-3">
           <div className="space-y-1">
-            <h3 className="text-base font-semibold text-red-900 dark:text-red-200">
-              {title}
-            </h3>
-            <p className="max-w-[66ch] text-sm text-red-700 [overflow-wrap:anywhere] dark:text-red-300">
+            <h3 className="text-base font-semibold text-invalid-fg">{title}</h3>
+            <p className="max-w-[66ch] text-sm text-invalid-fg [overflow-wrap:anywhere] opacity-90">
               {error.message}
             </p>
           </div>

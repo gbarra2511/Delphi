@@ -437,7 +437,7 @@ function ApontarArquivo({
           .replace(/[^a-z0-9._-]+/g, "-")
           .replace(/^-+|-+$/g, "")
           .slice(0, 40);
-        onPronto(sugerido || "modelo", r.path);
+        onPronto(sugerido || "model", r.path);
       }
     } catch (e) {
       toast.error((e as Error).message);

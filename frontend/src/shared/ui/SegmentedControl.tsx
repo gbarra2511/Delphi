@@ -47,7 +47,7 @@ export function SegmentedControl({
             title={o.hint}
             onClick={() => onChange?.(o.value)}
             className={[
-              "inline-flex min-h-[32px] touch-manipulation items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium",
+              "inline-flex min-h-[32px] touch-manipulation touch-target items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium",
               "transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
               ativo
                 ? "bg-action text-action-fg shadow-sm"

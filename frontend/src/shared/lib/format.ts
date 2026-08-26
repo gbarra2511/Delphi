@@ -144,18 +144,48 @@ export function dataHora(iso: string | null | undefined): string {
   }).format(d);
 }
 
-/** Duração entre dois carimbos, para runs que registraram o fim. */
+/**
+ * Duração a partir de um total em MILISSEGUNDOS.
+ *
+ * Existe porque três telas tinham o número em ms na mão e nenhuma função aqui
+ * aceitava isso: `duracao()` pedia dois carimbos ISO. As três escreveram
+ * `(ms / 1000).toFixed(1) + "s"` inline — o `PipelineRail`, o `RelayPage` e a
+ * `Arena` —, e a régua de corte passou a existir em três lugares. Quando o
+ * primeiro passo de pipeline passar de um minuto, dois deles vão continuar
+ * imprimindo `73.4s`.
+ *
+ * ## A casa decimal aparece e desaparece, e isso é a regra
+ *
+ * Abaixo de 10s a casa decimal é informação: um turno de 0,6s e um de 1,2s são
+ * decisões diferentes do roteador, e arredondar os dois para "1s" apaga
+ * justamente o que a tela existe para mostrar. De 10s em diante ela é falsa
+ * precisão — ninguém decide nada com o décimo de segundo de um lote de 43s.
+ *
+ * É a mesma ideia de `percentual`, onde a precisão segue o `n`: o formato
+ * relata quanto o instrumento consegue afirmar, e não o quanto sabe escrever.
+ */
+export function duracaoMs(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0)
+    return AUSENTE;
+  if (ms < 10_000) return `${(ms / 1000).toFixed(1)}s`;
+  if (ms < 60_000) return `${Math.round(ms / 1000)}s`;
+  const minutos = Math.floor(ms / 60_000);
+  if (minutos < 60) return `${minutos}min`;
+  return `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Duração entre dois carimbos, para runs que registraram o fim.
+ *
+ * Delega em `duracaoMs`: a régua de corte mora num lugar só, senão um run de
+ * 90 minutos e um turno de 90 minutos se escrevem diferente.
+ */
 export function duracao(
   inicio: string | null | undefined,
   fim: string | null | undefined
 ): string {
   if (!inicio || !fim) return AUSENTE;
-  const ms = new Date(fim).getTime() - new Date(inicio).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return AUSENTE;
-  const minutos = Math.floor(ms / 60000);
-  if (minutos < 1) return `${Math.round(ms / 1000)}s`;
-  if (minutos < 60) return `${minutos}min`;
-  return `${Math.floor(minutos / 60)}h${String(minutos % 60).padStart(2, "0")}`;
+  return duracaoMs(new Date(fim).getTime() - new Date(inicio).getTime());
 }
 
 /**

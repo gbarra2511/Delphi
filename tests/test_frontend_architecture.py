@@ -663,3 +663,31 @@ def test_the_letter_tile_detector_catches_the_shape_it_was_born_from():
     )
     assert tijolo.search(antes), "o detector nao pega o que existia"
     assert not tijolo.search(depois), "o detector acusa a correcao"
+
+
+def test_text_white_never_sits_on_a_flipping_surface():
+    """`text-white` sobre `bg-action` fica BRANCO NO BRANCO no tema escuro.
+
+    `--action-primary-bg` e `--ink-600` no claro e `--grey-100` no escuro: a
+    acao primaria inverte junto com a superficie, para continuar sendo a coisa
+    de maior contraste da tela. `--action-primary-fg` inverte com ela.
+
+    `text-white` NAO inverte. No claro parecia certo — branco sobre tinta — e no
+    escuro virava branco sobre quase-branco. A bolha da mensagem do usuario na
+    Arena e na tela de anotacao ficaram ilegiveis, e nada quebrou: o texto
+    estava lá, com o mesmo tamanho e na mesma posicao, invisivel.
+
+    Quatro lugares tinham o defeito. O par certo e `bg-action` +
+    `text-action-fg`, sempre.
+    """
+    padrao = re.compile(r'class(Name)?="[^"]*"')
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        for m in padrao.finditer(arquivo.read_text(encoding="utf-8")):
+            classe = m.group(0)
+            if "bg-action" in classe and "text-white" in classe:
+                ofensores.append(f"{arquivo.relative_to(SRC)}: {classe[:90]}")
+    assert ofensores == [], (
+        "branco no branco no tema escuro — use `text-action-fg`:\n  "
+        + "\n  ".join(ofensores)
+    )

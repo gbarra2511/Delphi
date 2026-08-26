@@ -1,6 +1,7 @@
 import type { EstadoEstagio, Estagios } from "../useRelay";
 import type { Momento } from "../api";
 import { SpinnerIcon } from "../../../shared/ui";
+import { duracaoMs } from "../../../shared/lib/format";
 
 /**
  * Os três tempos do turno, enquanto eles acontecem.
@@ -105,7 +106,7 @@ function Passo({
       */}
       {ms !== undefined && (
         <span className="mono text-2xs tabular-nums opacity-70">
-          {(ms / 1000).toFixed(1)}s
+          {duracaoMs(ms)}
         </span>
       )}
     </span>

@@ -34,6 +34,8 @@ from delphi.run.store import (
     RunStore,
 )
 
+from .run_lookup import abrir_run
+
 #: A curva de deferral, gravada por `delphi route`. Fica na RAIZ, ao lado do
 #: relatorio, porque e publicavel pelo mesmo motivo: numeros agregados, sem uma
 #: linha do dataset dentro.
@@ -108,24 +110,10 @@ def create_runs_router(runs_dir: Path) -> APIRouter:
     router = APIRouter(prefix="/api/runs")
 
     def _store(run_id: str) -> RunStore:
-        # `run_id` vem da URL. Sem esta checagem, `../..` leria manifesto de
-        # fora do diretorio de runs — travessia de caminho num servidor que
-        # tambem serve arquivo estatico.
-        if "/" in run_id or "\\" in run_id or run_id.startswith("."):
-            raise HTTPException(400, f"Identificador de run invalido: {run_id!r}")
-        caminho = Path(runs_dir) / run_id
-        # `is_dir()` LEVANTA em vez de devolver `False` quando o nome nao cabe
-        # no sistema de arquivos: um id de 300 caracteres dava
-        # `OSError: [Errno 63] File name too long`, e o cliente recebia 500 —
-        # que le como "o servidor quebrou" quando o que houve foi um id que nao
-        # existe. Um nome que o disco nao consegue nomear e um run ausente.
-        try:
-            existe = caminho.is_dir()
-        except OSError:
-            existe = False
-        if not existe:
-            raise HTTPException(404, f"Run '{run_id}' nao encontrado.")
-        return RunStore.open(caminho)
+        # As duas guardas — travessia de caminho e nome longo demais — moram em
+        # `run_lookup`. Estavam aqui, e a copia em `annotation_api` levou so uma
+        # das duas: ver a nota do modulo.
+        return abrir_run(runs_dir, run_id)
 
     @router.get("")
     def listar() -> list[dict]:
