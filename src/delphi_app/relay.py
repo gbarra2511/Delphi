@@ -51,6 +51,9 @@ class Turno:
     message: str
     historico: list[dict]
     limiar: float = LIMIAR_PADRAO
+    #: `depois` mede a resposta; `antes` preve a partir da mensagem. Ver
+    #: `routing/live.py:MOMENTOS`.
+    momento: str = "depois"
 
 
 def _evento(tipo: str, **campos) -> str:
@@ -79,6 +82,82 @@ def payload_do_juiz(rubric: Rubric, mensagem: str, historico: list[dict], respos
             f"# Criterios\n{rubric.render_criteria()}\n\n"
             f"# Resposta a julgar\n{resposta}"
         ),
+    )
+
+
+def payload_da_previsao(
+    rubric: Rubric,
+    mensagem: str,
+    historico: list[dict],
+    descricao_do_local: str,
+) -> JudgePayload:
+    """O que sai da maquina no modo `antes`: a mensagem, sem resposta nenhuma.
+
+    A instrucao da rubrica de suficiencia e reaproveitada como BASE do que
+    "dar conta" significa — os criterios sao os mesmos —, mas o enunciado troca
+    o tempo do verbo. Reusar a instrucao pareada intacta pediria ao juiz para
+    avaliar uma resposta que ainda nao existe, e ele responderia alguma coisa:
+    juiz sempre responde, e e por isso que o enunciado errado nao falha, mente.
+
+    O modelo local e DESCRITO em vez de nomeado. "morada-base" nao diz nada a
+    um juiz externo; "um assistente pequeno, ajustado para atendimento
+    imobiliario" e o que permite a previsao ser sobre este modelo e nao sobre
+    modelos de linguagem em geral.
+    """
+    linhas = [
+        f"{m.get('role', '?')}: {m.get('content', '')}"
+        for m in historico
+        if isinstance(m, dict)
+    ]
+    contexto = ("# Historico da conversa\n" + "\n".join(linhas) + "\n\n") if linhas else ""
+    return JudgePayload(
+        system=(
+            f"{rubric.instructions}\n\n"
+            "IMPORTANTE — esta tarefa e uma PREVISAO, nao uma avaliacao. Nenhuma "
+            "resposta foi gerada ainda. Voce vai estimar, para cada criterio, a "
+            "nota que a resposta do modelo abaixo PROVAVELMENTE receberia se ele "
+            "respondesse a mensagem agora. Baixe a nota quando a mensagem exigir "
+            "conhecimento especifico, calculo, dado externo ou varias etapas; "
+            "mantenha alta quando ela for do escopo declarado do modelo e "
+            "resolvivel com o que ele sabe."
+        ),
+        user=(
+            f"# O modelo que vai responder\n{descricao_do_local}\n\n"
+            f"# Mensagem do cliente\n{mensagem}\n\n"
+            f"{contexto}"
+            f"# Criterios\n{rubric.render_criteria()}"
+        ),
+    )
+
+
+def prever(
+    juiz,
+    rubric: Rubric,
+    turno: Turno,
+    descricao_do_local: str,
+) -> Decisao:
+    """A decisao do modo `antes`. Mesma aritmetica, outro tempo do verbo."""
+    from delphi.judge_schema import RoutePrediction
+
+    payload = payload_da_previsao(
+        rubric, turno.message, turno.historico, descricao_do_local
+    )
+    try:
+        previsao = juiz.judge(payload, RoutePrediction)
+    except Exception as exc:  # noqa: BLE001 — falha do juiz e abstencao
+        return decidir(
+            notas=None,
+            rotulo="",
+            justificativa=f"O juiz nao respondeu: {exc}",
+            limiar=turno.limiar,
+        )
+
+    notas = {s.criterion: s.score for s in previsao.scores} if previsao else None
+    return decidir(
+        notas=notas,
+        rotulo=getattr(previsao, "label", "") or "",
+        justificativa=getattr(previsao, "rationale", "") or "",
+        limiar=turno.limiar,
     )
 
 
@@ -142,6 +221,7 @@ async def rodar_turno(
     *,
     orquestrador,
     local_key: str,
+    local_descricao: str,
     juiz,
     rubric: Rubric,
     remoto,
@@ -149,16 +229,76 @@ async def rodar_turno(
     system_prompt: str,
     seed: int,
 ) -> AsyncIterator[str]:
-    """Emite os frames SSE do turno inteiro.
+    """Emite os frames SSE do turno inteiro, nos dois momentos.
 
     Devolve texto ja serializado em vez de objetos de evento porque os eventos
-    deste fluxo nao sao os do chat: eles carregam ESTAGIO, e reaproveitar
-    `StreamEvent` obrigaria a enfiar "de qual perna do roteador isto veio" num
-    tipo que nao tem esse conceito.
+    deste fluxo carregam ESTAGIO, e reaproveitar `StreamEvent` obrigaria a
+    enfiar "de qual perna do roteador isto veio" num tipo que nao tem esse
+    conceito.
     """
-    from delphi_app.runtime.base import DoneEvent, ErrorEvent, TokenEvent
+    from delphi_app.runtime.base import (
+        DoneEvent,
+        ErrorEvent,
+        TokenEvent,
+        ToolCallEvent,
+        ToolResultEvent,
+    )
 
-    # ── 1. o local responde ────────────────────────────────────────────────
+    yield _evento("mode", mode=turno.momento, threshold=turno.limiar)
+
+    # ── modo ANTES: decidir, e so entao gerar uma vez ──────────────────────
+    if turno.momento == "antes":
+        yield _evento("stage", stage="judge", state="start")
+        inicio = time.monotonic()
+        decisao = prever(juiz, rubric, turno, local_descricao)
+        yield _evento(
+            "route",
+            **decisao.to_dict(),
+            ms=round((time.monotonic() - inicio) * 1000),
+            predicted=True,
+        )
+
+        if decisao.escalar and remoto is not None:
+            yield _evento("stage", stage="remote", state="start", model=remoto_label)
+            inicio = time.monotonic()
+            try:
+                texto = remoto.generate(
+                    payload_do_remoto(system_prompt, turno.message, turno.historico),
+                    max_tokens=MAX_TOKENS_REMOTO,
+                )
+            except Exception as exc:  # noqa: BLE001
+                yield _evento("error", stage="remote", message=str(exc))
+            else:
+                yield _evento("token", stage="remote", text=texto)
+                yield _evento(
+                    "stage", stage="remote", state="end",
+                    ms=round((time.monotonic() - inicio) * 1000),
+                )
+                yield _evento("delivered", stage="remote")
+                return
+
+        if decisao.escalar and remoto is None:
+            yield _evento(
+                "error",
+                stage="remote",
+                message=(
+                    "This turn escalated, but no remote target is available. The "
+                    "local model answered instead — without having been chosen."
+                ),
+            )
+
+        # Ou nao escalou, ou escalou e nao havia para onde: o local responde, e
+        # esta e a UNICA geracao do turno. E aqui que o modo `antes` economiza.
+        yield _evento("stage", stage="local", state="start", model=local_key)
+        async for frame in _rodar_local(
+            orquestrador, turno, local_key, seed, TokenEvent, DoneEvent, ErrorEvent,
+            ToolCallEvent, ToolResultEvent,
+        ):
+            yield frame
+        yield _evento("delivered", stage="local")
+        return
+
+    # ── modo DEPOIS: o local responde, e a resposta e medida ───────────────
     yield _evento("stage", stage="local", state="start", model=local_key)
     local_texto = ""
     local_timings: dict = {}
@@ -170,6 +310,20 @@ async def rodar_turno(
         if isinstance(evento, TokenEvent):
             local_texto += evento.text
             yield _evento("token", stage="local", text=evento.text)
+        elif isinstance(evento, ToolCallEvent):
+            # A chamada de ferramenta E parte do processo que a tela existe
+            # para mostrar. Descarta-la fazia o turno parecer parado enquanto o
+            # modelo buscava um imovel, e a resposta aparecia do nada citando
+            # dados que ninguem viu de onde vieram.
+            yield _evento(
+                "tool_call", stage="local", tool=evento.tool_name,
+                arguments=evento.arguments,
+            )
+        elif isinstance(evento, ToolResultEvent):
+            yield _evento(
+                "tool_result", stage="local", tool=evento.tool_name,
+                result=evento.result,
+            )
         elif isinstance(evento, DoneEvent):
             local_timings = evento.timings.to_dict()
         elif isinstance(evento, ErrorEvent):
@@ -185,11 +339,10 @@ async def rodar_turno(
         yield _evento(
             "error",
             stage="local",
-            message="O modelo local nao produziu texto. Sem resposta nao ha o que julgar.",
+            message="The local model produced no text. With no answer there is nothing to judge.",
         )
         return
 
-    # ── 2. o juiz avalia ───────────────────────────────────────────────────
     yield _evento("stage", stage="judge", state="start")
     inicio = time.monotonic()
     decisao, _ = avaliar(juiz, rubric, turno, local_texto)
@@ -197,17 +350,17 @@ async def rodar_turno(
         "route",
         **decisao.to_dict(),
         ms=round((time.monotonic() - inicio) * 1000),
+        predicted=False,
     )
 
     if not decisao.escalar:
         yield _evento("delivered", stage="local")
         return
 
-    # ── 3. o remoto responde ───────────────────────────────────────────────
     if remoto is None:
         # Escalou e nao ha para onde. A resposta local vai, e a tela precisa
-        # dizer que ela foi ENTREGUE sem ter passado no limiar — o contrario
-        # de silenciar e deixar parecer que passou.
+        # dizer que ela foi ENTREGUE sem ter passado no limiar — o contrario de
+        # silenciar e deixar parecer que passou.
         yield _evento(
             "error",
             stage="remote",
@@ -232,11 +385,44 @@ async def rodar_turno(
         return
 
     # O backend remoto nao streama: `generate` devolve o texto inteiro. Emitir
-    # como um token so e honesto — fatiar em pedacos falsos daria a impressao
-    # de streaming que nao houve, e a leitura de tok/s ficaria inventada.
+    # como um token so e honesto — fatiar em pedacos falsos daria a impressao de
+    # streaming que nao houve, e a leitura de tok/s ficaria inventada.
     yield _evento("token", stage="remote", text=texto)
     yield _evento(
         "stage", stage="remote", state="end",
         ms=round((time.monotonic() - inicio) * 1000),
     )
     yield _evento("delivered", stage="remote")
+
+
+async def _rodar_local(
+    orquestrador, turno: Turno, local_key: str, seed: int,
+    TokenEvent, DoneEvent, ErrorEvent, ToolCallEvent, ToolResultEvent,
+) -> AsyncIterator[str]:
+    """A geracao local como sequencia de frames. Usado pelo modo `antes`."""
+    timings: dict = {}
+    inicio = time.monotonic()
+    async for evento in orquestrador.run_turn(
+        turno.message, [local_key], turno.historico, seed
+    ):
+        if isinstance(evento, TokenEvent):
+            yield _evento("token", stage="local", text=evento.text)
+        elif isinstance(evento, ToolCallEvent):
+            yield _evento(
+                "tool_call", stage="local", tool=evento.tool_name,
+                arguments=evento.arguments,
+            )
+        elif isinstance(evento, ToolResultEvent):
+            yield _evento(
+                "tool_result", stage="local", tool=evento.tool_name,
+                result=evento.result,
+            )
+        elif isinstance(evento, DoneEvent):
+            timings = evento.timings.to_dict()
+        elif isinstance(evento, ErrorEvent):
+            yield _evento("error", stage="local", message=evento.message)
+            return
+    yield _evento(
+        "stage", stage="local", state="end", timings=timings,
+        ms=round((time.monotonic() - inicio) * 1000),
+    )

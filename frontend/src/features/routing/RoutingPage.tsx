@@ -106,8 +106,27 @@ export function RoutingPage() {
         */
         <Secao
           titulo="No curve yet"
-          descricao="It comes out of three commands, in this order — each reads what the previous one wrote. Run them in a terminal, against a run that has already been judged."
+          descricao="The curve is a measurement over a frozen run, and it comes out of three commands — each reads what the previous one wrote. If what you want is to SEE the router decide, that happens in Relay, turn by turn."
+          acao={
+            <ActionButton
+              variant="outline"
+              size="sm"
+              iconAfter={<ChevronRightIcon size={14} />}
+              onClick={() => navegar("/relay")}
+            >
+              Open Relay
+            </ActionButton>
+          }
         >
+          {/*
+            O ATALHO VEM ANTES DOS COMANDOS, e a ordem é a resposta a uma
+            queixa: esta tela abria com três linhas de terminal, e a pessoa que
+            só queria ver o roteamento funcionando não tinha para onde clicar.
+
+            Relay não substitui os comandos — ele responde outra pergunta. Aqui
+            se mede a curva inteira sobre um run congelado; lá se vê a decisão
+            de UMA mensagem. Quem vai publicar precisa das duas.
+          */}
           <ol className="space-y-3">
             {PASSOS.map((p, i) => (
               <li key={p.comando} className="flex min-w-0 items-start gap-3">

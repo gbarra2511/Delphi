@@ -36,11 +36,28 @@ export function RouteCard({
   const escalariaAgora = abstencao || (rota.confidence ?? 0) < limiarAtual;
   const mudou = escalariaAgora !== rota.escalate;
 
+  // O rótulo diz "basta" e o limiar mandou embora, ou o contrário.
+  const rotuloDizQueBasta = rota.label === "suficiente";
+  const discordam =
+    !abstencao && Boolean(rota.label) && rotuloDizQueBasta === rota.escalate;
+
   return (
     <div className="rounded-xl border border-default bg-sunken p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
           Router
+          {rota.predicted && (
+            /*
+              PREDIÇÃO E MEDIÇÃO NÃO PODEM LER IGUAL.
+              
+              No modo `antes` o juiz não viu resposta nenhuma — ele apostou. O
+              número tem a mesma cara e não tem a mesma força, e sem esta marca
+              alguém compara os dois no mesmo gráfico.
+            */
+            <span className="ml-2 rounded bg-accent-soft px-1.5 py-px font-medium normal-case tracking-normal text-accent-on">
+              predicted
+            </span>
+          )}
         </p>
         {rota.escalate ? (
           <StatusBadge
@@ -110,6 +127,29 @@ export function RouteCard({
             <span>100%</span>
           </div>
         </div>
+      )}
+
+      {/*
+        O RÓTULO E O LIMIAR PODEM DISCORDAR, e a tela precisa dizer isso.
+        
+        O juiz devolve dois sinais: a nota por critério (contínua, que é o que
+        a curva de deferral varre) e o rótulo (categórico, a chamada dele). O
+        limiar é SEU, e pode ser mais exigente ou mais frouxo que a régua do
+        juiz. Quando divergem, "escalated" ao lado de "suficiente" lê como
+        contradição — e não é: é você tendo pedido mais do que o juiz exige.
+        
+        Escondê-lo seria pior que mostrar. A divergência é informação sobre a
+        calibração da rubrica, e é o que diz para onde mover o limiar.
+      */}
+      {discordam && (
+        <p className="mt-3 rounded-lg bg-card px-3 py-2 text-xs leading-relaxed text-secondary">
+          The judge called this{" "}
+          <strong className="font-semibold text-primary">{rota.label}</strong>,
+          and the score {rota.escalate ? "fell below" : "cleared"} your
+          threshold of {pct(limiarAtual)}. The two can disagree: the label is
+          the judge&rsquo;s own bar, the threshold is yours —{" "}
+          {rota.escalate ? "yours is stricter here." : "yours is looser here."}
+        </p>
       )}
 
       {rota.rationale && (

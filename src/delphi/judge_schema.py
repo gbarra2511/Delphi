@@ -59,6 +59,28 @@ class PointwiseJudgment(BaseModel):
         return sum(s.score for s in self.scores)
 
 
+class RoutePrediction(BaseModel):
+    """A PREVISAO de suficiencia: o modelo local vai dar conta desta mensagem?
+
+    Mesma forma de `PointwiseJudgment` de proposito — as mesmas notas, sobre os
+    mesmos criterios, na mesma escala. E o que permite as duas decisoes cairem
+    no mesmo eixo de confianca e serem comparaveis.
+
+    O que muda e o TEMPO do verbo, e ele muda tudo: aqui o juiz nao viu resposta
+    nenhuma, ele esta apostando. Por isso o tipo e separado em vez de um campo
+    `previsto: bool` — uma predicao guardada no tipo de uma medicao vira medicao
+    na primeira vez que alguem agregar os dois.
+    """
+
+    scores: list[PointwiseScore] = Field(
+        description="Nota PREVISTA por criterio, para a resposta que o modelo local daria"
+    )
+    label: str = Field(
+        description='"suficiente", "insuficiente" ou "ambiguo" — a previsao'
+    )
+    rationale: str = Field(description="Por que, em no maximo duas frases")
+
+
 @dataclass(frozen=True)
 class JudgePayload:
     """Exatamente o que sai da maquina. Existe para ser mostrado antes."""

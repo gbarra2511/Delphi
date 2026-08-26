@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { relayApi, type RelayStatus } from "./api";
-import { useRelay, type Turno } from "./useRelay";
+import { relayApi, type Momento, type RelayStatus } from "./api";
+import { useRelay, type Chamada, type Turno } from "./useRelay";
 import { RouteCard } from "./components/RouteCard";
+import { PipelineRail } from "./components/PipelineRail";
 import { useResource } from "../../shared/lib/useResource";
 import { taxa } from "../../shared/lib/format";
 import {
@@ -9,6 +10,7 @@ import {
   IconButton,
   LayersIcon,
   RAIL,
+  SegmentedControl,
   SendIcon,
   Skeleton,
   SpinnerIcon,
@@ -41,6 +43,15 @@ export function RelayPage() {
   const { turnos, busy, error, send, reset, setError } = useRelay();
   const [input, setInput] = useState("");
   const [limiar, setLimiar] = useState(0.5);
+  /*
+   * `depois` é o padrão, e a escolha do padrão é uma afirmação.
+   *
+   * Ele é o modo que MEDE — o juiz vê a resposta de verdade —, e é a regra que
+   * a curva de deferral varre. `antes` é o modo que economiza a geração local,
+   * e em troca é aposta. Nascer no modo que mede evita que o primeiro número
+   * que a pessoa vê seja uma predição sem ela ter pedido.
+   */
+  const [momento, setMomento] = useState<Momento>("depois");
   const scroller = useRef<HTMLDivElement>(null);
 
   const pronto = status.status === "ready" ? status.data : null;
@@ -72,6 +83,24 @@ export function RelayPage() {
       <div
         className={`flex flex-none flex-wrap items-center gap-x-5 gap-y-2 border-b border-subtle py-2.5 ${RAIL}`}
       >
+        <SegmentedControl
+          ariaLabel="When the routing decision is taken"
+          value={momento}
+          onChange={(v) => setMomento(v as Momento)}
+          options={[
+            {
+              value: "depois",
+              label: "after",
+              hint: "The local model answers, and the judge scores that answer. This is a MEASUREMENT, and it is the rule the deferral curve sweeps. Costs one local generation plus one judge call, every turn.",
+            },
+            {
+              value: "antes",
+              label: "before",
+              hint: "The router reads the message and predicts whether the local model can handle it, before generating. Only the chosen model runs — this is the mode where escalating saves the local generation. In exchange it is a PREDICTION: it can be wrong in a way the other mode cannot.",
+            },
+          ]}
+        />
+
         <label className="flex items-center gap-2.5">
           <span className="text-xs font-medium text-secondary">Threshold</span>
           <input
@@ -179,7 +208,7 @@ export function RelayPage() {
           const v = input;
           setInput("");
           setError(null);
-          void send(v, limiar);
+          void send(v, limiar, momento);
         }}
         className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
       >
@@ -309,14 +338,38 @@ function TurnoView({
         </p>
       </div>
 
-      <Resposta
-        papel="local"
-        nome={localLabel}
-        resposta={turno.local}
-        entregue={turno.entregue === "local"}
+      {/* A trilha primeiro: ela é o que diz o que está acontecendo AGORA. */}
+      <PipelineRail
+        estagios={turno.estagios}
+        ms={turno.ms}
+        momento={turno.momento}
       />
 
-      {turno.rota && (
+      {/*
+        A ORDEM SEGUE O MOMENTO.
+
+        No `antes` o cartão do roteador vem antes da resposta, porque foi essa a
+        ordem dos fatos — e pôr a resposta primeiro nos dois modos apagaria a
+        única diferença que o seletor de modo produz na tela.
+      */}
+      {turno.momento === "antes" && turno.rota && (
+        <RouteCard
+          rota={turno.rota}
+          limiarAtual={limiarAtual}
+          remotoLabel={remotoLabel}
+        />
+      )}
+
+      {turno.estagios.local !== "pulado" && (
+        <Resposta
+          papel="local"
+          nome={localLabel}
+          resposta={turno.local}
+          entregue={turno.entregue === "local"}
+        />
+      )}
+
+      {turno.momento === "depois" && turno.rota && (
         <RouteCard
           rota={turno.rota}
           limiarAtual={limiarAtual}
@@ -353,7 +406,13 @@ function Resposta({
 }: {
   papel: "local" | "remote";
   nome: string;
-  resposta: { text: string; streaming: boolean; error?: string; ms?: number };
+  resposta: {
+    text: string;
+    trace: Chamada[];
+    streaming: boolean;
+    error?: string;
+    ms?: number;
+  };
   entregue: boolean;
 }) {
   return (
@@ -381,6 +440,37 @@ function Resposta({
           </span>
         )}
       </div>
+
+      {/*
+        AS FERRAMENTAS ANTES DO TEXTO, porque foi essa a ordem: o modelo chamou,
+        recebeu, e só então escreveu. Pô-las depois faria a resposta parecer
+        conhecimento próprio, quando ela veio de uma consulta.
+      */}
+      {resposta.trace.length > 0 && (
+        <ul className="mb-2 space-y-1">
+          {resposta.trace.map((c, i) => (
+            <li
+              key={`${c.tool}-${i}`}
+              className="mono flex flex-wrap items-baseline gap-x-2 rounded-md bg-sunken px-2.5 py-1.5 text-2xs text-secondary"
+            >
+              <span className="flex-none font-semibold text-primary">
+                → {c.tool}
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {JSON.stringify(c.arguments ?? {})}
+              </span>
+              {c.result !== undefined && (
+                <span
+                  className="min-w-0 flex-1 truncate text-tertiary"
+                  title={JSON.stringify(c.result)}
+                >
+                  ← {JSON.stringify(c.result)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {resposta.error ? (
         <p role="alert" className="text-sm text-invalid-fg">

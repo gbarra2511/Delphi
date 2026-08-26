@@ -463,3 +463,42 @@ def test_the_empty_state_tile_is_not_hand_rolled():
         if "shadow-gray-900/20" in arquivo.read_text(encoding="utf-8")
     ]
     assert ofensores == [], f"ladrilho desenhado a mao em: {ofensores}"
+
+
+def test_the_relay_history_comes_from_a_ref_not_from_state():
+    """O historico do relay e lido de um REF, e isto pinou um bug embarcado.
+
+    A versao anterior lia o historico de DENTRO do updater do `setTurnos`:
+
+        let historico = [];
+        setTurnos((prev) => { historico = historicoEntregue(prev); ... });
+        streamRelay({ history: historico })   // <- ainda vazio
+
+    O updater do React nao roda na hora, roda na renderizacao. Entao a
+    requisicao saia com o valor de ANTES — `[]` — e o modelo respondia "nao
+    consigo lembrar das perguntas anteriores". Ele estava certo: ninguem tinha
+    mandado.
+
+    O defeito tinha a pior forma possivel: o turno 1 FUNCIONAVA, porque ali o
+    historico e vazio de verdade. So aparecia no segundo turno, e a essa altura
+    parece limitacao do modelo em vez de bug da tela.
+
+    Este teste le a FORMA da correcao, nao o comportamento — nao ha runner de
+    JS aqui. E o suficiente para a proxima refatoracao que "simplificar" o ref
+    de volta para leitura de estado falhar em vez de passar.
+    """
+    fonte = (SRC / "features/relay/useRelay.ts").read_text(encoding="utf-8")
+
+    assert "historicoRef" in fonte, "o ref do historico desapareceu"
+    assert "historicoRef.current.slice()" in fonte, (
+        "o envio deixou de ler o ref de forma sincrona — e o caminho de volta "
+        "para o bug do historico vazio"
+    )
+
+    # E a regra que causou o bug: nada de atribuir a variavel de fora dentro do
+    # updater. `historicoEntregue` era a funcao que fazia isso, e ela foi
+    # apagada de proposito — uma regra, um lugar.
+    assert "historicoEntregue" not in _sem_comentario(fonte), (
+        "`historicoEntregue` voltou. Ela derivava o historico do estado no "
+        "momento do envio, que e exatamente onde o valor esta velho."
+    )

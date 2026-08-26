@@ -77,6 +77,25 @@ def confianca_de(notas: dict | None) -> float | None:
     return min(1.0, max(0.0, media / NOTA_MAXIMA))
 
 
+#: Os dois momentos em que se pode decidir, e eles NAO medem a mesma coisa.
+#:
+#: `depois` — o local responde, o juiz pontua a RESPOSTA, e a decisao sai de uma
+#: medicao. E a regra que `SlmConfidencePolicy` aplica sobre o run congelado,
+#: entao a curva medida descreve exatamente isto. Custa uma geracao local mais
+#: uma chamada de juiz, sempre; escalar acrescenta a remota.
+#:
+#: `antes` — o roteador le a MENSAGEM e preve se o local vai dar conta, antes de
+#: gerar. Custa uma chamada de juiz mais UMA geracao, a do destino escolhido —
+#: e o unico modo em que escalar economiza a geracao local. Em troca, e
+#: predicao: ele pode errar de um jeito que o modo `depois` nao pode, porque o
+#: `depois` viu a resposta de verdade.
+#:
+#: A distincao existe no tipo, e nao num booleano, porque a tela precisa dizer
+#: qual dos dois produziu o numero. Um grafico que mistura medicao e predicao no
+#: mesmo eixo afirma uma precisao que so metade dos pontos tem.
+MOMENTOS = ("antes", "depois")
+
+
 def decidir(
     *,
     notas: dict | None,

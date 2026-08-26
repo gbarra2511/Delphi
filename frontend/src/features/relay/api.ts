@@ -1,5 +1,14 @@
 import { json } from "../../shared/lib/http";
 
+/**
+ * Quando a decisão é tomada.
+ *
+ * `depois` mede a resposta local; `antes` prevê pela mensagem e gera uma vez
+ * só. Ver `delphi/routing/live.py:MOMENTOS` — a diferença não é de gosto, é de
+ * o número ser medição ou aposta.
+ */
+export type Momento = "antes" | "depois";
+
 /** O que o roteador precisa, e o que falta. Lido ANTES de custar dinheiro. */
 export type RelayStatus = {
   ready: boolean;
@@ -26,12 +35,14 @@ export type RelayStatus = {
    * mensagem só mandaria a pessoa procurar no lugar errado.
    */
   remote_reason: string | null;
+  moments: Momento[];
   profile: string;
 };
 
 export type Estagio = "local" | "judge" | "remote";
 
 export type EventoRelay =
+  | { type: "mode"; mode: Momento; threshold: number }
   | {
       type: "stage";
       stage: Estagio;
@@ -42,6 +53,13 @@ export type EventoRelay =
     }
   | { type: "token"; stage: Estagio; text: string }
   | {
+      type: "tool_call";
+      stage: Estagio;
+      tool: string;
+      arguments: Record<string, unknown>;
+    }
+  | { type: "tool_result"; stage: Estagio; tool: string; result: unknown }
+  | {
       type: "route";
       escalate: boolean;
       confidence: number | null;
@@ -50,6 +68,8 @@ export type EventoRelay =
       rationale: string;
       reason: string;
       ms?: number;
+      /** `true` no modo `antes`: previsão, não medição. */
+      predicted?: boolean;
     }
   | { type: "delivered"; stage: Estagio }
   | { type: "error"; stage: Estagio; message: string };
@@ -76,6 +96,7 @@ export async function streamRelay(
     message: string;
     history: { role: string; content: string }[];
     threshold: number;
+    moment: Momento;
   },
   onEvent: (e: EventoRelay) => void
 ): Promise<void> {

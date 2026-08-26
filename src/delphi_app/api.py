@@ -86,6 +86,9 @@ class RelayRequest(BaseModel):
     message: str
     history: list[dict] = Field(default_factory=list)
     threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    #: `depois` mede a resposta local; `antes` preve pela mensagem e gera UMA
+    #: vez. Ver `delphi/routing/live.py:MOMENTOS`.
+    moment: str = Field(default="depois", pattern="^(antes|depois)$")
     local: str | None = None
     seed: int | None = Field(default=None, ge=0)
 
@@ -338,7 +341,7 @@ def create_app(
         descobrir isso no meio do turno gasta a chamada local para nada.
         """
         from delphi.backends import detect_backend
-        from delphi.routing.live import LIMIAR_PADRAO
+        from delphi.routing.live import LIMIAR_PADRAO, MOMENTOS
 
         try:
             perfil = _perfil()
@@ -376,6 +379,7 @@ def create_app(
             # e a tela mostra o turno que teria escalado sem ter para onde.
             "remote": perfil.remote.to_dict() if perfil.remote else None,
             "remote_reason": _remoto(perfil)[1],
+            "moments": list(MOMENTOS),
             "profile": str(profile_path),
         }
 
@@ -415,6 +419,18 @@ def create_app(
             message=req.message,
             historico=req.history,
             limiar=req.threshold,
+            momento=req.moment,
+        )
+
+        # O modo `antes` preve sobre um modelo que o juiz nao conhece, e
+        # "morada-base" nao diz nada a ele. O `system_prompt` do estudo E a
+        # descricao mais fiel que existe do que este modelo deveria saber
+        # fazer — usa-lo aqui evita inventar uma segunda descricao que
+        # divergiria da primeira no dia em que uma das duas mudasse.
+        local_descricao = (
+            f"{next((m.label for m in state['config'].models if m.key == local), local)}"
+            f" — um modelo pequeno rodando localmente. Escopo declarado a ele:\n"
+            f"{state['config'].params.system_prompt}"
         )
 
         return StreamingResponse(
@@ -422,6 +438,7 @@ def create_app(
                 turno,
                 orquestrador=orchestrator(),
                 local_key=local,
+                local_descricao=local_descricao,
                 juiz=info.backend,
                 rubric=perfil.sufficiency_rubric,
                 remoto=remoto,
