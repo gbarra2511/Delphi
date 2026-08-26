@@ -82,7 +82,7 @@ function Contrato({
         <code className="ml-auto truncate font-mono text-tertiary">
           {Object.keys(
             (parameters as Record<string, unknown>)?.properties ?? {}
-          ).join(", ") || "no parameters"}
+          ).join(", ") || "{t.ferramentas.semParametro}"}
         </code>
       </summary>
 

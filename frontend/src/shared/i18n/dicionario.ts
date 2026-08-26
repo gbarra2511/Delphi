@@ -42,6 +42,8 @@ const EN = {
     fechar: "Close",
     carregando: "Loading…",
     tentarDeNovo: "Try again",
+    naoCarregou: "Could not load",
+    semCredencial: "no credential",
     naoMedido: "not measured",
     custaApi: "Calls the API.",
     seguraGpu: "Holds the GPU.",
@@ -696,6 +698,30 @@ const EN = {
     rodadaAnalisar:
       "Out comes the number, with an interval, corrected for judge error. Copy `preregistro.example.yaml` first — the primary endpoint gets fixed before you see the result.",
   },
+
+  modelos: {
+    naoRodando: "not running",
+    depoisRecarregue: "Then reload this page.",
+    jaNoOllama: "Already in Ollama",
+    jaNoOllamaDica: "Pick from the models this Ollama already has.",
+    baixarDica: "Pulls from the Ollama registry, with progress.",
+    arquivoDica: "Points at a file on disk. It stays where it is.",
+    origem: "Model source",
+    ggufNaoAchado:
+      "I could not find this model's .gguf file in Ollama's store. It can chat, but it cannot enter the study.",
+    falhaNoDownload: "Download failed.",
+    baixouSemGguf:
+      "The model downloaded, but I could not find its .gguf file on disk.",
+    podeConversarNaoEstudar: "It can chat, but it cannot enter the study.",
+    semAugmentation: "No augmentation",
+    assentos: "Seats",
+    assentosDescricao:
+      "One model in each. If you are studying the effect of a fine-tune, seat A is usually the base model and B the trained one — but the platform assumes nothing: it compares whatever you put in.",
+    ambosDePe: "both standing",
+    umBastaParaConversar:
+      "One model is enough to chat in the Arena, but not to compare.",
+    escreveEm: "Writes to",
+  },
 } satisfies Record<string, Record<string, unknown>>;
 
 /** A forma exigida dos dois idiomas. Ver a nota do módulo. */
@@ -711,6 +737,8 @@ const PT: Dicionario = {
     fechar: "Fechar",
     carregando: "Carregando…",
     tentarDeNovo: "Tentar de novo",
+    naoCarregou: "Não foi possível carregar",
+    semCredencial: "sem credencial",
     naoMedido: "não medido",
     custaApi: "Chama a API.",
     seguraGpu: "Segura a GPU.",
@@ -1369,6 +1397,30 @@ const PT: Dicionario = {
       "Volte aqui e abra Rotular. Você rotula uma amostra à mão, sem saber qual modelo é qual.",
     rodadaAnalisar:
       "Sai o número, com intervalo, corrigido pelo erro do juiz. Copie o `preregistro.example.yaml` antes — o desfecho primário é fixado antes de você ver o resultado.",
+  },
+
+  modelos: {
+    naoRodando: "não está rodando",
+    depoisRecarregue: "Depois recarregue esta página.",
+    jaNoOllama: "Já no Ollama",
+    jaNoOllamaDica: "Escolha entre os modelos que este Ollama já tem.",
+    baixarDica: "Baixa do registro do Ollama, com progresso.",
+    arquivoDica: "Aponta para um arquivo no disco. Ele fica onde está.",
+    origem: "Origem do modelo",
+    ggufNaoAchado:
+      "Não encontrei o arquivo .gguf deste modelo no armazenamento do Ollama. Ele consegue conversar, mas não pode entrar no estudo.",
+    falhaNoDownload: "Falha no download.",
+    baixouSemGguf: "O modelo baixou, mas não encontrei o .gguf dele no disco.",
+    podeConversarNaoEstudar:
+      "Ele consegue conversar, mas não pode entrar no estudo.",
+    semAugmentation: "Sem augmentation",
+    assentos: "Assentos",
+    assentosDescricao:
+      "Um modelo em cada. Se você está estudando o efeito de um fine-tune, o assento A costuma ser o modelo base e o B o treinado — mas a plataforma não supõe nada: ela compara o que você puser.",
+    ambosDePe: "os dois de pé",
+    umBastaParaConversar:
+      "Um modelo basta para conversar na Arena, mas não para comparar.",
+    escreveEm: "Escreve em",
   },
 };
 

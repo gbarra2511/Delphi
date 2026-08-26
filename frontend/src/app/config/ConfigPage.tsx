@@ -79,7 +79,7 @@ export function ConfigPage() {
         recurso.status === "ready"
           ? recurso.data.juiz.disponivel
             ? { status: "dado" as const, texto: recurso.data.juiz.rotulo }
-            : { status: "inconclusivo" as const, texto: "no credential" }
+            : { status: "inconclusivo" as const, texto: t.comum.semCredencial }
           : null,
     },
     {

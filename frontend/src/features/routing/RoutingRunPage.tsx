@@ -140,7 +140,7 @@ export function RoutingRunPage() {
             <Metric
               label={t.routing.aleatorio}
               value={percentual(aleatorio.auc)}
-              hint="sorteando na mesma taxa"
+              hint={t.routing.sorteioMesmaTaxa}
             />
             <Metric
               label={t.routing.diferenca}

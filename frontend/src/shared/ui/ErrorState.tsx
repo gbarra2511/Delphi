@@ -1,5 +1,6 @@
 import { ActionButton } from "./ActionButton";
 import { AlertCircleIcon, UndoIcon } from "./Icons";
+import { useT } from "../i18n";
 
 /**
  * O terceiro estado, que quase nunca alguém escreve.
@@ -12,15 +13,26 @@ import { AlertCircleIcon, UndoIcon } from "./Icons";
  * tela de erro sem saída obriga a pessoa a recarregar a página inteira,
  * perdendo o resto do estado.
  */
-export function ErrorState({
-  title = "Could not load",
-  error,
-  retry,
-}: {
+type Props = {
+  /** Quando ausente, o padrão traduzido. */
   title?: string;
   error: Error;
   retry: () => void;
-}) {
+};
+
+export function ErrorState({ title, error, retry }: Props) {
+  /*
+    O HOOK aqui, e nao um valor padrao literal.
+
+    `title = "Could not load"` no parametro fica em ingles em toda tela, e este
+    componente aparece em nove delas. O `shared/ui` nao conhece o dominio — mas
+    idioma nao e dominio, e o titulo padrao de um estado de erro e chrome como
+    qualquer rotulo da barra lateral.
+
+    Quem passa `title` continua ganhando: a tela que sabe o que falhou diz melhor
+    do que o padrao.
+  */
+  const t = useT();
   return (
     <div
       role="alert"
@@ -36,7 +48,9 @@ export function ErrorState({
         </span>
         <div className="min-w-0 space-y-3">
           <div className="space-y-1">
-            <h3 className="text-base font-semibold text-invalid-fg">{title}</h3>
+            <h3 className="text-base font-semibold text-invalid-fg">
+              {title ?? t.comum.naoCarregou}
+            </h3>
             <p className="max-w-[66ch] text-sm text-invalid-fg [overflow-wrap:anywhere] opacity-90">
               {error.message}
             </p>

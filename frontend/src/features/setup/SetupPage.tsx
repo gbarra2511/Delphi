@@ -12,6 +12,7 @@ import {
   type Sugestao,
 } from "./api";
 import { useResource } from "../../shared/lib/useResource";
+import { useT, type Dicionario } from "../../shared/i18n";
 import {
   ActionButton,
   AlertTriangleIcon,
@@ -98,11 +99,12 @@ function OllamaNoAr() {
 }
 
 function OllamaParado({ status }: { status: SetupStatus }) {
+  const t = useT();
   return (
     <DataCard padding="lg" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-semibold text-primary">Ollama is</h2>
-        <StatusBadge status="invalido">not running</StatusBadge>
+        <StatusBadge status="invalido">{t.modelos.naoRodando}</StatusBadge>
       </div>
       <p className="max-w-[66ch] text-sm text-secondary">
         {status.ollama.error ?? "Could not reach Ollama at localhost:11434."} It
@@ -122,7 +124,7 @@ function OllamaParado({ status }: { status: SetupStatus }) {
         and then run this, in a terminal you leave open:
       </p>
       <Comando>ollama serve</Comando>
-      <p className="text-xs text-tertiary">Then reload this page.</p>
+      <p className="text-xs text-tertiary">{t.modelos.depoisRecarregue}</p>
     </DataCard>
   );
 }
@@ -144,22 +146,23 @@ export function Comando({ children }: { children: string }) {
  * Antes eram três dicas visíveis ao mesmo tempo — duas delas descrevendo
  * caminhos que a pessoa não tomou.
  */
-const ORIGENS: { id: Origem; label: string; hint: string }[] = [
-  {
-    id: "instalado",
-    label: "Already in Ollama",
-    hint: "Pick from the models this Ollama already has.",
-  },
-  {
-    id: "baixar",
-    label: "Pull",
-    hint: "Pulls from the Ollama registry, with progress.",
-  },
-  {
-    id: "arquivo",
-    label: ".gguf file",
-    hint: "Points at a file on disk. It stays where it is.",
-  },
+/*
+  `label` e `hint` sao nomes de CHAVE do dicionario, resolvidos na renderizacao.
+
+  A tabela e module-level: nao ha hook aqui, e nao deve haver. Guardar a chave em
+  vez do texto e o que permite a tabela continuar sendo dado estatico.
+
+  "Pull" e ".gguf file" nao tem chave porque nao se traduzem: o primeiro e o nome
+  do comando do Ollama e o segundo e a extensao do arquivo.
+*/
+const ORIGENS: {
+  id: Origem;
+  label: keyof Dicionario["modelos"] | string;
+  hint: keyof Dicionario["modelos"];
+}[] = [
+  { id: "instalado", label: "jaNoOllama", hint: "jaNoOllamaDica" },
+  { id: "baixar", label: "Pull", hint: "baixarDica" },
+  { id: "arquivo", label: ".gguf file", hint: "arquivoDica" },
 ];
 
 function EscolhaDeOrigem({
@@ -169,6 +172,7 @@ function EscolhaDeOrigem({
   valor: Origem;
   onChange: (o: Origem) => void;
 }) {
+  const t = useT();
   return (
     <div className="space-y-2">
       {/*
@@ -178,13 +182,24 @@ function EscolhaDeOrigem({
         e o cabeçalho já usam para "um valor entre poucos".
       */}
       <SegmentedControl
-        ariaLabel="Model source"
+        ariaLabel={t.modelos.origem}
         value={valor}
         onChange={(v) => onChange(v as Origem)}
-        options={ORIGENS.map((o) => ({ value: o.id, label: o.label }))}
+        options={ORIGENS.map((o) => ({
+          value: o.id,
+          // `label` pode ser chave ou literal: "Pull" e ".gguf file" nao se
+          // traduzem. O `in` decide, e nao um `try`.
+          label:
+            o.label in t.modelos
+              ? t.modelos[o.label as keyof Dicionario["modelos"]]
+              : o.label,
+        }))}
       />
       <p className="text-xs text-secondary">
-        {ORIGENS.find((o) => o.id === valor)?.hint}
+        {(() => {
+          const chave = ORIGENS.find((o) => o.id === valor)?.hint;
+          return chave ? t.modelos[chave] : null;
+        })()}
       </p>
     </div>
   );
@@ -201,6 +216,7 @@ function ListaInstalados({
   escolhido: string;
   onEscolher: (m: ModeloLocal) => void;
 }) {
+  const t = useT();
   if (modelos.length === 0) {
     return (
       <p className="text-sm text-secondary">
@@ -245,10 +261,7 @@ function ListaInstalados({
                   digital. Dizer isso aqui evita a descoberta três passos
                   adiante. */}
               {!m.usable && (
-                <StatusBadge
-                  status="degradado"
-                  title="I could not find this model's .gguf file in Ollama's store. It can chat, but it cannot enter the study."
-                >
+                <StatusBadge status="degradado" title={t.modelos.ggufNaoAchado}>
                   no file
                 </StatusBadge>
               )}
@@ -272,6 +285,7 @@ function Baixar({
   sugestoes: Sugestao[];
   onPronto: (nome: string, ggufPath: string) => void;
 }) {
+  const t = useT();
   const [nome, setNome] = useState("");
   const [baixando, setBaixando] = useState(false);
   const [progresso, setProgresso] = useState<PullEvent | null>(null);
@@ -286,14 +300,14 @@ function Baixar({
         setProgresso(e);
         if (e.status === "resolved") resolvido = e.gguf_path ?? null;
         if (e.status === "error")
-          throw new Error(e.error ?? "Falha no download.");
+          throw new Error(e.error ?? t.modelos.falhaNoDownload);
       });
 
       if (progressoTemErro(progresso)) return;
       if (!resolvido) {
         toast.error(
           "The model downloaded, but I could not find its .gguf file on disk. " +
-            "It can chat, but it cannot enter the study."
+            t.modelos.podeConversarNaoEstudar
         );
         return;
       }
@@ -661,6 +675,7 @@ export function Assento({
 /* ── a página ───────────────────────────────────────────────────────────── */
 
 export function SetupPage() {
+  const t = useT();
   const status = useResource(() => setupApi.status(), []);
   const [instalados, setInstalados] = useState<ModeloLocal[]>([]);
   const [sugestoes, setSugestoes] = useState<Sugestao[]>([]);
@@ -777,11 +792,11 @@ export function SetupPage() {
       {s.ollama.available && (
         <>
           <Secao
-            titulo="Seats"
-            descricao="One model in each. If you are studying the effect of a fine-tune, seat A is usually the base model and B the trained one — but the platform assumes nothing: it compares whatever you put in."
+            titulo={t.modelos.assentos}
+            descricao={t.modelos.assentosDescricao}
             acao={
               prontos.length >= 2 ? (
-                <StatusBadge status="dado">both standing</StatusBadge>
+                <StatusBadge status="dado">{t.modelos.ambosDePe}</StatusBadge>
               ) : undefined
             }
           >
@@ -832,7 +847,7 @@ export function SetupPage() {
               </ActionButton>
               <span className="text-xs text-secondary">
                 {prontos.length === 1
-                  ? "One model is enough to chat in the Arena, but not to compare."
+                  ? t.modelos.umBastaParaConversar
                   : "Writes to "}
                 {prontos.length !== 1 && (
                   <code className="mono">{s.models_yaml}</code>

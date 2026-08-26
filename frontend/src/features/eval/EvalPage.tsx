@@ -92,7 +92,7 @@ function LinhaCaso({
           </span>
         ) : (
           <span className="flex-none text-xs text-tertiary">
-            {result.judge_error ? "judge unavailable" : "not judged"}
+            {result.judge_error ? "{t.bench.juizIndisponivel}" : "not judged"}
           </span>
         )}
       </summary>
