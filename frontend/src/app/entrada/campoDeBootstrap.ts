@@ -64,16 +64,45 @@ const DESCIDA = 0.1;
  *  O topo fica limpo para o texto não competir com o campo. */
 const SUBIDA = { inicio: 0.12, alcance: 0.3 };
 
+/**
+ * Quanto do campo sobra na última linha da PÁGINA, abaixo da dobra.
+ *
+ * A textura não podia terminar onde a dobra termina. Terminando ali, ela virava
+ * uma faixa no alto da tela com um corte horizontal duro no pé, e o cartão da
+ * plataforma ficava apoiado em preto liso — o desenho parava no meio do
+ * caminho. Agora o campo atravessa a dobra e vai até o fim da página, perdendo
+ * força na descida.
+ *
+ * Perdendo força, e não constante: abaixo da dobra quase tudo está DENTRO da
+ * distribuição, então sem decaimento a metade de baixo da página viraria um
+ * bloco branco. A primeira tentativa decaiu ao longo do que sobrava de página e
+ * foi exatamente isso — pela metade da descida o corpo da distribuição ainda
+ * estava a 75%, e um retângulo quase branco de 800px tomava a tela.
+ *
+ * O decaimento é exponencial e tem escala em PX, não em fração de página: a luz
+ * se dissolve em ~300px logo depois da dobra e o resto da página é a textura no
+ * piso, valha ela 400px ou 4000. A página termina em textura em vez de terminar
+ * num corte — e sem virar um bloco.
+ */
+const RESTO = 0.13;
+
 export type Intensidade = (px: number, y: number) => number;
 
 /**
- * Prepara o campo para uma página de `L × A` px de CSS.
+ * Prepara o campo para uma página de `L` px de largura.
+ *
+ * `dobra` é a altura da primeira tela, e é dela que sai TODA a geometria: o arco
+ * e a distribuição são dimensionados para caber de uma vez, sem nada em cima.
+ * A altura da PÁGINA não entra — o campo é definido para qualquer `y`, e quem
+ * decide até onde rasterizar é o canvas. É o que permite ao desenho estar
+ * completo na primeira tela e ainda assim não acabar ali.
  *
  * Devolve `intensidade(px, y)` em ~[0, 1]: 0 é ausência de ponto, 1 é ponto
  * cheio. Tudo que depende só do tamanho é calculado uma vez aqui — a chamada
  * por ponto acontece dezenas de milhares de vezes.
  */
-export function criarCampo(L: number, A: number): Intensidade {
+export function criarCampo(L: number, dobra: number): Intensidade {
+  const A = dobra;
   const raio = L * RAIO;
   const cx = L / 2;
   const cy = A * TOPO_DA_CUPULA + raio;
@@ -99,6 +128,10 @@ export function criarCampo(L: number, A: number): Intensidade {
   const inicio = A * SUBIDA.inicio;
   const alcance = A * SUBIDA.alcance;
 
+  /** Em quantos px a luz abaixo da dobra cai a ~37%. Amarrada à amplitude da
+   *  distribuição: a dissolução tem a escala do que está se dissolvendo. */
+  const escala = Math.max(1, amplitude * 0.55);
+
   return function intensidade(px: number, y: number): number {
     const d = Math.hypot(px - cx, y - cy);
 
@@ -108,7 +141,9 @@ export function criarCampo(L: number, A: number): Intensidade {
     if (d < raio) {
       v += PISO_INTERNO;
       v += 0.11 * Math.pow(1 - (raio - d) / raio, 0.35);
-      v += DESCIDA * (y / A);
+      // `min(1, …)`: o gradiente de descida se esgota na dobra. Sem o teto ele
+      // continuaria crescendo página abaixo e brigaria com o decaimento.
+      v += DESCIDA * Math.min(1, y / A);
 
       const t = (px - cx) / (L * 0.5);
       const densidade = MODAS.reduce(
@@ -121,6 +156,19 @@ export function criarCampo(L: number, A: number): Intensidade {
     }
 
     // Some em direção ao topo, para o texto não competir com o campo.
-    return v * Math.min(1, Math.max(0, (y - inicio) / alcance));
+    v *= Math.min(1, Math.max(0, (y - inicio) / alcance));
+
+    /*
+      E perde força depois da dobra, sem emenda visível.
+
+      Sai de 1 exatamente na linha da dobra — não há degrau ali — e cai para
+      `RESTO`, onde fica. É o que faz a textura continuar sob o cartão e ainda
+      existir na borda de baixo da página, sem que o meio vire um bloco.
+    */
+    if (y > dobra) {
+      v *= RESTO + (1 - RESTO) * Math.exp(-(y - dobra) / escala);
+    }
+
+    return v;
   };
 }

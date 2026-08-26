@@ -4,12 +4,12 @@ import { SpinnerIcon } from "./Icons";
 /**
  * Ação sólida, de ombro quadrado.
  *
- * **A primária é PRETA.** O violeta é acento de interface, não de ação — ele
+ * **A primária é PRETA.** O azul é acento de interface, não de ação — ele
  * vale para foco, item ativo de navegação, link, cursor de streaming e, no
  * máximo, um botão agêntico por tela. `variant="accent"` é esse um; usar dois
  * na mesma tela desfaz o motivo de ele existir.
  *
- * Violeta ao lado de um número é bug: nesta aplicação cor carrega estado
+ * Azul ao lado de um número é bug: nesta aplicação cor carrega estado
  * epistêmico, e acento não é estado epistêmico nenhum.
  */
 interface ActionButtonProps extends Omit<

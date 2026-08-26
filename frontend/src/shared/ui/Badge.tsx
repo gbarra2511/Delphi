@@ -14,7 +14,7 @@ type BadgeSize = "sm" | "md";
 
 const variantClasses: Record<BadgeVariant, string> = {
   neutral: "bg-sunken text-primary border-default",
-  // Violeta, e decorativo. Não pode encostar num número.
+  // Azul, e decorativo. Não pode encostar num número.
   accent: "bg-accent-soft text-accent-on border-accent",
   success:
     "bg-green-100 text-green-800 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800",

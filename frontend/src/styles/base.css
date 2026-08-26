@@ -69,7 +69,7 @@
     margin: 0;
   }
 
-  /* Cor de link é decidida por componente: o violeta é permitido em cinco
+  /* Cor de link é decidida por componente: o azul é permitido em cinco
      lugares e um `a` genérico não é um deles. */
   a {
     color: inherit;
@@ -92,7 +92,7 @@
   }
 
   /*
-   * Foco: o anel duplo violeta, igual em toda parte. É o único lugar onde o
+   * Foco: o anel duplo azul, igual em toda parte. É o único lugar onde o
    * acento é inegociável — ele precisa ser achável tanto sobre a ação preta
    * quanto sobre superfície branca.
    */
@@ -246,7 +246,7 @@
 
   /*
    * ── Streaming ─────────────────────────────────────────────────────────
-   * O cursor é o quarto dos cinco lugares onde o violeta entra.
+   * O cursor é o quarto dos cinco lugares onde o azul entra.
    */
   .cursor-stream {
     display: inline-block;

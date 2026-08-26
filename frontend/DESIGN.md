@@ -66,8 +66,15 @@ project in the design system would; here it simply has no hue. The system's
 "where colour appears" rule still holds — what changes is that in Delphi,
 appearing means appearing in black.
 
-Violet (`#7C56FF`) is the one exception, and it is **interface chrome only**:
+Azure (`#3170CF`) is the one exception, and it is **interface chrome only**:
 focus ring, links, selection, the streaming cursor. It never touches a number.
+
+It was violet (`#7C56FF`) until the entry screen was built. That screen is a
+halftone of white dots on the brand black, and the brand black is a cold
+blue-black: `#0E131F` sits at hue 222. Violet sits at 257 — far enough to read
+as a second, borrowed identity rather than the same palette seen twice. Azure is
+the ink's own hue with chroma added, so the accent is the light in the drawing
+instead of a colour imported from outside it.
 
 ---
 

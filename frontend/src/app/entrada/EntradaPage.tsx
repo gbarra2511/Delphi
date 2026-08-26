@@ -79,7 +79,7 @@ export function EntradaPage() {
   const [estagio, setEstagio] = useState(0);
 
   const t = TEXTOS[idioma];
-  const canvas = useBootstrapDome(escuro);
+  const { canvas, dobra } = useBootstrapDome(escuro);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", escuro);
@@ -115,23 +115,22 @@ export function EntradaPage() {
   }, []);
 
   return (
-    <div className="relative min-h-full overflow-y-auto scrollbar-thin bg-page text-primary">
+    <div className="min-h-full overflow-y-auto scrollbar-thin bg-page text-primary">
       {/*
-        PRIMEIRA DOBRA — o desenho, e nada em cima dele.
+        A CAMADA DO CAMPO cobre a PÁGINA, não a dobra.
 
-        A altura em `svh` e não `vh`: no Safari do iPhone `100vh` conta a barra
-        de endereço como se ela não existisse, e a distribuição — que é o pé do
-        desenho — cairia atrás dela. Um pouco menos que a tela cheia de
-        propósito: o que sobra é onde a borda do cartão aparece, e é ela que
-        conta que a página continua.
+        Este `div` existe só para ser medido: um contêiner de rolagem tem
+        `clientHeight` do que se vê, não do que se rola, então um canvas
+        `inset-0` colado nele cobriria uma tela e pararia. Aqui dentro a altura
+        é a do conteúdo, e o campo vai até a última linha da página — que é o
+        pedido: a textura não podia terminar num corte horizontal com o cartão
+        apoiado em preto liso.
+
+        A GEOMETRIA, essa sim, é medida na dobra (o `ref` na seção abaixo). O
+        desenho fica inteiro no que se vê de uma vez; o que atravessa é a
+        textura, perdendo força na descida.
       */}
-      <section className="relative grid min-h-[88svh] content-start">
-        {/*
-          O canvas é irmão do conteúdo e mede o PAI — por isso ele cobre esta
-          seção e não a página inteira. Foi a mudança da terceira correção: o
-          campo agora tem exatamente o tamanho do que se vê de uma vez, e
-          termina onde a dobra termina.
-        */}
+      <div className="relative">
         <canvas
           ref={canvas}
           aria-hidden="true"
@@ -140,76 +139,91 @@ export function EntradaPage() {
         />
 
         {/*
+          PRIMEIRA DOBRA — o desenho, e nada em cima dele.
+
+          A altura em `svh` e não `vh`: no Safari do iPhone `100vh` conta a barra
+          de endereço como se ela não existisse, e a distribuição — que é o pé do
+          desenho — cairia atrás dela. Um pouco menos que a tela cheia de
+          propósito: o que sobra é onde a borda do cartão aparece, e é ela que
+          conta que a página continua.
+        */}
+        <section
+          ref={dobra}
+          className="relative grid min-h-[88svh] content-start"
+        >
+          {/*
           O conteúdo, com largura de LEITURA. Diferente da do fundo de propósito:
           um preenche, o outro se lê.
         */}
-        <div className="relative mx-auto grid w-full max-w-6xl gap-fluid-md px-fluid-md pt-fluid-sm">
-          <Controles
-            idioma={idioma}
-            aoTrocarIdioma={() => setIdioma((v) => (v === "en" ? "pt" : "en"))}
-            escuro={escuro}
-            aoTrocarTema={() => setEscuro((v) => !v)}
-          />
+          <div className="relative mx-auto grid w-full max-w-6xl gap-fluid-md px-fluid-md pt-fluid-sm">
+            <Controles
+              idioma={idioma}
+              aoTrocarIdioma={() =>
+                setIdioma((v) => (v === "en" ? "pt" : "en"))
+              }
+              escuro={escuro}
+              aoTrocarTema={() => setEscuro((v) => !v)}
+            />
 
-          <div
-            className="grid justify-items-center gap-4 text-center transition-all duration-700 ease-fluid"
-            style={{
-              opacity: estagio >= 1 ? 1 : 0,
-              transform: estagio >= 1 ? "none" : "translateY(0.75rem)",
-            }}
-          >
-            <Lockup />
-            <h1 className="balance max-w-[26ch] font-heading text-section font-semibold text-primary">
-              {t.tese}
-            </h1>
-            {/*
+            <div
+              className="grid justify-items-center gap-4 text-center transition-all duration-700 ease-fluid"
+              style={{
+                opacity: estagio >= 1 ? 1 : 0,
+                transform: estagio >= 1 ? "none" : "translateY(0.75rem)",
+              }}
+            >
+              <Lockup />
+              <h1 className="balance max-w-[26ch] font-heading text-section font-semibold text-primary">
+                {t.tese}
+              </h1>
+              {/*
               A legenda faz a cúpula ser argumento em vez de textura. Sem ela
               aquilo é um degradê de pontos; com ela é a medição que o produto
               entrega, mostrada antes de ser explicada.
             */}
-            <p className="mono max-w-[46ch] text-[0.72rem] text-tertiary">
-              {t.cupula}
-            </p>
-          </div>
+              <p className="mono max-w-[46ch] text-[0.72rem] text-tertiary">
+                {t.cupula}
+              </p>
+            </div>
 
-          {/*
+            {/*
             OS JURADOS, e o Ollama com o ponto VAZIO — ele roda os candidatos, e
             por isso não pode julgar. A regra do §6.2 desenhada como um ponto que
             não foi preenchido, com `title` dizendo por quê.
           */}
-          <div
-            className="grid justify-items-center gap-3 transition-opacity duration-700 ease-fluid"
-            style={{ opacity: estagio >= 2 ? 1 : 0 }}
-          >
-            <span className="text-center text-[0.78rem] text-secondary">
-              {t.jurados}
-            </span>
-            <div className="flex flex-wrap items-center justify-center gap-x-fluid-sm gap-y-2">
-              {PROVEDORES.map((p) => (
-                <span
-                  key={p.name}
-                  className="flex min-w-0 items-center gap-2"
-                  title={p.seat ? undefined : `${p.name} ${t.semAssento}`}
-                >
+            <div
+              className="grid justify-items-center gap-3 transition-opacity duration-700 ease-fluid"
+              style={{ opacity: estagio >= 2 ? 1 : 0 }}
+            >
+              <span className="text-center text-[0.78rem] text-secondary">
+                {t.jurados}
+              </span>
+              <div className="flex flex-wrap items-center justify-center gap-x-fluid-sm gap-y-2">
+                {PROVEDORES.map((p) => (
                   <span
-                    className={`h-2 w-2 flex-none rounded-full border-[1.5px] border-[color:var(--text-secondary)] ${
-                      p.seat
-                        ? "bg-[color:var(--text-secondary)]"
-                        : "bg-transparent"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="whitespace-nowrap font-heading text-[0.84rem] font-semibold text-secondary">
-                    {p.name}
+                    key={p.name}
+                    className="flex min-w-0 items-center gap-2"
+                    title={p.seat ? undefined : `${p.name} ${t.semAssento}`}
+                  >
+                    <span
+                      className={`h-2 w-2 flex-none rounded-full border-[1.5px] border-[color:var(--text-secondary)] ${
+                        p.seat
+                          ? "bg-[color:var(--text-secondary)]"
+                          : "bg-transparent"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="whitespace-nowrap font-heading text-[0.84rem] font-semibold text-secondary">
+                      {p.name}
+                    </span>
                   </span>
-                </span>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/*
+        {/*
         SEGUNDA DOBRA — a plataforma DE VERDADE, com o mesmo `IntervalBar` do
         relatório e os mesmos números.
 
@@ -217,15 +231,16 @@ export function EntradaPage() {
         inferior, como uma janela que continua. É o convite a entrar feito por
         recorte em vez de por seta.
       */}
-      <section
-        className="relative mx-auto w-full max-w-6xl px-fluid-md transition-all duration-700 ease-fluid"
-        style={{
-          opacity: estagio >= 3 ? 1 : 0,
-          transform: estagio >= 3 ? "none" : "translateY(1.25rem)",
-        }}
-      >
-        <AppPreview />
-      </section>
+        <section
+          className="relative mx-auto w-full max-w-6xl px-fluid-md transition-all duration-700 ease-fluid"
+          style={{
+            opacity: estagio >= 3 ? 1 : 0,
+            transform: estagio >= 3 ? "none" : "translateY(1.25rem)",
+          }}
+        >
+          <AppPreview />
+        </section>
+      </div>
     </div>
   );
 }

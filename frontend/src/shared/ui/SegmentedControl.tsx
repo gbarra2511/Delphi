@@ -8,8 +8,8 @@ import type { ReactNode } from "react";
  * desenho. Promovido a componente para que a próxima tela não derive uma
  * quarta.
  *
- * O segmento ativo é **preto sólido**, não violeta: num fundo branco é o maior
- * contraste disponível, e o violeta está reservado para chrome de navegação e
+ * O segmento ativo é **preto sólido**, não azul: num fundo branco é o maior
+ * contraste disponível, e o azul está reservado para chrome de navegação e
  * foco. Seleção dentro do conteúdo é dado, e dado é acromático.
  */
 export function SegmentedControl({

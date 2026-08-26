@@ -21,13 +21,24 @@ import { percentual } from "../../../shared/lib/format";
  * que continua abaixo da dobra. É o convite a entrar, feito por recorte em vez
  * de por seta.
  */
+/**
+ * Um item da barra, e o ativo é uma PÍLULA ELEVADA — não um filete colorido.
+ *
+ * Era `border-l-accent bg-pressed`: um filete do acento mais fundo tingido, que
+ * é como a barra real fazia antes de mudar. Dois problemas, e o segundo é o que
+ * conta. O primeiro é que a miniatura mentia sobre o aplicativo. O segundo é que
+ * era a única mancha de cor de marca na tela inteira, encostada num desenho que
+ * é branco sobre tinta — e por isso lia como pertencendo a outra paleta.
+ *
+ * Elevação é o canal que sobra quando não se pode gastar cor: a superfície sobe
+ * um degrau sobre a coluna recuada, e o olho lê "você está aqui" sem comparar
+ * tons. É o que a barra real faz.
+ */
 function Item({ item }: { item: ItemDaNav }) {
   return (
     <div
-      className={`grid gap-px rounded-md border-l-2 px-2 py-1.5 ${
-        item.active
-          ? "border-l-accent bg-pressed"
-          : "border-l-transparent bg-transparent"
+      className={`grid gap-px rounded-md px-2 py-1.5 ${
+        item.active ? "bg-card shadow-sm ring-1 ring-black/[0.04]" : ""
       }`}
     >
       <span
@@ -54,7 +65,11 @@ export function AppPreview() {
         largura e o cartão de resultado — que é o que a miniatura existe para
         mostrar — ficaria ilegível.
       */}
-      <div className="hidden content-start gap-1 border-r border-subtle p-3 sm:grid">
+      {/*
+        A coluna é RECUADA (`bg-sunken`), como a barra real: sem isso a pílula
+        do item ativo seria `bg-card` sobre `bg-card` e não existiria.
+      */}
+      <div className="hidden content-start gap-1 border-r border-subtle bg-sunken p-3 sm:grid">
         <div className="flex items-center gap-2.5 px-1 pb-3">
           <span className="grid h-[22px] w-[22px] place-items-center rounded-md bg-action font-heading text-xs font-bold text-action-fg">
             D

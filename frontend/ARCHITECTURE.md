@@ -142,7 +142,7 @@ not a matter of taste. **The grep runs**:
 `tests/test_frontend_architecture.py` checks the three rules, plus several
 other claims made by this document — that no layout class travels as a prop,
 that no screen swallows an error silently, that no screen hardcodes a hex or a
-pixel step, that violet never touches a number, and that no class names a CSS
+pixel step, that the accent never touches a number, and that no class names a CSS
 variable where a utility belongs. An architecture rule nobody executes is a
 comment.
 

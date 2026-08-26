@@ -10,7 +10,7 @@ Para mudar um valor: mude no design system e recopie o arquivo.
 ## As três camadas
 
 ```
-colors.css       primitivas — ink, grey, slate, violet, semânticas, dark
+colors.css       primitivas — ink, grey, slate, azure, semânticas, dark
 typography.css   famílias, tamanhos, pesos, e os papéis (--type-metric etc.)
 spacing.css      grade de 4px + constantes de layout
 radius.css       cantos

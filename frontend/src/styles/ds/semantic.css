@@ -27,8 +27,8 @@
    * compositor. `--text-tertiary` sobre a caixa escura dava 3,4:1; este da
    * 7,4:1, e continua um degrau abaixo do texto digitado. */
   --text-inverse-muted: var(--grey-400);
-  --text-link: var(--violet-600);
-  --text-link-hover: var(--violet-700);
+  --text-link: var(--azure-600);
+  --text-link-hover: var(--azure-700);
 
   /* Surfaces */
   --surface-page: var(--white);
@@ -37,14 +37,14 @@
   --surface-hover: var(--grey-50);
   --surface-active: var(--grey-100);
   --surface-inverse: var(--ink-600); /* the composer, primary action */
-  --surface-accent-soft: var(--violet-50);
+  --surface-accent-soft: var(--azure-50);
 
   /* Borders */
   --border-subtle: var(--grey-100);
   --border-default: var(--grey-200);
   --border-strong: var(--grey-300);
   --border-inverse: var(--dark-border);
-  --border-accent: var(--violet-300);
+  --border-accent: var(--azure-300);
 
   /* Primary action stays achromatic — the brand black. Violet is detail. */
   --action-primary-bg: var(--ink-600);
@@ -60,11 +60,11 @@
   --action-disabled-opacity: 0.4; /* @kind other */
 
   /* Accent — focus, active nav, selection, links, AI affordances. */
-  --accent: var(--violet-500);
-  --accent-strong: var(--violet-600);
-  --accent-soft: var(--violet-50);
-  --accent-line: var(--violet-500);
-  --accent-on-soft: var(--violet-700);
+  --accent: var(--azure-500);
+  --accent-strong: var(--azure-600);
+  --accent-soft: var(--azure-50);
+  --accent-line: var(--azure-500);
+  --accent-on-soft: var(--azure-700);
 
   /* Epistemic state. Names say the MEANING, never the colour. */
   --state-decisive-fg: var(--green-800);
@@ -114,8 +114,8 @@
   --text-muted: var(--grey-500);
   --text-inverse: var(--ink-600);
   --text-inverse-muted: var(--grey-500);
-  --text-link: var(--violet-300);
-  --text-link-hover: var(--violet-200);
+  --text-link: var(--azure-300);
+  --text-link-hover: var(--azure-200);
 
   --surface-page: var(--dark-base);
   --surface-card: var(--dark-elevated);
@@ -123,12 +123,12 @@
   --surface-hover: var(--dark-hover);
   --surface-active: var(--dark-border);
   --surface-inverse: var(--grey-100);
-  --surface-accent-soft: rgb(124 86 255 / 0.14);
+  --surface-accent-soft: rgb(49 112 207 / 0.14);
 
   --border-subtle: rgb(44 52 70 / 0.5);
   --border-default: var(--dark-border);
   --border-strong: var(--dark-hover);
-  --border-accent: var(--violet-700);
+  --border-accent: var(--azure-700);
 
   --action-primary-bg: var(--grey-100);
   --action-primary-bg-hover: var(--white);
@@ -139,10 +139,10 @@
   --action-secondary-fg: var(--grey-200);
   --action-ghost-fg: var(--grey-400);
 
-  --accent: var(--violet-400);
-  --accent-strong: var(--violet-300);
-  --accent-soft: rgb(124 86 255 / 0.14);
-  --accent-on-soft: var(--violet-200);
+  --accent: var(--azure-400);
+  --accent-strong: var(--azure-300);
+  --accent-soft: rgb(49 112 207 / 0.14);
+  --accent-on-soft: var(--azure-200);
 
   --state-decisive-fg: #86efac;
   --state-decisive-bg: rgb(22 101 52 / 0.3);
@@ -177,5 +177,5 @@
   --skeleton-base: var(--dark-hover);
   --skeleton-highlight: var(--dark-border);
 
-  --ring-focus: 0 0 0 2px var(--dark-base), 0 0 0 4px var(--violet-400);
+  --ring-focus: 0 0 0 2px var(--dark-base), 0 0 0 4px var(--azure-400);
 }

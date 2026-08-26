@@ -262,11 +262,11 @@ def test_no_screen_hardcodes_a_pixel_step():
     )
 
 
-def test_violet_never_touches_a_number():
+def test_the_accent_never_touches_a_number():
     """O acento e chrome de interface, nunca medida.
 
     Cinco lugares e nenhum a mais: anel de foco, filete do item ativo, link e
-    selecao, cursor de streaming, e um botao agentico por tela. Violeta ao lado
+    selecao, cursor de streaming, e um botao agentico por tela. O acento ao lado
     de um numero diria "este valor e especial" — e nesta aplicacao cor ao lado
     de numero significa estado epistemico, que o acento nao e.
     """
@@ -286,14 +286,14 @@ def test_violet_never_touches_a_number():
 
 
 def test_the_primary_action_stays_black():
-    """`--accent` (violeta) e `--action-primary-bg` (preto) sao tokens
-    separados, e confundi-los pintaria de violeta todo botao da aplicacao.
+    """`--accent` (azul) e `--action-primary-bg` (preto) sao tokens
+    separados, e confundi-los pintaria de azul todo botao da aplicacao.
 
     Este teste le o token, nao a classe: e a fronteira que importa.
     """
     semantic = (SRC / "styles/ds/semantic.css").read_text(encoding="utf-8")
     assert "--action-primary-bg: var(--ink-600)" in semantic
-    assert "--accent: var(--violet-500)" in semantic
+    assert "--accent: var(--azure-500)" in semantic
 
 
 # ── contraste ────────────────────────────────────────────────────────────
@@ -368,6 +368,68 @@ def test_body_text_tokens_meet_wcag_aa():
             falhas.append(f"--{nivel} = {cor} sobre {fundo}: {r:.2f}:1 (minimo {minimo})")
 
     assert falhas == [], "contraste insuficiente:\n  " + "\n  ".join(falhas)
+
+
+def test_the_accent_stays_findable_in_both_themes():
+    """O acento carrega FOCO e LINK, e um deles reprovando e uma barreira.
+
+    Este teste existe por causa de uma troca de matiz. O acento era violeta
+    (#7C56FF) e virou azul (#3170CF) para caber no mesmo mundo do desenho da
+    tela de entrada — a marca preta e um azul-preto frio, e o violeta lia como
+    uma segunda identidade emprestada ao lado dela.
+
+    Uma troca de matiz nao quebra nada: nada erra, o build passa, e o link so
+    fica um pouco menos legivel. A primeira tentativa dessa troca deixou tres
+    valores roxos crus para tras (`rgb(124 86 255 / 0.14)` em dois arquivos e a
+    rampa inteira do preset), e nenhum teste reclamou. Agora reclama.
+
+    Os dois pisos sao os da WCAG e sao diferentes de proposito: link e TEXTO e
+    quer 4,5:1; anel de foco e componente grafico e quer 3:1.
+    """
+    ds = SRC / "styles" / "ds"
+    primitivas = _tokens((ds / "colors.css").read_text(encoding="utf-8"))
+    semantic = (ds / "semantic.css").read_text(encoding="utf-8")
+    claro, escuro = semantic.split(".dark {")[0], semantic.split(".dark {")[1]
+
+    falhas = []
+    for tema, bloco in (("claro", claro), ("escuro", escuro)):
+        tokens = dict(primitivas)
+        tokens.update(_tokens(bloco))
+        fundo = _resolver(tokens, "surface-page")
+        assert fundo, f"[{tema}] nao consegui resolver --surface-page"
+
+        for nome, minimo in (("text-link", 4.5), ("text-link-hover", 4.5), ("accent", 3.0)):
+            cor = _resolver(tokens, nome)
+            assert cor, f"[{tema}] nao consegui resolver --{nome}"
+            r = _contraste(cor, fundo)
+            if r < minimo:
+                falhas.append(
+                    f"[{tema}] --{nome} = {cor} sobre {fundo}: {r:.2f}:1 (minimo {minimo})"
+                )
+
+    assert falhas == [], "acento ilegivel:\n  " + "\n  ".join(falhas)
+
+
+def test_no_purple_survived_the_hue_swap():
+    """Nenhum hex do violeta antigo sobrou solto.
+
+    O `--violet-*` foi renomeado com um `replace`, e `replace` nao alcanca
+    valor cru: `rgb(124 86 255 / 0.14)` e a rampa hardcoded do preset ficaram
+    roxas dentro de um sistema que tinha deixado de ser. O resultado e o pior
+    tipo de bug de cor — coerente em quase toda parte, e roxo em tres.
+    """
+    velhos = ("7c56ff", "6a3df0", "9d84ff", "bfaeff", "124 86 255")
+    arquivos = list((SRC / "styles").rglob("*.css")) + list((SRC / "styles").rglob("*.js"))
+    ofensores = [
+        f"{p.relative_to(SRC)}: {v}"
+        for p in arquivos
+        for v in velhos
+        # `_sem_comentario` porque a HISTORIA cita o hex antigo: `colors.css`
+        # e `DESIGN.md` explicam de onde o azul veio, e acusar a explicacao
+        # seria o incentivo errado — ninguem escreveria a explicacao.
+        if v in _sem_comentario(p.read_text(encoding="utf-8")).lower()
+    ]
+    assert ofensores == [], f"violeta sobrevivente: {ofensores}"
 
 
 def test_the_contrast_check_actually_catches_a_failure():

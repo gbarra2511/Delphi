@@ -24,10 +24,10 @@ const palette = {
   /**
    * Escala neutra da marca. O `#0E131F` fica no 600.
    *
-   * Chamava-se `accent` e virou `ink` quando o violeta entrou. A renomeacao
-   * foi deliberada e nao mecanica: `accent` agora e o violeta, e deixar o
+   * Chamava-se `accent` e virou `ink` quando o acento cromatico entrou. A
+   * renomeacao foi deliberada e nao mecanica: `accent` agora e o azul, e o
    * nome antigo apontando para o preto faria `focus:ring-accent-500` (que
-   * DEVE ser violeta) e `bg-accent-600` (que deve continuar preto) resolverem
+   * DEVE ser azul) e `bg-accent-600` (que deve continuar preto) resolverem
    * para a mesma cor em silencio. Renomear forcou cada uso a se declarar.
    */
   ink: {
@@ -103,26 +103,26 @@ const palette = {
   },
 
   /**
-   * Violeta — o ACENTO DE INTERFACE, e a unica cor de marca que existe.
+   * Azul — o ACENTO DE INTERFACE, e a unica cor de marca que existe.
    *
    * Cinco lugares, e nenhum a mais: anel de foco, filete do item ativo da
    * navegacao, link e selecao, cursor de streaming, e UM botao agentico por
-   * tela. Violeta ao lado de um numero e bug — cor aqui carrega estado
+   * tela. Azul ao lado de um numero e bug — cor aqui carrega estado
    * epistemico, e o acento nao e estado epistemico nenhum.
    *
    * Note que `accent` NAO aponta para ca. A acao primaria continua preta.
    */
-  violet: {
-    50: '#f6f4ff',
-    100: '#ece7ff',
-    200: '#dbd2ff',
-    300: '#bfaeff',
-    400: '#9d84ff',
-    500: '#7c56ff',
-    600: '#6a3df0',
-    700: '#5729cc',
-    800: '#431f9e',
-    900: '#2f1670',
+  azure: {
+    50: '#f3f6fc',
+    100: '#e3eaf8',
+    200: '#c6d6f2',
+    300: '#97b6e8',
+    400: '#5e8fdb',
+    500: '#3170cf',
+    600: '#2159b0',
+    700: '#1c478f',
+    800: '#17376e',
+    900: '#12294e',
   },
 
   skeleton: {
@@ -178,9 +178,9 @@ const bordaSemantica = {
  * acento de interface. Esses sim entram em `colors`, porque um veredito
  * decisivo precisa de fundo, texto e borda da mesma familia.
  *
- * `accent` aqui e o VIOLETA. A acao primaria continua preta e sai de
+ * `accent` aqui e o AZUL. A acao primaria continua preta e sai de
  * `--action-primary-bg` — sao tokens separados de proposito, e confundi-los
- * pintaria de violeta todo botao da aplicacao.
+ * pintaria de azul todo botao da aplicacao.
  */
 const transversal = {
   accent: {
@@ -322,7 +322,7 @@ export default {
       boxShadow: {
         /* O anel de foco duplo, e o halo suave do acento. Ficam como sombra
          * nomeada porque alfa sobre `var(--x)` em hex nao funciona no
-         * Tailwind — e o violeta do foco precisa de alfa. */
+         * Tailwind — e o azul do foco precisa de alfa. */
         focus: 'var(--ring-focus)',
         'accent-soft': 'var(--ring-accent-soft)',
         'dark-sm': '0 1px 2px 0 rgba(42, 47, 63, 0.3)',

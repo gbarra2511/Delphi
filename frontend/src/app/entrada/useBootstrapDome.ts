@@ -8,9 +8,22 @@ import { criarCampo, PASSO } from "./campoDeBootstrap";
  * canvas: densidade de pixel, redimensionamento e a cor do tema. A separação
  * existe para que a matemática possa ser renderizada fora do navegador e
  * conferida com o olho antes de subir.
+ *
+ * ## Dois tamanhos, e é por isso que o hook devolve dois refs
+ *
+ * O canvas cobre a PÁGINA inteira; a geometria do desenho é medida na primeira
+ * DOBRA. Uma medida só não dava: com tudo dimensionado pela página, o cartão da
+ * plataforma tapava a metade de baixo do desenho; com tudo dimensionado pela
+ * dobra, a textura terminava num corte horizontal duro e o cartão ficava
+ * apoiado em preto liso.
+ *
+ * Então `canvas` vai no contêiner de rolagem e `dobra` na seção da primeira
+ * tela. O desenho fica inteiro no que se vê de uma vez, e a textura atravessa
+ * até o fim.
  */
 export function useBootstrapDome(escuro: boolean) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const dobra = useRef<HTMLElement | null>(null);
 
   const desenhar = useCallback(() => {
     const c = canvas.current;
@@ -20,6 +33,10 @@ export function useBootstrapDome(escuro: boolean) {
     const L = pai.clientWidth;
     const A = pai.clientHeight;
     if (!L || !A) return;
+
+    // Sem a seção da dobra montada, a página inteira é a dobra: o desenho sai
+    // completo e sem a cauda, que é degradação honesta em vez de tela vazia.
+    const altura = dobra.current?.clientHeight || A;
 
     // Teto de 2 no DPR: acima disso o ganho é invisível e o custo de preencher
     // milhares de arcos deixa de ser.
@@ -31,7 +48,7 @@ export function useBootstrapDome(escuro: boolean) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, L, A);
 
-    const intensidade = criarCampo(L, A);
+    const intensidade = criarCampo(L, altura);
     const rgb = escuro ? "255,255,255" : "14,19,31";
     const meio = PASSO / 2;
 
@@ -70,25 +87,26 @@ export function useBootstrapDome(escuro: boolean) {
     };
 
     /*
-      Observa a SEÇÃO, não a janela.
+      Observa os ELEMENTOS, não a janela.
 
-      A altura da dobra não depende só do viewport: a fonte de título chega
+      Nem a página nem a dobra dependem só do viewport: a fonte de título chega
       depois do primeiro desenho, e trocar para português faz a tese passar de
-      duas linhas para três. Nos dois casos a seção cresce sem que a janela
-      mude de tamanho, e um campo desenhado para a altura antiga fica com a
+      duas linhas para três. Nos dois casos a altura muda sem que a janela mude
+      de tamanho, e um campo desenhado para a altura antiga fica com a
       distribuição no lugar errado — visível como a crista cortada no meio.
     */
+    const olho = new ResizeObserver(agendar);
     const pai = canvas.current?.parentElement;
-    const olho = pai ? new ResizeObserver(agendar) : null;
-    if (pai && olho) olho.observe(pai);
+    if (pai) olho.observe(pai);
+    if (dobra.current) olho.observe(dobra.current);
     window.addEventListener("resize", agendar);
 
     return () => {
       window.clearTimeout(janela);
-      olho?.disconnect();
+      olho.disconnect();
       window.removeEventListener("resize", agendar);
     };
   }, [desenhar]);
 
-  return canvas;
+  return { canvas, dobra };
 }

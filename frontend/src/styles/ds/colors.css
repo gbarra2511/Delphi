@@ -9,11 +9,19 @@
  *    null. Amber = the instrument is degraded. Red = the run supports no
  *    claim. Grey = inconclusive, the honest default.
  *
- * Violet is the one addition to the source palette: an INTERFACE accent, not
+ * Azure is the one addition to the source palette: an INTERFACE accent, not
  * a data colour. It marks focus, the active nav item, links, selection and the
  * agentic/streaming surfaces. It never encodes a measurement, and it never
- * distinguishes model A from model B. See readme.md → "Violet, and why it is
- * allowed".
+ * distinguishes model A from model B. `DESIGN.md` §2 carries the argument; the
+ * pointer that used to be here, to a README section named "Violet, and why it
+ * is allowed", pointed at a section that does not exist.
+ *
+ * It used to be violet, #7C56FF. The entry screen is what changed it: a
+ * halftone of white dots on the brand black, and the brand black is a COLD
+ * blue-black — #0E131F sits at hue 222. A violet accent at hue 257 read as a
+ * second, borrowed identity next to it; the two never resolved into one
+ * palette. The ramp below is the ink's OWN hue with chroma added, so the accent
+ * is the light in that drawing rather than a colour brought in from outside.
  */
 :root {
   /* Ink — the near-black scale. 600 is the brand black, #0E131F. */
@@ -48,17 +56,17 @@
   --slate-500: #6b7685;
   --slate-600: #525b68;
 
-  /* Violet — interface accent. Detail only. */
-  --violet-50: #f6f4ff;
-  --violet-100: #ece7ff;
-  --violet-200: #dbd2ff;
-  --violet-300: #bfaeff;
-  --violet-400: #9d84ff;
-  --violet-500: #7c56ff;
-  --violet-600: #6a3df0;
-  --violet-700: #5729cc;
-  --violet-800: #431f9e;
-  --violet-900: #2f1670;
+  /* Azure — interface accent, the ink's hue with chroma. Detail only. */
+  --azure-50: #f3f6fc;
+  --azure-100: #e3eaf8;
+  --azure-200: #c6d6f2;
+  --azure-300: #97b6e8;
+  --azure-400: #5e8fdb;
+  --azure-500: #3170cf;
+  --azure-600: #2159b0;
+  --azure-700: #1c478f;
+  --azure-800: #17376e;
+  --azure-900: #12294e;
 
   /* Epistemic state. Tailwind's semantic defaults on purpose: universal
    * convention, not brand identity. */

@@ -18,9 +18,9 @@
   --shadow-dark-md: 0 4px 6px -1px rgb(42 47 63 / 0.4), 0 2px 4px -2px rgb(42 47 63 / 0.4);
   --shadow-dark-lg: 0 10px 15px -3px rgb(42 47 63 / 0.4), 0 4px 6px -4px rgb(42 47 63 / 0.4);
 
-  /* Focus. The one place violet is non-negotiable — it has to be findable
+  /* Focus. The one place chroma is non-negotiable — it has to be findable
    * against both black actions and white surfaces. */
-  --ring-focus: 0 0 0 2px var(--white), 0 0 0 4px var(--violet-500);
-  --ring-focus-inset: inset 0 0 0 1px var(--violet-400);
-  --ring-accent-soft: 0 0 0 3px rgb(124 86 255 / 0.16);
+  --ring-focus: 0 0 0 2px var(--white), 0 0 0 4px var(--azure-500);
+  --ring-focus-inset: inset 0 0 0 1px var(--azure-400);
+  --ring-accent-soft: 0 0 0 3px rgb(49 112 207 / 0.16);
 }

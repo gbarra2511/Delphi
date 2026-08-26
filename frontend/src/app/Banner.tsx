@@ -14,7 +14,7 @@ import {
  * azul aqui viraria o lugar onde qualquer aviso acaba, e os dois tons que
  * significam algo perderiam o significado por diluição.
  *
- * `accent` é violeta e existe para um só caso: anunciar um passo agêntico
+ * `accent` é azul e existe para um só caso: anunciar um passo agêntico
  * (a paleta de comando). Não é para dado.
  */
 export function Banner({
