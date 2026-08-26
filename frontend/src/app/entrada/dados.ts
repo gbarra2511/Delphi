@@ -33,24 +33,57 @@ export const DESFECHO = {
   corrigido: { ponto: 0.617, baixo: 0.542, alto: 0.691 },
 };
 
+export type ItemDaNav = { label: string; hint: string; active?: boolean };
+
 /**
  * A navegação da plataforma, como ela aparece na miniatura.
+ *
+ * **São as sete telas, e antes eram cinco.** Faltavam `Routing` e `Bench` — as
+ * duas que ninguém adivinha que existem —, e uma vitrine que esconde duas das
+ * sete features anuncia menos produto do que há.
+ *
+ * Os GRUPOS vêm da barra real e são informação, não enfeite: `Study` é o que
+ * produz número publicável, `Explore` é o que se olha sem publicar. Quem chega
+ * aprende a divisão do método antes de entrar.
  *
  * As dicas existem AQUI e não na barra real: na barra elas viraram um muro de
  * dezoito linhas de cinza claro competindo com o conteúdo. Numa miniatura de
  * apresentação elas são o que explica para que cada tela serve.
+ *
+ * E ficam em INGLÊS mesmo quando a entrada está em português. A miniatura é o
+ * retrato do aplicativo, e o aplicativo é em inglês — traduzir aqui prometeria
+ * uma tela que não existe do outro lado do botão.
  */
-export const NAV_DO_APP = [
-  { label: "Runs", hint: "resultados com barra de erro", active: true },
+export const NAV_DO_APP: { grupo: string; itens: ItemDaNav[] }[] = [
   {
-    label: "Label",
-    hint: "rotular à mão para medir o erro do juiz",
-    active: false,
+    grupo: "Study",
+    itens: [
+      { label: "Runs", hint: "results, with the error bar", active: true },
+      { label: "Label", hint: "hand-label to measure judge error" },
+      { label: "Routing", hint: "the deferral curve over a frozen run" },
+    ],
   },
-  { label: "Relay", hint: "o roteador decidindo turno a turno", active: false },
-  { label: "Arena", hint: "conversar com os dois modelos", active: false },
-  { label: "Settings", hint: "modelos, juiz, ferramentas", active: false },
+  {
+    grupo: "Explore",
+    itens: [
+      { label: "Arena", hint: "talk to both models, blind" },
+      { label: "Relay", hint: "the router deciding turn by turn" },
+      { label: "Bench", hint: "a quick batch — no jury, no swap" },
+    ],
+  },
 ];
+
+/**
+ * Configuração fica fora dos grupos, e em PRETO — igual à barra real.
+ *
+ * É o único destino que a plataforma exige antes de tudo: sem modelo
+ * configurado, nada nas outras seis telas funciona. Desenhar isso na miniatura
+ * conta a ordem de uso sem uma frase de instrução.
+ */
+export const CONFIGURACAO_DO_APP: ItemDaNav = {
+  label: "Settings",
+  hint: "models, judge, tools",
+};
 
 /**
  * Os assentos do júri.

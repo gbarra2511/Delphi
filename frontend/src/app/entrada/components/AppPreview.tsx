@@ -1,6 +1,12 @@
 import { ModelSeal, StatusBadge } from "../../../shared/ui";
 import { IntervalBar } from "../../../features/runs/components/IntervalBar";
-import { DESFECHO, NAV_DO_APP, RANKING } from "../dados";
+import {
+  CONFIGURACAO_DO_APP,
+  DESFECHO,
+  NAV_DO_APP,
+  RANKING,
+  type ItemDaNav,
+} from "../dados";
 import { percentual } from "../../../shared/lib/format";
 
 /**
@@ -15,6 +21,31 @@ import { percentual } from "../../../shared/lib/format";
  * que continua abaixo da dobra. É o convite a entrar, feito por recorte em vez
  * de por seta.
  */
+function Item({ item }: { item: ItemDaNav }) {
+  return (
+    <div
+      className={`grid gap-px rounded-md border-l-2 px-2 py-1.5 ${
+        item.active
+          ? "border-l-accent bg-pressed"
+          : "border-l-transparent bg-transparent"
+      }`}
+    >
+      <span
+        className={`text-[0.78rem] ${
+          item.active
+            ? "font-semibold text-primary"
+            : "font-medium text-secondary"
+        }`}
+      >
+        {item.label}
+      </span>
+      <span className="text-[0.69rem] leading-snug text-secondary">
+        {item.hint}
+      </span>
+    </div>
+  );
+}
+
 export function AppPreview() {
   return (
     <div className="mx-auto grid max-w-[60rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-t-lg border border-b-0 border-strong bg-card shadow-md sm:grid-cols-[11.75rem_minmax(0,1fr)]">
@@ -32,29 +63,31 @@ export function AppPreview() {
             Delphi
           </span>
         </div>
-        {NAV_DO_APP.map((item) => (
-          <div
-            key={item.label}
-            className={`grid gap-px rounded-md border-l-2 px-2 py-1.5 ${
-              item.active
-                ? "border-l-accent bg-pressed"
-                : "border-l-transparent bg-transparent"
-            }`}
-          >
-            <span
-              className={`text-[0.78rem] ${
-                item.active
-                  ? "font-semibold text-primary"
-                  : "font-medium text-secondary"
-              }`}
-            >
-              {item.label}
-            </span>
-            <span className="text-[0.69rem] leading-snug text-secondary">
-              {item.hint}
-            </span>
+        {NAV_DO_APP.map((g, i) => (
+          <div key={g.grupo} className={i > 0 ? "pt-3" : undefined}>
+            <p className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
+              {g.grupo}
+            </p>
+            <div className="grid gap-1">
+              {g.itens.map((item) => (
+                <Item key={item.label} item={item} />
+              ))}
+            </div>
           </div>
         ))}
+
+        {/*
+          Configuração no PÉ e em preto, como na barra real: é o único destino
+          que a plataforma exige antes de tudo, e ação primária aqui é preta.
+        */}
+        <div className="mt-3 grid gap-px rounded-md bg-action px-2 py-1.5">
+          <span className="text-[0.78rem] font-semibold text-action-fg">
+            {CONFIGURACAO_DO_APP.label}
+          </span>
+          <span className="text-[0.69rem] leading-snug text-action-fg opacity-70">
+            {CONFIGURACAO_DO_APP.hint}
+          </span>
+        </div>
       </div>
 
       <div className="grid min-w-0 content-start">

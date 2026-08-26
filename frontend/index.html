@@ -1,10 +1,36 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
     <title>Delphi</title>
+    <!--
+      O TEMA ESCURO É O PADRÃO, e ele entra aqui — antes do bundle.
+
+      Duas razões para o script ser em linha e bloqueante em vez de um efeito no
+      React. A primeira é o lampejo: o `<body>` já tem cor antes de o módulo
+      carregar, e a classe chegando depois faz a tela piscar branca em cada
+      recarga. A segunda é o alcance — a tela de entrada escrevia `.dark` no
+      `<html>`, então quem abria `/runs` direto caía no claro. O padrão do
+      produto não podia depender de por qual porta a pessoa entrou.
+
+      Escuro porque é uma plataforma de leitura de número, olhada por horas, e
+      porque a cúpula da entrada é um campo de pontos claros que no fundo branco
+      perde a força inteira.
+
+      `!== "claro"` e não `=== "escuro"`: sem nada guardado, escuro. A chave é a
+      mesma de `EntradaPage.tsx`, e há um teste que falha se as duas divergirem.
+    -->
+    <script>
+      try {
+        if (localStorage.getItem("delphi:tema") !== "claro")
+          document.documentElement.classList.add("dark");
+      } catch (e) {
+        // Modo privado bloqueia o acesso: fica escuro, que é o padrão.
+        document.documentElement.classList.add("dark");
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

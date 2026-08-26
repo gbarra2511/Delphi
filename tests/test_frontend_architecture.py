@@ -508,3 +508,60 @@ def test_the_relay_history_comes_from_a_ref_not_from_state():
         "`historicoEntregue` voltou. Ela derivava o historico do estado no "
         "momento do envio, que e exatamente onde o valor esta velho."
     )
+
+
+def test_dark_is_the_default_and_the_two_places_agree():
+    """O tema escuro e o padrao, e ele esta escrito em DOIS lugares.
+
+    `index.html` precisa aplicar a classe antes do bundle carregar, senao a
+    tela pisca branca em cada recarga e quem abre `/runs` direto cai no claro —
+    a tela de entrada era a unica que escrevia `.dark`, e o padrao do produto
+    nao pode depender de por qual porta a pessoa entrou.
+
+    O preco de resolver isso e uma duplicacao: a chave do localStorage e a
+    regra de leitura existem no HTML e no React. Duas copias de uma regra
+    divergem em silencio — o HTML continua escuro, o React monta claro, e a
+    tela pisca ao contrario. Este teste le a forma das duas.
+    """
+    html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    entrada = (SRC / "app/entrada/EntradaPage.tsx").read_text(encoding="utf-8")
+
+    assert 'localStorage.getItem("delphi:tema")' in html, (
+        "o script de tema de `index.html` deixou de ler a chave guardada"
+    )
+    assert 'CHAVE_DO_TEMA = "delphi:tema"' in entrada, (
+        "a chave do tema mudou no React e nao no `index.html`"
+    )
+
+    # A regra e "escuro salvo NAO for claro", nas duas pontas. Escrita como
+    # `=== "escuro"` ela daria claro para quem nunca escolheu nada, que e o
+    # padrao errado — e so num dos dois lados, que e pior que nos dois.
+    assert '!== "claro"' in html, "`index.html` deixou de nascer escuro"
+    assert '!== "claro"' in entrada, "`EntradaPage` deixou de nascer escuro"
+
+    assert 'classList.add("dark")' in html, (
+        "o script perdeu a aplicacao da classe, e o tema volta a valer so "
+        "depois que o React monta"
+    )
+
+
+def test_the_landing_shows_every_screen_of_the_platform():
+    """A miniatura da entrada anuncia as SETE telas, nao cinco.
+
+    `Routing` e `Bench` faltavam — as duas que ninguem adivinha que existem. Uma
+    vitrine que esconde duas das sete features anuncia menos produto do que ha,
+    e o jeito de isso acontecer e exatamente este: alguem adiciona uma tela na
+    barra lateral e nao lembra que a pagina inicial tem a propria lista.
+    """
+    nav = (SRC / "app/entrada/dados.ts").read_text(encoding="utf-8")
+    barra = (SRC / "app/AppSidebar.tsx").read_text(encoding="utf-8")
+
+    # As telas como a BARRA REAL as nomeia. `label:` restringe a busca aos
+    # rotulos, para que um comentario mencionando "Bench" nao passe o teste.
+    rotulos = set(re.findall(r'label:\s*"([A-Za-z]+)"', barra))
+    assert rotulos, "a barra lateral deixou de declarar rotulos com `label:`"
+
+    faltando = sorted(r for r in rotulos if f'"{r}"' not in nav)
+    assert faltando == [], (
+        f"telas que existem na barra e nao na pagina inicial: {faltando}"
+    )
