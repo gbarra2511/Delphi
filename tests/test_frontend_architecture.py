@@ -586,24 +586,38 @@ def test_dark_is_the_default_and_the_two_places_agree():
     tela pisca ao contrario. Este teste le a forma das duas.
     """
     html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
-    entrada = (SRC / "app/entrada/EntradaPage.tsx").read_text(encoding="utf-8")
+    # A regra do React mudou de casa: estava em `EntradaPage`, e virou
+    # `shared/lib/tema.ts` quando Configuracao passou a ter o mesmo controle.
+    # Tres copias de uma regra divergem em silencio; o modulo e a copia unica, e
+    # o script de `index.html` e a segunda LEGITIMA — ele aplica a classe antes
+    # do bundle, senao a tela pisca branca em cada recarga.
+    tema = (SRC / "shared/lib/tema.ts").read_text(encoding="utf-8")
 
     assert 'localStorage.getItem("delphi:tema")' in html, (
         "o script de tema de `index.html` deixou de ler a chave guardada"
     )
-    assert 'CHAVE_DO_TEMA = "delphi:tema"' in entrada, (
+    assert 'CHAVE_DO_TEMA = "delphi:tema"' in tema, (
         "a chave do tema mudou no React e nao no `index.html`"
     )
 
-    # A regra e "escuro salvo NAO for claro", nas duas pontas. Escrita como
-    # `=== "escuro"` ela daria claro para quem nunca escolheu nada, que e o
-    # padrao errado — e so num dos dois lados, que e pior que nos dois.
+    # A regra e "escuro a menos que o guardado seja claro", nas duas pontas.
+    # Escrita como `=== "escuro"` ela daria CLARO para quem nunca escolheu, que
+    # e o padrao errado — e so num dos dois lados, que e pior que nos dois.
     assert '!== "claro"' in html, "`index.html` deixou de nascer escuro"
-    assert '!== "claro"' in entrada, "`EntradaPage` deixou de nascer escuro"
+    assert '=== "claro"' in tema and '"escuro"' in tema, (
+        "`tema.ts` deixou de nascer escuro"
+    )
 
     assert 'classList.add("dark")' in html, (
         "o script perdeu a aplicacao da classe, e o tema volta a valer so "
         "depois que o React monta"
+    )
+
+    # E a entrada NAO pode ter a propria copia de volta.
+    entrada = (SRC / "app/entrada/EntradaPage.tsx").read_text(encoding="utf-8")
+    assert "delphi:tema" not in entrada, (
+        "a entrada voltou a ter a propria chave de tema — era assim que o "
+        "seletor de idioma dela nao valia para o resto da aplicacao"
     )
 
 
@@ -618,12 +632,31 @@ def test_the_landing_shows_every_screen_of_the_platform():
     nav = (SRC / "app/entrada/dados.ts").read_text(encoding="utf-8")
     barra = (SRC / "app/AppSidebar.tsx").read_text(encoding="utf-8")
 
-    # As telas como a BARRA REAL as nomeia. `label:` restringe a busca aos
-    # rotulos, para que um comentario mencionando "Bench" nao passe o teste.
-    rotulos = set(re.findall(r'label:\s*"([A-Za-z]+)"', barra))
-    assert rotulos, "a barra lateral deixou de declarar rotulos com `label:`"
+    # A juncao e pela ROTA, nao pelo rotulo.
+    #
+    # Antes era `label: "Bench"` — e os rotulos viraram `label: t.nav.bench`
+    # quando a plataforma ganhou portugues de verdade. Rota e melhor chave de
+    # qualquer forma: ela e identificador estavel, esta documentada no README
+    # como a URL que se cola no chat, e nao muda de idioma.
+    rotas = set(re.findall(r'to:\s*"/([a-z]+)"', barra))
+    assert rotas, "a barra lateral deixou de declarar destinos com `to:`"
 
-    faltando = sorted(r for r in rotulos if f'"{r}"' not in nav)
+    # `config`, `start` e `docs` nao sao features anunciadas: sao preparo e
+    # documentacao.
+    rotas -= {"config", "start", "docs"}
+
+    # DUAS ROTAS NAO SE CHAMAM COMO A TELA, e a divergencia e deliberada.
+    #
+    # `/annotate` virou "Label" e `/probe` virou "Bench" porque os nomes antigos
+    # descreviam o ato e nao o que a tela entrega. O CAMINHO ficou: ele esta
+    # documentado no README como a URL que se cola no chat, e um link ja
+    # compartilhado que passa a dar 404 e a forma mais barata de fazer alguem
+    # desconfiar da ferramenta inteira.
+    NOME_DA_TELA = {"annotate": "Label", "probe": "Bench"}
+
+    faltando = sorted(
+        r for r in rotas if NOME_DA_TELA.get(r, r).lower() not in nav.lower()
+    )
     assert faltando == [], (
         f"telas que existem na barra e nao na pagina inicial: {faltando}"
     )

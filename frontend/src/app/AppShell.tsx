@@ -5,6 +5,7 @@ import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
 import { listarRuns } from "../shared/lib/runs";
 import type { ContagensDaNavegacao } from "./AppSidebar";
+import { useT } from "../shared/i18n";
 import {
   DelphiMark,
   MenuIcon,
@@ -42,6 +43,7 @@ import "../styles/base.css";
  */
 
 export function AppShell() {
+  const t = useT();
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [contagens, setContagens] = useState<ContagensDaNavegacao | null>(null);
   const [erroAmbiente, setErroAmbiente] = useState<string | null>(null);
@@ -197,7 +199,7 @@ export function AppShell() {
         href="#content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-action focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-action-fg"
       >
-        Skip to content
+        {t.nav.pularParaConteudo}
       </a>
 
       {/* Barra fixa a partir de `lg`. Abaixo disso vira gaveta: 240px numa
@@ -208,7 +210,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={alternarBarra}
-            aria-label="Expand navigation"
+            aria-label={t.nav.expandir}
             aria-expanded={false}
             className="mx-auto mb-1 grid h-8 w-8 flex-none place-items-center rounded-lg text-tertiary transition-colors duration-200 hover:bg-raised hover:text-primary"
           >
@@ -230,7 +232,7 @@ export function AppShell() {
           className="fixed inset-0 z-40 lg:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Sections"
+          aria-label={t.nav.secoes}
         >
           <button
             type="button"
@@ -270,7 +272,7 @@ export function AppShell() {
               ref={gatilhoDoMenu}
               type="button"
               onClick={() => setMenuAberto((v) => !v)}
-              aria-label="Open menu"
+              aria-label={t.nav.abrirMenu}
               aria-expanded={menuAberto}
               className="grid h-9 w-9 flex-none place-items-center rounded-lg text-secondary transition-colors duration-200 hover:bg-raised lg:hidden"
             >
@@ -289,7 +291,7 @@ export function AppShell() {
               className="hidden items-center gap-2 rounded-lg bg-sunken px-3 py-1.5 text-xs text-tertiary transition-colors duration-200 hover:text-secondary sm:flex"
             >
               <SearchIcon size={13} className="flex-none" />
-              <span>Find a run</span>
+              <span>{t.nav.procurarRodada}</span>
             </NavLink>
           </header>
 
@@ -324,6 +326,7 @@ function Marca({
   aoAlternar?: () => void;
   aoFechar?: () => void;
 }) {
+  const t = useT();
   return (
     <div
       className={`flex flex-none items-center gap-2 py-4 ${
@@ -354,7 +357,9 @@ function Marca({
             <span className="block font-heading text-sm font-semibold tracking-tight text-primary">
               Delphi
             </span>
-            <span className="block text-2xs text-tertiary">LLM Oracle</span>
+            <span className="block text-2xs text-tertiary">
+              {t.nav.subtitulo}
+            </span>
           </span>
         )}
       </NavLink>
@@ -363,7 +368,7 @@ function Marca({
         <button
           type="button"
           onClick={aoFechar}
-          aria-label="Close menu"
+          aria-label={t.nav.fecharMenu}
           className="grid h-8 w-8 place-items-center rounded-lg text-tertiary hover:bg-raised"
         >
           <XIcon size={16} />
@@ -374,7 +379,7 @@ function Marca({
         <button
           type="button"
           onClick={aoAlternar}
-          aria-label="Collapse navigation"
+          aria-label={t.nav.recolher}
           aria-expanded={!compacto}
           className="grid h-8 w-8 flex-none place-items-center rounded-lg text-tertiary transition-colors duration-200 hover:bg-raised hover:text-primary"
         >

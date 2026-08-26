@@ -2,6 +2,7 @@ import { useLocation } from "react-router-dom";
 import { EmptyState, PageContainer, RunsIcon } from "../shared/ui";
 import { ActionButton } from "../shared/ui";
 import { useNavigate } from "react-router-dom";
+import { useT } from "../shared/i18n";
 
 /**
  * Rota inexistente.
@@ -14,12 +15,13 @@ import { useNavigate } from "react-router-dom";
 export function NotFound() {
   const { pathname } = useLocation();
   const navegar = useNavigate();
+  const t = useT();
 
   return (
     <PageContainer maxWidth="narrow">
       <EmptyState
         icon={<RunsIcon size={24} strokeWidth={1.75} />}
-        title="This page does not exist"
+        title={t.naoEncontrado.titulo}
         description={
           <>
             Nothing answers at{" "}
@@ -27,7 +29,9 @@ export function NotFound() {
           </>
         }
       >
-        <ActionButton onClick={() => navegar("/runs")}>Go to runs</ActionButton>
+        <ActionButton onClick={() => navegar("/runs")}>
+          {t.naoEncontrado.acao}
+        </ActionButton>
       </EmptyState>
     </PageContainer>
   );

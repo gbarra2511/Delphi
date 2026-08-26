@@ -11,6 +11,7 @@ import {
   SettingsIcon,
 } from "../shared/ui";
 import type { SetupStatus } from "../features/setup/api";
+import { useT, type Dicionario } from "../shared/i18n";
 
 /**
  * Navegação lateral, agrupada pelo método.
@@ -43,30 +44,30 @@ export type ContagensDaNavegacao = {
   semGoldSet: number;
 };
 
-function grupos(c: ContagensDaNavegacao | null): Grupo[] {
+function grupos(c: ContagensDaNavegacao | null, t: Dicionario): Grupo[] {
   return [
     {
-      titulo: "Study",
+      titulo: t.nav.grupoEstudo,
       itens: [
         {
           to: "/runs",
-          label: "Runs",
+          label: t.nav.runs,
           icon: RunsIcon,
           contagem: c?.semAnalise,
         },
         {
           to: "/annotate",
-          label: "Label",
+          label: t.nav.label,
           icon: AnnotateIcon,
           contagem: c?.semGoldSet,
         },
-        { to: "/routing", label: "Routing", icon: LayersIcon },
+        { to: "/routing", label: t.nav.routing, icon: LayersIcon },
       ],
     },
     {
-      titulo: "Explore",
+      titulo: t.nav.grupoExplorar,
       itens: [
-        { to: "/arena", label: "Arena", icon: ArenaIcon },
+        { to: "/arena", label: t.nav.arena, icon: ArenaIcon },
         /*
          * "Relay" — o roteamento ao vivo.
          *
@@ -77,14 +78,14 @@ function grupos(c: ContagensDaNavegacao | null): Grupo[] {
          * curva; usar a mesma palavra nas duas faria a navegacao ter dois itens
          * que parecem o mesmo lugar.
          */
-        { to: "/relay", label: "Relay", icon: RelayIcon },
+        { to: "/relay", label: t.nav.relay, icon: RelayIcon },
         /*
          * "Probe" saiu. Ele nomeava o ato de sondar e nao dizia o que a tela
          * entrega: um lote de casos rodado rapido, sem swap, sem juri e sem
          * bootstrap — modelo na bancada. "Bench" carrega as duas leituras que
          * importam, bancada e benchmark, e diz que o resultado nao sai publicado.
          */
-        { to: "/probe", label: "Bench", icon: GaugeIcon },
+        { to: "/probe", label: t.nav.bench, icon: GaugeIcon },
       ],
     },
     /*
@@ -187,19 +188,21 @@ function Configuracao({
   status,
   erro,
   compacto,
+  t,
 }: {
   status: SetupStatus | null;
   erro: string | null;
   compacto: boolean;
+  t: Dicionario;
 }) {
   const problema = erro
-    ? "Environment not checked"
+    ? t.nav.ambienteNaoVerificado
     : !status
       ? null
       : !status.ollama.available
-        ? "Ollama is not running"
+        ? t.nav.ollamaParado
         : !status.ready
-          ? "No model configured"
+          ? t.nav.semModelo
           : null;
 
   const carregando = !status && !erro;
@@ -218,7 +221,7 @@ function Configuracao({
       <div className="px-2 pb-4">
         <NavLink
           to={destino}
-          title={problema ?? "Settings"}
+          title={problema ?? t.nav.settings}
           className="relative mx-auto grid h-10 w-10 place-items-center rounded-xl bg-action text-action-fg shadow-sm transition-shadow duration-200 hover:shadow-md"
         >
           <SettingsIcon size={17} />
@@ -246,7 +249,7 @@ function Configuracao({
 
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-action-fg">
-              Settings
+              {t.nav.settings}
             </span>
             {/*
               A segunda linha é o ESTADO, e ela muda de peso conforme o que
@@ -255,7 +258,7 @@ function Configuracao({
             */}
             {carregando ? (
               <span className="mono block truncate text-2xs text-action-fg opacity-50">
-                checking…
+                {t.nav.verificando}
               </span>
             ) : problema ? (
               <span className="flex items-center gap-1.5">
@@ -296,13 +299,14 @@ export function AppSidebar({
   erro?: string | null;
   compacto?: boolean;
 }) {
+  const t = useT();
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t.nav.secoes}
       className={`flex h-full flex-col bg-sunken ${compacto ? "w-16" : "w-60"}`}
     >
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin px-2 pb-3 pt-1">
-        {grupos(contagens).map((grupo, i) => (
+        {grupos(contagens, t).map((grupo, i) => (
           <div key={grupo.titulo} className={i > 0 ? "mt-5" : ""}>
             {!compacto && (
               <p className="px-3 pb-1 pt-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
@@ -338,7 +342,7 @@ export function AppSidebar({
       */}
       <NavLink
         to="/docs"
-        title={compacto ? "Step by step" : undefined}
+        title={compacto ? t.nav.docs : undefined}
         className={({ isActive }) =>
           [
             "mx-2 mb-1 flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors duration-200",
@@ -353,11 +357,11 @@ export function AppSidebar({
           <DocsIcon size={15} />
         </span>
         {!compacto && (
-          <span className="min-w-0 flex-1 truncate text-sm">Step by step</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{t.nav.docs}</span>
         )}
       </NavLink>
 
-      <Configuracao status={status} erro={erro} compacto={compacto} />
+      <Configuracao status={status} erro={erro} compacto={compacto} t={t} />
     </nav>
   );
 }

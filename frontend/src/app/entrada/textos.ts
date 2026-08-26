@@ -1,4 +1,5 @@
 import type { Tela } from "./dados";
+import type { Idioma } from "../../shared/i18n";
 
 /**
  * Os dois idiomas da tela de entrada.
@@ -13,7 +14,12 @@ import type { Tela } from "./dados";
  * não se propaga.
  */
 
-export type Idioma = "en" | "pt";
+/*
+  `Idioma` vem de `shared/i18n` e não é declarado aqui.
+
+  Eram dois tipos com o mesmo nome e o mesmo conteúdo, um por árvore — e dois
+  tipos idênticos em lugares diferentes é o começo de dois tipos diferentes.
+*/
 
 /** O que cada card de feature diz. `saida` é o artefato — o que fica no disco
  *  depois, ou o que a tela promete e o que ela não promete. */

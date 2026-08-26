@@ -1,5 +1,6 @@
 import { ActionButton } from "../../../shared/ui";
-import { TEXTOS, type Idioma } from "../textos";
+import { TEXTOS } from "../textos";
+import type { Idioma } from "../../../shared/i18n";
 
 /**
  * Idioma e tema, no alto e à direita. Nada mais.

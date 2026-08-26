@@ -6,7 +6,9 @@ import { Features } from "./components/Features";
 import { Lockup } from "./components/Lockup";
 import { Rodape } from "./components/Rodape";
 import { PROVEDORES } from "./dados";
-import { TEXTOS, type Idioma } from "./textos";
+import { TEXTOS } from "./textos";
+import { useIdioma } from "../../shared/i18n";
+import { useTema } from "../../shared/lib/tema";
 import { useBootstrapDome } from "./useBootstrapDome";
 
 /**
@@ -54,55 +56,37 @@ import { useBootstrapDome } from "./useBootstrapDome";
  * a costura está anotada em `textos.ts`.
  */
 
-const CHAVE_DO_TEMA = "delphi:tema";
-const CHAVE_DO_IDIOMA = "delphi:idioma";
-
-/** O tema guardado. Anotado como união e não como o literal do padrão, senão o
- *  `!== "claro"` abaixo passa a ser uma comparação impossível para o TypeScript. */
-type Tema = "escuro" | "claro";
-
 /** Os três tempos da entrada, em ms. Ver a nota de ordem no módulo. */
 const TEMPOS = [80, 520, 980];
 
-function lerGuardado<T extends string>(chave: string, padrao: T): T {
-  try {
-    return (window.localStorage.getItem(chave) as T | null) ?? padrao;
-  } catch {
-    return padrao;
-  }
-}
-
 export function EntradaPage() {
-  const [escuro, setEscuro] = useState(
-    () => lerGuardado<Tema>(CHAVE_DO_TEMA, "escuro") !== "claro"
-  );
-  const [idioma, setIdioma] = useState<Idioma>(() =>
-    lerGuardado<Idioma>(CHAVE_DO_IDIOMA, "en")
-  );
+  /*
+    O ESTADO VEM DE FORA, e é a mudança que fez o seletor PT funcionar.
+
+    Esta tela tinha o próprio `useState` de idioma e a própria chave de
+    `localStorage`, e o resto da aplicação não tinha nada: trocar para português
+    na porta e entrar num aplicativo em inglês era o comportamento declarado.
+    Agora o provider vive acima do roteador (`main.tsx`) e as duas árvores
+    compartilham o mesmo valor.
+
+    O tema idem: a escrita da classe no `<html>` estava aqui, e `useTema` a
+    centraliza — Configuração passou a ter o mesmo controle, e três cópias da
+    mesma regra divergiriam em silêncio.
+  */
+  const { idioma, alternar: alternarIdioma } = useIdioma();
+  const { escuro, alternar: alternarTema } = useTema();
   const [estagio, setEstagio] = useState(0);
 
+  /*
+    O dicionário DESTA TELA continua sendo o dela.
+
+    O de `shared/i18n` cobre a aplicação; a entrada tem tese, legenda da cúpula,
+    cards e rodapé, que não aparecem em nenhuma outra tela. Misturá-los faria o
+    dicionário compartilhado carregar copy de marketing que nenhuma tela interna
+    usa — e um dicionário grande demais é onde chave morta se esconde.
+  */
   const t = TEXTOS[idioma];
   const { canvas, dobra } = useBootstrapDome(escuro);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", escuro);
-    try {
-      window.localStorage.setItem(CHAVE_DO_TEMA, escuro ? "escuro" : "claro");
-    } catch {
-      /* modo privado: não persiste, e a tela funciona igual */
-    }
-  }, [escuro]);
-
-  useEffect(() => {
-    // `lang` no documento, não só no estado: é o que faz leitor de tela trocar
-    // de voz e o navegador oferecer a tradução certa.
-    document.documentElement.lang = idioma === "pt" ? "pt-BR" : "en";
-    try {
-      window.localStorage.setItem(CHAVE_DO_IDIOMA, idioma);
-    } catch {
-      /* idem */
-    }
-  }, [idioma]);
 
   useEffect(() => {
     // `prefers-reduced-motion` pula para o fim. Não é versão degradada: é a
@@ -161,11 +145,9 @@ export function EntradaPage() {
           <div className="relative mx-auto grid w-full max-w-6xl gap-fluid-md px-fluid-md pt-fluid-sm">
             <Controles
               idioma={idioma}
-              aoTrocarIdioma={() =>
-                setIdioma((v) => (v === "en" ? "pt" : "en"))
-              }
+              aoTrocarIdioma={alternarIdioma}
               escuro={escuro}
-              aoTrocarTema={() => setEscuro((v) => !v)}
+              aoTrocarTema={alternarTema}
             />
 
             <div

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Aparencia } from "./Aparencia";
 import { carregarPanorama } from "../home/panorama";
 import { useResource } from "../../shared/lib/useResource";
 import {
@@ -125,6 +126,16 @@ export function ConfigPage() {
           );
         })}
       </div>
+
+      {/*
+        Aparência DEPOIS da lista, e não antes.
+
+        Os quatro itens acima são o que a plataforma exige antes de tudo: sem
+        modelo configurado nada funciona. Tema e idioma são preferência — não
+        bloqueiam nada, e postos no topo empurrariam para baixo justamente o que
+        precisa ser resolvido primeiro.
+      */}
+      <Aparencia />
     </PageContainer>
   );
 }
