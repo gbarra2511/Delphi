@@ -74,4 +74,11 @@ export {
   Users as AnnotatorsIcon,
   GitCommitHorizontal as CommitIcon,
   Fingerprint as FingerprintIcon,
+  /*
+   * `BookOpen` para os documentos, e nao `FileText`: o que a tela entrega e uma
+   * SEQUENCIA que se le do inicio ao fim, nao um arquivo que se abre. `HelpCircle`
+   * seria pior ainda — sugere "estou perdido", e o passo a passo e o caminho
+   * normal, nao o socorro.
+   */
+  BookOpen as DocsIcon,
 } from "lucide-react";

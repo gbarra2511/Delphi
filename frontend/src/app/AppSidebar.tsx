@@ -3,6 +3,7 @@ import {
   AnnotateIcon,
   ArenaIcon,
   ChevronRightIcon,
+  DocsIcon,
   GaugeIcon,
   LayersIcon,
   RelayIcon,
@@ -323,6 +324,39 @@ export function AppSidebar({
         faria a barra recolhida mentir por omissão — o Ollama pode cair
         enquanto ela está fechada.
       */}
+      {/*
+        O PASSO A PASSO, acima de Configuração e em voz baixa.
+
+        Ele não entra nos grupos porque não é destino de trabalho: `Study` produz
+        artefato publicável e `Explore` se olha sem publicar; documentação não é
+        nenhum dos dois. Fica no pé, onde o olho vai quando não sabe o que fazer
+        em seguida — que é exatamente quando ela serve.
+
+        E é `ghost`, não preto: preto nesta aplicação é a ação que ela EXIGE, e
+        só Configuração é. Duas coisas pretas no mesmo pé fariam as duas
+        parecerem opcionais.
+      */}
+      <NavLink
+        to="/docs"
+        title={compacto ? "Step by step" : undefined}
+        className={({ isActive }) =>
+          [
+            "mx-2 mb-1 flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors duration-200",
+            compacto ? "justify-center" : "",
+            isActive
+              ? "bg-raised text-primary"
+              : "text-tertiary hover:bg-raised hover:text-secondary",
+          ].join(" ")
+        }
+      >
+        <span className="grid h-7 w-7 flex-none place-items-center">
+          <DocsIcon size={15} />
+        </span>
+        {!compacto && (
+          <span className="min-w-0 flex-1 truncate text-sm">Step by step</span>
+        )}
+      </NavLink>
+
       <Configuracao status={status} erro={erro} compacto={compacto} />
     </nav>
   );

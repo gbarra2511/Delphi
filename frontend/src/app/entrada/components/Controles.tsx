@@ -1,16 +1,23 @@
-import { Link } from "react-router-dom";
-import { ActionButton, ChevronRightIcon } from "../../../shared/ui";
+import { ActionButton } from "../../../shared/ui";
 import { TEXTOS, type Idioma } from "../textos";
 
 /**
- * Idioma, tema, entrar. Alinhados à direita, e nada mais.
+ * Idioma e tema, no alto e à direita. Nada mais.
  *
- * **A marca pequena que ficava aqui saiu.** O logo está no centro da tela, e
- * "Delphi" duas vezes na mesma dobra é a mesma informação dita duas vezes — a
- * segunda enfraquece a primeira.
+ * **O Entrar saiu daqui e desceu.** Ele estava no canto de cima, junto com os
+ * dois seletores, e isso punha a ação principal da tela no lugar de menor peso
+ * visual — acima da marca, acima da tese, num canto que o olho usa para
+ * controles de janela. Agora ele fica depois dos jurados, onde a leitura
+ * termina: quem chegou até ali sabe o que a plataforma faz e a decisão de
+ * entrar passou a ser informada. Ver `Acoes`.
  *
- * Os dois seletores são `ghost` e o Entrar é sólido. Um botão sólido por tela é
- * a regra, e a hierarquia diz o que a tela quer que você faça.
+ * O que sobra aqui é preferência, não destino. Idioma e tema mudam COMO a tela
+ * se lê, e por isso pertencem à borda: são ajustes do instrumento, não passos do
+ * caminho.
+ *
+ * **A marca pequena que ficava aqui também saiu.** O logo está no centro da
+ * tela, e "Delphi" duas vezes na mesma dobra é a mesma informação dita duas
+ * vezes — a segunda enfraquece a primeira.
  */
 export function Controles({
   idioma,
@@ -45,11 +52,6 @@ export function Controles({
       <ActionButton variant="ghost" size="sm" onClick={aoTrocarTema}>
         {t.tema(escuro)}
       </ActionButton>
-      <Link to="/runs">
-        <ActionButton size="sm" iconAfter={<ChevronRightIcon size={14} />}>
-          {t.entrar}
-        </ActionButton>
-      </Link>
     </div>
   );
 }

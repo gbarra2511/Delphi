@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Acoes } from "./components/Acoes";
 import { AppPreview } from "./components/AppPreview";
 import { Controles } from "./components/Controles";
 import { Features } from "./components/Features";
@@ -221,6 +222,22 @@ export function EntradaPage() {
                   </span>
                 ))}
               </div>
+            </div>
+
+            {/*
+              ENTRAR E O PASSO A PASSO, depois dos jurados.
+
+              O Entrar estava no canto de cima, junto dos seletores de idioma e
+              tema — o lugar de menor peso visual da tela, acima da marca e da
+              tese. Aqui a ordem vira argumento: a marca, o que a plataforma
+              sustenta, quem julga e por que o Ollama não pode julgar, e só então
+              o convite. Quem clica já sabe o que vai encontrar.
+            */}
+            <div
+              className="transition-opacity duration-700 ease-fluid"
+              style={{ opacity: estagio >= 2 ? 1 : 0 }}
+            >
+              <Acoes t={t} />
             </div>
           </div>
         </section>

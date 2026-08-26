@@ -22,6 +22,9 @@ type Feature = { diz: string; saida: string };
 export const TEXTOS = {
   en: {
     entrar: "Enter",
+    /** "Step by step" e não "Docs": o que está do outro lado é uma sequência
+     *  que se lê do início ao fim, e "Docs" prometeria uma referência. */
+    docs: "Step by step",
     /** O rótulo é o idioma de DESTINO, não o atual. Ver `Controles`. */
     idioma: "PT",
     idiomaTitulo: "Mudar para português",
@@ -75,6 +78,7 @@ export const TEXTOS = {
   },
   pt: {
     entrar: "Entrar",
+    docs: "Passo a passo",
     idioma: "EN",
     idiomaTitulo: "Switch to English",
     tema: (escuro: boolean) => (escuro ? "Claro" : "Escuro"),

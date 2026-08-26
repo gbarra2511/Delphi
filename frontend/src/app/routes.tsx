@@ -3,6 +3,7 @@ import { AppShell } from "./AppShell";
 import { EntradaPage } from "./entrada/EntradaPage";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { ConfigPage } from "./config/ConfigPage";
+import { DocsPage } from "./docs/DocsPage";
 import { NotFound } from "./NotFound";
 import { RunsPage } from "../features/runs/RunsPage";
 import { RunPage } from "../features/runs/RunPage";
@@ -33,10 +34,15 @@ import { SetupPage } from "../features/setup/SetupPage";
  * 3. **Explorar** e **Configuração** — o resto. `/arena` e `/probe` não viram
  *    resultado; `/config/*` é preparo.
  *
- * **Os caminhos ficam em inglês e os rótulos em português.** Caminho é
+ * **Os caminhos ficam em inglês, e os rótulos também.** Caminho é
  * identificador, e `/runs/<id>` está documentado no README como a URL que se
- * cola no chat — traduzir quebraria todo link já compartilhado. O que a pessoa
- * lê é sempre "Rodadas".
+ * cola no chat — traduzir quebraria todo link já compartilhado.
+ *
+ * Esta nota dizia que o rótulo era "Rodadas". Isso ficou VELHO na troca da
+ * plataforma para inglês, e sobreviveu porque comentário não compila: a barra
+ * usa `label: "Runs"` desde então. Documentação que mente é pior que ausente —
+ * quem lê para aprender a convenção aprende a regra errada e a aplica na tela
+ * seguinte.
  *
  * Todo estado que sobrevive a um F5 mora aqui. Sem carregamento preguiçoso, de
  * propósito: o bundle é pequeno e roda em localhost, e `React.lazy` trocaria
@@ -52,6 +58,10 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       // ── estudo ──────────────────────────────────────────────────────
+      // O passo a passo. Ele existia no `README.md` e nao era alcancavel: o
+      // servidor serve a interface e a API, e nenhum `.md` do repositorio.
+      { path: "docs", element: <DocsPage /> },
+
       { path: "runs", element: <RunsPage /> },
       { path: "runs/:runId", element: <RunPage /> },
       { path: "annotate", element: <AnnotatePage /> },
