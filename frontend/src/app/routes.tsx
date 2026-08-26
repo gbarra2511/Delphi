@@ -3,6 +3,7 @@ import { AppShell } from "./AppShell";
 import { EntradaPage } from "./entrada/EntradaPage";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { ConfigPage } from "./config/ConfigPage";
+import { CredentialsPage } from "../features/credentials/CredentialsPage";
 import { DocsPage } from "./docs/DocsPage";
 import { NotFound } from "./NotFound";
 import { RunsPage } from "../features/runs/RunsPage";
@@ -78,6 +79,10 @@ export const router = createBrowserRouter([
       { path: "config", element: <ConfigPage /> },
       { path: "config/models", element: <SetupPage /> },
       { path: "config/judge", element: <JudgePage /> },
+      // As chaves de API. Sem uma, quatro das sete telas ficam decorativas:
+      // `judge` nao roda, `analyze` nao tem veredito para cortar, a curva de
+      // deferimento nao existe e o roteamento nao tem alvo remoto.
+      { path: "config/keys", element: <CredentialsPage /> },
       { path: "config/tools", element: <ToolsPage /> },
       { path: "config/params", element: <SettingsPage /> },
 

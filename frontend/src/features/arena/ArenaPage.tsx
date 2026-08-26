@@ -18,6 +18,7 @@ import {
   TrashIcon,
 } from "../../shared/ui";
 import { Banner } from "../../app/Banner";
+import { useT } from "../../shared/i18n";
 
 type Target = "a" | "b" | "both";
 
@@ -36,6 +37,7 @@ const DEFAULTS: Record<string, number> = {
  * ela usa `RAIL` direto em vez de `PageContainer`.
  */
 export function ArenaPage() {
+  const t = useT();
   const base = useResource(
     () => Promise.all([platformApi.models(), platformApi.config()]),
     []
@@ -106,7 +108,7 @@ export function ArenaPage() {
         className={`flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
       >
         <SegmentedControl
-          ariaLabel="Target models"
+          ariaLabel={t.arena.alvoModelos}
           value={target}
           onChange={(v) => setTarget(v as Target)}
           options={[
@@ -122,11 +124,11 @@ export function ArenaPage() {
             },
             {
               value: "both",
-              label: "Both",
+              label: t.arena.ambos,
               // O aviso do R8 vira `title` em vez de parágrafo de largura
               // inteira. Ele importa, mas só quando este modo é escolhido — e
               // um bloco de texto permanente vira mobília que ninguém lê.
-              hint: "The columns can diverge on the same seed: two models contending for the GPU change the floating-point reduction order. To claim one is better, run one column at a time.",
+              hint: t.arena.dicaAmbos,
             },
           ]}
         />
@@ -134,7 +136,7 @@ export function ArenaPage() {
         {config && (
           <Link
             to="/config/params"
-            title="Active parameters, identical for both models. Click to edit."
+            title={t.arena.parametrosAtivos}
             className="mono hidden items-center gap-2.5 rounded-lg px-2.5 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
           >
             <span>temp {config.temperature}</span>
@@ -142,7 +144,7 @@ export function ArenaPage() {
             <span>ctx {config.num_ctx}</span>
             {drifted.length > 0 && (
               <span className="rounded bg-degraded-bg px-1.5 text-degraded-fg">
-                changed
+                {t.arena.alterado}
               </span>
             )}
           </Link>
@@ -152,8 +154,8 @@ export function ArenaPage() {
           <IconButton
             icon={<TrashIcon size={15} />}
             size="sm"
-            aria-label="Clear the conversation"
-            title="Clear the conversation"
+            aria-label={t.arena.limparConversa}
+            title={t.arena.limparConversa}
             onClick={reset}
             disabled={vazio || busy}
             className={vazio || busy ? "pointer-events-none opacity-30" : ""}
@@ -185,18 +187,17 @@ export function ArenaPage() {
           <div className="w-full max-w-xl space-y-6 text-center">
             <div className="space-y-2">
               <h2 className="text-xl font-semibold tracking-tight text-primary">
-                One question, two models
+                {t.arena.tituloAbertura}
               </h2>
               <p className="mx-auto max-w-[46ch] text-sm leading-relaxed text-secondary">
-                The parameters are identical in both columns — any difference
-                you see comes from training.
+                {t.arena.descricaoAbertura}
               </p>
             </div>
 
             {scenarios.length > 0 && (
               <div className="space-y-2 text-left">
                 <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-                  Start from a scenario
+                  {t.arena.comecarDeCenario}
                 </p>
                 <div className="grid gap-1.5">
                   {scenarios.map((s) => (
@@ -262,14 +263,14 @@ export function ArenaPage() {
           */}
           <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
             <label htmlFor="arena-input" className="sr-only">
-              Mensagem
+              {t.arena.mensagem}
             </label>
             <textarea
               id="arena-input"
               name="message"
               rows={1}
               placeholder={
-                models.length > 1 ? "Ask both models…" : "Ask the model…"
+                models.length > 1 ? t.arena.perguntarAmbos : t.arena.perguntarUm
               }
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -284,7 +285,9 @@ export function ArenaPage() {
             <button
               type="submit"
               disabled={busy || !input.trim()}
-              aria-label={busy ? "Generating an answer" : "Send question"}
+              aria-label={
+                busy ? t.arena.gerandoResposta : t.arena.enviarPergunta
+              }
               className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               {busy ? (
@@ -310,7 +313,7 @@ export function ArenaPage() {
             }`}
             aria-hidden={!input.trim()}
           >
-            <kbd>Enter</kbd> sends
+            <kbd>Enter</kbd> {t.arena.enterEnvia}
           </p>
         </div>
       </form>

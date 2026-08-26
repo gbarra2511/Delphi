@@ -81,4 +81,10 @@ export {
    * normal, nao o socorro.
    */
   BookOpen as DocsIcon,
+  /*
+   * `KeyRound` para as credenciais. `Lock` diria "protegido" — a tela nao
+   * protege nada, ela GUARDA a chave; e `Shield` prometeria uma garantia de
+   * seguranca que uma chave em `os.environ` nao tem.
+   */
+  KeyRound as KeyIcon,
 } from "lucide-react";

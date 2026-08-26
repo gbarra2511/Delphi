@@ -17,6 +17,7 @@ import {
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
+import { useT } from "../../shared/i18n";
 
 /**
  * Antessala da anotação: escolher o run e dizer quem está anotando.
@@ -50,6 +51,7 @@ export function AnnotatePage() {
 }
 
 function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
+  const t = useT();
   const navegar = useNavigate();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -61,7 +63,7 @@ function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
             size="sm"
             onClick={() => navegar("/annotate")}
           >
-            Leave the queue
+            {t.label.sairDaFila}
           </ActionButton>
         </div>
       </div>
@@ -70,6 +72,7 @@ function FilaAtiva({ runId, annotator }: { runId: string; annotator: string }) {
 }
 
 function Antessala({ runIdInicial }: { runIdInicial: string }) {
+  const t = useT();
   const navegar = useNavigate();
   const recurso = useResource(() => annotateApi.runs(), []);
   const [runId, setRunId] = useState(runIdInicial);
@@ -77,9 +80,9 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
 
   const cabecalho = (
     <PageHeader
-      eyebrow="Study"
-      title="Label pairs"
-      description="You judge pairs of answers without knowing which model wrote which. The blinding is the point: it is what makes the label usable as ground truth."
+      eyebrow={t.nav.grupoEstudo}
+      title={t.label.titulo}
+      description={t.label.descricao}
     />
   );
 
@@ -110,8 +113,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             objeto. O `EmptyState` já se centra sozinho. */}
         <EmptyState
           icon={<AnnotateIcon size={24} strokeWidth={1.75} />}
-          title="No run to label"
-          description="No run has complete pairs generated. Labelling reads the run's samples so that human and judge see exactly the same text — with no generation, there is nothing to judge."
+          title={t.label.semRunTitulo}
+          description={t.label.semRunDescricao}
         />
       </PageContainer>
     );

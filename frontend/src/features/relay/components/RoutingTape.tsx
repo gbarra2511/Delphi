@@ -1,5 +1,6 @@
 import type { Turno } from "../useRelay";
 import { taxa } from "../../../shared/lib/format";
+import type { Dicionario } from "../../../shared/i18n";
 
 /**
  * A FITA: a sequência de decisões, uma célula por turno.
@@ -66,10 +67,12 @@ function celulas(turnos: Turno[]): Celula[] {
 export function RoutingTape({
   turnos,
   aoEscolher,
+  t,
 }: {
   turnos: Turno[];
   /** Levar até o turno. A fita é um índice, não só um gráfico. */
   aoEscolher: (id: string) => void;
+  t: Dicionario;
 }) {
   if (turnos.length === 0) return null;
 
@@ -87,8 +90,8 @@ export function RoutingTape({
             <button
               type="button"
               onClick={() => aoEscolher(c.turno.id)}
-              title={rotulo(c, i)}
-              aria-label={rotulo(c, i)}
+              title={rotulo(c, i, t)}
+              aria-label={rotulo(c, i, t)}
               className="group flex flex-col items-center gap-1"
             >
               {/*
@@ -138,7 +141,7 @@ export function RoutingTape({
           <span className="tabular-nums font-medium text-primary">
             {taxa(remotos, decididos)}
           </span>{" "}
-          escalated
+          {t.relay.taxaEscalada}
         </span>
         {/*
           O NÚMERO DE VIRADAS é a leitura que a taxa não dá. Três em sete
@@ -146,33 +149,30 @@ export function RoutingTape({
           turno a turno, e as duas dizem coisas diferentes sobre o roteador.
         */}
         {divergentes > 0 && (
-          <span
-            className="text-degraded-fg"
-            title="These turns escalated, but no remote answer arrived — the local answer was delivered instead. The tape shows the decision; the half-filled cell shows the fallback."
-          >
+          <span className="text-degraded-fg" title={t.relay.recuouTooltip}>
             <span className="tabular-nums font-medium">{divergentes}</span>{" "}
-            {divergentes === 1 ? "fell back" : "fell back"}
+            {t.relay.recuou}
           </span>
         )}
         {viradas > 0 && (
-          <span title="How many times the destination changed from one turn to the next. A high rate with few handoffs means the difficulty came in a block; many handoffs mean the router is tracking the conversation.">
+          <span title={t.relay.passagemDeBastaoTooltip}>
             <span className="tabular-nums font-medium text-primary">
               {viradas}
             </span>{" "}
-            {viradas === 1 ? "handoff" : "handoffs"}
+            {t.relay.passagemDeBastao(viradas)}
           </span>
         )}
         <span className="mono flex items-center gap-2 text-2xs text-tertiary">
           <span className="inline-flex items-center gap-1">
             <span className="h-3 w-2 rounded-sm bg-action" aria-hidden="true" />
-            local
+            {t.relay.papelLocal}
           </span>
           <span className="inline-flex items-center gap-1">
             <span
               className="h-3 w-2 rounded-sm border-2 border-[color:var(--text-primary)]"
               aria-hidden="true"
             />
-            remote
+            {t.relay.papelRemoto}
           </span>
         </span>
       </div>
@@ -180,24 +180,28 @@ export function RoutingTape({
   );
 }
 
-function rotulo(c: Celula, i: number): string {
-  const n = `Turn ${i + 1}`;
-  if (c.destino === "pendente") return `${n} — running`;
+function rotulo(c: Celula, i: number, t: Dicionario): string {
+  const n = t.relay.turnoNumero(i + 1);
+  if (c.destino === "pendente") return `${n} — ${t.relay.emExecucao}`;
   const conf =
     c.turno.rota?.confidence === null
-      ? "judge abstained"
+      ? t.relay.juizSeAbsteve
       : c.turno.rota
-        ? `confidence ${Math.round((c.turno.rota.confidence ?? 0) * 100)}%`
+        ? t.relay.confiancaPct(Math.round((c.turno.rota.confidence ?? 0) * 100))
         : "";
-  const queda = c.divergiu
-    ? " · escalated, but the local answer was delivered"
-    : "";
+  const queda = c.divergiu ? ` · ${t.relay.escalouMasLocalEntregou}` : "";
   const virada = c.virou
     ? c.destino === "remote"
-      ? " · handed up to remote"
-      : " · handed back to local"
+      ? ` · ${t.relay.passouParaRemoto}`
+      : ` · ${t.relay.voltouParaLocal}`
     : "";
-  return `${n} — ${c.destino}${conf ? `, ${conf}` : ""}${virada}${queda}`;
+  const destino =
+    c.destino === "local"
+      ? t.relay.papelLocal
+      : c.destino === "remote"
+        ? t.relay.papelRemoto
+        : c.destino;
+  return `${n} — ${destino}${conf ? `, ${conf}` : ""}${virada}${queda}`;
 }
 
 export default RoutingTape;

@@ -20,6 +20,7 @@ import {
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
+import { useT } from "../../shared/i18n";
 
 /** Um comando copiável — o estado vazio desta plataforma quase sempre é um. */
 export function Comando({ children }: { children: string }) {
@@ -49,6 +50,7 @@ function partesDoId(runId: string): { rotulo: string; carimbo: string } {
  * linha busca o seu, e enquanto isso mostra o esqueleto na forma da barra.
  */
 function RunIntervalo({ runId }: { runId: string }) {
+  const t = useT();
   const recurso = useResource(() => runsApi.get(runId), [runId]);
 
   if (recurso.status === "loading") {
@@ -61,11 +63,7 @@ function RunIntervalo({ runId }: { runId: string }) {
     );
   }
   if (recurso.status === "error") {
-    return (
-      <p className="text-xs text-secondary">
-        Could not read this run&rsquo;s report.
-      </p>
-    );
+    return <p className="text-xs text-secondary">{t.runs.erroRelatorio}</p>;
   }
 
   const boot = recurso.data.report?.primary_endpoint.bootstrap ?? null;
@@ -75,7 +73,7 @@ function RunIntervalo({ runId }: { runId: string }) {
 
   return (
     <IntervalBar
-      label={`Win rate of ${positivo}`}
+      label={t.runs.taxaDeVitoria(positivo)}
       ponto={boot?.estimate ?? observado}
       baixo={boot?.ci_low ?? null}
       alto={boot?.ci_high ?? null}
@@ -103,6 +101,7 @@ function RunIntervalo({ runId }: { runId: string }) {
  * quem lia.
  */
 function CartaoDeRun({ run }: { run: RunListing }) {
+  const t = useT();
   const navegar = useNavigate();
   const { rotulo, carimbo } = partesDoId(run.run_id);
   const avisos = ressalvas(run);
@@ -129,9 +128,9 @@ function CartaoDeRun({ run }: { run: RunListing }) {
               <StatusBadge
                 status="inconclusivo"
                 size="sm"
-                title="Still needs `delphi analyze`."
+                title={t.runs.faltaAnaliseDica}
               >
-                no report
+                {t.runs.semRelatorio}
               </StatusBadge>
             )}
           </div>
@@ -142,12 +141,16 @@ function CartaoDeRun({ run }: { run: RunListing }) {
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-secondary">
             <span>{dataHora(run.created_at)}</span>
-            <span className="tabular">{contagem(run.counts.cases)} cases</span>
             <span className="tabular">
-              {contagem(run.counts.samples)} samples
+              {t.runs.casos(contagem(run.counts.cases))}
+            </span>
+            <span className="tabular">
+              {t.runs.amostras(contagem(run.counts.samples))}
             </span>
             {run.jurors > 0 && (
-              <span className="tabular">jury of {contagem(run.jurors)}</span>
+              <span className="tabular">
+                {t.runs.juri(contagem(run.jurors))}
+              </span>
             )}
             <span className="inline-flex items-center gap-1.5">
               <CommitIcon size={13} className="flex-none" />
@@ -170,7 +173,7 @@ function CartaoDeRun({ run }: { run: RunListing }) {
             <RunIntervalo runId={run.run_id} />
           ) : (
             <p className="text-sm leading-relaxed text-secondary">
-              Judged, not analyzed. The report shows up after{" "}
+              {t.runs.julgadaSemAnalise}{" "}
               <code className="mono text-primary">delphi analyze</code>.
             </p>
           )}
@@ -185,7 +188,7 @@ function CartaoDeRun({ run }: { run: RunListing }) {
             iconAfter={<ChevronRightIcon size={14} />}
             onClick={() => navegar(`/runs/${encodeURIComponent(run.run_id)}`)}
           >
-            {run.has_report ? "Open report" : "Open run"}
+            {run.has_report ? t.runs.abrirRelatorio : t.runs.abrirRun}
           </ActionButton>
         </div>
       </div>
@@ -196,6 +199,7 @@ function CartaoDeRun({ run }: { run: RunListing }) {
 type Filtro = "todos" | "publicavel" | "pendente";
 
 export function RunsPage() {
+  const t = useT();
   const recurso = useResource(() => runsApi.list(), []);
   const [filtro, setFiltro] = useState<Filtro>("todos");
 
@@ -220,36 +224,36 @@ export function RunsPage() {
   return (
     <PageContainer maxWidth="wide">
       <PageHeader
-        eyebrow="Study"
-        title="Runs"
-        description="The results: which model won, with an error bar, judge health and provenance. Each run is an immutable directory — and a URL you can paste into a chat."
+        eyebrow={t.nav.grupoEstudo}
+        title={t.nav.runs}
+        description={t.runs.descricao}
         meta={
           recurso.status === "ready" && total > 0 ? (
             <>
               <StatusBadge status="dado" size="sm">
-                {contagem(total)} no disco
+                {t.runs.noDisco(contagem(total))}
               </StatusBadge>
               {semAnalise > 0 && (
                 <StatusBadge
                   status="inconclusivo"
                   size="sm"
-                  title="Judged, but with no report. Analyzing costs neither GPU nor API."
+                  title={t.runs.naoAnalisadasDica}
                 >
-                  {contagem(semAnalise)} not analyzed
+                  {t.runs.naoAnalisadas(contagem(semAnalise))}
                 </StatusBadge>
               )}
               <SegmentedControl
-                ariaLabel="Filter"
+                ariaLabel={t.runs.filtroAria}
                 value={filtro}
                 onChange={(v) => setFiltro(v as Filtro)}
                 options={[
-                  { value: "todos", label: "All" },
+                  { value: "todos", label: t.runs.filtroTodos },
                   {
                     value: "publicavel",
-                    label: "Publishable",
-                    hint: "analyzed, not quick mode, not CPU-only",
+                    label: t.runs.filtroPublicavel,
+                    hint: t.runs.filtroPublicavelDica,
                   },
-                  { value: "pendente", label: "Not analyzed" },
+                  { value: "pendente", label: t.runs.filtroPendente },
                 ]}
               />
             </>
@@ -269,7 +273,7 @@ export function RunsPage() {
         <ErrorState
           error={recurso.error}
           retry={recurso.retry}
-          title="Could not list the runs"
+          title={t.runs.erroListar}
         />
       )}
 
@@ -277,18 +281,18 @@ export function RunsPage() {
         (total === 0 ? (
           <EmptyState
             icon={<RunsIcon size={24} strokeWidth={1.75} />}
-            title="No run yet"
-            description="A run is born on the command line, not here: that is where provenance exists — the git SHA, the platform, the fingerprint of each GGUF."
+            title={t.runs.semRunsTitulo}
+            description={t.runs.semRunsDescricao}
           >
             <Comando>delphi generate --profile profiles/delphi</Comando>
           </EmptyState>
         ) : runs.length === 0 ? (
           <EmptyState
-            title="No run matches this filter"
+            title={t.runs.semFiltroTitulo}
             description={
               filtro === "publicavel"
-                ? "Publishable requires a finished analysis, outside quick mode, on a GPU. None of your runs meets all three."
-                : "Every run has already been analyzed."
+                ? t.runs.semFiltroPublicavel
+                : t.runs.todasAnalisadas
             }
           />
         ) : (

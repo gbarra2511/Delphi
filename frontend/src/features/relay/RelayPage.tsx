@@ -19,6 +19,7 @@ import {
   TrashIcon,
 } from "../../shared/ui";
 import { Banner } from "../../app/Banner";
+import { useT, type Dicionario } from "../../shared/i18n";
 
 /**
  * Roteamento ao vivo: uma conversa, e o roteador decidindo à vista.
@@ -40,6 +41,7 @@ import { Banner } from "../../app/Banner";
  *    conversa não perde o fio.
  */
 export function RelayPage() {
+  const t = useT();
   const status = useResource(() => relayApi.status(), []);
   const { turnos, busy, error, send, reset, setError } = useRelay();
   const [input, setInput] = useState("");
@@ -211,6 +213,7 @@ export function RelayPage() {
             */}
             <div className="sticky top-0 z-10 -mx-1 bg-page/95 px-1 pb-3 pt-6 backdrop-blur-sm">
               <RoutingTape
+                t={t}
                 turnos={turnos}
                 aoEscolher={(id) =>
                   document
@@ -220,10 +223,20 @@ export function RelayPage() {
               />
             </div>
 
-            {turnos.map((t, i) => (
+            {/*
+              A variável do `map` se chama `turno` e NÃO `t`.
+
+              Ela se chamava `t`, e isso passou a colidir com o dicionário —
+              `t={t}` aqui passaria o turno no lugar dos textos, e o TypeScript
+              reclamaria de um jeito que não aponta para a causa. O hábito de
+              nomear turno como `t` está espalhado neste arquivo; onde ele
+              encontra o dicionário, o dicionário ganha.
+            */}
+            {turnos.map((turno, i) => (
               <TurnoView
-                key={t.id}
-                turno={t}
+                key={turno.id}
+                t={t}
+                turno={turno}
                 anterior={turnos[i - 1] ?? null}
                 limiarAtual={limiar}
                 localLabel={pronto?.local_label ?? "local"}
@@ -357,6 +370,7 @@ function TurnoView({
   limiarAtual,
   localLabel,
   remotoLabel,
+  t,
 }: {
   turno: Turno;
   /** O turno anterior, para saber se a mão trocou. `null` no primeiro. */
@@ -364,6 +378,10 @@ function TurnoView({
   limiarAtual: number;
   localLabel: string;
   remotoLabel: string | null;
+  /** O dicionário por PROP e não por hook: este componente já recebe tudo por
+   *  prop, e um `useT` no meio esconderia uma dependência que as outras
+   *  declaram. */
+  t: Dicionario;
 }) {
   /*
    * A troca de destino em relação ao turno anterior. É a leitura que a aba
@@ -398,6 +416,7 @@ function TurnoView({
 
       {/* A trilha primeiro: ela é o que diz o que está acontecendo AGORA. */}
       <PipelineRail
+        t={t}
         estagios={turno.estagios}
         ms={turno.ms}
         momento={turno.momento}
@@ -412,6 +431,7 @@ function TurnoView({
       */}
       {turno.momento === "antes" && turno.rota && (
         <RouteCard
+          t={t}
           rota={turno.rota}
           limiarAtual={limiarAtual}
           remotoLabel={remotoLabel}
@@ -429,6 +449,7 @@ function TurnoView({
 
       {turno.momento === "depois" && turno.rota && (
         <RouteCard
+          t={t}
           rota={turno.rota}
           limiarAtual={limiarAtual}
           remotoLabel={remotoLabel}

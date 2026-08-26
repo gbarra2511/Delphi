@@ -1,4 +1,5 @@
 import type { RunStage } from "../api";
+import { useT, type Dicionario } from "../../../shared/i18n";
 
 /**
  * Até onde o run chegou no pipeline.
@@ -13,16 +14,28 @@ import type { RunStage } from "../api";
  * gastaria um significado reservado para instrumento degradado.
  */
 
-const ETAPAS: { chave: RunStage; rotulo: string; comando: string }[] = [
-  {
-    chave: "frozen",
-    rotulo: "Frozen",
-    comando: "battery copied into the run",
-  },
-  { chave: "generated", rotulo: "Generated", comando: "delphi generate" },
-  { chave: "judged", rotulo: "Judged", comando: "delphi judge" },
-  { chave: "analyzed", rotulo: "Analyzed", comando: "delphi analyze" },
-];
+function etapas(
+  t: Dicionario
+): { chave: RunStage; rotulo: string; comando: string }[] {
+  return [
+    {
+      chave: "frozen",
+      rotulo: t.runs.etapaFrozen,
+      comando: t.runs.etapaFrozenDescricao,
+    },
+    {
+      chave: "generated",
+      rotulo: t.runs.etapaGenerated,
+      comando: "delphi generate",
+    },
+    { chave: "judged", rotulo: t.runs.etapaJudged, comando: "delphi judge" },
+    {
+      chave: "analyzed",
+      rotulo: t.runs.etapaAnalyzed,
+      comando: "delphi analyze",
+    },
+  ];
+}
 
 export function StageRail({
   stage,
@@ -31,19 +44,21 @@ export function StageRail({
   stage: RunStage;
   className?: string;
 }) {
+  const t = useT();
+  const ETAPAS = etapas(t);
   const atingido = ETAPAS.findIndex((e) => e.chave === stage);
 
   return (
     <ol
       className={`flex items-center gap-1.5 ${className}`.trim()}
-      aria-label={`Run stage: ${ETAPAS[atingido]?.rotulo ?? stage}`}
+      aria-label={t.runs.estagioDaRodada(ETAPAS[atingido]?.rotulo ?? stage)}
     >
       {ETAPAS.map((etapa, i) => {
         const feito = i <= atingido;
         return (
           <li key={etapa.chave} className="flex min-w-0 items-center gap-1.5">
             <span
-              title={feito ? etapa.rotulo : `Falta: ${etapa.comando}`}
+              title={feito ? etapa.rotulo : t.runs.etapaFaltando(etapa.comando)}
               className={`h-1.5 w-6 flex-none rounded-full sm:w-8 ${
                 feito ? "bg-action" : "bg-pressed"
               }`}

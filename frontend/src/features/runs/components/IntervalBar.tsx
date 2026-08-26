@@ -1,10 +1,12 @@
 import {
+  contagem,
   excluiONulo,
   intervalo,
   percentual,
   AUSENTE,
 } from "../../../shared/lib/format";
 import { StatusBadge } from "../../../shared/ui";
+import { useT } from "../../../shared/i18n";
 
 /**
  * A barra de intervalo de confiança — o componente mais importante do produto.
@@ -102,6 +104,7 @@ export function IntervalBar({
   } | null;
   confianca?: number;
 }) {
+  const t = useT();
   const temIntervalo = ponto !== null && baixo !== null && alto !== null;
   const decisivo = excluiONulo(baixo, alto, nulo);
 
@@ -130,20 +133,20 @@ export function IntervalBar({
           decisivo ? (
             <StatusBadge
               status="decisivo"
-              title={`The interval does not contain ${percentual(nulo)}.`}
+              title={t.runs.decisivoDica(percentual(nulo))}
             >
-              decisive
+              {t.runs.decisivo}
             </StatusBadge>
           ) : (
             <StatusBadge
               status="inconclusivo"
-              title={`The interval contains ${percentual(nulo)}: the data does not tell the two models apart.`}
+              title={t.runs.cruzaONuloDica(percentual(nulo))}
             >
-              crosses the null
+              {t.runs.cruzaONulo}
             </StatusBadge>
           )
         ) : (
-          <StatusBadge status="inconclusivo">not estimable</StatusBadge>
+          <StatusBadge status="inconclusivo">{t.runs.naoEstimavel}</StatusBadge>
         )}
       </div>
 
@@ -175,7 +178,7 @@ export function IntervalBar({
       {temIntervalo && (
         <div
           role="img"
-          aria-label={`${label}: ${leitura}. ${decisivo ? "The interval excludes the null." : "The interval crosses the null."}`}
+          aria-label={`${label}: ${leitura}. ${decisivo ? t.runs.excluiONuloFrase : t.runs.cruzaONuloFrase}`}
           className="space-y-2"
         >
           <div className="relative h-7">
@@ -218,7 +221,7 @@ export function IntervalBar({
                   plataforma: o instrumento errava, e o quanto ele errava
                   entrou na conta. */}
               <p className="text-xs text-secondary">
-                corrigido pelo erro do juiz ·{" "}
+                {t.runs.corrigidoPeloErro}{" "}
                 <span className="tabular-nums">
                   {percentual(corrigido.ponto, n)} [
                   {percentual(corrigido.baixo, n)}–
@@ -235,7 +238,7 @@ export function IntervalBar({
               className="absolute -translate-x-1/2"
               style={{ left: pct(nulo) }}
             >
-              nulo {percentual(nulo)}
+              {t.runs.nulo} {percentual(nulo)}
             </span>
             <span className="absolute right-0">100%</span>
           </div>
@@ -244,8 +247,8 @@ export function IntervalBar({
 
       {confianca !== undefined && temIntervalo && (
         <p className="text-xs text-secondary">
-          {percentual(confianca)} interval, hierarchical bootstrap
-          {n !== undefined && ` · ${n} decided pairs`}
+          {t.runs.intervaloBootstrap(percentual(confianca))}
+          {n !== undefined && ` · ${t.runs.paresDecididos(contagem(n))}`}
         </p>
       )}
     </div>

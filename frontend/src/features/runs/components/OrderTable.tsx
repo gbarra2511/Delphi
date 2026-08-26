@@ -1,4 +1,5 @@
 import { contagem, percentual } from "../../../shared/lib/format";
+import { useT, type Dicionario } from "../../../shared/i18n";
 
 /**
  * A auditoria do swap: para onde foram os pares julgados nas duas ordens.
@@ -30,44 +31,47 @@ type Categoria = {
   grupo: "acordo" | "contradicao" | "misto";
 };
 
-const CATEGORIAS: Categoria[] = [
-  {
-    chave: "n_aa",
-    rotulo: "Agreement on A",
-    leitura: "both orders chose A",
-    grupo: "acordo",
-  },
-  {
-    chave: "n_bb",
-    rotulo: "Agreement on B",
-    leitura: "both orders chose B",
-    grupo: "acordo",
-  },
-  {
-    chave: "n_ee",
-    rotulo: "Agreement on tie",
-    leitura: "both orders tied",
-    grupo: "acordo",
-  },
-  {
-    chave: "n_ab",
-    rotulo: "Contradiction A→B",
-    leitura: "order AB chose A, order BA chose B",
-    grupo: "contradicao",
-  },
-  {
-    chave: "n_ba",
-    rotulo: "Contradiction B→A",
-    leitura: "order AB chose B, order BA chose A",
-    grupo: "contradicao",
-  },
-  {
-    chave: "n_mixed",
-    rotulo: "Mixed",
-    leitura: "one order tied, the other decided",
-    grupo: "misto",
-  },
-];
+function categorias(t: Dicionario): Categoria[] {
+  const c = t.runs.categorias;
+  return [
+    {
+      chave: "n_aa",
+      rotulo: c.aa.rotulo,
+      leitura: c.aa.leitura,
+      grupo: "acordo",
+    },
+    {
+      chave: "n_bb",
+      rotulo: c.bb.rotulo,
+      leitura: c.bb.leitura,
+      grupo: "acordo",
+    },
+    {
+      chave: "n_ee",
+      rotulo: c.ee.rotulo,
+      leitura: c.ee.leitura,
+      grupo: "acordo",
+    },
+    {
+      chave: "n_ab",
+      rotulo: c.ab.rotulo,
+      leitura: c.ab.leitura,
+      grupo: "contradicao",
+    },
+    {
+      chave: "n_ba",
+      rotulo: c.ba.rotulo,
+      leitura: c.ba.leitura,
+      grupo: "contradicao",
+    },
+    {
+      chave: "n_mixed",
+      rotulo: c.mixed.rotulo,
+      leitura: c.mixed.leitura,
+      grupo: "misto",
+    },
+  ];
+}
 
 /** Preenchimento por grupo — acordo é dado, o resto é instrumento degradado. */
 const PREENCHIMENTO: Record<Categoria["grupo"], string> = {
@@ -77,6 +81,8 @@ const PREENCHIMENTO: Record<Categoria["grupo"], string> = {
 };
 
 export function OrderTable({ ordens }: { ordens: Ordens }) {
+  const t = useT();
+  const CATEGORIAS = categorias(t);
   const total =
     ordens.n_aa +
     ordens.n_bb +
@@ -86,12 +92,7 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
     ordens.n_mixed;
 
   if (total === 0) {
-    return (
-      <p className="text-sm text-secondary">
-        No pair was judged in both orders — with no swap there is nothing to
-        audit.
-      </p>
-    );
+    return <p className="text-sm text-secondary">{t.runs.semAuditoria}</p>;
   }
 
   const porGrupo = {
@@ -105,7 +106,12 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
       {/* Barra empilhada: a proporção antes do detalhe. */}
       <div
         role="img"
-        aria-label={`Of ${total} pairs: ${porGrupo.acordo} in agreement, ${porGrupo.contradicao} contradictory, ${porGrupo.misto} mixed.`}
+        aria-label={t.runs.resumoAuditoria(
+          contagem(total),
+          contagem(porGrupo.acordo),
+          contagem(porGrupo.contradicao),
+          contagem(porGrupo.misto)
+        )}
         className="flex h-3 w-full overflow-hidden rounded-full bg-sunken"
       >
         {(["acordo", "contradicao", "misto"] as const).map((grupo) =>
@@ -124,13 +130,13 @@ export function OrderTable({ ordens }: { ordens: Ordens }) {
           <thead>
             <tr className="border-b border-default text-left">
               <th className="pb-2 pr-4 text-xs font-semibold uppercase tracking-wide text-secondary">
-                Categoria
+                {t.runs.categoria}
               </th>
               <th className="pb-2 pr-4 text-right text-xs font-semibold uppercase tracking-wide text-secondary">
-                Pares
+                {t.runs.pares}
               </th>
               <th className="pb-2 text-right text-xs font-semibold uppercase tracking-wide text-secondary">
-                Share
+                {t.runs.proporcao}
               </th>
             </tr>
           </thead>

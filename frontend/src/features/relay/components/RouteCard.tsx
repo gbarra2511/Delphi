@@ -1,5 +1,6 @@
 import type { Rota } from "../useRelay";
 import { StatusBadge } from "../../../shared/ui";
+import type { Dicionario } from "../../../shared/i18n";
 
 /**
  * A decisão do roteador, com o limiar desenhado.
@@ -18,6 +19,7 @@ export function RouteCard({
   rota,
   limiarAtual,
   remotoLabel,
+  t,
 }: {
   rota: Rota;
   /**
@@ -27,6 +29,7 @@ export function RouteCard({
    */
   limiarAtual: number;
   remotoLabel: string | null;
+  t: Dicionario;
 }) {
   const abstencao = rota.confidence === null;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -53,29 +56,26 @@ export function RouteCard({
     <div className="space-y-3 rounded-xl border border-default bg-sunken p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Router
+          {t.relay.roteador}
           {rota.predicted && (
             /*
               PREDIÇÃO E MEDIÇÃO NÃO PODEM LER IGUAL.
-              
+
               No modo `antes` o juiz não viu resposta nenhuma — ele apostou. O
               número tem a mesma cara e não tem a mesma força, e sem esta marca
               alguém compara os dois no mesmo gráfico.
             */
             <span className="ml-2 rounded bg-accent-soft px-1.5 py-px font-medium normal-case tracking-normal text-accent-on">
-              predicted
+              {t.relay.previsto}
             </span>
           )}
         </p>
         {rota.escalate ? (
-          <StatusBadge
-            status="degradado"
-            title="The remote model answered this turn. Escalating is not an error — it is cost."
-          >
-            escalated{remotoLabel ? ` → ${remotoLabel}` : ""}
+          <StatusBadge status="degradado" title={t.relay.escaladoTooltip}>
+            {t.relay.escaladoPara(remotoLabel)}
           </StatusBadge>
         ) : (
-          <StatusBadge status="dado">kept local</StatusBadge>
+          <StatusBadge status="dado">{t.relay.ficouLocal}</StatusBadge>
         )}
       </div>
 
@@ -85,7 +85,7 @@ export function RouteCard({
           {abstencao ? "—" : pct(rota.confidence as number)}
         </span>
         <span className="text-sm text-secondary">
-          confidence · threshold{" "}
+          {t.relay.confianca} · {t.relay.limiarInline}{" "}
           <span className="tabular-nums font-medium text-primary">
             {pct(rota.threshold)}
           </span>
@@ -103,10 +103,7 @@ export function RouteCard({
           "o juiz não disse" — e escalar por um ou por outro tem conserto
           diferente.
         */
-        <p className="text-sm text-degraded-fg">
-          The judge produced no usable label, so the turn escalated on
-          precaution rather than on a low score.
-        </p>
+        <p className="text-sm text-degraded-fg">{t.relay.abstencaoTexto}</p>
       ) : (
         <div>
           <div className="relative h-3 w-full rounded-full bg-pressed">
@@ -131,7 +128,7 @@ export function RouteCard({
           </div>
           <div className="mono mt-1 flex justify-between text-2xs text-tertiary">
             <span>0</span>
-            <span>escalates ← | → stays</span>
+            <span>{t.relay.trilhoLegenda}</span>
             <span>100%</span>
           </div>
         </div>
@@ -151,12 +148,9 @@ export function RouteCard({
       */}
       {discordam && (
         <p className="rounded-lg bg-card px-3 py-2 text-xs leading-relaxed text-secondary">
-          The judge called this{" "}
-          <strong className="font-semibold text-primary">{rota.label}</strong>,
-          and the score {rota.escalate ? "fell below" : "cleared"} your
-          threshold of {pct(limiarAtual)}. The two can disagree: the label is
-          the judge&rsquo;s own bar, the threshold is yours —{" "}
-          {rota.escalate ? "yours is stricter here." : "yours is looser here."}
+          {t.relay.discordanciaPrefixo}{" "}
+          <strong className="font-semibold text-primary">{rota.label}</strong>
+          {t.relay.discordanciaSufixo(rota.escalate, pct(limiarAtual))}
         </p>
       )}
 
@@ -174,9 +168,7 @@ export function RouteCard({
       */}
       {mudou && (
         <p className="mono mt-2 text-2xs text-tertiary">
-          at the current threshold of {pct(limiarAtual)} this turn would{" "}
-          {escalariaAgora ? "have escalated" : "have stayed local"} — the answer
-          above is what was actually delivered
+          {t.relay.contrafactual(pct(limiarAtual), escalariaAgora)}
         </p>
       )}
     </div>

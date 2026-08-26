@@ -2,6 +2,7 @@ import type { EstadoEstagio, Estagios } from "../useRelay";
 import type { Momento } from "../api";
 import { SpinnerIcon } from "../../../shared/ui";
 import { duracaoMs } from "../../../shared/lib/format";
+import type { Dicionario } from "../../../shared/i18n";
 
 /**
  * Os três tempos do turno, enquanto eles acontecem.
@@ -19,20 +20,22 @@ import { duracaoMs } from "../../../shared/lib/format";
  * alcançado preenchido. Reusar a forma é o que faz as duas telas parecerem o
  * mesmo instrumento.
  */
-const RÓTULOS: Record<string, string> = {
-  local: "local",
-  judge: "judge",
-  remote: "remote",
-};
+function rotulo(chave: string, t: Dicionario): string {
+  if (chave === "local") return t.relay.papelLocal;
+  if (chave === "judge") return t.relay.papelJuiz;
+  return t.relay.papelRemoto;
+}
 
 export function PipelineRail({
   estagios,
   ms,
   momento,
+  t,
 }: {
   estagios: Estagios;
   ms: Partial<Record<string, number>>;
   momento: Momento;
+  t: Dicionario;
 }) {
   const ordem: (keyof Estagios)[] =
     momento === "antes"
@@ -53,7 +56,12 @@ export function PipelineRail({
                 aria-hidden="true"
               />
             )}
-            <Passo rótulo={RÓTULOS[chave]} estado={estado} ms={ms[chave]} />
+            <Passo
+              rótulo={rotulo(chave, t)}
+              estado={estado}
+              ms={ms[chave]}
+              t={t}
+            />
           </li>
         );
       })}
@@ -72,10 +80,12 @@ function Passo({
   rótulo,
   estado,
   ms,
+  t,
 }: {
   rótulo: string;
   estado: EstadoEstagio;
   ms?: number;
+  t: Dicionario;
 }) {
   const tom: Record<EstadoEstagio, string> = {
     esperando: "bg-sunken text-tertiary",
@@ -90,9 +100,9 @@ function Passo({
       className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 ${tom[estado]}`}
       title={
         estado === "pulado"
-          ? "This stage did not run in this turn."
+          ? t.relay.estagioNaoCorreu
           : estado === "correndo"
-            ? "Running now."
+            ? t.relay.estagioRodandoAgora
             : undefined
       }
     >

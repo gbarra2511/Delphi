@@ -4,6 +4,7 @@ import { carregarPanorama } from "../home/panorama";
 import { useResource } from "../../shared/lib/useResource";
 import {
   ChevronRightIcon,
+  KeyIcon,
   DataCard,
   JudgeIcon,
   PageContainer,
@@ -31,6 +32,26 @@ export function ConfigPage() {
   const recurso = useResource(() => carregarPanorama(), []);
 
   const itens = [
+    {
+      /*
+        AS CHAVES VEM PRIMEIRO, e a ordem e a dependencia.
+
+        Sem chave de juiz nao ha veredito, sem veredito nao ha analise, e sem
+        analise nao existe resultado. Modelos vem depois porque um modelo
+        configurado sem juiz produz respostas que ninguem compara.
+      */
+      to: "/config/keys",
+      icon: KeyIcon,
+      titulo: "API keys",
+      texto:
+        "Claude, OpenAI and Gemini. The judge and the remote routing target need one — and the key never comes back out of the API.",
+      estado:
+        recurso.status === "ready"
+          ? recurso.data.juiz.disponivel
+            ? { status: "dado" as const, texto: recurso.data.juiz.rotulo }
+            : { status: "invalido" as const, texto: "no key" }
+          : null,
+    },
     {
       to: "/config/models",
       icon: SettingsIcon,

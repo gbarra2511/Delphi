@@ -17,6 +17,12 @@ import type { Idioma } from "./idioma";
  * Interpolação é FUNÇÃO e não string com `{0}`: uma função tem tipos nos
  * argumentos, e o compilador recusa `t.runs.paresDecididos()` sem o número.
  *
+ * **Função que devolve literal precisa anotar `: string` no retorno.** Sem isso
+ * `typeof EN` infere o literal — `(n: number) => "turn" | "turns"` — e o
+ * português fica impossível de escrever, porque `"turno"` não é assinável a
+ * `"turn" | "turns"`. O erro aparece na chave do PT e a causa está na do EN, que
+ * é o pior lugar para procurar.
+ *
  * ## O que NÃO entra aqui
  *
  * Nome de comando (`delphi analyze`), nome de arquivo (`report.json`), chave de
@@ -84,6 +90,466 @@ const EN = {
     idiomaNota:
       "Command names, file names and run identifiers are never translated — they are what you copy and paste.",
   },
+
+  runs: {
+    titulo: "Runs",
+    descricao:
+      "The results: which model won, with an error bar, judge health and provenance. Each run is an immutable directory — and a URL you can paste into a chat.",
+    noDisco: (n: string) => `${n} on disk`,
+    naoAnalisadas: (n: string) => `${n} not analyzed`,
+    naoAnalisadasDica:
+      "Judged, but with no report. Analyzing costs neither GPU nor API.",
+    filtroAria: "Filter",
+    filtroTodos: "All",
+    filtroPublicavel: "Publishable",
+    filtroPublicavelDica: "analyzed, not quick mode, not CPU-only",
+    filtroPendente: "Not analyzed",
+    erroListar: "Could not list the runs",
+    erroRelatorio: "Could not read this run’s report.",
+    semRunsTitulo: "No run yet",
+    semRunsDescricao:
+      "A run is born on the command line, not here: that is where provenance exists — the git SHA, the platform, the fingerprint of each GGUF.",
+    semFiltroTitulo: "No run matches this filter",
+    semFiltroPublicavel:
+      "Publishable requires a finished analysis, outside quick mode, on a GPU. None of your runs meets all three.",
+    todasAnalisadas: "Every run has already been analyzed.",
+    taxaDeVitoria: (modelo: string) => `Win rate of ${modelo}`,
+    faltaAnaliseDica: "Still needs `delphi analyze`.",
+    semRelatorio: "no report",
+    casos: (n: string) => `${n} cases`,
+    amostras: (n: string) => `${n} samples`,
+    juri: (n: string) => `jury of ${n}`,
+    julgadaSemAnalise: "Judged, not analyzed. The report shows up after",
+    abrirRelatorio: "Open report",
+    abrirRun: "Open run",
+
+    // IntervalBar — a barra de intervalo, compartilhada com a página do run.
+    decisivo: "decisive",
+    decisivoDica: (nulo: string) => `The interval does not contain ${nulo}.`,
+    cruzaONulo: "crosses the null",
+    cruzaONuloDica: (nulo: string) =>
+      `The interval contains ${nulo}: the data does not tell the two models apart.`,
+    naoEstimavel: "not estimable",
+    excluiONuloFrase: "The interval excludes the null.",
+    cruzaONuloFrase: "The interval crosses the null.",
+    nulo: "null",
+    corrigidoPeloErro: "corrected for judge error ·",
+    intervaloBootstrap: (confianca: string) =>
+      `${confianca} interval, hierarchical bootstrap`,
+    paresDecididos: (n: string) => `${n} decided pairs`,
+
+    // OrderTable — auditoria do swap.
+    semAuditoria:
+      "No pair was judged in both orders — with no swap there is nothing to audit.",
+    resumoAuditoria: (
+      total: string,
+      acordo: string,
+      contradicao: string,
+      misto: string
+    ) =>
+      `Of ${total} pairs: ${acordo} in agreement, ${contradicao} contradictory, ${misto} mixed.`,
+    categoria: "Category",
+    pares: "Pairs",
+    proporcao: "Share",
+    categorias: {
+      aa: { rotulo: "Agreement on A", leitura: "both orders chose A" },
+      bb: { rotulo: "Agreement on B", leitura: "both orders chose B" },
+      ee: { rotulo: "Agreement on tie", leitura: "both orders tied" },
+      ab: {
+        rotulo: "Contradiction A→B",
+        leitura: "order AB chose A, order BA chose B",
+      },
+      ba: {
+        rotulo: "Contradiction B→A",
+        leitura: "order AB chose B, order BA chose A",
+      },
+      mixed: {
+        rotulo: "Mixed",
+        leitura: "one order tied, the other decided",
+      },
+    },
+
+    // StageRail — até onde o run chegou.
+    etapaFrozen: "Frozen",
+    etapaFrozenDescricao: "battery copied into the run",
+    etapaGenerated: "Generated",
+    etapaJudged: "Judged",
+    etapaAnalyzed: "Analyzed",
+    etapaFaltando: (comando: string) => `Missing: ${comando}`,
+    estagioDaRodada: (rotulo: string) => `Run stage: ${rotulo}`,
+  },
+
+  run: {
+    titulo: "Run",
+    voltarTodas: "All runs",
+    semAnaliseTitulo: "Analysis has not run yet",
+    semAnaliseDescricao: (n: string) =>
+      `This run has ${n} verdicts on disk and no report. Analysis costs neither GPU nor API — it only reads the run — but it requires a preregistration, so the primary endpoint is fixed before anyone sees the result.`,
+    desfechoPrimario: "Primary endpoint",
+    taxaDeVitoriaModelo: (modelo: string) => `Win rate of model ${modelo}`,
+    reamostragem: (clusters: string, decididos: string, total: string) =>
+      `Hierarchical resampling from the outside in — ${clusters} conversation clusters, ${decididos} decided pairs out of ${total}. The correction for judge error happens`,
+    dentroDoLoop: "inside the loop",
+    reamostragemFim:
+      ": every iteration resamples the gold set too, so the interval carries the uncertainty of the instrument alongside that of the experiment.",
+    semIntervalo:
+      "No interval: the bootstrap requires a minimum number of distinct conversation clusters. The observed rate was",
+    semIntervaloFim: "— a point with no interval supports no claim.",
+    latenciaSuprimida: "Latency suppressed",
+
+    saudeDoJuiz: "Judge health",
+    saudeDoJuizDescricao:
+      "The instrument gets measured too — these three say how much to trust the number above",
+    inconsistencia: "Inconsistency",
+    inconsistenciaAlta: "high",
+    inconsistenciaAltaDica: (limiar: string) =>
+      `Above ${limiar}: the judge changes its mind with the order on a large fraction of pairs.`,
+    inconsistenciaDica: (convencao: string, n: string) =>
+      `fraction of pairs where the two orders disagree · ${convencao} convention · ${n} pairs`,
+    semParesNasDuasOrdens: "no pairs judged in both orders",
+    viesDePosicao: "Position bias",
+    significativo: "significant",
+    viesSignificativoDica: "The preference for a position is not noise.",
+    viesDica: (favours: string, p: string, n: string) =>
+      `lift over 1/2 — favours the ${favours} position · ${p} · ${n} decisive pairs`,
+    naoEstimavelVies: "not estimable without decisive pairs in both orders",
+    verbosidade: "Verbosity",
+    forte: "strong",
+    verbosidadeForteDica: "Answer length explains a good part of the vote.",
+    verbosidadeDica: (delta: string, n: string) =>
+      `τ_b between length difference and verdict · Cliff’s δ ${delta} · ${n} pairs`,
+    poucasObservacoes: "not enough observations",
+    auditoriaDoSwap: "Swap audit",
+
+    calibracaoHumana: "Human calibration",
+    semGoldSetDescricao:
+      "Without a gold set there is no way to know how wrong the judge is",
+    semAnotadoresTitulo: "Nobody has labelled this run",
+    semAnotadoresDescricao:
+      "α says whether the rubric is operationalisable, the retest gives the ceiling of the task, and the confusion matrix is what corrects the observed rate. With no labels, the headline number stays uncorrected.",
+    abraRotular: "open the Label tab and pick this run",
+    anotadores: (n: number, formatado: string) =>
+      n === 1 ? `${formatado} annotator` : `${formatado} annotators`,
+    paresAdjudicados: (n: string) => `${n} adjudicated pairs`,
+    baixo: "low",
+    alphaBaixoDica: (limiar: string) =>
+      `Below ${limiar}: the annotators are not applying the same yardstick.`,
+    alphaDica:
+      "between annotators, over independent labels — measures whether the rubric is operationalisable",
+    tetoDaTarefa: "Task ceiling",
+    tetoDica:
+      "intra-annotator reliability, from the retest — no judge can beat this",
+    retestes: (n: number, formatado: string) =>
+      n === 1 ? `(${formatado} retest)` : `(${formatado} retests)`,
+    kappaDoJuiz: "Judge κ",
+    kappaBaixoDica: "The judge agrees poorly with the human consensus.",
+    kappaDica: (n: string) =>
+      `against the adjudicated consensus · ${n} shared pairs`,
+    matrizConfusao: (modelo: string) =>
+      `Judge confusion matrix · positive = model ${modelo}`,
+    sensibilidade: "Sensitivity",
+    especificidade: "Specificity",
+    informednessDica: "sens + spec − 1; zero means a judge with no information",
+    padraoOuro: "Gold set",
+    padraoOuroDica: "pairs with both judge and consensus",
+
+    proveniencia: "Provenance",
+    codigo: "Code",
+    arvoreSuja: "dirty tree",
+    arvoreSujaDica:
+      "There were uncommitted changes. The SHA does not rebuild this run.",
+    iniciado: "Started",
+    duracao: "Duration",
+    geracao: "Generation",
+    bateria: "Battery",
+    perfil: "Profile",
+    rubrica: (id: string | null) => (id ? `Rubric · ${id}` : "Rubric"),
+    plataforma: "Platform",
+    modelos: "Models",
+  },
+
+  label: {
+    titulo: "Label pairs",
+    descricao:
+      "You judge pairs of answers without knowing which model wrote which. The blinding is the point: it is what makes the label usable as ground truth.",
+    semRunTitulo: "No run to label",
+    semRunDescricao:
+      "No run has complete pairs generated. Labelling reads the run’s samples so that human and judge see exactly the same text — with no generation, there is nothing to judge.",
+    entrarNaFila: "Join a queue",
+    rodadasComPares: (n: number, formatado: string) =>
+      n === 1
+        ? `${formatado} run with complete pairs`
+        : `${formatado} runs with complete pairs`,
+    campoRun: "Run",
+    paresContagem: (n: number, formatado: string) =>
+      n === 1 ? `${formatado} pair` : `${formatado} pairs`,
+    modoRapidoSufixo: " (quick mode)",
+    modoRapido: "quick mode",
+    modoRapidoDica:
+      "Single order and no jury: analysis refuses to produce a paper table from it.",
+    avisoModoRapido: "Fine for practising, but the report",
+    recusa: "refuses",
+    avisoModoRapidoFim:
+      "to produce a paper table from it — better to know before spending three hours.",
+    quemEstaRotulando: "Who is labelling",
+    placeholderNome: "your name or handle",
+    notaNome:
+      "The name defines your queue and the order the pairs appear in. Use the same one every time — changing it creates a new queue and loses your progress.",
+    comecar: "Start",
+    escrevaNome: "Write a name above to open your queue.",
+    sairDaFila: "Leave the queue",
+
+    confiancaBaixa: "Low",
+    confiancaMedia: "Medium",
+    confiancaAlta: "High",
+    primeiraResposta: "First answer",
+    segundaResposta: "Second answer",
+    notaAriaLabel: (criterio: string, n: string) => `${criterio}: score ${n}`,
+    anotandoComo: "Labelling as",
+    filaTerminada: "Queue finished",
+    filaTerminadaDescricao: (n: string) =>
+      `${n} pairs labelled. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`,
+    nadaParaRotular: "Nothing to label",
+    semParesCompletos: "This run has no complete pairs generated.",
+    qualRespondeuMelhor: "Which one answered better?",
+    primeira: "First",
+    empate: "Tie",
+    segunda: "Second",
+    confiancaPergunta: "How confident are you in that choice?",
+    marcarBaixaPrefixo: "Marking",
+    baixaAdj: "low",
+    marcarBaixaSufixo:
+      "is not weakness: it is what lets the analysis be redone without the doubtful cases, showing the conclusion does not depend on them.",
+    nota: "Note",
+    opcionalParen: "(optional)",
+    notaPlaceholder: "Only if something in the rubric did not cover this pair.",
+    tecladoEscolhe: "picks",
+    tecladoConfianca: "confidence",
+    tecladoEnvia: "sends",
+    salvando: "Saving",
+    proximoPar: "Next pair",
+  },
+
+  routing: {
+    descricao:
+      "Is it worth sending only the messages that need it to the remote model? And — more interesting for a study — does data augmentation change how routable the model is? A better model escalates less, and that turns into money.",
+    semCurvaTitulo: "No curve yet",
+    semCurvaDescricao: (relay: string) =>
+      `The curve is a measurement over a frozen run, and it comes out of three commands — each reads what the previous one wrote. If what you want is to SEE the router decide, that happens in ${relay}, turn by turn.`,
+    abrirRelay: (relay: string) => `Open ${relay}`,
+    passoLabel:
+      "Labels, message by message, whether the local model already handles it alone.",
+    passoRemote:
+      "Generates the answers from the remote target, so there is something to compare against.",
+    passoRoute:
+      "Sweeps the escalation budget and writes the curve. Reads the disk only.",
+    semCurvaContagem: (n: number, formatado: string) =>
+      n === 1
+        ? `${formatado} run with no curve.`
+        : `${formatado} runs with no curve.`,
+    abrirCurva: "Open curve",
+
+    todasAsCurvas: "All curves",
+    semCurvaErro: "This run has no curve",
+    local: "local",
+    remoto: "remote",
+    conversasEMensagens: (conversas: string, mensagens: string) =>
+      `${conversas} conversations · ${mensagens} messages`,
+    curvaDeDeferral: "Deferral curve",
+    curvaSubtitulo:
+      "Quality against the fraction of messages sent to the remote model",
+    destacarPolitica: "Highlight a policy",
+    todas: "All",
+    bateOSorteio: "Does the policy beat the coin flip?",
+    bateOSorteioDescricao: "The one comparison that separates merit from luck",
+    confiancaSLM: "SLM confidence",
+    areaSobACurva: "area under the curve",
+    aleatorio: "Random",
+    sorteioMesmaTaxa: "flipping a coin at the same rate",
+    diferenca: "Difference",
+    naoSupera: "does not beat",
+    naoSuperaDica:
+      "The policy does not beat random at the same rate: it learned nothing about difficulty.",
+    diferencaDica:
+      "if this is not positive, the policy only discovered that escalating helps",
+
+    graficoAriaLabel:
+      "Deferral curve: quality against the fraction of messages escalated to the remote model.",
+    eixoEscalacao: "fraction escalated to the remote model",
+    legendaEixos:
+      "vertical axis: quality · both axes fixed to 0–100%, so a mediocre curve cannot look good on a squeezed scale",
+  },
+
+  arena: {
+    alvoModelos: "Target models",
+    ambos: "Both",
+    dicaAmbos:
+      "The columns can diverge on the same seed: two models contending for the GPU change the floating-point reduction order. To claim one is better, run one column at a time.",
+    parametrosAtivos:
+      "Active parameters, identical for both models. Click to edit.",
+    alterado: "changed",
+    limparConversa: "Clear the conversation",
+    tituloAbertura: "One question, two models",
+    descricaoAbertura:
+      "The parameters are identical in both columns — any difference you see comes from training.",
+    comecarDeCenario: "Start from a scenario",
+    mensagem: "Message",
+    perguntarAmbos: "Ask both models…",
+    perguntarUm: "Ask the model…",
+    gerandoResposta: "Generating an answer",
+    enviarPergunta: "Send question",
+    enterEnvia: "sends",
+    turnoMaisRapido: "Fastest this turn",
+    ateOPrimeiroToken: "to first token",
+    naoParticipouTurno: "Did not take part in this turn.",
+    gerando: "generating…",
+    conversandoCom: (nome: string) => `Chatting with ${nome}`,
+    oModelo: "the model",
+    escolhaCenarioOuEscreva: "Pick a scenario above, or write below and press",
+    parametrosIguaisNasColunas: "The parameters are identical in both columns.",
+  },
+
+  relay: {
+    quandoDecideAriaLabel: "When the routing decision is taken",
+    rotuloDepois: "after",
+    dicaDepois:
+      "The local model answers, and the judge scores that answer. This is a MEASUREMENT, and it is the rule the deferral curve sweeps. Costs one local generation plus one judge call, every turn.",
+    rotuloAntes: "before",
+    dicaAntes:
+      "The router reads the message and predicts whether the local model can handle it, before generating. Only the chosen model runs — this is the mode where escalating saves the local generation. In exchange it is a PREDICTION: it can be wrong in a way the other mode cannot.",
+    limiarRotulo: "Threshold",
+    limiarTooltip:
+      "The threshold compares against the judge's SCORE, not its label. They can disagree: the label is the judge's own bar, the threshold is yours. Above it the turn stays local; below it, it escalates. The score is what the deferral curve sweeps, which is why the threshold — and not the label — is the knob.",
+    limiarAriaLabel: "Escalation threshold",
+    taxaEscalada: "escalated",
+    // `: string` no retorno, e nao inferido.
+    //
+    // Sem a anotacao, `typeof EN` infere `(n: number) => "turn" | "turns"` —
+    // o literal, nao `string` — e o portugues fica impossivel de escrever:
+    // `"turno"` nao e assinavel a `"turn" | "turns"`. Toda funcao daqui que
+    // devolve literal precisa disto.
+    turno: (n: number): string => (n === 1 ? "turn" : "turns"),
+    juizCustaTooltip:
+      "The judge runs once per turn, and every run is a paid API call.",
+    limparConversa: "Clear the conversation",
+    roteadorNaoRoda: (motivo: string) => `The router cannot run: ${motivo}`,
+    semDestinoRemoto: (motivo: string) =>
+      `No remote target available — ${motivo}. The router still measures sufficiency, and a turn that escalates will say it had nowhere to go.`,
+    mensagem: "Message",
+    perguntarPronto: "Ask, and watch the router decide…",
+    roteadorIndisponivel: "The router is not available",
+    rodandoTurno: "Running the turn",
+    enviar: "Send",
+    rodapeExplicacao:
+      "The local model answers every turn — the judge then decides whether to escalate.",
+    tituloAbertura: "One conversation, two models, a decision per turn",
+    descricaoAbertura:
+      "The local model answers. A pointwise judge scores whether that answer is enough. Below the threshold, the turn escalates to the remote model — which receives the same conversation, so nothing is lost in the handoff.",
+    papelLocal: "local",
+    papelJuiz: "judge",
+    papelRemoto: "remote",
+    indisponivel: "unavailable",
+    notaLocal: "answers every turn, on your machine",
+    notaJuiz: "scores sufficiency · one API call per turn",
+    notaRemoto: "answers only when the score is below the threshold",
+    passouParaRemoto: "handed up to remote",
+    voltouParaLocal: "handed back to local",
+    entregue: "delivered",
+    roteador: "Router",
+    previsto: "predicted",
+    escaladoPara: (remotoLabel: string | null) =>
+      `escalated${remotoLabel ? ` → ${remotoLabel}` : ""}`,
+    escaladoTooltip:
+      "The remote model answered this turn. Escalating is not an error — it is cost.",
+    ficouLocal: "kept local",
+    confianca: "confidence",
+    limiarInline: "threshold",
+    abstencaoTexto:
+      "The judge produced no usable label, so the turn escalated on precaution rather than on a low score.",
+    trilhoLegenda: "escalates ← | → stays",
+    discordanciaPrefixo: "The judge called this",
+    discordanciaSufixo: (escalou: boolean, pct: string) =>
+      `, and the score ${escalou ? "fell below" : "cleared"} your threshold of ${pct}. The two can disagree: the label is the judge's own bar, the threshold is yours — ${escalou ? "yours is stricter here." : "yours is looser here."}`,
+    contrafactual: (pct: string, escalariaAgora: boolean) =>
+      `at the current threshold of ${pct} this turn would ${escalariaAgora ? "have escalated" : "have stayed local"} — the answer above is what was actually delivered`,
+    turnoNumero: (n: number) => `Turn ${n}`,
+    emExecucao: "running",
+    juizSeAbsteve: "judge abstained",
+    confiancaPct: (pct: number) => `confidence ${pct}%`,
+    escalouMasLocalEntregou: "escalated, but the local answer was delivered",
+    recuou: "fell back",
+    recuouTooltip:
+      "These turns escalated, but no remote answer arrived — the local answer was delivered instead. The tape shows the decision; the half-filled cell shows the fallback.",
+    passagemDeBastao: (n: number): string => (n === 1 ? "handoff" : "handoffs"),
+    passagemDeBastaoTooltip:
+      "How many times the destination changed from one turn to the next. A high rate with few handoffs means the difficulty came in a block; many handoffs mean the router is tracking the conversation.",
+    estagioNaoCorreu: "This stage did not run in this turn.",
+    estagioRodandoAgora: "Running now.",
+  },
+
+  bench: {
+    titulo: "Battery",
+    subtitulo: (objetivos: number, conversacionais: number, seed: number) =>
+      `${objetivos} objective · ${conversacionais} conversational · fixed seed ${seed}`,
+    descricaoPrefixo: "Every case runs in",
+    modoUnico: "single mode, one model at a time",
+    descricaoSufixo:
+      "— the procedure R8 demands of any evaluative claim. In Both mode, contention for the GPU makes the columns diverge on numerical noise.",
+    progresso: (done: number, total: number) => `${done} of ${total}`,
+    rodarLote: "Run battery",
+    juiz: "Judge",
+    usarJuizNuvem: "Use a cloud judge for the conversational axis",
+    enviaCasoPara: "Sends the case and both answers to",
+    atraves: "through",
+    eixoObjetivoNuncaSai: ". The objective axis never leaves the machine.",
+    esconder: "Hide",
+    verOQueSai: "See exactly what leaves the machine",
+    eixoObjetivo: "Objective axis",
+    eixoConversacional: "Conversational axis",
+    mediaSobre: (n: number) => `mean over ${n} cases with a gold answer`,
+    nenhumCasoJulgado: "No case judged — the judge was switched off.",
+    vitorias: "wins",
+    empatesDe: (ties: number, judged: number) =>
+      `${ties} tied of ${judged} judged`,
+    loteNaoRodado: "Battery not run yet",
+    loteDescricao:
+      "Run it to compare the two models case by case, with a gold answer on the objective axis.",
+    empate: "tie",
+    vence: (letra: string) => `${letra} wins`,
+    juizIndisponivel: "judge unavailable",
+    naoJulgado: "not judged",
+    doCache: "from cache",
+    criterio: "Criterion",
+    modeloA: "Model A",
+    modeloB: "Model B",
+    esperado: "expected",
+    obtido: "got",
+    juizDescricao:
+      "Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it starts switched off and says what it sends before sending it.",
+    porqueMaisDeUmaFamilia: "Why more than one family",
+    regraJuriTexto:
+      "The jury composition rule is strict: no juror from the same family as the candidates, and the families must differ from each other. With a single provider, a “jury” is one model answering three times — perfectly correlated errors, and inter-juror agreement would come out high by construction rather than by genuine accord. The literature measures roughly two effectively independent votes in a panel of nine similar judges.",
+    assentoPrefixo:
+      "Every seat in the profile declares its own provider, and a missing credential in a seat is an",
+    erroPalavra: "error",
+    assentoSufixo:
+      ", not a silent substitution: a juror that asked for Gemini and got Claude would judge anyway, and lie in the manifest.",
+    emUso: "in use",
+    outrasFamilias: "Other families",
+    provedoresJuiz: "Judge providers",
+    familiasComChave: (configurados: number, total: number) =>
+      `${configurados} of ${total} families with a key`,
+    provedorNaoConta:
+      "The provider above does not count here: it is a deployment of Claude, not a new family. Treating it as one would let the jury rule approve a panel of correlated errors.",
+    familiaRotulo: (familia: string) => `${familia} family`,
+    trocaCom: (env: string) => ` · switch with ${env}`,
+    precedenciaPrefixo:
+      "With more than one configured, precedence decides — and",
+    precedenciaSufixo:
+      "has the final word. For the jury the seat rules: every juror in the profile declares its own provider, and a missing credential in a seat is an error, not a silent substitution.",
+    apenasUmaFamilia:
+      "Only one family available. Enough to judge, but not to form a jury: three seats from the same provider have correlated error, and inter-juror agreement would come out high by construction rather than by genuine accord.",
+  },
 } satisfies Record<string, Record<string, unknown>>;
 
 /** A forma exigida dos dois idiomas. Ver a nota do módulo. */
@@ -146,6 +612,473 @@ const PT: Dicionario = {
     idioma: "Idioma",
     idiomaNota:
       "Nome de comando, nome de arquivo e identificador de rodada nunca são traduzidos — são o que você copia e cola.",
+  },
+
+  runs: {
+    titulo: "Rodadas",
+    descricao:
+      "O resultado: qual modelo venceu, com margem de erro, saúde do juiz e proveniência. Cada rodada é um diretório imutável — e uma URL que se cola num chat.",
+    noDisco: (n: string) => `${n} no disco`,
+    naoAnalisadas: (n: string) => `${n} sem análise`,
+    naoAnalisadasDica:
+      "Julgada, mas sem relatório. Analisar não custa GPU nem API.",
+    filtroAria: "Filtro",
+    filtroTodos: "Todas",
+    filtroPublicavel: "Publicável",
+    filtroPublicavelDica: "analisada, fora do modo rápido, com GPU",
+    filtroPendente: "Não analisadas",
+    erroListar: "Não foi possível listar as rodadas",
+    erroRelatorio: "Não foi possível ler o relatório desta rodada.",
+    semRunsTitulo: "Ainda não há rodada",
+    semRunsDescricao:
+      "Uma rodada nasce na linha de comando, não aqui: é lá que a proveniência existe — o SHA do git, a plataforma, a impressão digital de cada GGUF.",
+    semFiltroTitulo: "Nenhuma rodada corresponde a este filtro",
+    semFiltroPublicavel:
+      "Publicável exige análise concluída, fora do modo rápido, em GPU. Nenhuma das suas rodadas cumpre as três condições.",
+    todasAnalisadas: "Todas as rodadas já foram analisadas.",
+    taxaDeVitoria: (modelo: string) => `Taxa de vitória de ${modelo}`,
+    faltaAnaliseDica: "Falta rodar `delphi analyze`.",
+    semRelatorio: "sem relatório",
+    casos: (n: string) => `${n} casos`,
+    amostras: (n: string) => `${n} amostras`,
+    juri: (n: string) => `júri de ${n}`,
+    julgadaSemAnalise: "Julgada, não analisada. O relatório aparece depois de",
+    abrirRelatorio: "Abrir relatório",
+    abrirRun: "Abrir rodada",
+
+    // IntervalBar — a barra de intervalo, compartilhada com a página do run.
+    decisivo: "decisivo",
+    decisivoDica: (nulo: string) => `O intervalo não contém ${nulo}.`,
+    cruzaONulo: "cruza o nulo",
+    cruzaONuloDica: (nulo: string) =>
+      `O intervalo contém ${nulo}: os dados não distinguem os dois modelos.`,
+    naoEstimavel: "não estimável",
+    excluiONuloFrase: "O intervalo exclui o nulo.",
+    cruzaONuloFrase: "O intervalo cruza o nulo.",
+    nulo: "nulo",
+    corrigidoPeloErro: "corrigido pelo erro do juiz ·",
+    intervaloBootstrap: (confianca: string) =>
+      `intervalo de ${confianca}, bootstrap hierárquico`,
+    paresDecididos: (n: string) => `${n} pares decididos`,
+
+    // OrderTable — auditoria do swap.
+    semAuditoria:
+      "Nenhum par foi julgado nas duas ordens — sem troca, não há o que auditar.",
+    resumoAuditoria: (
+      total: string,
+      acordo: string,
+      contradicao: string,
+      misto: string
+    ) =>
+      `De ${total} pares: ${acordo} em concordância, ${contradicao} contraditórios, ${misto} mistos.`,
+    categoria: "Categoria",
+    pares: "Pares",
+    proporcao: "Proporção",
+    categorias: {
+      aa: {
+        rotulo: "Concordância em A",
+        leitura: "as duas ordens escolheram A",
+      },
+      bb: {
+        rotulo: "Concordância em B",
+        leitura: "as duas ordens escolheram B",
+      },
+      ee: {
+        rotulo: "Concordância no empate",
+        leitura: "as duas ordens empataram",
+      },
+      ab: {
+        rotulo: "Contradição A→B",
+        leitura: "a ordem AB escolheu A, a ordem BA escolheu B",
+      },
+      ba: {
+        rotulo: "Contradição B→A",
+        leitura: "a ordem AB escolheu B, a ordem BA escolheu A",
+      },
+      mixed: {
+        rotulo: "Mista",
+        leitura: "uma ordem empatou, a outra decidiu",
+      },
+    },
+
+    // StageRail — até onde o run chegou.
+    etapaFrozen: "Congelada",
+    etapaFrozenDescricao: "bateria copiada para dentro da rodada",
+    etapaGenerated: "Gerada",
+    etapaJudged: "Julgada",
+    etapaAnalyzed: "Analisada",
+    etapaFaltando: (comando: string) => `Falta: ${comando}`,
+    estagioDaRodada: (rotulo: string) => `Estágio da rodada: ${rotulo}`,
+  },
+
+  run: {
+    titulo: "Rodada",
+    voltarTodas: "Todas as rodadas",
+    semAnaliseTitulo: "A análise ainda não rodou",
+    semAnaliseDescricao: (n: string) =>
+      `Esta rodada tem ${n} veredictos no disco e nenhum relatório. Analisar não custa GPU nem API — só lê a rodada —, mas exige um pré-registro, para que o desfecho primário fique fixado antes de alguém ver o resultado.`,
+    desfechoPrimario: "Desfecho primário",
+    taxaDeVitoriaModelo: (modelo: string) =>
+      `Taxa de vitória do modelo ${modelo}`,
+    reamostragem: (clusters: string, decididos: string, total: string) =>
+      `Reamostragem hierárquica de fora para dentro — ${clusters} clusters de conversa, ${decididos} pares decididos de um total de ${total}. A correção do erro do juiz acontece`,
+    dentroDoLoop: "dentro do laço",
+    reamostragemFim:
+      ": cada iteração reamostra também o padrão-ouro, e assim o intervalo carrega a incerteza do instrumento junto com a do experimento.",
+    semIntervalo:
+      "Sem intervalo: o bootstrap exige um número mínimo de clusters de conversa distintos. A taxa observada foi",
+    semIntervaloFim: "— um ponto sem intervalo não sustenta afirmação.",
+    latenciaSuprimida: "Latência suprimida",
+
+    saudeDoJuiz: "Saúde do juiz",
+    saudeDoJuizDescricao:
+      "O instrumento também é medido — estes três dizem o quanto confiar no número acima",
+    inconsistencia: "Inconsistência",
+    inconsistenciaAlta: "alta",
+    inconsistenciaAltaDica: (limiar: string) =>
+      `Acima de ${limiar}: o juiz muda de opinião com a ordem numa fração grande dos pares.`,
+    inconsistenciaDica: (convencao: string, n: string) =>
+      `fração de pares em que as duas ordens discordam · convenção ${convencao} · ${n} pares`,
+    semParesNasDuasOrdens: "nenhum par julgado nas duas ordens",
+    viesDePosicao: "Viés de posição",
+    significativo: "significativo",
+    viesSignificativoDica: "A preferência por uma posição não é ruído.",
+    viesDica: (favours: string, p: string, n: string) =>
+      `lift sobre 1/2 — favorece a posição ${favours} · ${p} · ${n} pares decisivos`,
+    naoEstimavelVies: "não estimável sem pares decisivos nas duas ordens",
+    verbosidade: "Verbosidade",
+    forte: "forte",
+    verbosidadeForteDica: "O tamanho da resposta explica boa parte do voto.",
+    verbosidadeDica: (delta: string, n: string) =>
+      `τ_b entre a diferença de tamanho e o veredicto · δ de Cliff ${delta} · ${n} pares`,
+    poucasObservacoes: "poucas observações",
+    auditoriaDoSwap: "Auditoria do swap",
+
+    calibracaoHumana: "Calibração humana",
+    semGoldSetDescricao:
+      "Sem padrão-ouro não há como saber o quanto o juiz erra",
+    semAnotadoresTitulo: "Ninguém anotou esta rodada",
+    semAnotadoresDescricao:
+      "α diz se a rubrica é operacionalizável, o reteste dá o teto da tarefa, e a matriz de confusão é o que corrige a taxa observada. Sem anotação, o número principal fica sem correção.",
+    abraRotular: "abra a aba Rotular e escolha esta rodada",
+    anotadores: (n: number, formatado: string) =>
+      n === 1 ? `${formatado} anotador` : `${formatado} anotadores`,
+    paresAdjudicados: (n: string) => `${n} pares adjudicados`,
+    baixo: "baixo",
+    alphaBaixoDica: (limiar: string) =>
+      `Abaixo de ${limiar}: os anotadores não estão aplicando a mesma régua.`,
+    alphaDica:
+      "entre anotadores, sobre rótulos independentes — mede se a rubrica é operacionalizável",
+    tetoDaTarefa: "Teto da tarefa",
+    tetoDica:
+      "confiabilidade intra-anotador, a partir do reteste — nenhum juiz supera isto",
+    retestes: (n: number, formatado: string) =>
+      n === 1 ? `(${formatado} reteste)` : `(${formatado} retestes)`,
+    kappaDoJuiz: "κ do juiz",
+    kappaBaixoDica: "O juiz concorda pouco com o consenso humano.",
+    kappaDica: (n: string) =>
+      `contra o consenso adjudicado · ${n} pares em comum`,
+    matrizConfusao: (modelo: string) =>
+      `Matriz de confusão do juiz · positivo = modelo ${modelo}`,
+    sensibilidade: "Sensibilidade",
+    especificidade: "Especificidade",
+    informednessDica: "sens + espec − 1; zero significa um juiz sem informação",
+    padraoOuro: "Padrão-ouro",
+    padraoOuroDica: "pares com juiz e consenso",
+
+    proveniencia: "Proveniência",
+    codigo: "Código",
+    arvoreSuja: "árvore suja",
+    arvoreSujaDica:
+      "Havia alterações sem commit. O SHA não reconstrói esta rodada.",
+    iniciado: "Início",
+    duracao: "Duração",
+    geracao: "Geração",
+    bateria: "Bateria",
+    perfil: "Perfil",
+    rubrica: (id: string | null) => (id ? `Rubrica · ${id}` : "Rubrica"),
+    plataforma: "Plataforma",
+    modelos: "Modelos",
+  },
+
+  label: {
+    titulo: "Rotular pares",
+    descricao:
+      "Você julga pares de respostas sem saber qual modelo escreveu qual. O cegamento é o ponto: é o que torna o rótulo utilizável como verdade de referência.",
+    semRunTitulo: "Nenhuma rodada para rotular",
+    semRunDescricao:
+      "Nenhuma rodada tem pares completos gerados. Rotular lê as amostras da rodada para que humano e juiz vejam exatamente o mesmo texto — sem geração, não há o que julgar.",
+    entrarNaFila: "Entrar numa fila",
+    rodadasComPares: (n: number, formatado: string) =>
+      n === 1
+        ? `${formatado} rodada com pares completos`
+        : `${formatado} rodadas com pares completos`,
+    campoRun: "Rodada",
+    paresContagem: (n: number, formatado: string) =>
+      n === 1 ? `${formatado} par` : `${formatado} pares`,
+    modoRapidoSufixo: " (modo rápido)",
+    modoRapido: "modo rápido",
+    modoRapidoDica:
+      "Ordem única e sem júri: a análise se recusa a produzir tabela de artigo a partir disto.",
+    avisoModoRapido: "Serve para treinar, mas o relatório",
+    recusa: "se recusa",
+    avisoModoRapidoFim:
+      "a produzir uma tabela de artigo a partir disto — melhor saber antes de gastar três horas.",
+    quemEstaRotulando: "Quem está rotulando",
+    placeholderNome: "seu nome ou apelido",
+    notaNome:
+      "O nome define sua fila e a ordem em que os pares aparecem. Use sempre o mesmo — trocá-lo cria uma fila nova e perde o progresso.",
+    comecar: "Começar",
+    escrevaNome: "Escreva um nome acima para abrir sua fila.",
+    sairDaFila: "Sair da fila",
+
+    confiancaBaixa: "Baixa",
+    confiancaMedia: "Média",
+    confiancaAlta: "Alta",
+    primeiraResposta: "Primeira resposta",
+    segundaResposta: "Segunda resposta",
+    notaAriaLabel: (criterio: string, n: string) => `${criterio}: nota ${n}`,
+    anotandoComo: "Anotando como",
+    filaTerminada: "Fila terminada",
+    filaTerminadaDescricao: (n: string) =>
+      `${n} pares rotulados. A seguir vem a sessão de adjudicação conjunta — as divergências entre anotadores ficam para você resolver junto com os outros, e só depois disso o consenso se torna verdade de referência.`,
+    nadaParaRotular: "Nada para rotular",
+    semParesCompletos: "Esta rodada não tem pares completos gerados.",
+    qualRespondeuMelhor: "Qual respondeu melhor?",
+    primeira: "Primeira",
+    empate: "Empate",
+    segunda: "Segunda",
+    confiancaPergunta: "O quanto você confia nessa escolha?",
+    marcarBaixaPrefixo: "Marcar",
+    baixaAdj: "baixa",
+    marcarBaixaSufixo:
+      "não é fraqueza: é o que permite refazer a análise sem os casos duvidosos, mostrando que a conclusão não depende deles.",
+    nota: "Nota",
+    opcionalParen: "(opcional)",
+    notaPlaceholder: "Só se algo na rubrica não cobriu este par.",
+    tecladoEscolhe: "escolhe",
+    tecladoConfianca: "confiança",
+    tecladoEnvia: "envia",
+    salvando: "Salvando",
+    proximoPar: "Próximo par",
+  },
+
+  routing: {
+    descricao:
+      "Vale enviar ao modelo remoto só as mensagens que precisam dele? E — mais interessante para um estudo — a aumentação de dados muda o quanto o modelo é roteável? Um modelo melhor escala menos, e isso vira dinheiro.",
+    semCurvaTitulo: "Ainda não há curva",
+    semCurvaDescricao: (relay: string) =>
+      `A curva é uma medição sobre uma rodada congelada, e ela sai de três comandos — cada um lê o que o anterior escreveu. Se o que você quer é VER o roteador decidir, isso acontece no ${relay}, turno por turno.`,
+    abrirRelay: (relay: string) => `Abrir ${relay}`,
+    passoLabel:
+      "Rotula, mensagem por mensagem, se o modelo local já resolve sozinho.",
+    passoRemote:
+      "Gera as respostas do alvo remoto, para ter algo com que comparar.",
+    passoRoute:
+      "Varre o orçamento de escalação e grava a curva. Só lê o disco.",
+    semCurvaContagem: (n: number, formatado: string) =>
+      n === 1
+        ? `${formatado} rodada sem curva.`
+        : `${formatado} rodadas sem curva.`,
+    abrirCurva: "Abrir curva",
+
+    todasAsCurvas: "Todas as curvas",
+    semCurvaErro: "Esta rodada não tem curva",
+    local: "local",
+    remoto: "remoto",
+    conversasEMensagens: (conversas: string, mensagens: string) =>
+      `${conversas} conversas · ${mensagens} mensagens`,
+    curvaDeDeferral: "Curva de deferral",
+    curvaSubtitulo:
+      "Qualidade contra a fração de mensagens enviadas ao modelo remoto",
+    destacarPolitica: "Destacar uma política",
+    todas: "Todas",
+    bateOSorteio: "A política bate o sorteio?",
+    bateOSorteioDescricao: "A única comparação que separa mérito de sorte",
+    confiancaSLM: "Confiança do SLM",
+    areaSobACurva: "área sob a curva",
+    aleatorio: "Aleatório",
+    sorteioMesmaTaxa: "sorteando na mesma taxa",
+    diferenca: "Diferença",
+    naoSupera: "não supera",
+    naoSuperaDica:
+      "A política não bate o sorteio na mesma taxa: não aprendeu nada sobre dificuldade.",
+    diferencaDica:
+      "se isto não for positivo, a política só descobriu que escalar ajuda",
+
+    graficoAriaLabel:
+      "Curva de deferral: qualidade contra a fração de mensagens escaladas ao modelo remoto.",
+    eixoEscalacao: "fração escalada ao modelo remoto",
+    legendaEixos:
+      "eixo vertical: qualidade · os dois eixos fixos em 0–100%, para que uma curva mediana não pareça boa numa escala espremida",
+  },
+
+  arena: {
+    alvoModelos: "Modelos alvo",
+    ambos: "Os dois",
+    dicaAmbos:
+      "As colunas podem divergir na mesma seed: dois modelos disputando a GPU mudam a ordem de redução de ponto flutuante. Para afirmar que um é melhor, rode uma coluna por vez.",
+    parametrosAtivos:
+      "Parâmetros ativos, idênticos para os dois modelos. Clique para editar.",
+    alterado: "alterado",
+    limparConversa: "Limpar a conversa",
+    tituloAbertura: "Uma pergunta, dois modelos",
+    descricaoAbertura:
+      "Os parâmetros são idênticos nas duas colunas — qualquer diferença que você veja vem do treino.",
+    comecarDeCenario: "Comece por um cenário",
+    mensagem: "Mensagem",
+    perguntarAmbos: "Pergunte aos dois modelos…",
+    perguntarUm: "Pergunte ao modelo…",
+    gerandoResposta: "Gerando uma resposta",
+    enviarPergunta: "Enviar pergunta",
+    enterEnvia: "envia",
+    turnoMaisRapido: "O mais rápido deste turno",
+    ateOPrimeiroToken: "até o primeiro token",
+    naoParticipouTurno: "Não participou deste turno.",
+    gerando: "gerando…",
+    conversandoCom: (nome: string) => `Conversando com ${nome}`,
+    oModelo: "o modelo",
+    escolhaCenarioOuEscreva:
+      "Escolha um cenário acima, ou escreva abaixo e pressione",
+    parametrosIguaisNasColunas: "Os parâmetros são idênticos nas duas colunas.",
+  },
+
+  relay: {
+    quandoDecideAriaLabel: "Quando a decisão de roteamento é tomada",
+    rotuloDepois: "depois",
+    dicaDepois:
+      "O modelo local responde, e o juiz avalia essa resposta. Isto é uma MEDIÇÃO, e é a regra que a curva de deferral varre. Custa uma geração local mais uma chamada de juiz, todo turno.",
+    rotuloAntes: "antes",
+    dicaAntes:
+      "O roteador lê a mensagem e prevê se o modelo local dá conta, antes de gerar. Só o modelo escolhido roda — este é o modo em que escalar economiza a geração local. Em troca é uma PREDIÇÃO: pode errar de um jeito que o outro modo não erra.",
+    limiarRotulo: "Limiar",
+    limiarTooltip:
+      "O limiar compara com a NOTA do juiz, não com o rótulo. Os dois podem discordar: o rótulo é a régua do próprio juiz, o limiar é seu. Acima dele o turno fica local; abaixo, escala. A nota é o que a curva de deferral varre, e por isso o limiar — não o rótulo — é o controle.",
+    limiarAriaLabel: "Limiar de escalação",
+    taxaEscalada: "escalado",
+    turno: (n: number) => (n === 1 ? "turno" : "turnos"),
+    juizCustaTooltip:
+      "O juiz roda uma vez por turno, e toda execução é uma chamada de API paga.",
+    limparConversa: "Limpar a conversa",
+    roteadorNaoRoda: (motivo: string) =>
+      `O roteador não consegue rodar: ${motivo}`,
+    semDestinoRemoto: (motivo: string) =>
+      `Nenhum destino remoto disponível — ${motivo}. O roteador continua medindo a suficiência, e um turno que escala vai dizer que não tinha para onde ir.`,
+    mensagem: "Mensagem",
+    perguntarPronto: "Pergunte, e veja o roteador decidir…",
+    roteadorIndisponivel: "O roteador não está disponível",
+    rodandoTurno: "Rodando o turno",
+    enviar: "Enviar",
+    rodapeExplicacao:
+      "O modelo local responde todo turno — o juiz então decide se escala.",
+    tituloAbertura: "Uma conversa, dois modelos, uma decisão por turno",
+    descricaoAbertura:
+      "O modelo local responde. Um juiz pontual avalia se essa resposta basta. Abaixo do limiar, o turno escala para o modelo remoto — que recebe a mesma conversa, então nada se perde na passagem.",
+    papelLocal: "local",
+    papelJuiz: "juiz",
+    papelRemoto: "remoto",
+    indisponivel: "indisponível",
+    notaLocal: "responde todo turno, na sua máquina",
+    notaJuiz: "avalia a suficiência · uma chamada de API por turno",
+    notaRemoto: "responde só quando a nota fica abaixo do limiar",
+    passouParaRemoto: "passou para o remoto",
+    voltouParaLocal: "voltou para o local",
+    entregue: "entregue",
+    roteador: "Roteador",
+    previsto: "previsto",
+    escaladoPara: (remotoLabel: string | null) =>
+      `escalado${remotoLabel ? ` → ${remotoLabel}` : ""}`,
+    escaladoTooltip:
+      "O modelo remoto respondeu este turno. Escalar não é erro — é custo.",
+    ficouLocal: "ficou local",
+    confianca: "confiança",
+    limiarInline: "limiar",
+    abstencaoTexto:
+      "O juiz não produziu um rótulo utilizável, e o turno escalou por precaução, não por nota baixa.",
+    trilhoLegenda: "escala ← | → fica",
+    discordanciaPrefixo: "O juiz chamou isto de",
+    discordanciaSufixo: (escalou: boolean, pct: string) =>
+      `, e a nota ${escalou ? "ficou abaixo do" : "superou o"} seu limiar de ${pct}. Os dois podem discordar: o rótulo é a régua do próprio juiz, o limiar é seu — ${escalou ? "o seu é mais exigente aqui." : "o seu é mais frouxo aqui."}`,
+    contrafactual: (pct: string, escalariaAgora: boolean) =>
+      `no limiar atual de ${pct} este turno ${escalariaAgora ? "teria escalado" : "teria ficado local"} — a resposta acima é o que foi realmente entregue`,
+    turnoNumero: (n: number) => `Turno ${n}`,
+    emExecucao: "rodando",
+    juizSeAbsteve: "o juiz se absteve",
+    confiancaPct: (pct: number) => `confiança ${pct}%`,
+    escalouMasLocalEntregou: "escalou, mas a resposta local foi entregue",
+    recuou: "recuou",
+    recuouTooltip:
+      "Estes turnos escalaram, mas nenhuma resposta remota chegou — a resposta local foi entregue no lugar. A fita mostra a decisão; a célula meio preenchida mostra o recuo.",
+    passagemDeBastao: (n: number) =>
+      n === 1 ? "passagem de bastão" : "passagens de bastão",
+    passagemDeBastaoTooltip:
+      "Quantas vezes o destino mudou de um turno para o seguinte. Uma taxa alta com poucas passagens de bastão significa que a dificuldade veio em bloco; muitas passagens de bastão significam que o roteador está acompanhando a conversa.",
+    estagioNaoCorreu: "Esta etapa não rodou neste turno.",
+    estagioRodandoAgora: "Rodando agora.",
+  },
+
+  bench: {
+    titulo: "Lote",
+    subtitulo: (objetivos: number, conversacionais: number, seed: number) =>
+      `${objetivos} objetivo · ${conversacionais} conversacional · seed fixa ${seed}`,
+    descricaoPrefixo: "Todo caso roda em",
+    modoUnico: "modo único, um modelo por vez",
+    descricaoSufixo:
+      "— o procedimento que R8 exige de qualquer afirmação avaliativa. No modo Ambos, a disputa pela GPU faz as colunas divergirem por ruído numérico.",
+    progresso: (done: number, total: number) => `${done} de ${total}`,
+    rodarLote: "Rodar lote",
+    juiz: "Juiz",
+    usarJuizNuvem: "Usar um juiz na nuvem para o eixo conversacional",
+    enviaCasoPara: "Envia o caso e as duas respostas para",
+    atraves: "por meio de",
+    eixoObjetivoNuncaSai: ". O eixo objetivo nunca sai da máquina.",
+    esconder: "Esconder",
+    verOQueSai: "Ver exatamente o que sai da máquina",
+    eixoObjetivo: "Eixo objetivo",
+    eixoConversacional: "Eixo conversacional",
+    mediaSobre: (n: number) =>
+      `média sobre ${n} casos com resposta de referência`,
+    nenhumCasoJulgado: "Nenhum caso julgado — o juiz estava desligado.",
+    vitorias: "vitórias",
+    empatesDe: (ties: number, judged: number) =>
+      `${ties} empatados de ${judged} julgados`,
+    loteNaoRodado: "O lote ainda não rodou",
+    loteDescricao:
+      "Rode para comparar os dois modelos caso a caso, com resposta de referência no eixo objetivo.",
+    empate: "empate",
+    vence: (letra: string) => `${letra} vence`,
+    juizIndisponivel: "juiz indisponível",
+    naoJulgado: "não julgado",
+    doCache: "do cache",
+    criterio: "Critério",
+    modeloA: "Modelo A",
+    modeloB: "Modelo B",
+    esperado: "esperado",
+    obtido: "obtido",
+    juizDescricao:
+      "Quem compara as respostas dos dois modelos. É o único ponto da plataforma em que algo sai da sua máquina — por isso começa desligado e diz o que envia antes de enviar.",
+    porqueMaisDeUmaFamilia: "Por que mais de uma família",
+    regraJuriTexto:
+      "A regra de composição do júri é estrita: nenhum jurado da mesma família dos candidatos, e as famílias precisam diferir entre si. Com um único provedor, um “júri” é um modelo respondendo três vezes — erros perfeitamente correlacionados, e a concordância entre jurados sairia alta por construção, não por acordo genuíno. A literatura mede cerca de dois votos efetivamente independentes num painel de nove juízes parecidos.",
+    assentoPrefixo:
+      "Cada assento do perfil declara o próprio provedor, e uma credencial faltando num assento é um",
+    erroPalavra: "erro",
+    assentoSufixo:
+      ", não uma substituição silenciosa: um jurado que pediu Gemini e recebeu Claude julgaria assim mesmo, e mentiria no manifesto.",
+    emUso: "em uso",
+    outrasFamilias: "Outras famílias",
+    provedoresJuiz: "Provedores de juiz",
+    familiasComChave: (configurados: number, total: number) =>
+      `${configurados} de ${total} famílias com credencial`,
+    provedorNaoConta:
+      "O provedor acima não conta aqui: é um deployment de Claude, não uma família nova. Tratá-lo como uma faria a regra do júri aprovar um painel de erros correlacionados.",
+    familiaRotulo: (familia: string) => `família ${familia}`,
+    trocaCom: (env: string) => ` · troque com ${env}`,
+    precedenciaPrefixo: "Com mais de um configurado, a precedência decide — e",
+    precedenciaSufixo:
+      "tem a palavra final. Para o júri valem as regras de assento: cada jurado do perfil declara o próprio provedor, e uma credencial faltando num assento é um erro, não uma substituição silenciosa.",
+    apenasUmaFamilia:
+      "Só uma família disponível. Basta para julgar, mas não para formar júri: três assentos do mesmo provedor têm erro correlacionado, e a concordância entre jurados sairia alta por construção, não por acordo genuíno.",
   },
 };
 

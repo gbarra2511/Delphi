@@ -29,6 +29,7 @@ import {
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
+import { useT } from "../../shared/i18n";
 
 /* ── limiares de leitura ───────────────────────────────────────────────────
  * São convenções da literatura, não descobertas nossas, e ficam nomeadas para
@@ -92,6 +93,7 @@ function tetoAgregado(
 }
 
 function SaudeDoJuiz({ report }: { report: RunReport }) {
+  const t = useT();
   const { inconsistency, positional_bias, verbosity, order_table } =
     report.judge_health;
 
@@ -112,74 +114,86 @@ function SaudeDoJuiz({ report }: { report: RunReport }) {
 
   return (
     <EnvelopeDeSecao
-      titulo="Judge health"
-      subtitulo="The instrument gets measured too — these three say how much to trust the number above"
+      titulo={t.run.saudeDoJuiz}
+      subtitulo={t.run.saudeDoJuizDescricao}
     >
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
         <Metric
-          label="Inconsistency"
+          label={t.run.inconsistencia}
           value={percentual(inconsistency?.rate, inconsistency?.n)}
           status={
             inconsistenciaAlta ? (
               <StatusBadge
                 status="degradado"
-                title={`Above ${percentual(LIMIAR_INCONSISTENCIA)}: the judge changes its mind with the order on a large fraction of pairs.`}
+                title={t.run.inconsistenciaAltaDica(
+                  percentual(LIMIAR_INCONSISTENCIA)
+                )}
               >
-                high
+                {t.run.inconsistenciaAlta}
               </StatusBadge>
             ) : undefined
           }
           hint={
             inconsistency
-              ? `fraction of pairs where the two orders disagree · ${inconsistency.convention} convention · ${contagem(inconsistency.n)} pairs`
-              : "no pairs judged in both orders"
+              ? t.run.inconsistenciaDica(
+                  inconsistency.convention,
+                  contagem(inconsistency.n)
+                )
+              : t.run.semParesNasDuasOrdens
           }
         />
 
         <Metric
-          label="Position bias"
+          label={t.run.viesDePosicao}
           value={coeficiente(positional_bias?.lift)}
           status={
             viesSignificativo ? (
               <StatusBadge
                 status="degradado"
-                title="The preference for a position is not noise."
+                title={t.run.viesSignificativoDica}
               >
-                significant
+                {t.run.significativo}
               </StatusBadge>
             ) : undefined
           }
           hint={
             positional_bias
-              ? `lift over 1/2 — favours the ${positional_bias.favours} position · ${valorP(positional_bias.p_value)} · ${contagem(positional_bias.decisive)} decisive pairs`
-              : "not estimable without decisive pairs in both orders"
+              ? t.run.viesDica(
+                  positional_bias.favours,
+                  valorP(positional_bias.p_value),
+                  contagem(positional_bias.decisive)
+                )
+              : t.run.naoEstimavelVies
           }
         />
 
         <Metric
-          label="Verbosity"
+          label={t.run.verbosidade}
           value={coeficiente(verbosity?.tau_b)}
           status={
             verbosidadeForte ? (
               <StatusBadge
                 status="degradado"
-                title="Answer length explains a good part of the vote."
+                title={t.run.verbosidadeForteDica}
               >
-                strong
+                {t.run.forte}
               </StatusBadge>
             ) : undefined
           }
           hint={
             verbosity
-              ? `τ_b between length difference and verdict · Cliff's δ ${coeficiente(verbosity.cliff_delta_excluding_ties)} · ${contagem(verbosity.n)} pairs`
-              : "not enough observations"
+              ? t.run.verbosidadeDica(
+                  coeficiente(verbosity.cliff_delta_excluding_ties),
+                  contagem(verbosity.n)
+                )
+              : t.run.poucasObservacoes
           }
         />
       </div>
 
       <div className="space-y-3 border-t border-subtle pt-5">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Auditoria do swap
+          {t.run.auditoriaDoSwap}
         </p>
         <OrderTable ordens={order_table} />
       </div>
@@ -188,27 +202,21 @@ function SaudeDoJuiz({ report }: { report: RunReport }) {
 }
 
 function CalibracaoHumana({ report }: { report: RunReport }) {
+  const t = useT();
   const cal = report.human_calibration;
   const matriz = report.gold_set.confusion_matrix;
 
   if (cal.annotators === 0) {
     return (
       <EnvelopeDeSecao
-        titulo="Human calibration"
-        subtitulo="Without a gold set there is no way to know how wrong the judge is"
+        titulo={t.run.calibracaoHumana}
+        subtitulo={t.run.semGoldSetDescricao}
       >
         <EmptyState
-          title="Nobody has labelled this run"
-          description={
-            <>
-              α says whether the rubric is operationalisable, the retest gives
-              the ceiling of the task, and the confusion matrix is what corrects
-              the observed rate. With no labels, the headline number stays
-              uncorrected.
-            </>
-          }
+          title={t.run.semAnotadoresTitulo}
+          description={t.run.semAnotadoresDescricao}
         >
-          <Comando>open the Label tab and pick this run</Comando>
+          <Comando>{t.run.abraRotular}</Comando>
         </EmptyState>
       </EnvelopeDeSecao>
     );
@@ -219,8 +227,8 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
 
   return (
     <EnvelopeDeSecao
-      titulo="Human calibration"
-      subtitulo={`${contagem(cal.annotators)} ${cal.annotators === 1 ? "annotator" : "annotators"} · ${contagem(cal.adjudicated)} adjudicated pairs`}
+      titulo={t.run.calibracaoHumana}
+      subtitulo={`${t.run.anotadores(cal.annotators, contagem(cal.annotators))} · ${t.run.paresAdjudicados(contagem(cal.adjudicated))}`}
     >
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
         <Metric
@@ -230,21 +238,20 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
             alphaBaixo ? (
               <StatusBadge
                 status="degradado"
-                title={`Below ${coeficiente(LIMIAR_ALPHA)}: the annotators are not applying the same yardstick.`}
+                title={t.run.alphaBaixoDica(coeficiente(LIMIAR_ALPHA))}
               >
-                low
+                {t.run.baixo}
               </StatusBadge>
             ) : undefined
           }
-          hint="between annotators, over independent labels — measures whether the rubric is operationalisable"
+          hint={t.run.alphaDica}
         />
         <Metric
-          label="Task ceiling"
+          label={t.run.tetoDaTarefa}
           value={coeficiente(tetoAgregado(cal.ceiling))}
           hint={
             <>
-              intra-annotator reliability, from the retest — no judge can beat
-              this
+              {t.run.tetoDica}
               {cal.ceiling && (
                 <span className="mt-1 block">
                   {Object.entries(cal.ceiling).map(([quem, r]) => (
@@ -252,7 +259,7 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
                       {quem} {coeficiente(r.agreement)}
                       <span className="text-tertiary">
                         {" "}
-                        ({r.retests} retest{r.retests === 1 ? "" : "s"})
+                        {t.run.retestes(r.retests, contagem(r.retests))}
                       </span>
                     </span>
                   ))}
@@ -262,46 +269,42 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
           }
         />
         <Metric
-          label="Judge κ"
+          label={t.run.kappaDoJuiz}
           value={coeficiente(cal.judge_kappa)}
           status={
             kappaBaixo ? (
-              <StatusBadge
-                status="degradado"
-                title="The judge agrees poorly with the human consensus."
-              >
-                low
+              <StatusBadge status="degradado" title={t.run.kappaBaixoDica}>
+                {t.run.baixo}
               </StatusBadge>
             ) : undefined
           }
-          hint={`against the adjudicated consensus · ${contagem(cal.overlap_with_judge)} shared pairs`}
+          hint={t.run.kappaDica(contagem(cal.overlap_with_judge))}
         />
       </div>
 
       {matriz && (
         <div className="space-y-3 border-t border-subtle pt-5">
           <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-            Judge confusion matrix · positive = model{" "}
-            {matriz.positive.toUpperCase()}
+            {t.run.matrizConfusao(matriz.positive.toUpperCase())}
           </p>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Metric
-              label="Sensitivity"
+              label={t.run.sensibilidade}
               value={coeficiente(matriz.sensitivity)}
             />
             <Metric
-              label="Specificity"
+              label={t.run.especificidade}
               value={coeficiente(matriz.specificity)}
             />
             <Metric
               label="Informedness"
               value={coeficiente(matriz.informativeness)}
-              hint="sens + spec − 1; zero means a judge with no information"
+              hint={t.run.informednessDica}
             />
             <Metric
-              label="Gold set"
+              label={t.run.padraoOuro}
               value={contagem(matriz.n)}
-              hint="pairs with both judge and consensus"
+              hint={t.run.padraoOuroDica}
             />
           </div>
           <p className="font-mono text-xs tabular-nums text-secondary">
@@ -315,6 +318,7 @@ function CalibracaoHumana({ report }: { report: RunReport }) {
 }
 
 function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
+  const t = useT();
   const m = detalhe.manifest;
   const g = m.generation ?? {};
 
@@ -322,32 +326,29 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
     <aside className="space-y-4 lg:sticky lg:top-6">
       <div className="space-y-5">
         <p className="border-b border-default pb-2 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Provenance
+          {t.run.proveniencia}
         </p>
 
         <div className="space-y-4">
-          <KeyValue label="Code">
+          <KeyValue label={t.run.codigo}>
             <span className="flex flex-wrap items-center gap-2">
               <Hash value={shaCurto(m.git_sha)} />
               {m.git_dirty && (
-                <StatusBadge
-                  status="degradado"
-                  title="There were uncommitted changes. The SHA does not rebuild this run."
-                >
-                  dirty tree
+                <StatusBadge status="degradado" title={t.run.arvoreSujaDica}>
+                  {t.run.arvoreSuja}
                 </StatusBadge>
               )}
             </span>
           </KeyValue>
 
-          <KeyValue label="Started">{dataHora(m.created_at)}</KeyValue>
+          <KeyValue label={t.run.iniciado}>{dataHora(m.created_at)}</KeyValue>
           {detalhe.summary.finished_at && (
-            <KeyValue label="Duration">
+            <KeyValue label={t.run.duracao}>
               {duracao(m.created_at, detalhe.summary.finished_at)}
             </KeyValue>
           )}
 
-          <KeyValue label="Generation">
+          <KeyValue label={t.run.geracao}>
             <span className="font-mono text-xs tabular-nums text-secondary">
               temp {g.temperature ?? AUSENTE} · top_p {g.top_p ?? AUSENTE} ·
               top_k {g.top_k ?? AUSENTE} · ctx {g.num_ctx ?? AUSENTE} · seed{" "}
@@ -355,21 +356,19 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
             </span>
           </KeyValue>
 
-          <KeyValue label="Battery">
+          <KeyValue label={t.run.bateria}>
             <Hash value={hashCurto(m.battery_sha256)} />
           </KeyValue>
-          <KeyValue label="Perfil">
+          <KeyValue label={t.run.perfil}>
             <Hash value={hashCurto(m.profile_sha256)} />
           </KeyValue>
           {m.rubric_sha256 && (
-            <KeyValue
-              label={`Rubrica${m.rubric_id ? ` · ${m.rubric_id}` : ""}`}
-            >
+            <KeyValue label={t.run.rubrica(m.rubric_id)}>
               <Hash value={hashCurto(m.rubric_sha256)} />
             </KeyValue>
           )}
 
-          <KeyValue label="Plataforma">
+          <KeyValue label={t.run.plataforma}>
             <span className="text-xs text-secondary">
               {Object.entries(m.platform ?? {})
                 .map(([k, v]) => `${k} ${v}`)
@@ -381,7 +380,7 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
 
       <div className="space-y-4">
         <p className="border-b border-default pb-2 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Models
+          {t.run.modelos}
         </p>
         {/* A identidade real é o SHA-256 do GGUF; o resto do cabeçalho serve ao
             R9 — base, quantização e template precisam bater entre os
@@ -415,6 +414,7 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
 }
 
 export function RunPage() {
+  const t = useT();
   const { runId = "" } = useParams();
   const recurso = useResource(() => runsApi.get(runId), [runId]);
 
@@ -431,7 +431,11 @@ export function RunPage() {
   if (recurso.status === "error") {
     return (
       <PageContainer maxWidth="wide">
-        <PageHeader title="Run" backTo="/runs" backLabel="All runs" />
+        <PageHeader
+          title={t.run.titulo}
+          backTo="/runs"
+          backLabel={t.run.voltarTodas}
+        />
         <ErrorState error={recurso.error} retry={recurso.retry} />
       </PageContainer>
     );
@@ -445,10 +449,10 @@ export function RunPage() {
   return (
     <PageContainer maxWidth="wide">
       <PageHeader
-        eyebrow="Run"
+        eyebrow={t.run.titulo}
         title={summary.run_id}
         backTo="/runs"
-        backLabel="All runs"
+        backLabel={t.run.voltarTodas}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <StageRail stage={summary.stage} />
@@ -485,15 +489,10 @@ export function RunPage() {
           {report === null ? (
             <EmptyState
               icon={<GaugeIcon size={24} strokeWidth={1.75} />}
-              title="Analysis has not run yet"
-              description={
-                <>
-                  This run has {contagem(summary.counts.verdicts)} verdicts on
-                  disk and no report. Analysis costs neither GPU nor API — it
-                  only reads the run — but it requires a preregistration, so the
-                  primary endpoint is fixed before anyone sees the result.
-                </>
-              }
+              title={t.run.semAnaliseTitulo}
+              description={t.run.semAnaliseDescricao(
+                contagem(summary.counts.verdicts)
+              )}
             >
               <Comando>{`delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`}</Comando>
             </EmptyState>
@@ -509,14 +508,16 @@ export function RunPage() {
               <div className="space-y-5 rounded-xl border border-default bg-sunken p-5 sm:p-6">
                 <div className="space-y-1">
                   <h2 className="text-base font-semibold tracking-tight text-primary">
-                    Primary endpoint
+                    {t.run.desfechoPrimario}
                   </h2>
                   <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
                     {report.primary_endpoint.definition}
                   </p>
                 </div>
                 <IntervalBar
-                  label={`Win rate of model ${report.primary_endpoint.positive_model.toUpperCase()}`}
+                  label={t.run.taxaDeVitoriaModelo(
+                    report.primary_endpoint.positive_model.toUpperCase()
+                  )}
                   ponto={
                     bootstrap?.estimate ?? report.primary_endpoint.observed
                   }
@@ -536,25 +537,24 @@ export function RunPage() {
                 />
                 {bootstrap && (
                   <p className="max-w-[66ch] border-t border-default pt-4 text-xs leading-relaxed text-secondary">
-                    Hierarchical resampling from the outside in —{" "}
-                    {contagem(bootstrap.clusters)} conversation clusters,{" "}
-                    {contagem(bootstrap.decided)} decided pairs out of{" "}
-                    {contagem(bootstrap.total)}. The correction for judge error
-                    happens{" "}
-                    <strong className="font-semibold">inside the loop</strong>:
-                    every iteration resamples the gold set too, so the interval
-                    carries the uncertainty of the instrument alongside that of
-                    the experiment.
+                    {t.run.reamostragem(
+                      contagem(bootstrap.clusters),
+                      contagem(bootstrap.decided),
+                      contagem(bootstrap.total)
+                    )}{" "}
+                    <strong className="font-semibold">
+                      {t.run.dentroDoLoop}
+                    </strong>
+                    {t.run.reamostragemFim}
                   </p>
                 )}
                 {!bootstrap && (
                   <p className="text-sm text-secondary">
-                    No interval: the bootstrap requires a minimum number of
-                    distinct conversation clusters. The observed rate was{" "}
+                    {t.run.semIntervalo}{" "}
                     <strong className="font-semibold tabular-nums text-primary">
                       {percentual(report.primary_endpoint.observed)}
                     </strong>{" "}
-                    — a point with no interval supports no claim.
+                    {t.run.semIntervaloFim}
                   </p>
                 )}
               </div>
@@ -563,7 +563,7 @@ export function RunPage() {
               <CalibracaoHumana report={report} />
 
               {report.secondary_endpoints.latency_suppressed_reason && (
-                <Secao titulo="Latency suppressed">
+                <Secao titulo={t.run.latenciaSuprimida}>
                   <p className="max-w-[66ch] text-sm text-secondary">
                     {report.secondary_endpoints.latency_suppressed_reason}
                   </p>

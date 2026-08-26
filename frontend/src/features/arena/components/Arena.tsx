@@ -3,6 +3,7 @@ import type { ModelInfo, Timings } from "../api";
 import type { Answer, Exchange, TraceEntry } from "../useArena";
 import { ArenaIcon, BoltIcon, EmptyState, RAIL } from "../../../shared/ui";
 import { duracaoMs } from "../../../shared/lib/format";
+import { useT, type Dicionario } from "../../../shared/i18n";
 
 /**
  * Rótulo do modelo.
@@ -31,7 +32,15 @@ function RotuloModelo({
   );
 }
 
-function Metrics({ t, best }: { t: Timings; best: boolean }) {
+function Metrics({
+  t: timings,
+  best,
+  dic,
+}: {
+  t: Timings;
+  best: boolean;
+  dic: Dicionario;
+}) {
   return (
     <div
       className={`flex w-fit flex-wrap items-center gap-4 rounded-md px-3 py-1.5 font-mono text-xs tabular-nums ${
@@ -39,25 +48,29 @@ function Metrics({ t, best }: { t: Timings; best: boolean }) {
           ? "bg-[color:var(--m-soft)] text-[color:var(--m)] ring-1 ring-[color:var(--m-line)]"
           : "bg-sunken text-secondary"
       }`}
-      title={best ? "Fastest this turn" : undefined}
+      title={best ? dic.arena.turnoMaisRapido : undefined}
     >
       <span className="inline-flex items-center gap-1.5">
         {best && <BoltIcon size={12} className="flex-none" />}
         <b className={best ? "font-semibold" : "font-semibold text-primary"}>
-          {t.tokens_per_second}
+          {timings.tokens_per_second}
         </b>{" "}
         tok/s
       </span>
       <span>
-        <b className="font-semibold text-primary">{Math.round(t.ttft_ms)}ms</b>{" "}
-        to first token
+        <b className="font-semibold text-primary">
+          {Math.round(timings.ttft_ms)}ms
+        </b>{" "}
+        {dic.arena.ateOPrimeiroToken}
       </span>
       <span>
-        <b className="font-semibold text-primary">{t.tokens_generated}</b>{" "}
+        <b className="font-semibold text-primary">{timings.tokens_generated}</b>{" "}
         tokens
       </span>
       <span>
-        <b className="font-semibold text-primary">{duracaoMs(t.total_ms)}</b>
+        <b className="font-semibold text-primary">
+          {duracaoMs(timings.total_ms)}
+        </b>
       </span>
     </div>
   );
@@ -119,7 +132,15 @@ function Trace({ entry }: { entry: TraceEntry }) {
   );
 }
 
-function AnswerView({ answer, best }: { answer: Answer; best: boolean }) {
+function AnswerView({
+  answer,
+  best,
+  t,
+}: {
+  answer: Answer;
+  best: boolean;
+  t: Dicionario;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
@@ -139,7 +160,7 @@ function AnswerView({ answer, best }: { answer: Answer; best: boolean }) {
           {answer.error}
         </p>
       )}
-      {answer.timings && <Metrics t={answer.timings} best={best} />}
+      {answer.timings && <Metrics t={answer.timings} best={best} dic={t} />}
     </div>
   );
 }
@@ -147,9 +168,11 @@ function AnswerView({ answer, best }: { answer: Answer; best: boolean }) {
 function ExchangeView({
   exchange,
   models,
+  t,
 }: {
   exchange: Exchange;
   models: ModelInfo[];
+  t: Dicionario;
 }) {
   // Marca a coluna mais rapida, mas so quando as duas ja concluiram.
   const rates = models
@@ -215,10 +238,10 @@ function ExchangeView({
               </div>
 
               {answer ? (
-                <AnswerView answer={answer} best={best} />
+                <AnswerView answer={answer} best={best} t={t} />
               ) : (
                 <p className="m-0 text-sm italic text-tertiary">
-                  Did not take part in this turn.
+                  {t.arena.naoParticipouTurno}
                 </p>
               )}
             </div>
@@ -238,6 +261,7 @@ export function Arena({
   exchanges: Exchange[];
   busy: boolean;
 }) {
+  const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -299,7 +323,7 @@ export function Arena({
 
               {streaming && (
                 <span className="flex-none whitespace-nowrap rounded-full bg-action px-2 py-0.5 text-xs font-medium text-action-fg">
-                  generating…
+                  {t.arena.gerando}
                 </span>
               )}
             </div>
@@ -314,21 +338,20 @@ export function Arena({
           icon={<ArenaIcon size={24} strokeWidth={1.75} />}
           title={
             models.length > 1
-              ? "One question, two models"
-              : `Chatting with ${models[0]?.label ?? "the model"}`
+              ? t.arena.tituloAbertura
+              : t.arena.conversandoCom(models[0]?.label ?? t.arena.oModelo)
           }
           description={
             <>
-              Pick a scenario above, or write below and press <kbd>Enter</kbd>.
-              {models.length > 1 &&
-                " The parameters are identical in both columns."}
+              {t.arena.escolhaCenarioOuEscreva} <kbd>Enter</kbd>.
+              {models.length > 1 && ` ${t.arena.parametrosIguaisNasColunas}`}
             </>
           }
         />
       ) : (
         <div className="flex flex-col">
           {exchanges.map((x) => (
-            <ExchangeView key={x.id} exchange={x} models={models} />
+            <ExchangeView key={x.id} exchange={x} models={models} t={t} />
           ))}
         </div>
       )}
