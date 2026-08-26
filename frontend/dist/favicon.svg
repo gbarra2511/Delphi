@@ -1,5 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#16181d"/>
-  <rect x="6" y="8" width="8" height="16" rx="1.5" fill="#7aa2f7"/>
-  <rect x="18" y="8" width="8" height="16" rx="1.5" fill="#e0a458"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- A marca do Delphi: um conclave, e a medida em que ele converge.
+
+       SUBSTITUIU o favicon da v1, que eram duas barras — uma AZUL e uma
+       LARANJA. Ele violava a lei do design system na cara: matiz dizendo qual
+       modelo e qual, na aba do navegador, antes de o experimento dizer
+       qualquer coisa. Cor aqui carrega valencia, e valencia aplicada a
+       identidade e exatamente o vies que a plataforma existe para medir.
+
+       Uma cor plana, invertida por `prefers-color-scheme`: o mesmo desenho
+       serve nas duas abas, e nao ha segunda cor para inverter errado. -->
+  <style>
+    .mark { fill: #0E131F; stroke: #0E131F; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #ffffff; stroke: #ffffff; }
+    }
+  </style>
+  <circle class="mark" cx="3.6" cy="13.4" r="1.55"/>
+  <circle class="mark" cx="6.4" cy="8.6" r="1.55"/>
+  <circle class="mark" cx="12" cy="6.9" r="1.55"/>
+  <circle class="mark" cx="17.6" cy="8.6" r="1.55"/>
+  <circle class="mark" cx="20.4" cy="13.4" r="1.55"/>
+  <path class="mark" d="M5.5 19h13" stroke-width="1.9" stroke-linecap="round"/>
+  <path class="mark" d="M5.5 16.9v4.2M18.5 16.9v4.2" stroke-width="1.9" stroke-linecap="round"/>
+  <circle class="mark" cx="12" cy="19" r="2.5"/>
 </svg>

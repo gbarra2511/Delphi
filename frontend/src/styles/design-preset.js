@@ -254,6 +254,35 @@ export default {
        */
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1.375' }],
+
+        /*
+         * OS DEGRAUS FLUIDOS DA ENTRADA.
+         *
+         * A tela inicial escala de 30px a 96px conforme a largura, e isso e
+         * deliberado: um titulo cravado em 96px quebra a 375px, e um cravado em
+         * 30px desperdicia um monitor. `clamp` resolve, mas cravar
+         * `text-[clamp(...)]` na tela poria a escala DENTRO do componente — que
+         * e exatamente o que `ds/typography.css` existe para impedir.
+         *
+         * Em `rem` e `vw`, sem `px`: a pessoa que aumenta o tamanho de fonte do
+         * navegador continua sendo obedecida, o que um `clamp` em px ignora.
+         */
+        wordmark: ['clamp(2.875rem, 7vw, 6rem)', { lineHeight: '1', letterSpacing: '-0.045em' }],
+        hero: ['clamp(1.875rem, 4.6vw, 3.75rem)', { lineHeight: '1', letterSpacing: '-0.036em' }],
+        display: ['clamp(1.875rem, 4.2vw, 3.25rem)', { lineHeight: '1.02', letterSpacing: '-0.034em' }],
+        section: ['clamp(1.375rem, 2.6vw, 1.875rem)', { lineHeight: '1.12', letterSpacing: '-0.024em' }],
+      },
+
+      /*
+       * Espaco fluido, pela mesma razao dos degraus de tipo acima: a entrada
+       * respira num monitor e encolhe num telefone, e o valor tem de vir da
+       * escala e nao de um `p-[clamp(...)]` solto na tela.
+       */
+      spacing: {
+        'fluid-sm': 'clamp(0.875rem, 2.4vw, 1.5rem)',
+        'fluid-md': 'clamp(1rem, 3vw, 2rem)',
+        'fluid-lg': 'clamp(2rem, 5vw, 4rem)',
+        'fluid-xl': 'clamp(2.875rem, 6vw, 5.75rem)',
       },
 
       /**

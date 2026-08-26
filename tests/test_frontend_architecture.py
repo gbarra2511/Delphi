@@ -204,6 +204,12 @@ _PX_PERMITIDOS = re.compile(
     | gradient\(
     | currentColor\s+0\s+\d+px
     | transparent\s+\d+px
+    # A mesma parada de gradiente, mas depois de uma `var(...)`:
+    # `var(--border-default) 0 1px`. A janela de contexto do teste tem 20
+    # caracteres, e o nome da variavel sozinho ja a consome — entao `gradient(`
+    # fica fora de alcance e a parada era acusada. E especificacao de padrao,
+    # como as duas linhas acima.
+    | \)\s+0\s+\d+px
     """,
     re.X,
 )

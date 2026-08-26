@@ -1,0 +1,136 @@
+import { ModelSeal, StatusBadge } from "../../../shared/ui";
+import { IntervalBar } from "../../../features/runs/components/IntervalBar";
+import { DESFECHO, NAV_DO_APP, RANKING } from "../dados";
+import { percentual } from "../../../shared/lib/format";
+
+/**
+ * A miniatura da plataforma, e ela é a PLATAFORMA — não um `.png`.
+ *
+ * O `IntervalBar` aqui é o mesmo componente que o relatório usa, com os mesmos
+ * números. Uma captura de tela envelheceria em silêncio: o desenho mudaria e a
+ * página inicial continuaria mostrando a versão de seis meses atrás, prometendo
+ * uma interface que não existe mais.
+ *
+ * Sai da borda de baixo de propósito (`border-bottom: none`), como uma janela
+ * que continua abaixo da dobra. É o convite a entrar, feito por recorte em vez
+ * de por seta.
+ */
+export function AppPreview() {
+  return (
+    <div className="mx-auto grid max-w-[60rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-t-lg border border-b-0 border-strong bg-card shadow-md sm:grid-cols-[11.75rem_minmax(0,1fr)]">
+      {/*
+        A barra some abaixo de `sm`. Numa tela de 375px ela comeria metade da
+        largura e o cartão de resultado — que é o que a miniatura existe para
+        mostrar — ficaria ilegível.
+      */}
+      <div className="hidden content-start gap-1 border-r border-subtle p-3 sm:grid">
+        <div className="flex items-center gap-2.5 px-1 pb-3">
+          <span className="grid h-[22px] w-[22px] place-items-center rounded-md bg-action font-heading text-xs font-bold text-action-fg">
+            D
+          </span>
+          <span className="font-heading text-[0.84rem] font-semibold text-primary">
+            Delphi
+          </span>
+        </div>
+        {NAV_DO_APP.map((item) => (
+          <div
+            key={item.label}
+            className={`grid gap-px rounded-md border-l-2 px-2 py-1.5 ${
+              item.active
+                ? "border-l-accent bg-pressed"
+                : "border-l-transparent bg-transparent"
+            }`}
+          >
+            <span
+              className={`text-[0.78rem] ${
+                item.active
+                  ? "font-semibold text-primary"
+                  : "font-medium text-secondary"
+              }`}
+            >
+              {item.label}
+            </span>
+            <span className="text-[0.69rem] leading-snug text-secondary">
+              {item.hint}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid min-w-0 content-start">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
+            <span className="font-heading text-[0.94rem] font-semibold text-primary">
+              Run
+            </span>
+            <span className="mono tabular-nums text-[0.72rem] text-secondary">
+              2026-08-25T09-14-02
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <StatusBadge
+              status="decisivo"
+              size="sm"
+              title="O intervalo não contém 50,0%."
+            >
+              decisive
+            </StatusBadge>
+            <StatusBadge status="dado" size="sm">
+              publishable
+            </StatusBadge>
+          </div>
+        </div>
+
+        <div className="grid min-w-0 gap-4 p-4">
+          <IntervalBar
+            label="Win rate — qwen3-4b-aug against the field"
+            ponto={DESFECHO.ponto}
+            baixo={DESFECHO.baixo}
+            alto={DESFECHO.alto}
+            n={DESFECHO.n}
+            confianca={DESFECHO.confianca}
+            corrigido={DESFECHO.corrigido}
+          />
+
+          <div className="grid min-w-0 gap-2 border-t border-subtle pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <span className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
+                the field
+              </span>
+              <span className="mono text-[0.72rem] text-secondary">
+                4 models · 240 pairs
+              </span>
+            </div>
+            {RANKING.map((r) => (
+              <div
+                key={r.name}
+                className="flex min-w-0 flex-wrap items-center gap-3"
+              >
+                <ModelSeal modelKey={r.seat} size={20} />
+                <span className="mono min-w-0 text-xs text-primary [overflow-wrap:anywhere]">
+                  {r.name}
+                </span>
+                <span className="flex-1" />
+                {/*
+                  A precisão segue o n — 240 pares sustentam uma casa decimal.
+                  É o mesmo `percentual` do relatório, não um `toFixed` local:
+                  duas regras de arredondamento fariam a página inicial e a tela
+                  de rodada discordarem sobre o mesmo número.
+                */}
+                <span className="font-heading text-[0.97rem] font-bold tabular-nums tracking-tight text-primary">
+                  {percentual(r.ponto, DESFECHO.n)}
+                </span>
+                <span className="w-[11ch] text-right text-xs tabular-nums text-secondary">
+                  [{percentual(r.baixo, DESFECHO.n)}–
+                  {percentual(r.alto, DESFECHO.n)}]
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AppPreview;

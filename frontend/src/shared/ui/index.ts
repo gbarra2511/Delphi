@@ -2,6 +2,7 @@ export * from "./Icons";
 export { ActionButton, IconButton } from "./ActionButton";
 export { Badge } from "./Badge";
 export { DataCard, DataCardHeader } from "./DataCard";
+export { DelphiMark } from "./DelphiMark";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Metric, Hash, KeyValue } from "./Metric";

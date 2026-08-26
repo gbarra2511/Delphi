@@ -1,208 +1,119 @@
-import { useNavigate } from "react-router-dom";
-import { carregarPanorama, contagemPorEstagio } from "../home/panorama";
-import { concluido } from "../onboarding/passos";
-import { useResource } from "../../shared/lib/useResource";
-import { ActionButton, ChevronRightIcon, Skeleton } from "../../shared/ui";
+import { useEffect, useState } from "react";
+import { AppPreview } from "./components/AppPreview";
+import { Etapas } from "./components/Etapas";
+import { FolhaDaMarca } from "./components/FolhaDaMarca";
+import { Hachura } from "./components/Hachura";
+import { Hero } from "./components/Hero";
+import { LandingNav } from "./components/LandingNav";
+import { Metodo } from "./components/Metodo";
 
 /**
  * A tela inicial.
  *
- * Marca, subtítulo, descrição — e o **passo a passo aqui dentro**, não atrás
- * do botão. Foi o pedido, e ele está certo: um botão "Começar" sozinho pede um
- * ato de fé. Ver os quatro passos antes de clicar é o que transforma
- * "começar o quê?" em "ah, é isso".
+ * Desenhada no Claude Design e portada para React com os tokens do repositório
+ * — as vinte variáveis que ela usa já existiam em `styles/ds/`, o que é o teste
+ * de que o design system e o código não divergiram.
  *
- * Os passos mostram o SEU estado. Quem já rodou três rodadas não vê uma
- * apresentação genérica: vê onde parou. É a mesma leitura do onboarding, e ela
- * vem do servidor, nunca de uma marca de "já visitou".
+ * ## A tese, na ordem em que ela aparece
+ *
+ * A página abre com a **cúpula do bootstrap** ao fundo: a distribuição das 2000
+ * reamostragens, desenhada em meia-tinta. Decoração não teria merecido o
+ * espaço — aquele é o número que o painel reporta.
+ *
+ * Depois vêm os **jurados**, com o Ollama de ponto vazio: ele roda os
+ * candidatos, e por isso não pode julgar. E então a **plataforma de verdade**,
+ * com o `IntervalBar` real e os mesmos números — não uma captura de tela, que
+ * envelheceria em silêncio.
+ *
+ * ## Tema
+ *
+ * Nasce ESCURO, ao contrário do resto da aplicação. A cúpula é um campo de
+ * pontos claros sobre fundo escuro, e no claro ela perde a força que faz dela o
+ * elemento de assinatura. A alternância existe e persiste, e escrever no
+ * `<html>` faz a escolha valer também nas telas internas — um tema que só vale
+ * na página inicial seria uma preferência que se perde ao entrar.
  */
+
+/** Onde a preferência de tema mora. Mesmo prefixo da barra recolhida. */
+const CHAVE_DO_TEMA = "delphi:tema";
 
 /**
- * Um passo do método.
+ * Os quatro tempos da entrada, em ms.
  *
- * Perdeu quatro campos, e cada um por um motivo:
- *
- * - **o ícone** repetia o nome ao lado dele;
- * - **"custa X"** virava 11px de cinza que ninguém lê antes de começar;
- * - **"no terminal"** era dito em três cartões, no meta do cabeçalho E no
- *   parágrafo do rodapé — quatro vezes o mesmo fato. Sobrou uma marca no
- *   único passo que é diferente: o que acontece aqui na tela;
- * - **"4 feito"** era igual nos quatro, então não distinguia nada.
+ * A ordem é o argumento — cópia, cúpula, jurados, aplicativo — e o intervalo é a
+ * última coisa a existir na tela porque é o que o produto entrega. Chegar por
+ * último faz dele acréscimo, não moldura.
  */
-type Passo = {
-  n: number;
-  nome: string;
-  texto: string;
-  /** O único que acontece na interface. Os outros três são de terminal. */
-  aqui?: boolean;
-};
-
-const PASSOS: Passo[] = [
-  {
-    n: 1,
-    nome: "Generate",
-    texto: "Both models answer the same battery of cases.",
-  },
-  {
-    n: 2,
-    nome: "Judge",
-    texto:
-      "A jury of LLMs compares the answers, pair by pair and in both orders.",
-  },
-  {
-    n: 3,
-    nome: "Label",
-    texto:
-      "You label a sample by hand, not knowing which model is which. It is what measures how wrong the judge is.",
-    aqui: true,
-  },
-  {
-    n: 4,
-    nome: "Analyze",
-    texto:
-      "Out comes the number, with an interval — corrected by the error from step 3.",
-  },
-];
+const TEMPOS = [60, 420, 900, 1350];
 
 export function EntradaPage() {
-  const navegar = useNavigate();
-  const recurso = useResource(() => carregarPanorama(), []);
+  const [escuro, setEscuro] = useState(() => {
+    try {
+      const guardado = window.localStorage.getItem(CHAVE_DO_TEMA);
+      // Ausente = escuro. A entrada é a única tela que nasce assim, e o motivo
+      // está no comentário do módulo.
+      return guardado === null ? true : guardado === "escuro";
+    } catch {
+      return true;
+    }
+  });
 
-  const pronto = recurso.status === "ready" && concluido(recurso.data);
-  const feitos =
-    recurso.status === "ready"
-      ? (() => {
-          const c = contagemPorEstagio(recurso.data.runs);
-          return [c.gerado, c.julgado, c.anotado, c.analisado];
-        })()
-      : [0, 0, 0, 0];
+  const [estagio, setEstagio] = useState(0);
+
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.classList.toggle("dark", escuro);
+    try {
+      window.localStorage.setItem(CHAVE_DO_TEMA, escuro ? "escuro" : "claro");
+    } catch {
+      /* modo privado: a preferência não persiste, e a tela funciona igual */
+    }
+  }, [escuro]);
+
+  useEffect(() => {
+    // `prefers-reduced-motion` pula para o estado final. Não é uma versão
+    // degradada: é a mesma página, sem a encenação.
+    const reduzido = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (reduzido) {
+      setEstagio(TEMPOS.length);
+      return;
+    }
+    const relogios = TEMPOS.map((t, i) =>
+      window.setTimeout(() => setEstagio(i + 1), t)
+    );
+    return () => relogios.forEach(window.clearTimeout);
+  }, []);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin bg-sunken">
-      <main className="mx-auto w-full max-w-3xl px-6 py-14 sm:px-10 sm:py-20">
-        <div className="anim-fade-in space-y-12">
-          {/*
-            O bloco de abertura é CENTRADO; os cartões de passo, não.
-            
-            A diferença é deliberada. Marca, título e ação são um endereço —
-            centrar é o que dá a eles o peso de "aqui começa". Os passos são
-            leitura, e texto corrido centrado obriga o olho a procurar o
-            começo de cada linha.
-          */}
-          <div className="flex flex-col items-center gap-3 text-center">
-            <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-action font-heading text-lg font-bold text-action-fg shadow-sm">
-              D
-            </span>
-            <span className="min-w-0">
-              <span className="block font-heading text-lg font-semibold tracking-tight text-primary">
-                Delphi
-              </span>
-              <span className="block text-xs text-tertiary">
-                LLM Oracle · runs on your machine
-              </span>
-            </span>
-          </div>
+    <div className="min-h-full overflow-y-auto scrollbar-thin bg-page px-fluid-md pb-fluid-lg text-primary">
+      <div className="mx-auto w-full max-w-6xl">
+        <LandingNav
+          escuro={escuro}
+          aoAlternarTema={() => setEscuro((v) => !v)}
+        />
+        <Hachura />
 
-          {/* ── título e descrição ────────────────────────────────────── */}
-          <header className="space-y-4 text-center">
-            <h1 className="balance mx-auto max-w-[16ch] text-4xl font-semibold leading-[1.08] tracking-tight text-primary sm:text-5xl">
-              Which of two models is better
-            </h1>
-            <p className="mx-auto max-w-[54ch] text-lg leading-relaxed text-secondary">
-              And how much you can believe it. Evaluation tools hand back a
-              number; Delphi hands back a number{" "}
-              <strong className="font-semibold text-primary">
-                with an error bar
-              </strong>{" "}
-              — and measures how wrong the judge itself is before believing it.
-            </p>
-          </header>
+        <Hero estagio={estagio} escuro={escuro}>
+          <AppPreview />
+        </Hero>
 
-          {/*
-            A ação vem LOGO depois da descrição, e não no fim da página. Quem
-            já entendeu não precisa rolar os quatro passos para poder começar —
-            e quem não entendeu tem os passos logo abaixo.
-          */}
-          <div className="flex flex-col items-center gap-3">
-            {recurso.status === "loading" ? (
-              <Skeleton className="h-12 w-48 rounded-xl" />
-            ) : (
-              <>
-                <ActionButton
-                  variant="accent"
-                  size="lg"
-                  iconAfter={<ChevronRightIcon size={16} />}
-                  onClick={() => navegar(pronto ? "/runs" : "/start")}
-                >
-                  {pronto ? "Enter the platform" : "Start"}
-                </ActionButton>
-                <button
-                  type="button"
-                  onClick={() => navegar("/start")}
-                  className="text-sm font-medium text-tertiary transition-colors duration-200 hover:text-primary"
-                >
-                  {pronto ? "review the setup" : "see the first steps"}
-                </button>
-              </>
-            )}
-          </div>
+        <Hachura />
+        <Metodo />
+        <Hachura />
+        <Etapas />
+        <Hachura />
+        <FolhaDaMarca />
 
-          <section className="space-y-2.5">
-            <h2 className="text-center text-sm font-semibold text-primary">
-              How it works
-            </h2>
-
-            <ol className="anim-stagger grid gap-2 sm:grid-cols-2">
-              {PASSOS.map((p, i) => {
-                const feito = feitos[i] > 0;
-                return (
-                  <li
-                    key={p.n}
-                    className="flex items-start gap-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-black/[0.04]"
-                  >
-                    <span
-                      className={`grid h-7 w-7 flex-none place-items-center rounded-lg text-2xs font-bold tabular-nums ${
-                        feito
-                          ? "bg-action text-action-fg"
-                          : "bg-sunken text-tertiary"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {p.n}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 text-sm font-semibold text-primary">
-                        {p.nome}
-                        {p.aqui && (
-                          <span className="rounded-full bg-accent-soft px-1.5 py-px text-2xs font-medium text-accent-on">
-                            here
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-secondary">
-                        {p.texto}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-
-            {/*
-              O passo 3 parece trabalho manual opcional e é o oposto: é o que
-              separa um número de uma medição.
-            */}
-            <p className="mx-auto max-w-[62ch] pt-1 text-center text-xs leading-relaxed text-tertiary">
-              <strong className="font-semibold text-secondary">
-                Step 3 is the part that is not obvious:
-              </strong>{" "}
-              what judges in step 2 is an LLM, and an LLM errs. Without hand
-              labelling, the result is one model&rsquo;s opinion about another —
-              with nobody having checked whether it is worth anything.
-            </p>
-          </section>
-        </div>
-      </main>
+        <footer className="mt-2.5 flex flex-wrap items-center justify-between gap-3.5 rounded-lg border border-default px-fluid-md py-4 font-mono text-[0.72rem] text-secondary">
+          <span>delphi · plataforma local de pesquisa</span>
+          <span className="tabular-nums">
+            bootstrap hierárquico, 2000 reamostragens
+          </span>
+          <span>gerar · julgar · rotular · analisar</span>
+        </footer>
+      </div>
     </div>
   );
 }
