@@ -3,6 +3,7 @@ import { relayApi, type Momento, type RelayStatus } from "./api";
 import { useRelay, type Chamada, type Turno } from "./useRelay";
 import { RouteCard } from "./components/RouteCard";
 import { PipelineRail } from "./components/PipelineRail";
+import { RoutingTape } from "./components/RoutingTape";
 import { useResource } from "../../shared/lib/useResource";
 import { taxa } from "../../shared/lib/format";
 import {
@@ -102,7 +103,20 @@ export function RelayPage() {
         />
 
         <label className="flex items-center gap-2.5">
-          <span className="text-xs font-medium text-secondary">Threshold</span>
+          {/*
+            O TÍTULO É PERMANENTE, não condicional.
+
+            A tensão entre o rótulo do juiz e o limiar confundiu nas DUAS
+            direções — escalar com "suficiente" e ficar com "insuficiente" —, e
+            o cartão só explicava depois de acontecer. Quem está movendo o
+            controle precisa saber o que ele faz antes de mover.
+          */}
+          <span
+            className="cursor-help text-xs font-medium text-secondary underline decoration-dotted decoration-from-font underline-offset-2"
+            title="The threshold compares against the judge's SCORE, not its label. They can disagree: the label is the judge's own bar, the threshold is yours. Above it the turn stays local; below it, it escalates. The score is what the deferral curve sweeps, which is why the threshold — and not the label — is the knob."
+          >
+            Threshold
+          </span>
           <input
             type="range"
             min={0}
@@ -187,11 +201,30 @@ export function RelayPage() {
         ) : turnos.length === 0 ? (
           <Abertura pronto={pronto} />
         ) : (
-          <div className="mx-auto w-full max-w-3xl space-y-8 pt-6">
-            {turnos.map((t) => (
+          <div className="mx-auto w-full max-w-3xl space-y-8 pb-6">
+            {/*
+              A FITA GRUDA NO TOPO do scroller.
+
+              Ela é o índice da conversa, e um índice que sai de vista com a
+              rolagem deixa de ser índice — é justamente rolando que se perde a
+              noção do padrão que ela existe para dar.
+            */}
+            <div className="sticky top-0 z-10 -mx-1 bg-page/95 px-1 pb-3 pt-6 backdrop-blur-sm">
+              <RoutingTape
+                turnos={turnos}
+                aoEscolher={(id) =>
+                  document
+                    .getElementById(`turno-${id}`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              />
+            </div>
+
+            {turnos.map((t, i) => (
               <TurnoView
                 key={t.id}
                 turno={t}
+                anterior={turnos[i - 1] ?? null}
                 limiarAtual={limiar}
                 localLabel={pronto?.local_label ?? "local"}
                 remotoLabel={remotoLabel}
@@ -320,17 +353,42 @@ function Abertura({ pronto }: { pronto: RelayStatus | null }) {
 
 function TurnoView({
   turno,
+  anterior,
   limiarAtual,
   localLabel,
   remotoLabel,
 }: {
   turno: Turno;
+  /** O turno anterior, para saber se a mão trocou. `null` no primeiro. */
+  anterior: Turno | null;
   limiarAtual: number;
   localLabel: string;
   remotoLabel: string | null;
 }) {
+  /*
+   * A troca de destino em relação ao turno anterior. É a leitura que a aba
+   * existe para dar, e ela só existe ENTRE dois turnos — nenhum dos dois
+   * sozinho a contém.
+   *
+   * Lê a DECISÃO, não a entrega, pelo mesmo motivo da fita: sem credencial
+   * remota o turno escalado é entregue pelo local, e ler a entrega apagaria
+   * toda troca exatamente quando o roteador estava trabalhando.
+   */
+  const destino = (t: Turno) =>
+    t.rota ? (t.rota.escalate ? "remote" : "local") : null;
+  const aqui = destino(turno);
+  const antes = anterior ? destino(anterior) : null;
+  const virou = aqui !== null && antes !== null && aqui !== antes;
+
   return (
-    <article className="space-y-3">
+    <article id={`turno-${turno.id}`} className="scroll-mt-20 space-y-3">
+      {virou && (
+        <p className="flex items-center gap-2 text-2xs font-medium uppercase tracking-wider text-tertiary">
+          <span className="h-px flex-1 bg-default" aria-hidden="true" />
+          {aqui === "remote" ? "handed up to remote" : "handed back to local"}
+          <span className="h-px flex-1 bg-default" aria-hidden="true" />
+        </p>
+      )}
       {/* A pergunta como balão à direita: a posição substitui o rótulo. */}
       <div className="flex justify-end">
         <p className="m-0 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-base leading-relaxed text-action-fg [overflow-wrap:anywhere] sm:max-w-[70%]">

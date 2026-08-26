@@ -1,5 +1,11 @@
 import { useCallback, useRef, useState } from "react";
-import { streamRelay, type Estagio, type Momento, type Timings } from "./api";
+import {
+  streamRelay,
+  type Destino,
+  type Estagio,
+  type Momento,
+  type Timings,
+} from "./api";
 
 /**
  * Um turno do roteador, com os três tempos separados.
@@ -58,7 +64,7 @@ export type Turno = {
   rota: Rota | null;
   remote: Resposta | null;
   /** Qual resposta foi de fato entregue. `null` enquanto o turno não fecha. */
-  entregue: Estagio | null;
+  entregue: Destino | null;
   /**
    * O andamento dos três tempos, para a tela poder mostrar o PROCESSO.
    *

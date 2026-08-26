@@ -41,6 +41,9 @@ export type RelayStatus = {
 
 export type Estagio = "local" | "judge" | "remote";
 
+/** Os dois que podem ENTREGAR uma resposta. O juiz decide, não responde. */
+export type Destino = "local" | "remote";
+
 export type EventoRelay =
   | { type: "mode"; mode: Momento; threshold: number }
   | {
@@ -71,7 +74,12 @@ export type EventoRelay =
       /** `true` no modo `antes`: previsão, não medição. */
       predicted?: boolean;
     }
-  | { type: "delivered"; stage: Estagio }
+  /**
+   * Quem respondeu. `judge` não entra: ele decide, não entrega — e um tipo que
+   * permite `delivered: judge` deixa a tela ter que tratar um caso que o
+   * servidor nunca emite.
+   */
+  | { type: "delivered"; stage: Destino }
   | { type: "error"; stage: Estagio; message: string };
 
 export type Timings = {
