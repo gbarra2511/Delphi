@@ -651,6 +651,28 @@ const EN = {
       "A free tier often trains on what you send it. The platform promises your run data never leaves this machine — sending study cases to a free endpoint breaks that promise from the outside.",
   },
 
+  estudo: {
+    rodar: "Run the study",
+    titulo: "Run the study",
+    descricao: (perfil: string): string =>
+      `Three steps over the profile "${perfil}". The command each one runs is below, verbatim — it is the same line you would type.`,
+    confirmar: "Run all three",
+    rodarDeNovo: "Run again",
+    cancelar: "Cancel",
+    custo: {
+      gpu: "minutes of GPU",
+      money: "costs money",
+      none: "reads only",
+    },
+    falhou: "failed",
+    falhouTexto:
+      "The sequence stopped at the step above. The remaining steps were not run: judging a run that was never generated produces confusion, not an artefact.",
+    pronto: "done",
+    prontoTexto:
+      "The run is on disk with its manifest — GGUF hashes, rubric, jurors, git SHA and platform. It is the artefact, and it is what a claim rests on.",
+    falhouAoIniciar: "The study could not be started.",
+  },
+
   juri: {
     tituloDaSala: "The jury room",
     convocar: "Convene the jury",
@@ -1481,6 +1503,28 @@ const PT: Dicionario = {
       "Agregador não pode ocupar assento no júri: não se sabe qual provedor atendeu a chamada.",
     compatGratisAviso:
       "Camada gratuita costuma treinar com o que você manda. A plataforma promete que os dados da rodada nunca saem desta máquina — mandar caso de estudo para um endpoint gratuito quebra essa promessa por fora.",
+  },
+
+  estudo: {
+    rodar: "Rodar o estudo",
+    titulo: "Rodar o estudo",
+    descricao: (perfil: string): string =>
+      `Três passos sobre o perfil "${perfil}". O comando de cada um está abaixo, por extenso — é a mesma linha que você digitaria.`,
+    confirmar: "Rodar os três",
+    rodarDeNovo: "Rodar de novo",
+    cancelar: "Cancelar",
+    custo: {
+      gpu: "minutos de GPU",
+      money: "custa dinheiro",
+      none: "só lê",
+    },
+    falhou: "falhou",
+    falhouTexto:
+      "A sequência parou no passo acima. Os seguintes não rodaram: julgar um run que nunca foi gerado produz confusão, não artefato.",
+    pronto: "pronto",
+    prontoTexto:
+      "O run está no disco com o manifesto — hashes dos GGUF, rubrica, jurados, SHA do git e plataforma. É o artefato, e é nele que uma afirmação se apoia.",
+    falhouAoIniciar: "O estudo não pôde ser iniciado.",
   },
 
   juri: {

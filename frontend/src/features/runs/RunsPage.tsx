@@ -21,6 +21,7 @@ import {
   StatusBadge,
 } from "../../shared/ui";
 import { useT } from "../../shared/i18n";
+import { LancarEstudo } from "./LancarEstudo";
 
 /** Um comando copiável — o estado vazio desta plataforma quase sempre é um. */
 export function Comando({ children }: { children: string }) {
@@ -227,6 +228,19 @@ export function RunsPage() {
         eyebrow={t.nav.grupoEstudo}
         title={t.nav.runs}
         description={t.runs.descricao}
+        /*
+          O LANÇADOR FICA AQUI, e não no painel de "próximo passo".
+
+          É a tela dos runs: o objeto que o estudo produz. Pôr o botão onde o
+          resultado aparece é o que fecha o laço — roda, e a lista abaixo ganha
+          uma linha. `aoTerminar` recarrega a lista, senão o run recém-criado
+          ficaria invisível até um F5.
+        */
+        actions={
+          <LancarEstudo
+            aoTerminar={recurso.status === "ready" ? recurso.refresh : () => {}}
+          />
+        }
         meta={
           recurso.status === "ready" && total > 0 ? (
             <>

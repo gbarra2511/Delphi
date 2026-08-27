@@ -34,6 +34,7 @@ from delphi_app.credenciais_api import create_credentials_router
 from delphi.profile import RUBRIC_FILE
 from delphi_app.hub_api import create_hub_router
 from delphi_app.jury_api import create_jury_router
+from delphi_app.study_api import create_study_router
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
@@ -225,6 +226,12 @@ def create_app(
     # `delphi.protocols` — o MESMO codigo do lote. Um prompt proprio ali mediria
     # outra coisa, e o numero da sala deixaria de ter relacao com o do relatorio.
     app.include_router(create_jury_router(profile_path / RUBRIC_FILE))
+
+    # O LANCADOR do estudo. Nao e um segundo pipeline: ele monta o comando a
+    # partir do perfil REAL e repassa a saida do CLI, que continua sendo a unica
+    # implementacao. O perfil vem por NOME e e resolvido contra o disco — ver a
+    # nota de `study_api`, porque esta e a rota que dispara processo.
+    app.include_router(create_study_router(_ROOT / "profiles"))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)
