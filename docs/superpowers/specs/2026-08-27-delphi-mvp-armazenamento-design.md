@@ -13,7 +13,7 @@ Esta spec unifica dois documentos que se contradiziam:
 |---|---|
 | `docs/superpowers/plans/2026-08-26-armazenamento-de-conversas-e-ativos.md` | **superado como spec.** Os corpos de task das Fases A e B viram material do plano de implementação, convertidos para async e com três defeitos corrigidos (§0.1). Fases C (parcial), D e E saem de escopo. |
 | `2026-08-27-delphi-postgres-foundation-spec.md` | **absorvido** como a Parte I. |
-| `docs/superpowers/plans/2026-08-27-arena-relay-funcionais.md`, Task 7 | **absorvida.** O `relay_store.py` que ela criaria é o backend em disco desta spec (§4.5). A task deve ser marcada como superada, não executada. |
+| `docs/superpowers/plans/2026-08-27-arena-relay-funcionais.md`, Task 7 | **absorvida.** O `relay_store.py` que ela criaria é o backend em disco desta spec (§11). A task já está marcada como superada. |
 
 Em qualquer divergência com esses três, este documento ganha.
 
@@ -126,6 +126,7 @@ não há equivalente a procurar.
 compose.yaml
 compose-init/01-create-test-database.sql
 .env.example
+AGENTS.md                                            §22.4
 
 src/delphi_app/store/
   __init__.py
@@ -134,6 +135,7 @@ src/delphi_app/store/
   pool.py         Database — AsyncConnectionPool, connection(), transaction()
   migrations.py   discovery, checksum, advisory lock, aplicação
   runtime.py      StoreRuntime — escolhe o backend, publica status
+  api.py          /api/store — conectar, migrar, desconectar (§22.1)
   migrations/
     README.md
     0001_conversations.sql
@@ -224,7 +226,7 @@ nunca quando a URL está ausente.
 - **DB-MOD-003:** valores externos são sempre parâmetros; nome de coluna,
   tabela e fragmento de SQL nunca vêm do usuário ou do SLM.
 - **DB-MOD-004:** referência entre domínios é digest ou ID estável, e só cria
-  foreign key quando o ciclo de vida é realmente compartilhado (§7.2).
+  foreign key quando o ciclo de vida é realmente compartilhado (§16).
 
 `serve()` lê o ambiente e injeta um `StoreRuntime` em `create_app`.
 `create_app` não lê o ambiente e não abre conexão na construção síncrona;
@@ -629,12 +631,29 @@ compartilhado em `shared/`, que o teste de dependência verifica):
   provisório quando `title is None`, renomear, arquivar, apagar, abrir.
 - `features/assets/AssetsPage.tsx` — grade, upload, digest visível e copiável,
   dimensões, `source`.
+- `features/store/StorePage.tsx` — modo atual, conectar, migrar, desconectar.
+  Detalhada no §22.1, porque é a superfície de onboarding e não uma tela de
+  domínio.
 
-Ambas, nos três estados quebrados, mostram o estado e **o comando** para subir o
-banco. Em `filesystem` não mostram aviso nenhum: é modo suportado, não
-degradação.
+As duas primeiras, nos três estados quebrados, mostram o estado e **o caminho**
+para a tela de Armazenamento. Em `filesystem` não mostram aviso nenhum: é modo
+suportado, não degradação.
 
-- **SUP-001:** nenhuma tela exibe host, usuário, senha ou nome do banco.
+- **SUP-001:** a senha nunca aparece em tela nenhuma, em estado nenhum.
+
+Sobre o resto da URL, as duas superfícies têm regras diferentes, e a distinção
+é deliberada:
+
+| | `/api/health` e as telas de domínio | `/api/store` e a tela de Armazenamento |
+|---|---|---|
+| senha | nunca | nunca |
+| host, porta, usuário, nome do banco | **nunca** | **sim**, na forma mascarada |
+
+`/api/health` é diagnóstico de leitura ampla e devolve só estado e versões. A
+tela de Armazenamento é a do operador que acabou de configurar, e esconder dele
+*qual* banco está conectado tornaria impossível descobrir o erro mais comum de
+todos — ter apontado para o banco errado. Mascarar a senha resolve o risco;
+esconder o host só esconde a informação de quem precisa dela.
 
 ## 21. O manifesto registra os ativos
 
@@ -677,29 +696,123 @@ como conceito novo.
 - **SUP-003:** a rodada registra os digests que usou, e o relatório pode
   afirmar qual imagem foi mostrada.
 
-## 22. README e `.gitignore`
+## 22. Onboarding do usuário externo
 
-O `.gitignore` já cobre `.env`. Faltam `assets/` e `conversations/`.
+O Delphi é aberto, e o usuário que vai ligar um banco não é quem escreveu o
+schema — é alguém preparando teste massivo numa máquina que talvez ele nem
+administre. A configuração precisa existir em **três superfícies**, porque
+pessoas diferentes chegam por caminhos diferentes.
+
+### 22.1 A tela, e ela é a superfície principal
+
+O README do projeto já registra a lição: o servidor passou a subir com ambiente
+incompleto porque *"a tela que ensina a configurar só existe dentro do
+servidor"* — a ferramenta exigia o problema resolvido antes de ajudar a
+resolvê-lo. Um banco configurável só por variável de ambiente repetiria
+exatamente esse erro.
+
+`features/store/StorePage.tsx` mostra o modo atual e conduz a troca:
+
+```text
+GET    /api/store               estado, versão atual, versão disponível, URL MASCARADA
+POST   /api/store/connection    recebe a URL, testa, conecta
+DELETE /api/store/connection    esquece e volta ao modo disco
+POST   /api/store/migrate       aplica as pendências
+```
+
+**A credencial entra e nunca sai**, seguindo o precedente já implementado em
+`credenciais.py` para chaves de API — que registra a razão da mudança e a
+metade que não mudou. Guarda em `os.environ` do processo, e opcionalmente em
+`~/.delphi/credentials.json` a 0600, fora do repositório de propósito: dentro
+dele um `git add -A` distraído publica a senha, e não há como despublicar.
+Variável já presente no ambiente **não** é sobrescrita — quem exportou no shell
+fez a escolha mais explícita.
+
+- **SUP-004:** nenhuma rota devolve a senha. `GET /api/store` devolve a URL
+  mascarada, o estado e as versões — nunca o valor.
+- **SUP-005:** a tela **não** executa `docker compose`. Um servidor que roda
+  comando de shell a pedido do navegador é outra classe de problema. Ela
+  mostra o comando para copiar, e verifica o resultado.
+
+### 22.2 Conectar em execução, e o que isso custa
+
+Conectar pela tela contradiz o `DB-LIFE-005` como escrito, que exige reinício.
+A emenda é precisa: **os quatro endpoints acima são ação explícita de operador,
+não caminho de request.** Migration continua proibida como efeito colateral de
+`/api/chat`, `/api/relay` ou qualquer rota de domínio. É a mesma distinção que
+`credenciais.py` já faz.
+
+Trocar de modo em execução tem uma consequência que a tela precisa dizer em voz
+alta: **as conversas que estão em disco não migram sozinhas.** Ligar o banco com
+40 conversas gravadas deixa as 40 invisíveis — elas continuam lá, intactas, mas
+a tela passa a ler do banco.
+
+- **SUP-006:** antes de conectar, a tela conta o que existe no modo disco e
+  avisa quantos itens sairão de vista. Trocar em silêncio seria a mesma
+  split-brain do `DB-BACK-002`, só que causada pela interface.
+
+A importação é o `delphi store import-sessions` já adiado no §27. Enquanto ele
+não existe, o aviso é a contenção honesta.
+
+### 22.3 O README
+
+`.gitignore` já cobre `.env`; faltam `assets/` e `conversations/`.
 
 **O README continua verdadeiro, e isso é ganho da escolha de dois backends.** O
 plano de 26/08 previa no §0 que a promessa `uv sync && uv run delphi` "deixa de
-ser verdade" e viraria três passos. Com backend em disco ela permanece exata:
-Docker passa a ser o *upgrade* opcional, documentado como tal, e não
-pré-requisito.
+ser verdade" e viraria três passos. Com backend em disco ela permanece exata, e
+os pré-requisitos passam a ser escritos por caminho:
 
 ```text
-uv sync && uv run delphi                    # funciona, backend em disco
-docker compose up -d db                     # opcional
-export DELPHI_DATABASE_URL=postgresql://delphi:delphi@localhost:5433/delphi
-uv run delphi db migrate && uv run delphi
+# Experimentar — nada além do que já era preciso
+uv sync && uv run delphi
+
+# Teste massivo — Docker, e o resto a tela conduz
+docker compose up -d db
+uv run delphi        # e configurar o banco na tela de Armazenamento
 ```
+
+O caminho por variável de ambiente continua documentado para quem automatiza,
+mas deixa de ser o caminho ensinado.
+
+- **SUP-007:** o README nomeia os dois limites conhecidos — a paginação O(n) no
+  modo disco e a anotação concorrente — em vez de deixar alguém descobri-los.
+
+### 22.4 As instruções para o agente
+
+Um `AGENTS.md` na raiz, porque em projeto aberto boa parte de quem instala
+chega com um agente de código junto, e um agente sem instrução inventa: cria
+`docker-compose.yml` novo, tenta `pip install psycopg2`, ou põe a senha num
+arquivo versionado.
+
+Ele declara: que a aplicação sobe sem banco e isso não é falha a consertar; o
+comando exato para subir o Postgres e o piso de versão; que migration é
+automática e não se escreve SQL à mão para criar tabela; que correção é
+migration nova e **nunca** editar uma aplicada; que `src/delphi/` não importa
+`delphi_app` nem `psycopg`, verificado por AST; que teste de integração faz skip
+sem `DELPHI_TEST_DATABASE_URL` e que esse skip é esperado, não bug; e que
+credencial não vai para arquivo versionado.
+
+- **SUP-008:** `AGENTS.md` cita os requisitos desta spec por identificador em
+  vez de reescrevê-los, para que ele não vire uma segunda fonte de verdade que
+  diverge da primeira.
 
 `compose.yaml` sobe PostgreSQL 16 em `localhost:5433` — não `5432`, para não
 colidir com instalação local —, cria `delphi` e `delphi_test`, tem healthcheck e
 volume nomeado.
 
-- **SUP-004:** o README documenta os dois caminhos e nomeia o limite O(n) da
-  paginação em disco e o limite da anotação concorrente.
+**Piso de versão: PostgreSQL 14.** O `compose.yaml` entrega 16 para quem usa o
+caminho pronto, mas o Delphi aceita 14. Nada no schema exige 16: o recurso mais
+novo em uso é `GENERATED ALWAYS AS IDENTITY`, de 2017 (PG 10); `JSONB`, índice
+parcial, `CHECK` e `pg_advisory_lock` são bem mais antigos. Exigir 16 seria uma
+barreira inventada contra quem tem um Postgres de laboratório ou de
+universidade que não administra — e este é um projeto aberto, então o usuário
+não é quem escreveu o schema. O piso é 14 e não 10 porque 14 ainda recebe
+suporte; abaixo disso ninguém deveria estar rodando.
+
+- **SUP-009:** a versão do servidor é verificada na conexão. Abaixo de 14, o
+  estado é `unavailable` com a versão encontrada e a exigida — não um erro de
+  sintaxe SQL na primeira consulta, que não aponta para a causa.
 
 ---
 
@@ -781,8 +894,20 @@ savepoint.
 12. Uma resposta que mostrou imagens é lida de volta com os digests, e o
     `manifest.json` da rodada os registra.
 13. `src/delphi/` permanece livre de dependência de banco, verificado por AST.
-14. CI executa a suíte de integração contra PostgreSQL 16 real.
-15. Os 848 testes anteriores permanecem verdes.
+14. CI executa a suíte de integração contra PostgreSQL real, na versão do piso
+    (14) e na do `compose.yaml` (16). Testar só a mais nova deixaria o piso
+    declarado sem verificação, e ele existe justamente para o usuário externo.
+15. Partindo de um clone limpo e sem variável de ambiente nenhuma, é possível
+    sair do modo disco e chegar a `ready` **usando apenas a tela** — subir o
+    Postgres pelo comando que ela mostra, colar a URL, e ver a estrutura ser
+    criada.
+16. Nenhuma resposta HTTP contém a senha, em nenhum dos sete estados. Afirmado
+    por teste, estendendo `test_no_credential_ever_crosses_the_api`.
+17. Conectar um banco com conversas gravadas em disco avisa quantas sairão de
+    vista antes de trocar.
+18. Um Postgres 13 é recusado com a versão encontrada e a exigida, não com erro
+    de sintaxe SQL.
+19. Os 848 testes anteriores permanecem verdes.
 
 ## 26. Riscos
 
@@ -796,6 +921,10 @@ savepoint.
 | async arrastar para o executor de tool | catálogo é snapshot síncrono (§17) |
 | Docker virar requisito implícito | backend em disco é primeira classe, e os dois fluxos são testados |
 | paginação em disco não escalar | limite nomeado no README; a saída é configurar o banco |
+| conversas sumirem ao ligar o banco | a tela conta e avisa antes de trocar (`SUP-006`) |
+| senha vazar pela tela de configuração | entra e nunca sai, no precedente de `credenciais.py`; teste de não vazamento estendido |
+| usuário externo barrado por versão | piso em 14, verificado na conexão com mensagem que diz a versão (`SUP-009`) |
+| agente de quem instala inventar setup | `AGENTS.md` na raiz, citando requisitos por identificador (`SUP-008`) |
 
 ## 27. Adiado deliberadamente
 
