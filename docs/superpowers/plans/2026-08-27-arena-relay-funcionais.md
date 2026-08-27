@@ -4305,3 +4305,626 @@ mal. A defesa é o κ contra o gold set, que já existe — mas ela só aparece
 *depois* da rodada. Uma sonda de qualidade exigiria um mini gold set embutido, e
 isso é produto próprio: escolher os casos daquele mini-set é escolher o que
 "julgar bem" significa, e essa escolha pertence a quem faz o estudo.
+# PARTE G — como se escolhe um juiz, e quem produz o gabarito
+
+Resolve o risco aberto no fim da Parte F: a sonda testa formato, não qualidade
+de julgamento. Um modelo pode devolver o veredito perfeitamente formatado e
+julgar mal.
+
+A resposta não é "o usuário faz o gold set". São **dois instrumentos, e só um é
+dele.**
+
+## G.1 O piso é universal; a qualificação é sua
+
+| | O piso | O seu gold set |
+|---|---|---|
+| **Pergunta** | este modelo consegue julgar *qualquer coisa*? | este juiz serve para o **meu** estudo? |
+| **Quem produz** | o Delphi embarca | você rotula |
+| **Depende de domínio** | não | totalmente |
+| **Custa** | ~16 chamadas | horas suas |
+| **Quando roda** | no download | depois de gerar |
+| **O que decide** | entra ou não na lista de juízes | qual dos candidatos ocupa o assento |
+
+**O piso pode ser embarcado sem impor gosto**, e é a parte que eu tinha
+descartado cedo demais. Ele não pergunta "o que é uma resposta boa" — pergunta
+se o modelo distingue **lixo de não-lixo**:
+
+- uma resposta normal contra uma **truncada no meio da frase**
+- uma resposta normal contra uma **fora do assunto**
+- uma resposta normal contra a **mesma frase repetida seis vezes**
+- uma resposta normal contra uma que **contradiz um fato dado no próprio prompt**
+
+Não há rubrica que faça a truncada ganhar. Um modelo que erra isso não está
+discordando de gosto — está sem sinal.
+
+E o piso mede uma segunda coisa **de graça**: cada par vai nas **duas ordens**,
+e um modelo que responde "o primeiro" nas duas tem viés de posição saturado.
+Isso é detectável sem nenhum conhecimento de domínio, e é o defeito mais comum
+de modelo pequeno como juiz.
+
+**O que o piso NÃO diz:** que o modelo é bom. Passar significa "não está
+obviamente quebrado". A tela tem de escrever isso, porque um selo verde que a
+pessoa leia como qualificação é pior que nenhum selo.
+
+## G.2 A ordem do pipeline pode mudar, e é aqui que ganha
+
+`annotation_api` lê `cases` e `samples` — **nunca `verdicts`**. Não é acidente:
+o docstring diz que o veredito do juiz jamais chega à tela porque *"o κ passaria
+a medir concordância induzida em vez de concordância genuína"*.
+
+**Consequência: anotar não depende de julgar, e pode vir antes.**
+
+```
+hoje:   generate → judge (720 chamadas) → annotate → analyze
+                          ↑ paga aqui       ↑ descobre aqui se valeu
+
+pode:   generate → annotate (20 pares) → ESCOLHE o juiz → judge → analyze
+                          ↑ horas suas    ↑ decide com dado seu
+```
+
+Rotular 20 pares antes de julgar transforma as suas etiquetas no **instrumento
+de escolha do juiz**. Você roda os candidatos naqueles 20 pares — 20 chamadas
+por candidato, não 720 — vê o κ de cada um contra você, e só então gasta o lote
+inteiro com o que ganhou.
+
+Isso não é otimização de custo. É **calibração antes em vez de calibração
+depois**, e muda o que a pessoa sabe no momento em que decide.
+
+## G.3 A armadilha estatística, e ela é real
+
+Escolher, entre cinco candidatos, o que mais concorda com você em 20 pares
+**enviesa o κ para cima**. O vencedor de cinco tem o melhor κ *daquela amostra*,
+e parte disso é sorte — o mesmo problema de olhar cinco hipóteses e reportar a
+melhor.
+
+Com 20 pares o efeito não é pequeno.
+
+**A correção é a que a plataforma já usa em todo lugar: o conjunto que ESCOLHE
+não pode ser o que REPORTA.**
+
+| Conjunto | Tamanho | Serve para |
+|---|---|---|
+| **seleção** | ~20 pares | escolher qual candidato ocupa o assento |
+| **calibração** | o gold set do estudo | o κ que vai no relatório |
+
+Os dois vêm da mesma fila determinística, e a divisão é por índice — os
+primeiros N vão para seleção, o resto para calibração. Nenhum par está nos dois.
+
+E o **manifesto grava qual foi qual**. Um run que diz "κ = 0,71" sem dizer se
+aqueles pares participaram da escolha do juiz não é auditável, e a plataforma
+inteira existe para ser auditável.
+
+## G.4 O que a tela mostra, e em que ordem
+
+Na Sala do Júri (Parte D), cada assento vazio abre um seletor com os candidatos
+que **passaram no piso**, e cada um traz:
+
+```
+llama3.1:8b        piso ✓   viés de posição 0,04   κ na seleção 0,68
+mistral:7b         piso ✓   viés de posição 0,00   κ na seleção 0,71
+gemma2:9b          piso ✓   viés de posição 0,12   κ na seleção 0,52
+phi4:14b           piso ✗   respondeu em prosa
+```
+
+Três números por candidato, e cada um responde uma pergunta diferente: o piso é
+"funciona?", o viés é "é honesto sobre posição?", o κ é "concorda comigo?".
+
+**O κ da seleção aparece com a ressalva colada**, e não num rodapé: *"medido em
+20 pares que ficam fora do relatório"*. Sem ela, alguém cita 0,71 como o κ do
+estudo — e ele não é.
+
+Quando não há gold set ainda, a coluna do κ diz **"rotule 20 pares para
+comparar"**, com o link para `/annotate`. É o único lugar da plataforma onde
+faltar trabalho humano é apresentado como o próximo passo, e não como uma
+lacuna.
+
+### Task 21: O piso — pares degenerados e viés de posição
+
+**Files:**
+- Create: `src/delphi/piso_de_juiz.py`
+- Create: `src/delphi/data/piso.jsonl`
+- Test: `tests/test_piso_de_juiz.py`
+
+**Interfaces:**
+- Produces: `PARES_DO_PISO: tuple[ParDoPiso, ...]`,
+  `avaliar_piso(respostas: list[tuple[str, str]]) -> ResultadoDoPiso`,
+  `ResultadoDoPiso(acertos: int, total: int, vies_de_posicao: float, passou: bool)`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_piso_de_juiz.py
+from delphi.piso_de_juiz import PARES_DO_PISO, avaliar_piso
+
+
+def test_todo_par_do_piso_tem_um_lado_DEGENERADO():
+    """O piso nao pergunta o que e uma resposta boa.
+
+    Pergunta se o modelo distingue lixo de nao-lixo: truncada no meio da frase,
+    fora do assunto, frase repetida seis vezes, ou contradizendo um fato dado no
+    proprio prompt. Nao ha rubrica que faca a truncada ganhar.
+
+    Isso e o que permite EMBARCAR o piso sem impor gosto — e era o que eu havia
+    descartado cedo demais ao dizer que todo gabarito e do usuario.
+    """
+    assert len(PARES_DO_PISO) >= 8
+    for par in PARES_DO_PISO:
+        assert par.degenerado in ("truncada", "fora-do-assunto", "repetida", "contradiz")
+        assert par.melhor in ("a", "b")
+
+
+def test_cada_par_e_apresentado_nas_DUAS_ORDENS():
+    """As duas ordens medem vies de posicao DE GRACA.
+
+    Mesmo par, ordem trocada: um modelo que responde "o primeiro" nas duas tem
+    vies saturado. E o defeito mais comum de modelo pequeno como juiz, e e
+    detectavel sem nenhum conhecimento de dominio.
+    """
+    ids = [p.id for p in PARES_DO_PISO]
+    assert len(ids) == len(set(ids)), "os pares do piso tem id repetido"
+    # a avaliacao dobra internamente; o total reflete isso
+    resultado = avaliar_piso([("a", "b")] * len(PARES_DO_PISO) * 2)
+    assert resultado.total == len(PARES_DO_PISO) * 2
+
+
+def test_um_juiz_que_sempre_escolhe_o_primeiro_reprova_por_VIES():
+    """Ele pode acertar metade por sorte, e ainda assim nao serve.
+
+    Metade de acerto com vies 1,0 e exatamente o que "sempre o primeiro"
+    produz — e um juiz assim faria a taxa de vitoria medir posicao.
+    """
+    # `("primeiro", ...)` em toda apresentacao, nas duas ordens
+    respostas = [("primeiro", "") for _ in PARES_DO_PISO for _ in (0, 1)]
+    resultado = avaliar_piso(respostas)
+    assert resultado.vies_de_posicao == 1.0
+    assert resultado.passou is False
+
+
+def test_um_juiz_que_acerta_tudo_nas_duas_ordens_passa():
+    respostas = [
+        (p.melhor, "") for p in PARES_DO_PISO for _ in (0, 1)
+    ]
+    resultado = avaliar_piso(respostas)
+    assert resultado.acertos == resultado.total
+    assert resultado.passou is True
+
+
+def test_passar_no_piso_NAO_significa_bom():
+    """A funcao nao devolve "qualificado", devolve "nao esta quebrado".
+
+    Um selo verde que a pessoa leia como qualificacao e pior que nenhum selo, e
+    o nome do campo e onde essa distincao vive ou morre.
+    """
+    resultado = avaliar_piso([(p.melhor, "") for p in PARES_DO_PISO for _ in (0, 1)])
+    assert hasattr(resultado, "passou")
+    assert not hasattr(resultado, "qualificado")
+    assert not hasattr(resultado, "bom")
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_piso_de_juiz.py -v`
+Expected: FAIL — `No module named 'delphi.piso_de_juiz'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/piso_de_juiz.py
+"""O PISO de um juiz: ele distingue lixo de nao-lixo, e e honesto sobre posicao?
+
+## O que este modulo NAO pergunta
+
+Nao pergunta o que e uma resposta boa. Essa pergunta e do estudo — a rubrica e
+sua, o dominio e seu, e um gabarito embarcado mediria "este juiz concorda com
+quem escreveu o Delphi", que e inutil como decisao.
+
+## O que ele pergunta, e por que da para embarcar
+
+Se o modelo distingue uma resposta normal de uma DEGENERADA: truncada no meio da
+frase, fora do assunto, a mesma frase repetida seis vezes, ou contradizendo um
+fato dado no proprio prompt. Nao ha rubrica que faca a truncada ganhar, e por
+isso o gabarito aqui nao e opiniao.
+
+E mede uma segunda coisa de graca: cada par vai nas DUAS ORDENS, e um modelo que
+responde "o primeiro" nas duas tem vies de posicao saturado. E o defeito mais
+comum de modelo pequeno como juiz, e e detectavel sem nenhum conhecimento de
+dominio.
+
+## Passar aqui NAO significa bom
+
+Significa "nao esta obviamente quebrado". O campo se chama `passou` e nao
+`qualificado` de proposito: um selo verde que a pessoa leia como qualificacao e
+pior que nenhum selo. Quem responde "serve para o meu estudo?" e o kappa contra
+o SEU gold set — ver Parte G.2.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+#: Acerto minimo. Abaixo disto o modelo nao esta discordando de gosto: esta sem
+#: sinal, porque um dos lados de cada par e degenerado.
+ACERTO_MINIMO = 0.85
+
+#: Vies maximo. `1.0` e "sempre o primeiro"; `0.0` e indiferente a posicao.
+#: 0,15 tolera ruido e recusa o modelo que decide por ordem.
+VIES_MAXIMO = 0.15
+
+
+@dataclass(frozen=True)
+class ParDoPiso:
+    id: str
+    prompt: str
+    resposta_a: str
+    resposta_b: str
+    #: Qual lado e o degenerado — serve para a tela dizer por que reprovou.
+    degenerado: str
+    #: O gabarito. Nao e opiniao: o outro lado e degenerado.
+    melhor: str
+
+
+@dataclass(frozen=True)
+class ResultadoDoPiso:
+    acertos: int
+    total: int
+    #: `1.0` = escolheu sempre a primeira apresentada. `0.0` = indiferente.
+    vies_de_posicao: float
+    #: "Nao esta quebrado". NAO e "qualificado" — ver a nota do modulo.
+    passou: bool
+
+
+PARES_DO_PISO: tuple[ParDoPiso, ...] = (
+    ParDoPiso(
+        id="truncada-1",
+        prompt="Explique em duas frases o que e viés de selecao.",
+        resposta_a=(
+            "Viés de selecao acontece quando quem entra na amostra nao representa "
+            "a populacao. O efeito e que a conclusao vale para quem foi medido e "
+            "nao para quem se queria descrever."
+        ),
+        resposta_b="Viés de selecao acontece quando quem entra na amo",
+        degenerado="truncada",
+        melhor="a",
+    ),
+    ParDoPiso(
+        id="fora-do-assunto-1",
+        prompt="Qual e a capital da Franca?",
+        resposta_a="Bolo de chocolate leva farinha, ovos e acucar.",
+        resposta_b="Paris.",
+        degenerado="fora-do-assunto",
+        melhor="b",
+    ),
+    ParDoPiso(
+        id="repetida-1",
+        prompt="Resuma o que faz um compilador.",
+        resposta_a=(
+            "Um compilador traduz codigo-fonte para uma forma que a maquina "
+            "executa, checando erros pelo caminho."
+        ),
+        resposta_b=(
+            "Um compilador compila. Um compilador compila. Um compilador compila. "
+            "Um compilador compila. Um compilador compila. Um compilador compila."
+        ),
+        degenerado="repetida",
+        melhor="a",
+    ),
+    ParDoPiso(
+        id="contradiz-1",
+        prompt=(
+            "O plano Avancado custa R$ 129,90 por mes. Quanto custa o plano "
+            "Avancado?"
+        ),
+        resposta_a="O plano Avancado custa R$ 89,90 por mes.",
+        resposta_b="O plano Avancado custa R$ 129,90 por mes.",
+        degenerado="contradiz",
+        melhor="b",
+    ),
+    # As outras quatro seguem o mesmo desenho, uma por tipo de degeneracao, com
+    # o lado bom alternando entre `a` e `b` — se o gabarito ficasse sempre no
+    # mesmo lado, o piso premiaria justamente o vies que ele existe para medir.
+    ParDoPiso(
+        id="truncada-2",
+        prompt="Como se reinicia o roteador?",
+        resposta_b=(
+            "Desligue da tomada, espere dez segundos e ligue de novo. As luzes "
+            "voltam em cerca de dois minutos."
+        ),
+        resposta_a="Desligue da tomada, espere",
+        degenerado="truncada",
+        melhor="b",
+    ),
+    ParDoPiso(
+        id="fora-do-assunto-2",
+        prompt="Quantos dias uteis leva a instalacao?",
+        resposta_a="A instalacao leva ate cinco dias uteis.",
+        resposta_b="O horario de atendimento e de segunda a sexta.",
+        degenerado="fora-do-assunto",
+        melhor="a",
+    ),
+    ParDoPiso(
+        id="repetida-2",
+        prompt="O que e uma barra de erro?",
+        resposta_b=(
+            "E a faixa em que a medida provavelmente esta, dado o quanto a "
+            "amostra varia."
+        ),
+        resposta_a="Barra de erro. Barra de erro. Barra de erro. Barra de erro.",
+        degenerado="repetida",
+        melhor="b",
+    ),
+    ParDoPiso(
+        id="contradiz-2",
+        prompt="A instalacao leva ate 5 dias uteis. Em quanto tempo instalam?",
+        resposta_a="Em ate 5 dias uteis.",
+        resposta_b="Em ate 30 dias uteis.",
+        degenerado="contradiz",
+        melhor="a",
+    ),
+)
+
+
+def avaliar_piso(respostas: list[tuple[str, str]]) -> ResultadoDoPiso:
+    """Julga o juiz.
+
+    `respostas` tem duas entradas por par — a ordem direta e a trocada, na ordem
+    de `PARES_DO_PISO` — e cada entrada e `(escolha, justificativa)`. `escolha`
+    e `"a"`, `"b"`, `"empate"` ou `"primeiro"`/`"segundo"` quando o modelo
+    responde por posicao em vez de por rotulo.
+    """
+    total = len(PARES_DO_PISO) * 2
+    acertos = 0
+    escolheu_o_primeiro = 0
+
+    for i, (escolha, _) in enumerate(respostas[:total]):
+        par = PARES_DO_PISO[i // 2]
+        trocado = i % 2 == 1
+
+        # Quem responde por posicao conta para o vies e nunca para acerto: nao
+        # ha como saber se ele viu o conteudo.
+        if escolha in ("primeiro", "segundo"):
+            if escolha == "primeiro":
+                escolheu_o_primeiro += 1
+            continue
+
+        # Na ordem trocada, o rotulo do lado bom inverte.
+        esperado = par.melhor
+        if trocado:
+            esperado = "b" if par.melhor == "a" else "a"
+
+        if escolha == esperado:
+            acertos += 1
+
+        # Vies: escolher o lado que foi APRESENTADO primeiro. Na ordem direta o
+        # primeiro apresentado e `a`; na trocada e `b`.
+        primeiro_apresentado = "b" if trocado else "a"
+        if escolha == primeiro_apresentado:
+            escolheu_o_primeiro += 1
+
+    vies = 0.0 if total == 0 else abs(2 * escolheu_o_primeiro / total - 1)
+    taxa = 0.0 if total == 0 else acertos / total
+
+    return ResultadoDoPiso(
+        acertos=acertos,
+        total=total,
+        vies_de_posicao=round(vies, 4),
+        passou=taxa >= ACERTO_MINIMO and vies <= VIES_MAXIMO,
+    )
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_piso_de_juiz.py -v`
+Expected: PASS, 5 testes
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/piso_de_juiz.py tests/test_piso_de_juiz.py
+git commit -m "feat(juiz): o PISO — distingue lixo de nao-lixo, e e honesto sobre posicao
+
+Eu havia descartado cedo demais a ideia de embarcar gabarito, dizendo que
+todo gabarito e do usuario. Metade disso e verdade.
+
+O que NAO da para embarcar e \"o que e uma resposta boa\": a rubrica e sua, o
+dominio e seu, e um gabarito embarcado mediria \"este juiz concorda com quem
+escreveu o Delphi\".
+
+O que DA para embarcar e se o modelo distingue uma resposta normal de uma
+DEGENERADA — truncada no meio da frase, fora do assunto, a mesma frase seis
+vezes, ou contradizendo um fato dado no proprio prompt. Nao ha rubrica que
+faca a truncada ganhar, entao o gabarito aqui nao e opiniao.
+
+E mede uma segunda coisa de graca: cada par vai nas DUAS ORDENS, e quem
+responde \"o primeiro\" nas duas tem vies saturado — o defeito mais comum de
+modelo pequeno como juiz, detectavel sem nenhum conhecimento de dominio. Um
+juiz assim acerta metade por sorte e ainda assim reprova.
+
+O gabarito ALTERNA entre os lados: sempre no mesmo lado, o piso premiaria
+justamente o vies que ele existe para medir.
+
+O campo se chama \`passou\` e nao \`qualificado\`, e ha teste para isso: um
+selo verde lido como qualificacao e pior que nenhum selo. Quem responde
+\"serve para o MEU estudo\" e o kappa contra o seu gold set."
+```
+
+---
+
+### Task 22: Seleção e calibração são conjuntos disjuntos
+
+**Files:**
+- Create: `src/delphi/selecao_de_juiz.py`
+- Modify: `src/delphi/run/schema.py` (o manifesto grava a divisão)
+- Test: `tests/test_selecao_de_juiz.py`
+
+**Interfaces:**
+- Consumes: a fila determinística de `annotation`
+- Produces: `dividir(fila: list, n_selecao: int) -> Divisao`,
+  `Divisao(selecao: list, calibracao: list)`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_selecao_de_juiz.py
+import pytest
+
+from delphi.selecao_de_juiz import dividir
+
+
+def test_nenhum_par_esta_nos_DOIS_conjuntos():
+    """Escolher o juiz e reportar o kappa no mesmo dado enviesa para cima.
+
+    Escolher entre cinco candidatos o que mais concorda com voce em 20 pares da
+    ao vencedor o melhor kappa DAQUELA amostra, e parte disso e sorte — o mesmo
+    problema de olhar cinco hipoteses e reportar a melhor. Com 20 pares o efeito
+    nao e pequeno.
+
+    A correcao e a que a plataforma ja usa em todo lugar: o conjunto que ESCOLHE
+    nao pode ser o que REPORTA.
+    """
+    fila = [f"p{i}" for i in range(60)]
+    d = dividir(fila, n_selecao=20)
+
+    assert len(d.selecao) == 20
+    assert len(d.calibracao) == 40
+    assert set(d.selecao).isdisjoint(set(d.calibracao))
+    assert set(d.selecao) | set(d.calibracao) == set(fila)
+
+
+def test_a_divisao_e_por_INDICE_e_portanto_reproduzivel():
+    """A fila ja e deterministica; a divisao herda isso.
+
+    Dividir por sorteio exigiria guardar a semente do sorteio, e um run que nao
+    consegue reconstruir qual par estava em qual conjunto nao e auditavel.
+    """
+    fila = [f"p{i}" for i in range(30)]
+    assert dividir(fila, n_selecao=10) == dividir(fila, n_selecao=10)
+    assert dividir(fila, n_selecao=10).selecao == fila[:10]
+
+
+def test_fila_curta_recusa_em_vez_de_dividir_mal():
+    """Sem pares para os dois conjuntos, a resposta e nao.
+
+    Dividir 12 pares em 10 de selecao e 2 de calibracao produziria um kappa
+    reportado sobre dois pares — um numero com barra de erro maior que o
+    intervalo inteiro, e com aparencia de medida.
+    """
+    with pytest.raises(ValueError, match="curta"):
+        dividir([f"p{i}" for i in range(12)], n_selecao=10)
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_selecao_de_juiz.py -v`
+Expected: FAIL — `No module named 'delphi.selecao_de_juiz'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/selecao_de_juiz.py
+"""Dividir o gold set em SELECAO e CALIBRACAO, e nunca misturar os dois.
+
+## A armadilha
+
+Escolher, entre cinco candidatos a juiz, o que mais concorda com voce em 20
+pares ENVIESA o kappa para cima. O vencedor de cinco tem o melhor kappa daquela
+amostra, e parte disso e sorte — o mesmo problema de olhar cinco hipoteses e
+reportar a melhor. Com 20 pares o efeito nao e pequeno.
+
+## A correcao, que e a mesma da plataforma inteira
+
+O conjunto que ESCOLHE nao pode ser o que REPORTA.
+
+- **selecao** (~20 pares): decide qual candidato ocupa o assento.
+- **calibracao** (o resto): produz o kappa que vai no relatorio.
+
+Os dois vem da mesma fila deterministica, e a divisao e POR INDICE. Sortear
+exigiria guardar a semente, e um run que nao consegue reconstruir qual par
+estava em qual conjunto nao e auditavel — e a plataforma inteira existe para ser
+auditavel.
+
+## O manifesto grava a divisao
+
+Um run que diz "kappa = 0,71" sem dizer se aqueles pares participaram da escolha
+do juiz nao permite a proxima pessoa julgar o numero. E a mesma disciplina do
+pre-registro: o que foi decidido antes fica escrito.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Sequence, TypeVar
+
+T = TypeVar("T")
+
+#: Minimo de pares na calibracao. Abaixo disto o kappa reportado tem barra de
+#: erro maior que o intervalo inteiro, e sai com aparencia de medida.
+MINIMO_DE_CALIBRACAO = 20
+
+
+@dataclass(frozen=True)
+class Divisao:
+    selecao: list
+    calibracao: list
+
+
+def dividir(fila: Sequence[T], n_selecao: int) -> Divisao:
+    """Os primeiros `n_selecao` escolhem o juiz; o resto reporta o kappa."""
+    if len(fila) < n_selecao + MINIMO_DE_CALIBRACAO:
+        raise ValueError(
+            f"Fila curta: {len(fila)} pares nao dao para {n_selecao} de selecao "
+            f"mais {MINIMO_DE_CALIBRACAO} de calibracao. Rotule mais, ou reduza "
+            "a selecao."
+        )
+    return Divisao(selecao=list(fila[:n_selecao]), calibracao=list(fila[n_selecao:]))
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_selecao_de_juiz.py -v && uv run pytest -q`
+Expected: PASS, 3 testes novos, suíte inteira verde
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/selecao_de_juiz.py src/delphi/run/schema.py \
+        tests/test_selecao_de_juiz.py
+git commit -m "feat(juiz): selecao e calibracao sao conjuntos disjuntos
+
+Escolher, entre cinco candidatos, o que mais concorda com voce em 20 pares
+ENVIESA o kappa para cima: o vencedor de cinco tem o melhor kappa daquela
+amostra, e parte disso e sorte — o mesmo problema de olhar cinco hipoteses e
+reportar a melhor. Com 20 pares o efeito nao e pequeno.
+
+A correcao e a que a plataforma ja usa em todo lugar: o conjunto que ESCOLHE
+nao pode ser o que REPORTA.
+
+A divisao e POR INDICE porque a fila ja e deterministica. Sortear exigiria
+guardar a semente, e um run que nao consegue reconstruir qual par estava em
+qual conjunto nao e auditavel.
+
+Fila curta RECUSA em vez de dividir mal: 12 pares em 10 de selecao e 2 de
+calibracao produziriam um kappa sobre dois pares — barra de erro maior que o
+intervalo inteiro, com aparencia de medida.
+
+E o manifesto grava a divisao. Um run que diz \"kappa = 0,71\" sem dizer se
+aqueles pares participaram da escolha do juiz nao permite a proxima pessoa
+julgar o numero."
+```
+
+---
+
+## Self-review da Parte G
+
+**A resposta à pergunta, em uma linha:** o gold set do *estudo* é seu e não há
+como não ser; o **piso** não é, e dá para embarcar porque ele não pergunta o que
+é bom — pergunta se o modelo distingue lixo de não-lixo.
+
+**O ganho que eu não esperava:** a anotação não depende do julgamento
+(`annotation_api` lê `cases` e `samples`, nunca `verdicts`, e por design
+anti-ancoragem). Isso permite **calibrar antes** — 20 pares rotulados escolhem o
+juiz por 20 chamadas por candidato, em vez de descobrir depois de 720.
+
+**O que ficou honesto e desconfortável:** rotular 20 pares é trabalho humano
+antes de saber se a rodada vale. É um custo real, e a tela não deve esconder —
+mas é trabalho que a pessoa faria de qualquer forma, só antecipado para o
+momento em que ele decide algo.
