@@ -1470,7 +1470,19 @@ Entrega isolada: ao fim da Parte C a conversa do Relay sobrevive a um F5, o
 limiar reescreve a coluna de rota sem gerar nada, e o custo aparece com a
 ressalva de que é estimativa.
 
-### Task 7: Persistir a conversa do Relay
+### Task 7: Persistir a conversa do Relay — ⚠️ SUPERADA (2026-08-27)
+
+> **Não execute esta task.** O `relay_store.py` que ela criaria é o backend em
+> disco da spec `2026-08-27-delphi-mvp-armazenamento-design.md`, que atende
+> Arena e Relay atrás de um `Protocol` único, com o mesmo JSONL append-only e o
+> mesmo argumento (`confidence` gravado torna o limiar retroativo possível).
+>
+> Executar as duas criaria dois stores paralelos com a mesma
+> responsabilidade — e a conversa do Relay ficaria num, a da Arena no outro.
+>
+> O que esta task contribui e que a spec preservou: JSONL em vez de regravar o
+> JSON inteiro, a guarda de travessia no nome da sessão, e `confidence` gravado
+> junto da rota. As três sobreviveram.
 
 **Files:**
 - Create: `src/delphi_app/relay_store.py`

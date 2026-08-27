@@ -1,5 +1,27 @@
 # Armazenamento de conversas e ativos — plano de implementação
 
+> ## ⚠️ SUPERADO COMO SPEC — 2026-08-27
+>
+> A autoridade passou a ser
+> `docs/superpowers/specs/2026-08-27-delphi-mvp-armazenamento-design.md`.
+> **Não execute este plano como está.**
+>
+> O que mudou, e por quê:
+>
+> - A fundação é **assíncrona**. `/api/chat`, `/api/relay` e `/api/eval/run` são
+>   `async def` com `yield`; psycopg síncrono nesses geradores bloquearia o
+>   event loop durante o streaming. Todo corpo de task das Fases A e B precisa
+>   ser convertido.
+> - `DELPHI_DATABASE_URL` é **opcional**, e sua ausência seleciona um backend em
+>   disco atrás do mesmo `Protocol` — não é `ConfiguracaoInvalida`.
+> - Os corpos de task contêm **três defeitos** que não rodam. Ver §0.1 da spec
+>   antes de copiar qualquer trecho.
+> - Fases C (parcial), D e E estão **fora de escopo do MVP**. A Fase E inteira
+>   sai: não existe `ToolStore`.
+>
+> As Fases A e B seguem valendo como **material de origem** — testes, SQL e
+> argumentos —, não como instrução direta.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** dar às conversas de Arena e Relay armazenamento durável com CRUD completo, e às ferramentas um catálogo de imagens endereçado por conteúdo — sem quebrar a regra de que publicar uma rodada é copiar um diretório.

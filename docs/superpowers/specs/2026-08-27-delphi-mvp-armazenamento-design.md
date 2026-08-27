@@ -11,7 +11,7 @@ Esta spec unifica dois documentos que se contradiziam:
 
 | Documento | Destino |
 |---|---|
-| `docs/superpowers/plans/2026-08-26-armazenamento-de-conversas-e-ativos.md` | **superado como spec.** Os corpos de task das Fases A e B viram material do plano de implementação, convertidos para async e com três defeitos corrigidos (§4.3). Fases C (parcial), D e E saem de escopo. |
+| `docs/superpowers/plans/2026-08-26-armazenamento-de-conversas-e-ativos.md` | **superado como spec.** Os corpos de task das Fases A e B viram material do plano de implementação, convertidos para async e com três defeitos corrigidos (§0.1). Fases C (parcial), D e E saem de escopo. |
 | `2026-08-27-delphi-postgres-foundation-spec.md` | **absorvido** como a Parte I. |
 | `docs/superpowers/plans/2026-08-27-arena-relay-funcionais.md`, Task 7 | **absorvida.** O `relay_store.py` que ela criaria é o backend em disco desta spec (§4.5). A task deve ser marcada como superada, não executada. |
 
@@ -20,6 +20,24 @@ Em qualquer divergência com esses três, este documento ganha.
 O que ele **não** substitui: o núcleo `src/delphi/`, o formato da bateria, a
 rubrica, o relatório, a anotação em JSONL dentro da rodada, e a promessa de que
 `runs/` é artefato autossuficiente. Nada disso muda.
+
+## 0.1 Três defeitos no material de origem
+
+Os corpos de task de 26/08 contêm código que não roda. Quem converter precisa
+saber disto, porque nenhum dos três aparece como erro de tipo — os três só
+falham em execução:
+
+1. **O `INSERT` de `criar()` tem cinco colunas e quatro placeholders.**
+   `(id, kind, created_at, updated_at, profile)` contra
+   `(%s, COALESCE(%s, now()), COALESCE(%s, now()), %s)`, com cinco parâmetros
+   passados. Falta o `%s` de `kind`.
+2. **`obter()` e `listar()` chamam `self._db.conn.execute`**, e `Database` não
+   expõe `.conn` — expõe `conexao()` e `transacao()`, que são context managers.
+3. **`Conversa.created_at` é declarado `str`, mas o Postgres devolve
+   `datetime`.** O teste `assert de_novo.updated_at == T1` compara com
+   `"2026-08-26T10:05:00Z"` e falharia. Pior: os dois backends divergiriam no
+   tipo, e a suíte de contrato quebraria só no `pg`. A correção é decisão, não
+   conserto, e está no §10.
 
 ## 1. Objetivo e critério
 
@@ -461,6 +479,13 @@ A parte perigosa — hash, dedupe, atomicidade, travessia — tem uma
 implementação e um teste. A diferença entre os backends é só onde mora a linha
 de metadado.
 
+`ArmazemDeBytes` é **síncrono** enquanto `AssetStore` é assíncrono, e isso é
+escolha e não descuido: é I/O de arquivo local limitado a
+`DELPHI_ASSET_MAX_BYTES`, na ordem de milissegundos, e não uma ida à rede. O
+motivo que tornou async obrigatório no resto (§2) não se aplica aqui. Se o teto
+subir muito, a saída é `run_in_executor` no `AssetStore`, não espalhar async
+pela aritmética de caminho.
+
 ## 15. Tipo e dimensão sem dependência
 
 `imagem.py` é puro, sem backend e sem Pillow:
@@ -563,8 +588,6 @@ vocabulário da spec de fundação ao falar de readiness de domínio.
   dados é permitido; trocar o formato não.
 - **AST-009:** os mocks recebem um `Catalogo`; eles não alcançam o store nem o
   pool.
-- **DB-SEC-008:** tools nunca recebem conexão, credencial ou capacidade de
-  executar SQL arbitrário.
 
 ## 18. A trilha de auditoria
 
@@ -615,11 +638,29 @@ degradação.
 
 ## 21. O manifesto registra os ativos
 
-`build_manifest` ganha um parâmetro:
+`RunManifest` (em `src/delphi/run/schema.py`) ganha um campo, e
+`build_manifest` (em `src/delphi/run/provenance.py`) o parâmetro
+correspondente:
 
 ```python
+# schema.py
+assets: list[str] = field(default_factory=list)
+
+# provenance.py
 def build_manifest(*, ..., assets: list[str] | None = None) -> RunManifest
 ```
+
+Três detalhes que a implementação precisa acertar, e nenhum é óbvio:
+
+- `to_dict()` e `from_dict()` enumeram campos à mão; os dois precisam da
+  entrada nova. Como `from_dict` usa `d.get`, manifesto já escrito continua
+  legível sem migração de formato.
+- **`assets` não entra em `REQUIRED_FOR_GENERATE` nem em
+  `REQUIRED_FOR_JUDGE`.** `_require` trata `[]` como vazio, então incluí-lo
+  faria toda rodada sem imagem ser recusada como manifesto incompleto — e
+  rodada sem imagem é o caso comum.
+- `RunManifest` é `@dataclass` simples, não `frozen`; o campo segue a convenção
+  dos que já existem.
 
 Lista de digests, ordenada. **Dado puro** — e isso não é detalhe:
 `build_manifest` vive em `src/delphi/run/provenance.py`, dentro do núcleo, que
@@ -662,13 +703,37 @@ volume nomeado.
 
 ---
 
-## 23. Testes
+## 23. Segurança
+
+- **DB-SEC-001:** credencial nunca atravessa HTTP, SSE, mensagem do SLM,
+  manifesto, exceção pública ou log.
+- **DB-SEC-002:** exceções Psycopg são convertidas em categorias sanitizadas na
+  borda da capability; `reason` nunca carrega SQL com parâmetros.
+- **DB-SEC-003:** SQL usa parâmetros; valor externo nunca é interpolado.
+- **DB-SEC-004:** `statement_timeout` limita consulta presa.
+- **DB-SEC-005:** `.env`, dumps, volumes, `assets/` e `conversations/`
+  permanecem fora do Git.
+- **DB-SEC-006:** `.env.example` contém somente credencial local fictícia e diz
+  que ela não serve a ambiente compartilhado.
+- **DB-SEC-007:** tools nunca recebem conexão, credencial ou capacidade de
+  executar SQL arbitrário.
+- **DB-SEC-008:** antes de implantação compartilhada, migration e API devem
+  usar usuários distintos com privilégio mínimo. Não é exigido na POC local, e
+  está nomeado para não ser esquecido.
+
+Observabilidade: log estruturado registra mudança de estado, duração de conexão
+e ping, versão antes e depois da migration, nome e duração de cada migration,
+tamanho do pool e categoria da falha. Não registra URL completa, SQL com
+valores, argumento ou resultado de tool.
+
+## 24. Testes
 
 **Suíte de contrato, parametrizada.** Uma fixture sobre `["pg", "fs"]`; o
-parâmetro `pg` faz skip nomeado sem `DELPHI_TEST_DATABASE_URL`. Cada propriedade
-das seções 9, 10 e 16 é escrita uma vez e afirmada duas. Sem Docker você tem
-metade verde; no CI, as duas. **Este é o mecanismo que impede os dois backends
-de divergirem** — não é cerimônia.
+parâmetro `pg` faz skip nomeado sem `DELPHI_TEST_DATABASE_URL`. Cobre todo
+requisito `CONV-*` e `AST-*` que descreve comportamento observável do store —
+cada um escrito uma vez e afirmado duas. Sem Docker você tem metade verde; no
+CI, as duas. **Este é o mecanismo que impede os dois backends de divergirem** —
+não é cerimônia.
 
 Os testes falam do `Protocol`, nunca de psycopg. Teste acoplado à consulta vira
 resistência a otimizar.
@@ -692,7 +757,7 @@ savepoint.
 
 `tests/test_sessions.py` é reescrito como parte da suíte de contrato.
 
-## 24. Critérios de aceite
+## 25. Critérios de aceite
 
 1. `uv run delphi` inicia sem `DELPHI_DATABASE_URL` e reporta `filesystem`;
    Arena, Relay, conversas e ativos funcionam.
@@ -717,9 +782,9 @@ savepoint.
     `manifest.json` da rodada os registra.
 13. `src/delphi/` permanece livre de dependência de banco, verificado por AST.
 14. CI executa a suíte de integração contra PostgreSQL 16 real.
-15. Os 761 testes anteriores permanecem verdes.
+15. Os 848 testes anteriores permanecem verdes.
 
-## 25. Riscos
+## 26. Riscos
 
 | Risco | Contenção |
 |---|---|
@@ -732,7 +797,7 @@ savepoint.
 | Docker virar requisito implícito | backend em disco é primeira classe, e os dois fluxos são testados |
 | paginação em disco não escalar | limite nomeado no README; a saída é configurar o banco |
 
-## 26. Adiado deliberadamente
+## 27. Adiado deliberadamente
 
 Não são lacunas: promover conversa a caso de bateria; `delphi assets`;
 `db seed` e `db reset`; export e import do estudo inteiro; ciclo de vida de
