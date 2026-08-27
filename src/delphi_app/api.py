@@ -31,6 +31,7 @@ from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
 from delphi_app import credenciais
 from delphi_app.credenciais_api import create_credentials_router
+from delphi_app.hub_api import create_hub_router
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
@@ -209,6 +210,12 @@ def create_app(
     # sobrescrita: quem exportou no shell fez a escolha mais explicita das duas.
     credenciais.carregar_do_disco()
     app.include_router(create_credentials_router())
+
+    # Busca no Hugging Face. SOMENTE LEITURA: quem baixa e
+    # `POST /api/setup/pull`, que ja existia e ja transmite progresso — o hub
+    # so descobre o nome que aquela rota vai receber. Uma rota que fizesse os
+    # dois duplicaria o streaming, a retomada e o tratamento de erro do Ollama.
+    app.include_router(create_hub_router())
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)

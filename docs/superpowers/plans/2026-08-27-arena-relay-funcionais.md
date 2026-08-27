@@ -68,20 +68,17 @@ O que **não** é grátis: repositório com licença aceita (`gated: true`) prec
 de token do HF. A tela tem de dizer isso em vez de deixar o pull falhar com
 mensagem do Ollama.
 
-### 0.2 Unsloth: não é integração, é um filtro
+### 0.2 Unsloth: fora de escopo — não há o que integrar
 
-**O Unsloth não tem registry próprio.** Ele é uma biblioteca de fine-tuning, e
-o que existe de "modelo Unsloth" são os GGUF que a organização publica **no
-próprio Hugging Face**, em `huggingface.co/unsloth` — inclusive as quantizações
-dinâmicas (`UD-Q4_K_XL` e afins), que é o motivo real de alguém querer.
+**Descartado.** O Unsloth não tem registry próprio nem API de catálogo: é uma
+biblioteca de fine-tuning, e o que existe de "modelo Unsloth" são GGUF
+publicados **dentro do Hugging Face**. Não há segunda fonte para conectar, então
+não há procedência "Unsloth" na tela — quem quer os pesos daquela organização
+digita o nome dela na busca do HF, como faria com qualquer outro autor.
 
-Então "Unsloth" na tela é **`author=unsloth` na mesma busca do HF**. Uma linha
-de query, não um segundo integrador. O design mostra os dois como botões
-irmãos, e isso está certo do ponto de vista de quem usa — a implementação é que
-não deve duplicar.
-
-Se um dia o Unsloth publicar um índice próprio, o ponto de extensão é a mesma
-função de busca com outra fonte.
+O que sobra de concreto é o **prefixo `UD-`** das quantizações dinâmicas, que o
+leitor de nome de arquivo precisa reconhecer para não devolver `None`. Isso é
+uma linha de regex em `hub.py`, não uma integração.
 
 ### 0.3 Marketplace gratuito: sim, e já há backend para ele
 
@@ -115,8 +112,8 @@ muitos modelos, e o `:free` permite testar o Relay inteiro sem cartão.
 
 ### 0.4 O que estas respostas mudam no escopo
 
-- Hugging Face e Unsloth viram **uma** tarefa de busca + **uma** de montagem de
-  nome. Não há tarefa de download.
+- Hugging Face vira **uma** tarefa de busca + **uma** de montagem de nome. Não
+  há tarefa de download, e não há segunda procedência de hub.
 - Marketplace gratuito vira **uma lista de presets** na tela de chaves, sem
   backend novo.
 - O **terceiro assento** é o item caro escondido: `group_samples`
@@ -148,7 +145,7 @@ frontend/src/shared/ui/
 frontend/src/features/models/           NOVA FEATURE
   api.ts                      busca no hub, tipos
   SeletorDeModelo.tsx         o diálogo com as cinco procedências
-  ProcedenciaHub.tsx          a aba Hugging Face / Unsloth
+  ProcedenciaHub.tsx          a aba Hugging Face
 
 frontend/src/features/arena/
   ArenaPage.tsx               MOD   assentos vazios, começar desabilitado
@@ -169,7 +166,12 @@ Entrega isolada: ao fim da Parte A dá para escolher um modelo do Hugging Face
 pela interface e ele aparece na lista de instalados. Nada da Parte B ou C é
 necessário.
 
-### Task 1: Busca no Hugging Face
+### Task 1: Busca no Hugging Face — ✅ FEITA (2026-08-27)
+
+> Implementada com uma diferença: o separador antes da quantização é
+> `[.\-_]`, não só `.` — `Meta-Llama-3.1-8B-Instruct-Q8_0.gguf` usa hífen, que é
+> a convenção mais comum, e a versão do plano devolvia `None` para ela. A
+> ordenação por tamanho virou `peso_da_quantizacao`, com teste próprio.
 
 **Files:**
 - Create: `src/delphi_app/hub.py`
@@ -233,11 +235,14 @@ Porque o download NAO passa por aqui. `setup.pull_model` manda o nome cru para
 ele baixa, converte e registra sozinho. O que faltava era so DESCOBRIR o nome:
 qual repositorio existe, e quais quantizacoes ele publica.
 
-## Unsloth e um autor, nao um integrador
+## Ha UMA fonte de pesos, e nao ha aba por marca
 
-`huggingface.co/unsloth` publica os GGUF (inclusive as quantizacoes dinamicas
-`UD-*`), e nao ha registry separado. Entao "Unsloth" na tela e `autor="unsloth"`
-nesta mesma busca. Duas fontes na interface, uma no codigo.
+Repackagers como o Unsloth publicam dentro do proprio Hugging Face e nao tem
+registry separado. Uma procedencia por marca seria esta mesma busca com `author`
+diferente, mantida em dobro — quem quer os pesos de um autor digita o nome dele.
+O que sobra de concreto e o prefixo `UD-` das quantizacoes dinamicas, que o
+leitor de nome de arquivo tem de devolver INTEIRO: a tag do pull e
+`hf.co/{repo}:UD-Q4_K_XL`, e um `Q4_K_XL` sem prefixo nao existe.
 """
 
 from __future__ import annotations
@@ -250,9 +255,9 @@ import httpx
 API = "https://huggingface.co/api"
 
 #: As quantizacoes do llama.cpp, como aparecem no nome do arquivo. `UD-` e o
-#: prefixo das dinamicas do Unsloth, e vem antes por ser mais especifico.
+#: prefixo das dinamicas, e fica DENTRO da captura porque faz parte da tag.
 _QUANT = re.compile(
-    r"\.((?:UD-)?(?:IQ|Q)\d+(?:_[A-Z0-9]+)*|F16|F32|BF16)\.gguf$", re.IGNORECASE
+    r"[.\-_]((?:UD-)?(?:IQ|Q)\d+(?:_[A-Z0-9]+)*|BF16|F16|F32)\.gguf$", re.IGNORECASE
 )
 
 
@@ -345,13 +350,13 @@ O download nao passa por aqui: \`pull_model\` ja manda o nome cru para o
 Ollama, e o Ollama resolve \`hf.co/{repo}:{quant}\` sozinho. O que faltava
 era descobrir o nome.
 
-Unsloth e \`autor=unsloth\` nesta mesma busca — nao ha registry separado,
-so a organizacao no proprio HF. Duas fontes na tela, uma no codigo."
+A quantizacao sai do NOME DO ARQUIVO, e a lista ordena por TAMANHO — quem
+escolhe quantizacao esta escolhendo quanto de VRAM gastar."
 ```
 
 ---
 
-### Task 2: As rotas do hub
+### Task 2: As rotas do hub — ✅ FEITA (2026-08-27)
 
 **Files:**
 - Create: `src/delphi_app/hub_api.py`
@@ -534,7 +539,7 @@ manda a pessoa procurar no lugar errado."
 ```
 
 ---
-### Task 3: O seletor de modelo com as cinco procedências
+### Task 3: O seletor de modelo com as quatro procedências
 
 **Files:**
 - Create: `frontend/src/features/models/api.ts`
@@ -546,39 +551,38 @@ manda a pessoa procurar no lugar errado."
 **Interfaces:**
 - Consumes: `GET /api/hub/search`, `GET /api/hub/files` (Task 2), `POST /api/pull` (já existe)
 - Produces: `<SeletorDeModelo aberto onFechar onEscolher={(spec: EscolhaDeModelo) => void} />`,
-  `type Procedencia = "instalado" | "arquivo" | "huggingface" | "unsloth" | "api"`,
+  `type Procedencia = "instalado" | "arquivo" | "huggingface" | "api"`,
   `type EscolhaDeModelo = { procedencia: Procedencia; nome: string; pull?: string; caminho?: string }`
 
 - [ ] **Step 1: Escrever o teste que falha**
 
 ```python
 # em tests/test_frontend_architecture.py, no fim
-def test_unsloth_e_um_filtro_do_hub_e_nao_um_segundo_integrador():
-    """Unsloth nao tem registry proprio.
+def test_a_tela_do_hub_NAO_monta_o_nome_do_pull():
+    """`hf.co/{repo}:{quant}` sai do backend pronto, no campo `pull`.
 
-    O que existe de "modelo Unsloth" sao os GGUF que a organizacao publica no
-    proprio Hugging Face — inclusive as quantizacoes dinamicas `UD-*`, que sao
-    o motivo real de alguem querer. Nao ha API separada.
+    Montar no frontend pareceria mais simples — e uma interpolacao. Mas poria a
+    regra em duas linguagens, e a copia duplicada seria justamente a que nenhum
+    teste cobre: o dia em que o Ollama mudar o prefixo, o Python continua verde
+    e a tela passa a pedir um repositorio que nao existe.
 
-    Entao a tela mostra duas procedencias e o codigo tem UMA busca, com
-    `author=unsloth`. Se alguem escrever um cliente separado, este teste falha
-    — e o custo daquele cliente seria manter dois caminhos que resolvem o
-    mesmo repositorio.
+    Por isso `GET /api/hub/files` devolve cada quantizacao com o `pull` embutido,
+    e a tela so repassa.
     """
     fonte = (SRC / "features/models/ProcedenciaHub.tsx").read_text(encoding="utf-8")
     limpo = _sem_comentario(fonte)
 
-    assert 'author=unsloth' in limpo or '"unsloth"' in limpo, (
-        "a procedencia Unsloth deixou de ser um filtro da busca do hub"
+    assert "hf.co/" not in limpo, (
+        "a tela voltou a montar o nome do pull; ele vem no campo `pull` da rota"
     )
-    assert "unsloth.ai" not in limpo and "api.unsloth" not in limpo, (
-        "apareceu um cliente separado para o Unsloth; ele nao tem registry"
+    assert "q.pull" in limpo or "quant.pull" in limpo or ".pull" in limpo, (
+        "a tela deixou de repassar o `pull` que a rota entrega"
     )
 ```
 
 - [ ] **Step 2: Rodar e ver falhar**
 
-Run: `uv run pytest tests/test_frontend_architecture.py::test_unsloth_e_um_filtro_do_hub_e_nao_um_segundo_integrador -v`
+Run: `uv run pytest tests/test_frontend_architecture.py::test_a_tela_do_hub_NAO_monta_o_nome_do_pull -v`
 Expected: FAIL — `FileNotFoundError: features/models/ProcedenciaHub.tsx`
 
 - [ ] **Step 3: Implementar o cliente**
@@ -588,24 +592,20 @@ Expected: FAIL — `FileNotFoundError: features/models/ProcedenciaHub.tsx`
 import { json, asPost } from "../../shared/lib/http";
 
 /**
- * As cinco procedências de um modelo.
+ * As quatro procedências de um modelo — de onde os pesos vêm.
  *
- * `huggingface` e `unsloth` são a MESMA busca com autor diferente — o Unsloth
- * não tem registry próprio, só a organização no HF. Duas procedências na tela
- * porque a pessoa procura por marca; uma no código porque é um endpoint só.
+ * Não há procedência de "Unsloth" nem de outro repackager: aquelas organizações
+ * publicam dentro do próprio Hugging Face, e uma aba por marca seria a mesma
+ * busca com `author` diferente, mantida em dobro. Quem quer os pesos de um autor
+ * específico digita o nome dele na busca.
  */
-export type Procedencia =
-  | "instalado"
-  | "arquivo"
-  | "huggingface"
-  | "unsloth"
-  | "api";
+export type Procedencia = "instalado" | "arquivo" | "huggingface" | "api";
 
 export type EscolhaDeModelo = {
   procedencia: Procedencia;
   /** O rótulo que vai para o assento. */
   nome: string;
-  /** Para `huggingface`/`unsloth`: o nome pronto para `POST /api/pull`. */
+  /** Para `huggingface`: o nome pronto para `POST /api/setup/pull`. */
   pull?: string;
   /** Para `arquivo`: o caminho do `.gguf` no disco. */
   caminho?: string;
@@ -651,18 +651,18 @@ import { useT } from "../../shared/i18n";
 import { contagem } from "../../shared/lib/format";
 
 /**
- * Hugging Face e Unsloth — a MESMA busca, com `author` diferente.
+ * A busca no Hugging Face — o marketplace de pesos, e o único que existe de
+ * fato para GGUF.
  *
- * O Unsloth não publica registry: o que existe são os GGUF da organização
- * `huggingface.co/unsloth`, incluindo as quantizações dinâmicas `UD-*`, que são
- * o motivo real de alguém procurar por eles. Um cliente separado manteria dois
- * caminhos resolvendo o mesmo repositório. Há teste para isto.
+ * A tela NÃO monta `hf.co/{repo}:{quant}`: cada quantização chega da rota com o
+ * campo `pull` pronto. Interpolar aqui poria a regra em duas linguagens, e a
+ * cópia duplicada seria a que nenhum teste cobre. Há teste para isto.
  */
 export function ProcedenciaHub({
   autor,
   aoEscolher,
 }: {
-  /** `"unsloth"` filtra a busca. `undefined` busca o hub inteiro. */
+  /** Filtra por organização, quando a pessoa já sabe de quem quer os pesos. */
   autor?: string;
   aoEscolher: (repo: string, quant: QuantizacaoDoHub) => void;
 }) {
@@ -778,14 +778,12 @@ Expected: PASS
 ```bash
 git add frontend/src/features/models tests/test_frontend_architecture.py \
         frontend/src/shared/i18n/dicionario.ts
-git commit -m "feat(models): as procedencias Hugging Face e Unsloth
+git commit -m "feat(models): o seletor com as quatro procedencias
 
-Uma busca so, com \`author\` diferente: o Unsloth nao tem registry proprio,
-o que existe sao os GGUF da organizacao no proprio HF — inclusive as
-quantizacoes dinamicas \`UD-*\`, que sao o motivo real de alguem procurar.
-Duas procedencias na tela porque a pessoa procura por marca; uma no codigo
-porque e um endpoint so. Ha teste que falha se aparecer um cliente
-separado.
+A tela nao monta \`hf.co/{repo}:{quant}\`: cada quantizacao chega da rota com
+o \`pull\` pronto. Interpolar no frontend poria a regra em duas linguagens, e
+a copia duplicada seria a que nenhum teste cobre. Ha teste que falha se
+\`hf.co/\` reaparecer no TSX.
 
 \`gated\` aparece ANTES do clique. Repositorio com licenca a aceitar precisa
 de token, e sem o aviso o \`pull\` falha com mensagem do Ollama tres telas
@@ -2138,7 +2136,14 @@ a tem.
 `compativel_openai`. **O que ela NÃO guarda:** preço, limite de taxa, lista de
 modelos. Esses três envelhecem em semanas.
 
-### Task 11: A tabela de provedores, e os links na tela
+### Task 11: A tabela de provedores, e os links na tela — 🟡 BACKEND FEITO (2026-08-27)
+
+> `src/delphi/provedores.py` existe com dez provedores e `CONFERIDO_EM`, e
+> ganhou o **slot compat** em `credenciais.py`: `guardar_compat(provedor, chave,
+> modelo=…)` preenche o `JUDGE_BASE_URL` a partir da tabela, para a pessoa nunca
+> digitar URL. Falta a parte de tela: expor `console`, `base_url` e
+> `tem_camada_gratis` pelo `credenciais_api.py` e desenhar os links e o seletor
+> de provedor no `CredentialsPage.tsx`.
 
 **Files:**
 - Create: `src/delphi/provedores.py`

@@ -118,7 +118,31 @@ def carregar_do_disco() -> list[str]:
     sobrescrita — ver a nota do modulo.
     """
     carregadas = []
-    for provedor, chave in _ler_arquivo().items():
+    dados = _ler_arquivo()
+
+    # O slot compat vem de uma chave reservada, e nao de um provedor: ele grava
+    # tres variaveis em vez de uma, e o provedor escolhido junto.
+    bruto = dados.pop("_compat", None)
+    if bruto:
+        try:
+            salvo = json.loads(bruto)
+        except json.JSONDecodeError:
+            salvo = None
+        if salvo and not os.environ.get("JUDGE_BASE_URL"):
+            try:
+                guardar_compat(
+                    salvo["provider"],
+                    salvo["key"],
+                    modelo=salvo.get("model", ""),
+                    persistir=False,
+                )
+                carregadas.append(f"compat:{salvo['provider']}")
+            except (KeyError, ValueError):
+                # Provedor removido da tabela, ou modelo vazio no arquivo. O
+                # servidor sobe sem ele em vez de recusar subir.
+                pass
+
+    for provedor, chave in dados.items():
         nome = _VARIAVEL.get(provedor)
         if not nome or not chave:
             continue
@@ -191,3 +215,108 @@ def _situacao_de(provedor: str) -> Situacao:
 def situacao() -> list[Situacao]:
     """A situacao de cada provedor conhecido. **Nunca** o valor da chave."""
     return [_situacao_de(p.name) for p in PROVIDERS]
+
+# ── O SLOT `compat`: conectar agregador sem saber a base URL ───────────────
+#
+# `openai-compat` le tres variaveis: `JUDGE_BASE_URL`, `JUDGE_API_KEY` e
+# `JUDGE_MODEL`. Preencher a mao exige saber que a base do OpenRouter e
+# `https://openrouter.ai/api/v1` — um dado que esta no console dele, a tres
+# cliques de distancia, num lugar que quem esta comecando nao sabe procurar.
+#
+# A tabela de `delphi.provedores` JA tem o endereco. Pedir para digitar seria
+# pedir para copiar um dado que o Delphi possui.
+#
+# UM SLOT SO, e isso e limitacao real: as tres variaveis sao globais, entao nao
+# da para ter OpenRouter e Groq ligados ao mesmo tempo. Um juri de tres
+# agregadores tambem nao faria sentido — agregador nao pode ser jurado, porque
+# nao se sabe qual provedor atendeu. O slot serve para o ALVO REMOTO do
+# roteamento e para candidato, e para isso um basta.
+
+#: Qual provedor esta no slot. Nao e credencial — e o rotulo que a tela mostra,
+#: e sem ele `JUDGE_BASE_URL` sozinho nao diz nada a quem le.
+_COMPAT_ESCOLHIDO = "DELPHI_COMPAT_PROVIDER"
+
+
+@dataclass(frozen=True)
+class SituacaoDoCompat:
+    """O slot compativel. Nunca o valor da chave."""
+
+    provider: str | None
+    label: str | None
+    base_url: str | None
+    model: str | None
+    configured: bool
+
+
+def guardar_compat(
+    provedor: str, chave: str, *, modelo: str, persistir: bool = True
+) -> None:
+    """Liga um provedor compativel, preenchendo a base URL pela tabela.
+
+    Levanta `KeyError` para provedor desconhecido e `ValueError` quando o
+    provedor usa SDK proprio (nao ha base URL) ou quando falta modelo.
+    """
+    from delphi.provedores import PROVEDORES
+
+    alvo = next((p for p in PROVEDORES if p.nome == provedor), None)
+    if alvo is None:
+        raise KeyError(provedor)
+
+    if not alvo.compativel_openai or not alvo.base_url:
+        # Aceitar gravaria `JUDGE_BASE_URL` vazio, e o erro apareceria na
+        # primeira chamada falando de variavel em vez de da escolha.
+        raise ValueError(
+            f"{alvo.rotulo} usa SDK proprio, nao `chat/completions`. "
+            "Conecte-o pelo provedor de mesmo nome."
+        )
+
+    modelo = modelo.strip()
+    if not modelo:
+        # Sem modelo o backend levanta na primeira chamada. Recusar aqui troca
+        # um erro no meio do lote por um erro no formulario.
+        raise ValueError("Escolha um modelo: o backend compativel exige um.")
+
+    chave = chave.strip()
+    if not chave:
+        raise ValueError("a chave esta vazia")
+
+    os.environ["JUDGE_BASE_URL"] = alvo.base_url
+    os.environ["JUDGE_API_KEY"] = chave
+    os.environ["JUDGE_MODEL"] = modelo
+    os.environ[_COMPAT_ESCOLHIDO] = provedor
+
+    if persistir:
+        dados = _ler_arquivo()
+        dados["_compat"] = json.dumps(
+            {"provider": provedor, "key": chave, "model": modelo}
+        )
+        _escrever_arquivo(dados)
+
+
+def situacao_do_compat() -> SituacaoDoCompat:
+    """O que a tela pode saber do slot. **Nunca** a chave."""
+    from delphi.provedores import PROVEDORES
+
+    nome = os.environ.get(_COMPAT_ESCOLHIDO)
+    ligado = bool(os.environ.get("JUDGE_BASE_URL") and os.environ.get("JUDGE_API_KEY"))
+    alvo = next((p for p in PROVEDORES if p.nome == nome), None)
+
+    return SituacaoDoCompat(
+        provider=nome,
+        label=alvo.rotulo if alvo else None,
+        base_url=os.environ.get("JUDGE_BASE_URL"),
+        model=os.environ.get("JUDGE_MODEL"),
+        configured=ligado,
+    )
+
+
+def apagar_compat() -> SituacaoDoCompat:
+    """Desliga o slot e limpa o arquivo."""
+    for nome in ("JUDGE_BASE_URL", "JUDGE_API_KEY", "JUDGE_MODEL", _COMPAT_ESCOLHIDO):
+        os.environ.pop(nome, None)
+
+    dados = _ler_arquivo()
+    if dados.pop("_compat", None) is not None:
+        _escrever_arquivo(dados)
+
+    return situacao_do_compat()
