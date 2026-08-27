@@ -463,6 +463,57 @@ cited in this README actually exists.
 
 ---
 
+## What this MVP does not claim
+
+The platform is careful about what it asserts, and this section is the same
+carefulness applied to the platform itself. Everything below is a real limit, not
+a caveat added to look modest.
+
+**A jury of one is a judge.** The live room will convene with a single juror and
+say so — `panel_holds: false` — because refusing would block the commonest case.
+But a single judge produces no inter-juror agreement, and the number the report
+would show for it means nothing.
+
+**Jurors of the same family are one juror counted twice.** The room detects this
+and labels it. It does not *prevent* it: you can run a correlated panel
+deliberately, and the verdict carries the warning wherever it goes. Nothing
+downstream should read that agreement figure as evidence.
+
+**The live room is not the study.** It judges one pair, with the same protocol
+the batch uses, so the numbers are comparable in kind. They are not a sample: one
+pair says nothing about a model, and the deferral curve and the corrected win
+rate come from the CLI pipeline over a whole battery.
+
+**`before` routing is a prediction.** The default Relay mode decides from the
+message alone, before generating. It is what routing means and it is what saves
+the local generation — and it can be wrong in a way the `after` mode cannot,
+because `after` saw the actual answer. **The deferral curve measures `after`.**
+Comparing a live `before` session against that chart compares two different
+things.
+
+**There is no calibration in this MVP.** Human labelling exists and is blind, and
+the Rogan–Gladen correction exists in the analysis. What is *not* here is the
+protocol that keeps them honest: the set that CHOOSES a judge cannot be the set
+that REPORTS its agreement, and picking the best of five judges on twenty pairs
+biases κ upward. Until that exists, treat judge-agreement figures as descriptive.
+
+**Cost is not estimated before a batch.** The study launcher says which steps
+cost GPU time and which cost money, and it does not predict how much. A number
+there would be wrong the week a provider changes its price, and being wrong about
+money is the worst place to be wrong.
+
+**The platform records the machine and does not compare machines.** Every run
+stores OS, architecture and whether the GPU was used. Nothing reads that back to
+warn you that two runs came from different hardware — and tokens/s figures do not
+compare across machines.
+
+**Windows is supported and its file permissions are not.** `~/.delphi/credentials.json`
+is created at `0600`, which on Windows only toggles the read-only bit. The file is
+still outside the repository, so no `git add` can publish it; it is not protected
+from other users of the same machine.
+
+---
+
 ## What is not here
 
 Neither model weights, nor training data, nor a real study profile. Runs are
