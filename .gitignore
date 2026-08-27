@@ -88,3 +88,10 @@ node_modules/
 /profiles/*
 !/profiles/delphi/
 !/profiles/delphi/**
+
+# Briefs para ferramenta de design, e rascunho de spec. Ficam fora do
+# versionamento: sao material de trabalho endereçado a um agente externo, com
+# diagnostico que envelhece na velocidade do codigo — um brief versionado que
+# descreve uma tela que ja mudou e pior que nenhum. O que sobrevive da decisao
+# vai para `ARCHITECTURE.md`.
+/specs/
