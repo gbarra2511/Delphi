@@ -50,14 +50,21 @@ def _gguf_falso(caminho, *, arquitetura=b"qwen3", quantizacao=15) -> None:
 # ── resolucao do blob ────────────────────────────────────────────────────
 
 
-def _monta_ollama(raiz, nome: str, tag: str = "latest") -> "object":
-    """Reproduz o layout de `~/.ollama/models` para um modelo."""
+def _monta_ollama(
+    raiz, nome: str, tag: str = "latest", host: str = "registry.ollama.ai/library"
+) -> "object":
+    """Reproduz o layout de `~/.ollama/models` para um modelo.
+
+    `host` existe porque o Ollama indexa os manifestos pelo REGISTRY de origem:
+    o que veio de `ollama.com` cai em `registry.ollama.ai/library`, e o que veio
+    do Hugging Face cai em `hf.co/{dono}/{repo}`.
+    """
     digest = "sha256:" + "ab" * 32
     blob = raiz / "blobs" / digest.replace(":", "-", 1)
     blob.parent.mkdir(parents=True, exist_ok=True)
     _gguf_falso(blob)
 
-    manifesto = raiz / "manifests" / "registry.ollama.ai" / "library" / nome / tag
+    manifesto = raiz / "manifests" / host / nome / tag
     manifesto.parent.mkdir(parents=True, exist_ok=True)
     manifesto.write_text(
         json.dumps(
@@ -82,6 +89,38 @@ def test_a_pulled_model_resolves_to_a_real_gguf(tmp_path):
     """
     blob = _monta_ollama(tmp_path, "qwen3", "4b")
     assert resolve_gguf_path("qwen3:4b", tmp_path) == blob
+
+
+def test_um_modelo_BAIXADO_DO_HUGGING_FACE_tambem_resolve(tmp_path):
+    """`hf.co/{dono}/{repo}:{quant}` -> o blob, como qualquer outro.
+
+    O Ollama indexa manifesto pelo REGISTRY de origem: o que vem de
+    `ollama.com` fica em `manifests/registry.ollama.ai/library/...`, e o que vem
+    do Hugging Face fica em `manifests/hf.co/{dono}/{repo}/{tag}`. A resolucao
+    montava candidatos so sob `registry.ollama.ai`, entao nenhum modelo do hub
+    era encontrado.
+
+    E o defeito era caro e MUDO: o download terminava, os gigabytes estavam no
+    disco, e o `gguf_path` voltava `None`. Consequencias em cadeia — o modelo
+    aparecia como "sem .gguf resolvido" e nao podia entrar em estudo, e a tela
+    de modelos recusava fechar o assento depois de baixar. Nenhum erro em lugar
+    nenhum: so um caminho que nao existia sendo procurado.
+    """
+    blob = _monta_ollama(
+        tmp_path, "bartowski/Qwen3-4B-GGUF", "Q4_K_M", host="hf.co"
+    )
+    assert resolve_gguf_path("hf.co/bartowski/Qwen3-4B-GGUF:Q4_K_M", tmp_path) == blob
+
+
+def test_o_registry_do_nome_nao_precisa_ser_conhecido(tmp_path):
+    """Qualquer host no nome e tratado como registry.
+
+    Enumerar hosts conhecidos (`hf.co`, `registry.ollama.ai`) faria o proximo
+    espelho de modelos falhar do mesmo jeito mudo. O host sai do NOME, que e de
+    onde o Ollama tambem o tira.
+    """
+    blob = _monta_ollama(tmp_path, "alguem/modelo", "Q8_0", host="registro.exemplo")
+    assert resolve_gguf_path("registro.exemplo/alguem/modelo:Q8_0", tmp_path) == blob
 
 
 def test_a_model_without_a_tag_defaults_to_latest(tmp_path):

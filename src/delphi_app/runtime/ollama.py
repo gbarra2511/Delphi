@@ -76,11 +76,11 @@ class OllamaRuntime:
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise OllamaUnavailable(
-                "Nao consegui falar com o Ollama em "
+                "Could not reach Ollama at "
                 f"{self._base_url}.\n"
-                "Verifique se ele esta instalado e rodando:\n"
-                "  1. Instale: https://ollama.com/download\n"
-                "  2. Inicie:  ollama serve"
+                "Check that it is installed and running:\n"
+                "  1. Install: https://ollama.com/download\n"
+                "  2. Start:   ollama serve"
             ) from exc
         return [m["name"] for m in resp.json().get("models", [])]
 
@@ -96,7 +96,7 @@ class OllamaRuntime:
         except httpx.HTTPError:
             return AccelerationReport(
                 using_gpu=None,
-                warning="Nao foi possivel determinar se a inferencia usa GPU.",
+                warning="Could not determine whether inference is using the GPU.",
             )
 
         loaded = resp.json().get("models") or []
@@ -112,9 +112,9 @@ class OllamaRuntime:
                 return AccelerationReport(
                     using_gpu=False,
                     warning=(
-                        f"O modelo '{name}' esta rodando em CPU, sem aceleracao por GPU. "
-                        "A geracao fica ordens de grandeza mais lenta e as metricas de "
-                        "tokens/s exibidas nao representam o desempenho real."
+                        f"Model '{name}' is running on CPU, with no GPU acceleration. "
+                        "Generation is orders of magnitude slower, and the tokens/s "
+                        "shown here do not represent real performance."
                     ),
                 )
             if total > 0 and in_vram < total:
@@ -122,8 +122,8 @@ class OllamaRuntime:
                 return AccelerationReport(
                     using_gpu=False,
                     warning=(
-                        f"O modelo '{name}' esta com offload parcial para GPU ({pct}% em VRAM). "
-                        "As metricas de tokens/s ficam abaixo do desempenho esperado."
+                        f"Model '{name}' is partially offloaded to the GPU ({pct}% in VRAM). "
+                        "The tokens/s figures come out below expected performance."
                     ),
                 )
 
@@ -169,8 +169,8 @@ class OllamaRuntime:
             stdout, _ = await proc.communicate()
         except FileNotFoundError as exc:
             raise OllamaUnavailable(
-                "O executavel 'ollama' nao foi encontrado no PATH.\n"
-                "Ele acompanha a instalacao do Ollama: https://ollama.com/download"
+                "The 'ollama' executable was not found on PATH.\n"
+                "It ships with the Ollama install: https://ollama.com/download"
             ) from exc
         finally:
             Path(modelfile_path).unlink(missing_ok=True)
@@ -178,9 +178,9 @@ class OllamaRuntime:
         if proc.returncode != 0:
             detail = (stdout or b"").decode("utf-8", "replace").strip()
             raise OllamaUnavailable(
-                f"Falha ao registrar o modelo '{spec.ollama_name}' no Ollama.\n"
-                f"Confirme que o arquivo existe: {spec.gguf_path}\n"
-                f"Detalhe: {detail}"
+                f"Failed to register model '{spec.ollama_name}' with Ollama.\n"
+                f"Check that the file exists: {spec.gguf_path}\n"
+                f"Detail: {detail}"
             )
 
     async def unload(self, spec: ModelSpec) -> None:

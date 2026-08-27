@@ -30,7 +30,14 @@ async def test_detects_cpu_fallback_when_nothing_in_vram():
     report = await _runtime(handler).detect_acceleration()
     assert report.using_gpu is False
     assert "CPU" in report.warning
-    assert "metrica" in report.warning.lower()
+    # A mensagem tem de dizer o que a medicao PERDE, e nao so o que aconteceu.
+    # "Rodando em CPU" sozinho le como detalhe tecnico; o que importa e que os
+    # numeros de tokens/s da tela deixam de significar o que parecem significar.
+    #
+    # Em INGLES: esta string vai crua para o banner da Arena e para os avisos da
+    # tela de modelos, e a interface tem os dois idiomas. Mensagem de servidor em
+    # portugues aparecia no meio de uma tela em ingles.
+    assert "tokens/s" in report.warning.lower()
 
 
 async def test_detects_partial_offload_as_degraded():
@@ -42,7 +49,8 @@ async def test_detects_partial_offload_as_degraded():
 
     report = await _runtime(handler).detect_acceleration()
     assert report.using_gpu is False
-    assert "parcial" in report.warning.lower()
+    assert "partially" in report.warning.lower()
+    assert "20%" in report.warning, "sem o percentual, nao da para julgar o quanto"
 
 
 async def test_no_loaded_model_is_not_a_warning():
