@@ -31,7 +31,9 @@ from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
 from delphi_app import credenciais
 from delphi_app.credenciais_api import create_credentials_router
+from delphi.profile import RUBRIC_FILE
 from delphi_app.hub_api import create_hub_router
+from delphi_app.jury_api import create_jury_router
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
@@ -216,6 +218,13 @@ def create_app(
     # so descobre o nome que aquela rota vai receber. Uma rota que fizesse os
     # dois duplicaria o streaming, a retomada e o tratamento de erro do Ollama.
     app.include_router(create_hub_router())
+
+    # O JURI AO VIVO. Um par, N jurados, os vereditos chegando um a um.
+    #
+    # Nao e um segundo juiz: a rota delega prompt, swap e agregacao para
+    # `delphi.protocols` — o MESMO codigo do lote. Um prompt proprio ali mediria
+    # outra coisa, e o numero da sala deixaria de ter relacao com o do relatorio.
+    app.include_router(create_jury_router(profile_path / RUBRIC_FILE))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)
