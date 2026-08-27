@@ -539,12 +539,27 @@ manda a pessoa procurar no lugar errado."
 ```
 
 ---
-### Task 3: O seletor de modelo com as quatro procedências
+### Task 3: O seletor de modelo com as quatro procedências — ✅ FEITA (2026-08-27)
+
+> Uma diferença de arquitetura, e o teste é que a forçou: isto nasceu como
+> `features/models` e `test_a_feature_does_not_import_from_a_sibling_feature`
+> ficou vermelho no instante em que a tela de modelos quis a busca do hub.
+> Escolher modelo não é uma tela — é um gesto que Arena, Relay e configuração
+> fazem. Está em **`shared/models/`**, com o cliente em `shared/lib/modelos.ts` e
+> a validação Zod em `shared/lib/contrato.ts`, ambos saídos de
+> `features/setup/api.ts` (que os reexporta).
+>
+> `ProcedenciaHub` ficou só com a DESCOBERTA; quem baixa é o chamador, com
+> `pullModel` e a barra `shared/ui/ProgressoDeDownload`. Na tela de modelos isso
+> alimenta o download que já existia, então o `.gguf` continua sendo resolvido
+> pelo mesmo evento `resolved` — um caminho só.
 
 **Files:**
-- Create: `frontend/src/features/models/api.ts`
-- Create: `frontend/src/features/models/SeletorDeModelo.tsx`
-- Create: `frontend/src/features/models/ProcedenciaHub.tsx`
+- Create: `frontend/src/shared/models/hub.ts`
+- Create: `frontend/src/shared/models/SeletorDeModelo.tsx`
+- Create: `frontend/src/shared/models/ProcedenciaHub.tsx`
+- Create: `frontend/src/shared/lib/modelos.ts`, `frontend/src/shared/lib/contrato.ts`
+- Create: `frontend/src/shared/ui/Dialogo.tsx`, `frontend/src/shared/ui/ProgressoDeDownload.tsx`
 - Modify: `frontend/src/shared/i18n/dicionario.ts` (namespace `procedencia`)
 - Test: `tests/test_frontend_architecture.py` (a lista de procedências não pode divergir)
 
@@ -2136,14 +2151,22 @@ a tem.
 `compativel_openai`. **O que ela NÃO guarda:** preço, limite de taxa, lista de
 modelos. Esses três envelhecem em semanas.
 
-### Task 11: A tabela de provedores, e os links na tela — 🟡 BACKEND FEITO (2026-08-27)
+### Task 11: A tabela de provedores, e os links na tela — ✅ FEITA (2026-08-27)
 
-> `src/delphi/provedores.py` existe com dez provedores e `CONFERIDO_EM`, e
-> ganhou o **slot compat** em `credenciais.py`: `guardar_compat(provedor, chave,
-> modelo=…)` preenche o `JUDGE_BASE_URL` a partir da tabela, para a pessoa nunca
-> digitar URL. Falta a parte de tela: expor `console`, `base_url` e
-> `tem_camada_gratis` pelo `credenciais_api.py` e desenhar os links e o seletor
-> de provedor no `CredentialsPage.tsx`.
+> `src/delphi/provedores.py` com dez provedores e `CONFERIDO_EM`, mais o **slot
+> compat** em `credenciais.py`: `guardar_compat(provedor, chave, modelo=…)`
+> preenche o `JUDGE_BASE_URL` pela tabela, para ninguém digitar URL.
+>
+> Na API, `GET /api/credentials/catalog` (com `can_be_juror` e `checked_at`) e
+> `GET|PUT|DELETE /api/credentials/compat`. **As duas são declaradas ANTES de
+> `/{provider}`**: com o curinga na frente, `DELETE /compat` cairia no handler de
+> provedor e o botão de desconectar responderia "provedor desconhecido:
+> 'compat'". Há teste.
+>
+> Na tela, o link do console por provedor, o selo de camada gratuita, e o
+> formulário do slot compat — que pede provedor e modelo, mostra a base URL já
+> preenchida, e carrega as duas ressalvas (agregador não julga; camada gratuita
+> costuma treinar com o que você manda) onde a escolha é feita.
 
 **Files:**
 - Create: `src/delphi/provedores.py`
