@@ -860,3 +860,46 @@ def test_existe_UM_cliente_de_download_de_modelo():
         + ", ".join(intrusos)
         + f" — use `pullModel` de `{dono}`"
     )
+
+
+def test_nenhum_SVG_pinta_por_classe_fill_ou_stroke():
+    """No SVG a cor vem de `text-*` + `currentColor`. `fill-x` nao existe.
+
+    O preset do Tailwind estende `textColor`, `backgroundColor` e `borderColor` —
+    e NAO `fill` nem `stroke`. Entao `fill-primary` nao emite CSS nenhum, e o SVG
+    cai no padrao dele: preenchimento preto e traco nenhum.
+
+    E o mesmo modo de falha de `bg-surface-inverse`, que ja aconteceu no
+    compositor da Arena: a classe existe no JSX, nada erra, nada fica vermelho, e
+    o estilo simplesmente some. Aconteceu de novo na sala do juri — no tema
+    escuro o no central virou um retangulo preto solido, sem texto e sem borda, e
+    as linhas de conexao nao apareceram. So o navegador contou.
+
+    `DelphiMark` sempre fez o certo: `fill="currentColor"` com a cor vindo de
+    `text-*`. Este teste torna aquilo a regra.
+
+    `fill-none`, `fill-current` e `stroke-current` sao do proprio Tailwind e
+    passam.
+    """
+    permitidos = {"fill-none", "fill-current", "fill-inherit", "fill-transparent",
+                  "stroke-none", "stroke-current", "stroke-inherit"}
+    padrao = re.compile(r'\b(fill|stroke)-([a-z][a-z0-9-]*)\b')
+
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for prefixo, resto in padrao.findall(limpo):
+            classe = f"{prefixo}-{resto}"
+            if classe in permitidos:
+                continue
+            # `stroke-width`/`stroke-linecap` sao atributos SVG, nao classes.
+            if resto in ("width", "linecap", "linejoin", "dasharray", "opacity"):
+                continue
+            ofensores.append(f"{arquivo.relative_to(SRC)}: {classe}")
+
+    assert ofensores == [], (
+        "classe de cor que o Tailwind nao gera:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nNo SVG a cor vem de `text-*` no elemento e `fill=\"currentColor\"` "
+        "na forma, como em `DelphiMark`."
+    )

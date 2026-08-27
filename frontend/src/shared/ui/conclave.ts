@@ -114,19 +114,8 @@ export const MAX_CARACTERES = 15;
 /** Distância entre as duas linhas do rótulo. Quem desenha usa o mesmo valor. */
 export const ENTRELINHA_DO_ROTULO = 13;
 
-/**
- * O espaço que o bloco de rótulo ocupa ACIMA da borda do assento.
- *
- * A conta é `AFASTAMENTO + ENTRELINHA + altura da maiúscula` = 10 + 13 + 11. Não
- * é "duas linhas de 11px": o valor errado deixava o topo do texto 6px fora da
- * margem, e a asserção contou a diferença exata.
- *
- * Entra em DOIS lugares. No raio vertical, para o assento do topo não empurrar o
- * próprio rótulo fora da caixa. E no deslocamento do rótulo do assento central,
- * que precisa subir o bloco inteiro — senão a segunda linha (a família) cai
- * DENTRO do círculo, que foi o segundo defeito visível no render.
- */
-const ALTURA_DO_ROTULO = AFASTAMENTO + ENTRELINHA_DO_ROTULO + 11;
+/** Altura da maiúscula a 11px. É o que sobe acima da linha de base do rótulo. */
+const ALTURA_DA_MAIUSCULA = 11;
 
 export function conclave(
   n: number,
@@ -151,11 +140,36 @@ export function conclave(
   // o desenho inteiro no terço de cima com o resto vazio.
   const cy = altura - margem - no.altura / 2;
 
-  // O raio vertical leva o assento mais alto até a margem de cima, DESCONTANDO
-  // o bloco de rótulo que fica acima dele. O horizontal desconta a faixa
-  // reservada ao rótulo lateral — sem isso o texto das pontas é cortado pela
-  // borda do SVG, e "Claude API" sai como "de API".
-  const ry = cy - margem - RAIO_DO_ASSENTO - ALTURA_DO_ROTULO;
+  const total_ = Math.max(1, Math.floor(n));
+  const passo_ = total_ > 1 ? abertura / (total_ - 1) : 0;
+
+  // O RAIO VERTICAL DEPENDE DE QUANTOS SÃO, e isso não é refinamento.
+  //
+  // Com número ímpar há um assento no ápice (90°) e ele encosta na margem. Com
+  // número PAR não há ápice: os mais altos ficam a `passo/2` da vertical, e um
+  // raio fixo os deixa abaixo do topo — sobrando uma faixa morta acima do
+  // desenho. Foi o que apareceu com dois jurados, e a asserção de preenchimento
+  // não pegou porque só rodava com cinco.
+  //
+  // Então o raio é calculado a partir do ângulo do assento MAIS ALTO, para que
+  // ele caia na margem qualquer que seja o número de jurados.
+  // E a conta olha a ANCORA do assento mais alto, nao um espaco fixo. O rotulo
+  // do assento central fica inteiro acima dele (duas linhas empilhadas para
+  // cima); o de um assento lateral ocupa so uma linha acima, porque a segunda
+  // desce. Usar o mesmo espaco para os dois deixava faixa morta nos paineis
+  // pares — 23px com dois jurados, 14 com quatro.
+  const anguloMaisAlto = total_ % 2 === 1 ? 90 : 90 - passo_ / 2;
+  const senMaisAlto = Math.sin((anguloMaisAlto * Math.PI) / 180) || 1;
+  const cosMaisAlto = Math.cos((anguloMaisAlto * Math.PI) / 180);
+  const noApice = Math.abs(cosMaisAlto) <= 0.2;
+
+  const empurraoDoRotulo = RAIO_DO_ASSENTO + AFASTAMENTO;
+  const acimaDoAssento =
+    empurraoDoRotulo * senMaisAlto +
+    ALTURA_DA_MAIUSCULA +
+    (noApice ? ENTRELINHA_DO_ROTULO : 0);
+
+  const ry = (cy - margem - acimaDoAssento) / senMaisAlto;
 
   // O horizontal desconta a faixa reservada ao rótulo lateral — sem isso o
   // texto das pontas é cortado pela borda do SVG, e "Claude API" sai como
@@ -163,8 +177,8 @@ export function conclave(
   // numa caixa larga, o que poria os extremos rentes ao nó.
   const rx = Math.min(largura / 2 - margem - RESERVA_LATERAL, ry * 1.15);
 
-  const total = Math.max(1, Math.floor(n));
-  const passo = total > 1 ? abertura / (total - 1) : 0;
+  const total = total_;
+  const passo = passo_;
   const centro = { x: cx, y: cy };
 
   const assentos: AssentoGeometrico[] = [];

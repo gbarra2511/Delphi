@@ -22,6 +22,23 @@ import {
  * três defeitos de composição apareceram, nenhum deles pegável por asserção
  * antes de alguém ter visto o problema.
  *
+ * ## TUDO SAI DE `currentColor`, e isso é requisito e não estilo
+ *
+ * As classes `fill-primary`, `stroke-strong` e afins **não existem**: o preset
+ * do Tailwind estende `textColor`, `backgroundColor` e `borderColor`, e não
+ * `fill`/`stroke`. Uma classe que nomeia um token inexistente não emite CSS
+ * nenhum — e o SVG cai no padrão dele: preenchimento preto e traço nenhum.
+ *
+ * Foi exatamente o que aconteceu na primeira versão desta tela: no tema escuro o
+ * nó central virou um retângulo preto sólido, sem texto e sem borda, e as linhas
+ * de conexão simplesmente não apareceram. Nada errou, nada ficou vermelho — é o
+ * mesmo modo de falha que `bg-surface-inverse` já tinha causado no compositor.
+ * Só o navegador contou.
+ *
+ * Então a cor vem de `text-*` no elemento e `fill="currentColor"` na forma, que
+ * é como `DelphiMark` sempre fez. Há teste que recusa `fill-`/`stroke-` com
+ * token semântico.
+ *
  * ## As duas leis de cor, aplicadas aqui
  *
  * **Acromático carrega dado.** O assento, a linha, o nó central, a identidade de
@@ -80,11 +97,12 @@ function SeloDoVoto({ voto, x, y }: { voto: string; x: number; y: number }) {
   );
 }
 
+/** A COR do assento vem de `text-*`; a forma usa `fill="currentColor"`. */
 function classeDoAssento(a: Assento): string {
-  if (a.estado === "absteve") return "fill-invalid-fg";
-  if (inconsistente(a) === true) return "fill-degraded-fg";
-  if (a.estado === "aguardando") return "fill-muted";
-  return "fill-inverse-bg";
+  if (a.estado === "absteve") return "text-invalid-fg";
+  if (inconsistente(a) === true) return "text-degraded-fg";
+  if (a.estado === "aguardando") return "text-muted";
+  return "text-primary";
 }
 
 export function SalaDoJuri({
@@ -132,9 +150,18 @@ export function SalaDoJuri({
         </div>
       )}
 
+      {/*
+        O DESENHO NÃO ESCALA ALÉM DO TAMANHO NATURAL.
+
+        Com `w-full` num contêiner de 768px o SVG virava 768x502 e empurrava o
+        VEREDITO para fora da dobra — a conclusão, que é o objeto da tela,
+        ficava invisível atrás de um scroll que ninguém sabe que existe.
+        Ampliar também não ganha nada: a geometria foi composta para 520x340, e
+        esticá-la só afasta os assentos.
+      */}
       <svg
         viewBox={`0 0 ${CAIXA.largura} ${CAIXA.altura}`}
-        className="w-full"
+        className="mx-auto w-full max-w-[520px]"
         role="img"
         aria-label={t.juri.tituloDaSala}
       >
@@ -150,7 +177,8 @@ export function SalaDoJuri({
               y1={geo.linha.y1}
               x2={geo.linha.x2}
               y2={geo.linha.y2}
-              className={respondeu ? "stroke-strong" : "stroke-subtle"}
+              className={respondeu ? "text-secondary" : "text-muted"}
+              stroke="currentColor"
               strokeWidth={respondeu ? 1.8 : 1}
               // A linha tracejada enquanto delibera: movimento sem cor, e sem
               // animação para quem pediu `prefers-reduced-motion`.
@@ -167,7 +195,9 @@ export function SalaDoJuri({
             width={NO.largura}
             height={NO.altura}
             rx={14}
-            className="fill-card stroke-strong"
+            className="text-secondary"
+            fill="none"
+            stroke="currentColor"
             strokeWidth={1.5}
           />
           <line
@@ -175,7 +205,8 @@ export function SalaDoJuri({
             y1={g.centro.y - NO.altura / 2}
             x2={g.centro.x}
             y2={g.centro.y + NO.altura / 2}
-            className="stroke-default"
+            className="text-muted"
+            stroke="currentColor"
             strokeWidth={1}
           />
           {/*
@@ -189,7 +220,9 @@ export function SalaDoJuri({
               width={NO.largura / 2}
               height={NO.altura}
               rx={14}
-              className="fill-none stroke-inverse-bg"
+              className="text-primary"
+              fill="none"
+              stroke="currentColor"
               strokeWidth={3}
             />
           )}
@@ -200,7 +233,9 @@ export function SalaDoJuri({
               width={NO.largura / 2}
               height={NO.altura}
               rx={14}
-              className="fill-none stroke-inverse-bg"
+              className="text-primary"
+              fill="none"
+              stroke="currentColor"
               strokeWidth={3}
             />
           )}
@@ -209,7 +244,8 @@ export function SalaDoJuri({
             x={g.centro.x - NO.largura / 4}
             y={g.centro.y - 6}
             textAnchor="middle"
-            className="fill-secondary text-2xs font-medium"
+            className="text-2xs font-medium text-tertiary"
+            fill="currentColor"
           >
             A
           </text>
@@ -217,7 +253,8 @@ export function SalaDoJuri({
             x={g.centro.x - NO.largura / 4}
             y={g.centro.y + 12}
             textAnchor="middle"
-            className="mono fill-primary text-2xs"
+            className="mono text-2xs text-primary"
+            fill="currentColor"
           >
             {recortar(rotuloA)}
           </text>
@@ -225,7 +262,8 @@ export function SalaDoJuri({
             x={g.centro.x + NO.largura / 4}
             y={g.centro.y - 6}
             textAnchor="middle"
-            className="fill-secondary text-2xs font-medium"
+            className="text-2xs font-medium text-tertiary"
+            fill="currentColor"
           >
             B
           </text>
@@ -233,7 +271,8 @@ export function SalaDoJuri({
             x={g.centro.x + NO.largura / 4}
             y={g.centro.y + 12}
             textAnchor="middle"
-            className="mono fill-primary text-2xs"
+            className="mono text-2xs text-primary"
+            fill="currentColor"
           >
             {recortar(rotuloB)}
           </text>
@@ -252,13 +291,16 @@ export function SalaDoJuri({
                 cy={geo.centro.y}
                 r={RAIO_DO_ASSENTO}
                 className={classeDoAssento(a)}
+                fill="currentColor"
               />
               {a.estado === "deliberando" && (
                 <circle
                   cx={geo.centro.x}
                   cy={geo.centro.y}
                   r={RAIO_DO_ASSENTO + 4}
-                  className="fill-none stroke-muted motion-safe:animate-pulse"
+                  className="text-muted motion-safe:animate-pulse"
+                  fill="none"
+                  stroke="currentColor"
                   strokeWidth={1.5}
                 />
               )}
@@ -270,7 +312,8 @@ export function SalaDoJuri({
                 x={geo.rotulo.x}
                 y={geo.rotulo.y}
                 textAnchor={geo.ancora}
-                className="mono fill-primary text-2xs"
+                className="mono text-2xs text-primary"
+                fill="currentColor"
               >
                 {recortar(a.label, MAX_CARACTERES)}
               </text>
@@ -278,7 +321,8 @@ export function SalaDoJuri({
                 x={geo.rotulo.x}
                 y={geo.rotulo.y + ENTRELINHA_DO_ROTULO}
                 textAnchor={geo.ancora}
-                className="fill-tertiary text-2xs"
+                className="text-2xs text-tertiary"
+                fill="currentColor"
               >
                 {a.family ?? t.juri.familiaDesconhecida}
               </text>
@@ -337,14 +381,22 @@ function Item({
     <span className="inline-flex items-center gap-1.5">
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
         {forma === "cheio" && (
-          <circle cx="6" cy="6" r="4.5" className="fill-primary" />
+          <circle
+            cx="6"
+            cy="6"
+            r="4.5"
+            className="text-primary"
+            fill="currentColor"
+          />
         )}
         {forma === "vazado" && (
           <circle
             cx="6"
             cy="6"
             r="4"
-            className="fill-none stroke-primary"
+            className="text-primary"
+            fill="none"
+            stroke="currentColor"
             strokeWidth="1.8"
           />
         )}
@@ -354,7 +406,8 @@ function Item({
             y1="6"
             x2="10.5"
             y2="6"
-            className="stroke-primary"
+            className="text-primary"
+            stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
           />

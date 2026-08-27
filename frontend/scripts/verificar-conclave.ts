@@ -95,34 +95,34 @@ const quase = (a: number, b: number, tol = 0.5) => Math.abs(a - b) <= tol;
   ok(c.passo >= MIN_PASSO, "cinco assentos ainda respiram", "passo=" + c.passo);
 }
 
-// ── A FIGURA PREENCHE A CAIXA ─────────────────────────────────────────────
+// ── A FIGURA PREENCHE A CAIXA, PARA QUALQUER NÚMERO DE JURADOS ────────────
 //
-// O defeito que o olho pegou: a composição inteira vivia no terço de cima, com
-// o resto vazio. Nenhuma verificação de simetria ou de ordem via isso.
+// Dois defeitos ja apareceram aqui, e os dois so na tela: primeiro a composicao
+// inteira flutuando no terco de cima; depois, com DOIS jurados, uma faixa morta
+// acima do arco — porque num painel PAR nao ha assento no apice, e um raio fixo
+// deixa os mais altos abaixo da margem. Esta verificacao roda para varios `n`
+// justamente porque a versao anterior so olhava cinco.
 {
-  const c = conclave(5, CAIXA);
-  const topo = Math.min(...c.assentos.map((a) => a.centro.y)) - RAIO_DO_ASSENTO;
-  const base = c.centro.y + NO.altura / 2;
-
-  // O que encosta na margem é o RÓTULO, e não o assento: o bloco de texto fica
-  // acima do círculo do assento do topo, e é ele o elemento mais alto do
-  // desenho. Medir o assento aqui dava 28px de folga fantasma.
   const ALTURA_DA_MAIUSCULA = 11;
-  const rotuloMaisAlto =
-    Math.min(...c.assentos.map((a) => a.rotulo.y)) - ALTURA_DA_MAIUSCULA;
-  ok(
-    rotuloMaisAlto >= CAIXA.margem - 2 && rotuloMaisAlto <= CAIXA.margem + 10,
-    "o elemento mais alto do desenho encosta na margem de cima",
-    `o rótulo mais alto começa em ${rotuloMaisAlto.toFixed(1)}, esperado perto ` +
-      `de ${CAIXA.margem} (assento em ${topo.toFixed(1)}): sobra em cima é ` +
-      "desenho flutuando, e falta é texto cortado"
-  );
-  ok(
-    quase(CAIXA.altura - base, CAIXA.margem, 1),
-    "e o nó central se apoia na margem de baixo",
-    `sobra=${(CAIXA.altura - base).toFixed(1)}, esperado ~${CAIXA.margem}: ` +
-      "espaço morto embaixo foi o primeiro defeito desta geometria"
-  );
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+    const c = conclave(n, CAIXA);
+    const rotuloMaisAlto =
+      Math.min(...c.assentos.map((a) => a.rotulo.y)) - ALTURA_DA_MAIUSCULA;
+    const base = c.centro.y + NO.altura / 2;
+
+    ok(
+      rotuloMaisAlto >= CAIXA.margem - 2 && rotuloMaisAlto <= CAIXA.margem + 10,
+      `com ${n} jurados o desenho encosta na margem de cima`,
+      `o rotulo mais alto comeca em ${rotuloMaisAlto.toFixed(1)}, esperado perto ` +
+        `de ${CAIXA.margem}: sobra em cima e desenho flutuando, e falta e ` +
+        "texto cortado"
+    );
+    ok(
+      quase(CAIXA.altura - base, CAIXA.margem, 1),
+      `com ${n} jurados o no se apoia na margem de baixo`,
+      `sobra=${(CAIXA.altura - base).toFixed(1)}, esperado ~${CAIXA.margem}`
+    );
+  }
 }
 
 // ── NENHUM ASSENTO SOBREPÕE O NÓ ──────────────────────────────────────────
