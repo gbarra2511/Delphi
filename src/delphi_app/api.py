@@ -472,7 +472,7 @@ def create_app(
         if local is None:
             raise HTTPException(503, "No local model configured.")
 
-        remoto, _ = _remoto(perfil)
+        remoto, motivo_do_remoto = _remoto(perfil)
 
         seed = (
             req.seed
@@ -510,6 +510,9 @@ def create_app(
                 rubric=perfil.sufficiency_rubric,
                 remoto=remoto,
                 remoto_label=perfil.remote.model if perfil.remote else "",
+                # O motivo era calculado e descartado aqui. Ver a nota do
+                # parametro em `rodar_turno`.
+                motivo_do_remoto=motivo_do_remoto,
                 system_prompt=state["config"].params.system_prompt,
                 seed=seed,
             ),

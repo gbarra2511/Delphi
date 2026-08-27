@@ -443,8 +443,16 @@ const EN = {
     roteadorIndisponivel: "The router is not available",
     rodandoTurno: "Running the turn",
     enviar: "Send",
-    rodapeExplicacao:
-      "The local model answers every turn — the judge then decides whether to escalate.",
+    rodapeAntes:
+      "The judge reads the message and decides first — then only the chosen model generates.",
+    rodapeDepois:
+      "The local model answers every turn — the judge then scores that answer and decides whether to escalate.",
+    modoAntes: "before",
+    modoAntesDica:
+      "The router reads the message and predicts whether the local model can handle it, BEFORE generating. Only the chosen model runs — this is the mode where escalating also saves the local generation, and it is what the word “routing” describes. In exchange it is a prediction: it can be wrong in a way the other mode cannot.",
+    modoDepois: "after",
+    modoDepoisDica:
+      "The local model answers, and the judge scores THAT answer. It is a measurement rather than a prediction, and it is the rule the deferral curve sweeps — so this is the mode that matches the study's chart. Costs one local generation plus one judge call every turn, and escalating adds the remote one.",
     tituloAbertura: "One conversation, two models, a decision per turn",
     descricaoAbertura:
       "The local model answers. A pointwise judge scores whether that answer is enough. Below the threshold, the turn escalates to the remote model — which receives the same conversation, so nothing is lost in the handoff.",
@@ -1296,8 +1304,16 @@ const PT: Dicionario = {
     roteadorIndisponivel: "O roteador não está disponível",
     rodandoTurno: "Rodando o turno",
     enviar: "Enviar",
-    rodapeExplicacao:
-      "O modelo local responde todo turno — o juiz então decide se escala.",
+    rodapeAntes:
+      "O juiz lê a mensagem e decide primeiro — só então o modelo escolhido gera.",
+    rodapeDepois:
+      "O modelo local responde todo turno — o juiz então pontua essa resposta e decide se escala.",
+    modoAntes: "antes",
+    modoAntesDica:
+      "O roteador lê a mensagem e prevê se o local dá conta, ANTES de gerar. Só o modelo escolhido roda — é o modo em que escalar economiza também a geração local, e é o que a palavra “roteamento” descreve. Em troca é previsão: pode errar de um jeito que o outro modo não pode.",
+    modoDepois: "depois",
+    modoDepoisDica:
+      "O local responde, e o juiz pontua ESSA resposta. É medição em vez de previsão, e é a regra que a curva de deferimento varre — então é este o modo que corresponde ao gráfico do estudo. Custa uma geração local mais uma chamada de juiz todo turno, e escalar acrescenta a remota.",
     tituloAbertura: "Uma conversa, dois modelos, uma decisão por turno",
     descricaoAbertura:
       "O modelo local responde. Um juiz pontual avalia se essa resposta basta. Abaixo do limiar, o turno escala para o modelo remoto — que recebe a mesma conversa, então nada se perde na passagem.",

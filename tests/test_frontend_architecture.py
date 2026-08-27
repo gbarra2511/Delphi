@@ -903,3 +903,27 @@ def test_nenhum_SVG_pinta_por_classe_fill_ou_stroke():
         + "\n\nNo SVG a cor vem de `text-*` no elemento e `fill=\"currentColor\"` "
         "na forma, como em `DelphiMark`."
     )
+
+
+def test_a_tela_do_relay_nao_afirma_um_modo_como_se_fosse_O_comportamento():
+    """O roteador tem DOIS momentos, e a ordem dos passos muda entre eles.
+
+    A linha embaixo do compositor dizia "the local model answers every turn" —
+    verdade no modo `depois` e FALSA no `antes`, onde o juiz decide primeiro e so
+    o modelo escolhido gera. E ela estava cravada em ingles dentro do componente,
+    fora do dicionario, entao tambem nao traduzia: ficava em ingles no meio de
+    uma tela em portugues.
+
+    Dois defeitos numa linha, e os dois invisiveis — a frase esta certa metade do
+    tempo, e o idioma so aparece errado para quem troca.
+    """
+    fonte = (SRC / "features/relay/RelayPage.tsx").read_text(encoding="utf-8")
+    limpo = _sem_comentario(fonte)
+
+    assert "answers every turn" not in limpo, (
+        "a frase de um dos modos voltou cravada no componente; ela depende do "
+        "momento e mora no dicionario (`rodapeAntes` / `rodapeDepois`)"
+    )
+    assert "t.relay.rodapeAntes" in limpo and "t.relay.rodapeDepois" in limpo, (
+        "a tela deixou de escolher a explicacao pelo modo ativo"
+    )
