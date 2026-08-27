@@ -3473,3 +3473,835 @@ escrita).
 não virou tarefa. Cada uma depende do formato exato que o provedor devolve, e
 escrever o parser dos três sem ter os três erros na mão produziria adivinhação —
 o caminho certo é capturar o corpo real na primeira vez que cada um acontecer.
+# PARTE F — o júri local: baixar modelo pelo Delphi e julgar com ele
+
+Esta é a fundação, e ela reordena as partes anteriores. As Partes A–E fazem a
+plataforma completa; esta faz a plataforma **utilizável por quem não tem cartão**
+— e faz isso sem afrouxar nada do método.
+
+## F.0 A tese, e por que ela só é verdadeira aqui
+
+Julgar com um modelo pequeno e local é, em qualquer outra ferramenta, um
+compromisso silencioso: você não sabe o quanto o juiz erra, e a métrica sai com
+a mesma cara de uma métrica boa.
+
+**No Delphi o erro do juiz é uma quantidade medida.** `annotate` produz o gold
+set, `analyze` calcula o κ contra o consenso humano e aplica a correção de
+Rogan–Gladen, e a análise **recusa** a tabela quando o instrumento não sustenta.
+Isso já está implementado e testado.
+
+Então a frase que organiza esta parte inteira:
+
+> **O Delphi é a única ferramenta em que usar um juiz fraco e gratuito é seguro,
+> porque o erro dele deixa de ser suposição e passa a ser um número no
+> relatório.**
+
+Um júri local não é a versão barata do júri remoto. É a versão **auditada** —
+e, para quem está aprendendo o método, é a melhor: o custo de descobrir que o
+juiz é ruim cai a zero.
+
+## F.1 O que eu achei no código, e o que isso muda
+
+Quatro medidas, e as três primeiras são boas notícias:
+
+**1. A regra do júri é sobre FAMÍLIA, não sobre local × remoto.**
+`src/delphi/protocols/jury.py` diz: *"os jurados venham de famílias diferentes
+entre si e diferentes dos candidatos"*. Não há nenhuma cláusula proibindo juiz
+local. Um `Llama-3.1-8B` local julgando candidatos `Qwen3-4B` satisfaz a regra
+por inteiro.
+
+> **A tela de entrada está simplificando isso a ponto de errar.** Ela desenha o
+> Ollama com `seat: false` e a legenda *"roda os candidatos, então não pode
+> julgar"*. Verdadeiro para o caso desenhado (candidatos Qwen, jurado Qwen), e
+> falso como regra. Corrigir a legenda é parte desta entrega.
+
+**2. O transporte já existe.** `OpenAICompatBackend(base_url, api_key, model)`
+aceita qualquer endereço, e o Ollama serve compatível em
+`http://localhost:11434/v1`. Um juiz local funciona hoje com três variáveis de
+ambiente. Nenhum backend novo.
+
+**3. Os assentos já são independentes.** O perfil declara
+`jurors: [{key, backend, model}]`, um por assento, e a falta de credencial de um
+assento é erro em vez de substituição silenciosa. A estrutura para três juízes
+locais distintos está pronta.
+
+**4. E a má notícia, que é a que decide se isso é usável.**
+`stages/judge.py:212` itera **por par** e dispara os jurados **em paralelo**
+dentro de cada par. Para juiz remoto é o ótimo. Para juiz local significa pedir
+três modelos diferentes ao mesmo Ollama simultaneamente, a cada par: ou os três
+ficam carregados (três 8B em Q4 ≈ 15 GB, mais os candidatos) ou o Ollama
+descarrega e recarrega a cada chamada. **Uma bateria de 40 casos viraria 720
+trocas de modelo.**
+
+## F.2 A peça que falta é uma só: de onde vem a FAMÍLIA
+
+Hoje `Provider.familia` é por provedor, porque cada provedor remoto serve uma
+família. O Ollama serve **muitas** — e o mesmo vale para OpenRouter, Groq,
+Together e o roteador do Hugging Face.
+
+Então a família não é propriedade do provedor. É propriedade do **par
+(provedor, modelo)**:
+
+```
+familia(provedor, modelo):
+  provedor de família única   → a família do provedor          (anthropic, openai, gemini)
+  provedor multi-família      → derivar do NOME DO MODELO      (ollama, openrouter, groq, …)
+  não deu para derivar        → None → não pode ser jurado
+```
+
+Derivar do nome é uma tabela curta: `qwen*`→qwen, `llama*`→llama,
+`mistral*|mixtral*`→mistral, `gemma*`→google, `phi*`→microsoft,
+`deepseek*`→deepseek, `command*|c4ai*`→cohere, `granite*`→ibm, `olmo*`→allenai.
+
+**E quando não dá, `None` — nunca um palpite.** Um palpite errado produz um júri
+que *parece* independente, e a concordância entre jurados sai alta por
+construção. É o modo de falha mais caro possível: o relatório fica bonito e
+errado, e nada na tela indica.
+
+Num agregador, `None` também vale por outro motivo: o modelo declarado pode ser
+servido por qualquer provedor por trás, e "quem respondeu" é justamente o que a
+independência exige saber.
+
+## F.3 O portão: o juiz tem de produzir o schema
+
+Candidato é qualquer modelo que fale. **Juiz é um modelo que devolve o veredito
+estruturado**, e modelo pequeno falha nisso com frequência — não por não saber
+julgar, mas por não obedecer ao formato.
+
+Hoje isso aparece como `validation error for Veredito` na chamada 200 de 240.
+
+**A sonda resolve, e ela roda uma vez, no download.** Um par de respostas
+sintéticas, o schema do veredito, e a pergunta: veio JSON válido? O resultado
+fica no catálogo, e **o seletor de assento só oferece modelo que passou**. É a
+diferença entre "o Delphi tem juiz local" e "o Delphi tem juiz local que
+funciona".
+
+Três resultados possíveis, e os três são informação:
+
+| Sonda | O catálogo grava | O seletor |
+|---|---|---|
+| JSON válido no schema | `pode_julgar: true` | oferece |
+| JSON inválido ou fora do schema | `pode_julgar: false` + o corpo recusado | não oferece, e diz por quê |
+| não rodou ainda | `pode_julgar: null` | oferece com aviso, e sonda antes do lote |
+
+## F.4 A ordem de chamada: por JURADO, não por par
+
+A correção de F.1.4, e ela é pequena no código e enorme no uso.
+
+Quando **todos** os assentos são locais no mesmo host, `judge` deve percorrer
+**jurado × pares** em vez de **pares × jurados**: todos os pares com `j1`, então
+todos com `j2`, então `j3`. Um modelo carregado por vez, três trocas na bateria
+inteira em vez de 720.
+
+Isso não muda resultado nenhum — o veredito de um par não depende da ordem em
+que os jurados foram chamados —, e o `judge` já é retomável por
+`(caso, índice, jurado)`, então a mudança é de laço, não de estado.
+
+**Quando os assentos são mistos ou remotos, a ordem atual é melhor** e continua:
+paralelismo por par aproveita latência de rede, e não há modelo para carregar.
+A escolha é automática, com uma linha dizendo qual foi.
+
+## F.5 O MVP: o que entra, e por que exatamente isto
+
+O critério: **um estudo completo, do zero, sem cartão de crédito, com o erro do
+juiz medido.** Nada além disso entra; nada abaixo disso é fundação.
+
+**Entra:**
+
+1. `ollama` como provedor de primeira classe — `base_url` local, sem chave.
+2. `familia(provedor, modelo)` com a tabela de nomes e o `None` honesto.
+3. Catálogo de modelos baixados, com família, quantização, contexto e
+   `pode_julgar`.
+4. Download pelo hub (Parte A) gravando no catálogo.
+5. A sonda de schema no download.
+6. O laço por jurado quando o júri é todo local.
+7. A sala do júri (Parte D) mostrando o júri local com **custo zero**.
+8. Um trio sugerido: três famílias que caibam em 16 GB.
+9. A legenda da entrada corrigida.
+
+**Fica de fora, e cada um tem motivo:**
+
+- **Juiz local no roteamento ao vivo.** O Relay já usa um modelo local para
+  pontuar suficiência; misturar isso com o júri do estudo confunde duas
+  perguntas diferentes na mesma tela.
+- **Descarregar modelo por comando.** `OLLAMA_KEEP_ALIVE` resolve, e uma tela de
+  gestão de memória é produto próprio.
+- **Escolher quantização por VRAM disponível.** Tentador e é adivinhação: o que
+  cabe depende do contexto, do que mais está carregado e do sistema. O trio
+  sugerido diz "16 GB" e deixa a pessoa decidir.
+
+**O trio sugerido, e por que estes três:**
+
+| Assento | Modelo | Família | Por quê |
+|---|---|---|---|
+| j1 | `llama3.1:8b` | llama | o mais testado como juiz entre os abertos |
+| j2 | `mistral:7b` | mistral | família independente, e obedece formato bem |
+| j3 | `gemma2:9b` | google | terceira família, e desempata |
+
+Nenhum deles é `qwen`, porque o candidato canônico é Qwen — a regra do júri
+aplicada na sugestão, não só na validação.
+
+## F.6 O que o relatório passa a dizer, e é aqui que fecha
+
+Com júri local, o bloco de saúde do juiz em `/runs/:id` deixa de ser diagnóstico
+e passa a ser **a decisão**:
+
+- κ alto → o júri local serve, e o estudo custou zero.
+- κ baixo → o relatório recusa a tabela, e a tela diz o que falta: mais gold
+  set, ou um jurado remoto num dos três assentos.
+
+O segundo caminho é o mais valioso do produto inteiro, porque ele é
+**incremental**: trocar um assento local por um remoto custa um terço do que
+custaria o júri remoto, e a pessoa sabe se precisa — em vez de pagar por
+precaução.
+
+### Task 17: `familia(provedor, modelo)`
+
+**Files:**
+- Create: `src/delphi/familias.py`
+- Test: `tests/test_familias.py`
+
+**Interfaces:**
+- Produces: `familia_do_modelo(nome: str) -> str | None`,
+  `familia(provedor: str, modelo: str | None) -> str | None`,
+  `MULTI_FAMILIA: frozenset[str]`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_familias.py
+from delphi.familias import familia, familia_do_modelo
+
+
+def test_a_familia_sai_do_nome_do_modelo():
+    """Ollama serve MUITAS familias, entao a familia nao e do provedor."""
+    assert familia_do_modelo("llama3.1:8b") == "llama"
+    assert familia_do_modelo("qwen3:4b") == "qwen"
+    assert familia_do_modelo("mixtral:8x7b") == "mistral"
+    assert familia_do_modelo("gemma2:9b") == "google"
+    assert familia_do_modelo("hf.co/unsloth/Qwen3-4B-GGUF:Q4_K_M") == "qwen"
+
+
+def test_nome_irreconhecivel_e_None_e_nunca_um_palpite():
+    """Palpite errado produz juri que PARECE independente.
+
+    E o modo de falha mais caro que existe aqui: a concordancia entre jurados
+    sai alta por construcao, o relatorio fica bonito e errado, e nada na tela
+    indica. `None` faz a interface pedir a familia em vez de supor.
+    """
+    assert familia_do_modelo("meu-modelo-treinado-ontem") is None
+    assert familia_do_modelo("") is None
+
+
+def test_provedor_de_familia_unica_ganha_da_derivacao():
+    """`anthropic` e anthropic mesmo que o nome do modelo nao diga.
+
+    A derivacao existe para provedor que serve muitas familias. Onde o provedor
+    JA declara, ele e a fonte mais confiavel — o nome do modelo pode mudar de
+    convencao entre versoes.
+    """
+    assert familia("anthropic", "claude-sonnet-5") == "anthropic"
+    assert familia("gemini", "qualquer-coisa") == "google"
+
+
+def test_agregador_e_None_mesmo_com_nome_reconhecivel():
+    """Em agregador, o nome do modelo nao diz QUEM respondeu.
+
+    `openrouter/llama-3.1-8b` pode ser servido por qualquer provedor por tras, e
+    "quem respondeu" e exatamente o que a independencia exige saber.
+    """
+    assert familia("openrouter", "meta-llama/llama-3.1-8b-instruct") is None
+
+
+def test_ollama_deriva_porque_o_host_e_conhecido():
+    """Ollama serve muitas familias E roda na sua maquina.
+
+    Diferente do agregador: aqui se sabe exatamente qual peso respondeu, porque
+    o arquivo esta no seu disco. Multi-familia sim, opaco nao.
+    """
+    assert familia("ollama", "llama3.1:8b") == "llama"
+    assert familia("ollama", "modelo-sem-nome-conhecido") is None
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_familias.py -v`
+Expected: FAIL — `No module named 'delphi.familias'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/familias.py
+"""De qual FAMILIA um modelo e — e quando a resposta honesta e "nao sei".
+
+## Por que a familia nao e propriedade do provedor
+
+Era, enquanto todo provedor servia uma familia: `anthropic` serve Claude,
+`gemini` serve Gemini. Ollama serve Llama, Qwen, Mistral, Gemma e o que voce
+baixar; OpenRouter, Groq e Together tambem. A familia passou a ser propriedade
+do PAR `(provedor, modelo)`.
+
+Isso importa porque a lei do juri e sobre familia: jurados de familias
+diferentes entre si e diferentes dos candidatos. Erro correlacionado entre
+jurados faz o painel de tres virar um jurado contado tres vezes, e a
+concordancia entre eles — que o relatorio mede — sai alta por construcao.
+
+## `None` nunca e palpite, e essa e a decisao central deste modulo
+
+Um palpite errado produz um juri que PARECE independente. E o modo de falha mais
+caro que existe aqui: nada quebra, o relatorio fica bonito, e o numero esta
+errado por uma razao que nao aparece em lugar nenhum.
+
+Com `None`, a interface pede a familia em vez de supor — e pedir e barato.
+
+## Agregador e `None` mesmo com nome reconhecivel
+
+`openrouter` com `meta-llama/llama-3.1-8b` parece llama e pode ser servido por
+qualquer provedor por tras, com qualquer quantizacao. "Quem respondeu" e
+exatamente o que a independencia exige saber, e num agregador ninguem sabe.
+
+O Ollama e o oposto: serve muitas familias E o peso esta no seu disco. Multi-
+familia sim, opaco nao — por isso ele deriva.
+"""
+
+from __future__ import annotations
+
+import re
+
+#: Provedores que servem varias familias E dizem qual peso respondeu.
+#: A familia sai do nome do modelo.
+MULTI_FAMILIA = frozenset({"ollama"})
+
+#: Provedores que servem varias familias e NAO dizem qual peso respondeu.
+#: Nao podem ser jurados. Ver a nota do modulo.
+OPACOS = frozenset({"openrouter", "groq", "cerebras", "together", "huggingface"})
+
+#: Prefixo do nome do modelo -> familia. Curta de proposito: cada linha e uma
+#: afirmacao sobre quem treinou o modelo, e afirmacao errada aqui e caro.
+_PADROES: tuple[tuple[str, str], ...] = (
+    (r"^llama|[-/]llama", "llama"),
+    (r"^qwen|[-/]qwen", "qwen"),
+    (r"^mi(?:s|x)tral|[-/]mi(?:s|x)tral", "mistral"),
+    (r"^gemma|[-/]gemma", "google"),
+    (r"^phi\d|[-/]phi\d", "microsoft"),
+    (r"^deepseek|[-/]deepseek", "deepseek"),
+    (r"^(?:command|c4ai)|[-/](?:command|c4ai)", "cohere"),
+    (r"^granite|[-/]granite", "ibm"),
+    (r"^olmo|[-/]olmo", "allenai"),
+)
+
+
+def familia_do_modelo(nome: str) -> str | None:
+    """A familia derivada do NOME. `None` quando nao da para afirmar."""
+    if not nome:
+        return None
+    achatado = nome.lower()
+    for padrao, fam in _PADROES:
+        if re.search(padrao, achatado):
+            return fam
+    return None
+
+
+def familia(provedor: str, modelo: str | None) -> str | None:
+    """A familia do par. Ver a nota do modulo para cada caso."""
+    from delphi.provedores import PROVEDORES
+
+    if provedor in OPACOS:
+        return None
+
+    if provedor in MULTI_FAMILIA:
+        return familia_do_modelo(modelo or "")
+
+    # Provedor de familia unica: ele e a fonte mais confiavel, porque o nome do
+    # modelo pode mudar de convencao entre versoes.
+    declarada = next(
+        (p.familia for p in PROVEDORES if p.nome == provedor and p.familia), None
+    )
+    if declarada and declarada != "local":
+        return declarada
+
+    return familia_do_modelo(modelo or "")
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_familias.py -v`
+Expected: PASS, 5 testes
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/familias.py tests/test_familias.py
+git commit -m "feat(familias): a familia e do PAR (provedor, modelo), nao do provedor
+
+Era do provedor enquanto todo provedor servia uma familia. Ollama serve
+Llama, Qwen, Mistral, Gemma e o que voce baixar — e a lei do juri e sobre
+familia, entao ela passou a ser propriedade do par.
+
+\`None\` NUNCA e palpite, e essa e a decisao central. Palpite errado produz
+um juri que PARECE independente, e e o modo de falha mais caro que existe
+aqui: nada quebra, o relatorio fica bonito, e o numero esta errado por uma
+razao que nao aparece em lugar nenhum. Com \`None\` a interface PEDE a
+familia, e pedir e barato.
+
+Agregador e \`None\` mesmo com nome reconhecivel: \`meta-llama/llama-3.1-8b\`
+no OpenRouter pode ser servido por qualquer provedor por tras, e \"quem
+respondeu\" e exatamente o que a independencia exige saber.
+
+Ollama e o oposto e por isso deriva: serve muitas familias E o peso esta no
+seu disco. Multi-familia sim, opaco nao."
+```
+
+---
+
+### Task 18: A sonda de schema, no download
+
+**Files:**
+- Create: `src/delphi_app/sonda_de_juiz.py`
+- Modify: `src/delphi_app/hub_api.py` (o pull grava no catálogo e sonda)
+- Test: `tests/test_sonda_de_juiz.py`
+
+**Interfaces:**
+- Consumes: `OpenAICompatBackend`, o schema `Veredito`
+- Produces: `sondar(base_url: str, modelo: str) -> Sonda`,
+  `Sonda(pode_julgar: bool, detalhe: str, corpo_recusado: str | None)`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_sonda_de_juiz.py
+from delphi_app.sonda_de_juiz import avaliar_resposta
+
+
+def test_json_valido_no_schema_passa():
+    bruto = '{"winner": "a", "scores": {"clareza": 2}, "rationale": "ok"}'
+    sonda = avaliar_resposta(bruto)
+    assert sonda.pode_julgar is True
+
+
+def test_prosa_no_lugar_de_json_reprova_E_GUARDA_O_CORPO():
+    """O corpo recusado e o que faz a tela dizer POR QUE.
+
+    "Este modelo nao serve como juiz" sem mostrar o que ele respondeu obriga a
+    pessoa a acreditar. Com as primeiras linhas do que veio, ela ve — e
+    geralmente e obvio: o modelo explicou em prosa em vez de devolver o objeto.
+    """
+    bruto = "Claro! Analisando as duas respostas, a primeira parece melhor..."
+    sonda = avaliar_resposta(bruto)
+    assert sonda.pode_julgar is False
+    assert sonda.corpo_recusado and "Claro!" in sonda.corpo_recusado
+
+
+def test_json_valido_fora_do_schema_tambem_reprova():
+    """Formato certo e campo errado ainda e inutil.
+
+    E o caso mais traicoeiro: o modelo aprendeu que se pede JSON e devolve JSON
+    — de outra forma. Sem a validacao de schema isso passaria pela sonda e
+    falharia na chamada 200 de 240.
+    """
+    bruto = '{"melhor": "primeira", "nota": 8}'
+    sonda = avaliar_resposta(bruto)
+    assert sonda.pode_julgar is False
+
+
+def test_json_dentro_de_cercas_de_markdown_passa():
+    """Cerca de codigo e o erro mais comum e o mais inofensivo.
+
+    Reprovar por causa de ```json seria descartar modelo bom por formatacao,
+    e o parser do projeto ja tolera isso em producao.
+    """
+    bruto = '```json\n{"winner": "b", "scores": {"clareza": 1}, "rationale": "x"}\n```'
+    assert avaliar_resposta(bruto).pode_julgar is True
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_sonda_de_juiz.py -v`
+Expected: FAIL — `No module named 'delphi_app.sonda_de_juiz'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi_app/sonda_de_juiz.py
+"""Este modelo consegue ser juiz? Uma pergunta, respondida uma vez.
+
+## O que separa candidato de juiz
+
+Candidato e qualquer modelo que fale. Juiz e um modelo que devolve o VEREDITO
+ESTRUTURADO — e modelo pequeno falha nisso com frequencia, nao por nao saber
+julgar, mas por nao obedecer ao formato.
+
+Hoje isso aparece como `validation error for Veredito` na chamada 200 de 240,
+com a bateria ja paga pela metade.
+
+## A sonda roda no download, e o resultado fica no catalogo
+
+Um par de respostas sinteticas, o schema do veredito, e a pergunta: veio JSON
+valido no formato? O seletor de assento passa a oferecer so modelo que passou —
+e essa e a diferenca entre "o Delphi tem juiz local" e "o Delphi tem juiz local
+que funciona".
+
+## O corpo recusado e guardado, e nao e detalhe
+
+"Este modelo nao serve como juiz" sem mostrar o que ele respondeu obriga a
+pessoa a acreditar. Com as primeiras linhas do que veio, ela VE — e geralmente e
+obvio: o modelo explicou em prosa em vez de devolver o objeto.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+
+#: Cerca de markdown em volta do JSON. E o erro mais comum e o mais inofensivo:
+#: reprovar por causa de ```json descartaria modelo bom por formatacao, e o
+#: parser de producao deste projeto ja tolera.
+_CERCA = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
+
+#: Os campos que o veredito pareado exige. Formato certo e campo errado e o caso
+#: mais traicoeiro — o modelo aprendeu que se pede JSON e devolve JSON, de outra
+#: forma — e sem esta checagem passaria pela sonda e falharia no lote.
+_OBRIGATORIOS = {"winner", "scores", "rationale"}
+
+#: Quanto do corpo recusado a tela mostra. Suficiente para reconhecer prosa,
+#: curto o bastante para nao virar despejo de log.
+_RECORTE = 240
+
+
+@dataclass(frozen=True)
+class Sonda:
+    pode_julgar: bool
+    detalhe: str
+    #: As primeiras linhas do que o modelo respondeu, quando reprovou.
+    corpo_recusado: str | None
+
+
+def avaliar_resposta(bruto: str) -> Sonda:
+    """Julga o que o modelo devolveu. Sem rede — e por isso testavel."""
+    texto = bruto.strip()
+    cercado = _CERCA.match(texto)
+    if cercado:
+        texto = cercado.group(1)
+
+    try:
+        objeto = json.loads(texto)
+    except json.JSONDecodeError:
+        return Sonda(
+            pode_julgar=False,
+            detalhe="A resposta nao e JSON.",
+            corpo_recusado=bruto[:_RECORTE],
+        )
+
+    if not isinstance(objeto, dict):
+        return Sonda(
+            pode_julgar=False,
+            detalhe="A resposta e JSON, mas nao e um objeto.",
+            corpo_recusado=bruto[:_RECORTE],
+        )
+
+    faltando = _OBRIGATORIOS - set(objeto)
+    if faltando:
+        return Sonda(
+            pode_julgar=False,
+            detalhe=(
+                "JSON valido, campos errados. Faltam: "
+                + ", ".join(sorted(faltando))
+            ),
+            corpo_recusado=bruto[:_RECORTE],
+        )
+
+    return Sonda(pode_julgar=True, detalhe="Veredito no formato.", corpo_recusado=None)
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_sonda_de_juiz.py -v`
+Expected: PASS, 4 testes
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi_app/sonda_de_juiz.py tests/test_sonda_de_juiz.py
+git commit -m "feat(juiz): a sonda que separa candidato de juiz
+
+Candidato e qualquer modelo que fale. Juiz e um modelo que devolve o
+veredito ESTRUTURADO, e modelo pequeno falha nisso com frequencia — nao por
+nao saber julgar, mas por nao obedecer ao formato. Hoje isso aparece como
+\`validation error for Veredito\` na chamada 200 de 240, com a bateria ja
+paga pela metade.
+
+A sonda roda no download e o resultado fica no catalogo. O seletor de
+assento passa a oferecer so modelo que passou, e essa e a diferenca entre \"o
+Delphi tem juiz local\" e \"o Delphi tem juiz local que funciona\".
+
+JSON valido com campos errados TAMBEM reprova, e e o caso mais traicoeiro: o
+modelo aprendeu que se pede JSON e devolve JSON, de outra forma. Sem a
+checagem de campo isso passaria pela sonda.
+
+Cerca de markdown passa: reprovar por causa de \`\`\`json descartaria modelo
+bom por formatacao, e o parser de producao ja tolera.
+
+O corpo recusado e guardado. \"Nao serve como juiz\" sem mostrar o que ele
+respondeu obriga a pessoa a acreditar; com as primeiras linhas ela VE, e
+geralmente e obvio."
+```
+
+---
+
+### Task 19: O laço por jurado, quando o júri é local
+
+**Files:**
+- Modify: `src/delphi/stages/judge.py:212`
+- Test: `tests/test_ordem_do_juri.py`
+
+**Interfaces:**
+- Produces: `ordem_de_chamada(pares, jurados, todos_locais: bool) -> Iterator[tuple]`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_ordem_do_juri.py
+from delphi.stages.judge import ordem_de_chamada
+
+
+def test_juri_local_percorre_por_JURADO_e_troca_de_modelo_tres_vezes():
+    """Local: todos os pares com j1, depois com j2, depois com j3.
+
+    A ordem atual e por PAR, com os jurados em paralelo dentro dele. Otimo para
+    remoto — aproveita latencia de rede. Para local significa pedir tres modelos
+    diferentes ao mesmo Ollama a cada par: ou os tres ficam carregados (tres 8B
+    em Q4 sao ~15 GB, mais os candidatos) ou o Ollama descarrega e recarrega a
+    cada chamada. Numa bateria de 40 casos, 720 trocas de modelo.
+
+    Por jurado sao TRES trocas na bateria inteira.
+    """
+    pares = ["p1", "p2", "p3"]
+    jurados = ["j1", "j2", "j3"]
+
+    saida = list(ordem_de_chamada(pares, jurados, todos_locais=True))
+    trocas = sum(
+        1 for i in range(1, len(saida)) if saida[i][1] != saida[i - 1][1]
+    )
+    assert trocas == 2, f"{trocas + 1} modelos carregados; esperado 3"
+    assert saida[0] == ("p1", "j1") and saida[1] == ("p2", "j1")
+
+
+def test_juri_remoto_mantem_a_ordem_por_par():
+    """Remoto: a ordem atual e a melhor e continua.
+
+    Nao ha modelo para carregar, e paralelismo por par aproveita a latencia.
+    """
+    saida = list(ordem_de_chamada(["p1", "p2"], ["j1", "j2"], todos_locais=False))
+    assert saida[0] == ("p1", "j1") and saida[1] == ("p1", "j2")
+
+
+def test_a_ordem_nao_muda_o_CONJUNTO_de_chamadas():
+    """As duas ordens fazem exatamente o mesmo trabalho.
+
+    E o que torna a mudanca segura: o veredito de um par nao depende da ordem em
+    que os jurados foram chamados, e o `judge` ja e retomavel por
+    `(caso, indice, jurado)`. A mudanca e de laco, nao de estado.
+    """
+    pares, jurados = ["p1", "p2", "p3"], ["j1", "j2"]
+    local = set(ordem_de_chamada(pares, jurados, todos_locais=True))
+    remoto = set(ordem_de_chamada(pares, jurados, todos_locais=False))
+    assert local == remoto
+    assert len(local) == 6
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_ordem_do_juri.py -v`
+Expected: FAIL — `ImportError: cannot import name 'ordem_de_chamada'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# em src/delphi/stages/judge.py, antes de `run_judge`
+from typing import Iterator, Sequence, TypeVar
+
+P = TypeVar("P")
+J = TypeVar("J")
+
+
+def ordem_de_chamada(
+    pares: Sequence[P], jurados: Sequence[J], *, todos_locais: bool
+) -> Iterator[tuple[P, J]]:
+    """A ordem em que os pares vao aos jurados.
+
+    ## Por que a ordem importa, e so quando o juri e local
+
+    A ordem original e por PAR, com os jurados em paralelo dentro dele. Para
+    juiz remoto e o otimo: nao ha modelo para carregar, e o paralelismo
+    aproveita a latencia de rede.
+
+    Para juiz LOCAL a mesma ordem pede tres modelos diferentes ao mesmo Ollama a
+    cada par. Ou os tres ficam carregados — tres 8B em Q4 sao ~15 GB, mais os
+    candidatos — ou o Ollama descarrega e recarrega a cada chamada. Numa bateria
+    de 40 casos com 3 geracoes, sao 720 trocas de modelo, e cada troca custa
+    segundos de disco.
+
+    Por JURADO sao tres trocas na bateria inteira.
+
+    ## Por que e seguro
+
+    As duas ordens fazem exatamente o mesmo CONJUNTO de chamadas: o veredito de
+    um par nao depende da ordem em que os jurados foram chamados, e o `judge` ja
+    e retomavel por `(caso, indice, jurado)`. A mudanca e de laco, nao de
+    estado — e ha teste comparando os dois conjuntos.
+    """
+    if todos_locais:
+        for jurado in jurados:
+            for par in pares:
+                yield par, jurado
+    else:
+        for par in pares:
+            for jurado in jurados:
+                yield par, jurado
+```
+
+E em `run_judge`, o laço da linha 212 passa a consumir `ordem_de_chamada`, com
+`todos_locais` vindo de: todos os assentos com `backend == "ollama"` ou
+`base_url` apontando para `localhost`.
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_ordem_do_juri.py -v && uv run pytest -q`
+Expected: PASS, 3 testes novos, suíte inteira verde
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/stages/judge.py tests/test_ordem_do_juri.py
+git commit -m "perf(judge): quando o juri e local, percorre por JURADO
+
+A ordem era por PAR, com os jurados em paralelo dentro dele. Para remoto e o
+otimo — nao ha modelo para carregar e o paralelismo aproveita a latencia.
+
+Para LOCAL a mesma ordem pede tres modelos diferentes ao mesmo Ollama a cada
+par: ou os tres ficam carregados (tres 8B em Q4 sao ~15 GB, mais os
+candidatos) ou o Ollama descarrega e recarrega a cada chamada. Numa bateria
+de 40 casos com 3 geracoes, 720 trocas de modelo.
+
+Por jurado sao TRES trocas na bateria inteira.
+
+E seguro porque as duas ordens fazem o mesmo CONJUNTO de chamadas: o
+veredito de um par nao depende da ordem em que os jurados foram chamados, e
+o \`judge\` ja e retomavel por \`(caso, indice, jurado)\`. Mudanca de laco,
+nao de estado, com teste comparando os dois conjuntos."
+```
+
+---
+
+### Task 20: A legenda da entrada, corrigida
+
+**Files:**
+- Modify: `frontend/src/app/entrada/dados.ts` (`PROVEDORES`)
+- Modify: `frontend/src/app/entrada/textos.ts` (`semAssento`)
+- Test: `tests/test_frontend_architecture.py`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# em tests/test_frontend_architecture.py, no fim
+def test_a_entrada_nao_afirma_que_local_nao_pode_julgar():
+    """A legenda simplificava a ponto de errar.
+
+    A tela desenhava o Ollama com `seat: false` e a legenda "roda os
+    candidatos, entao nao pode julgar". Verdadeiro para o caso desenhado —
+    candidatos Qwen, jurado Qwen — e falso como REGRA: a lei do juri
+    (`protocols/jury.py`) e sobre FAMILIA, nao sobre local versus remoto. Um
+    Llama local julgando candidatos Qwen satisfaz a regra por inteiro.
+
+    A legenda errada custa caro na direcao pior: ela desencoraja o unico
+    caminho que permite um estudo completo sem cartao de credito.
+    """
+    textos = (SRC / "app/entrada/textos.ts").read_text(encoding="utf-8")
+    limpo = _sem_comentario(textos)
+
+    assert "nao pode julgar" not in limpo and "não pode julgar" not in limpo, (
+        "a legenda ainda afirma que o local nao pode julgar"
+    )
+    assert "cannot judge" not in limpo, "idem, em ingles"
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_frontend_architecture.py::test_a_entrada_nao_afirma_que_local_nao_pode_julgar -v`
+Expected: FAIL — a legenda atual diz exatamente isso
+
+- [ ] **Step 3: Corrigir a legenda**
+
+Em `textos.ts`, a chave `semAssento` passa a dizer a regra de verdade:
+
+```ts
+// en
+semAssento: "runs the candidates — a juror from their family would share their bias",
+// pt
+semAssento: "roda os candidatos — um jurado da família deles carregaria o mesmo viés",
+```
+
+E o ponto vazado do Ollama ganha um `title` que ensina em vez de proibir:
+
+```ts
+// dados.ts
+{
+  name: "Ollama",
+  /*
+    `seat: false` continua, e agora significa outra coisa.
+
+    Significava "local não julga", o que é falso: a lei do júri é sobre
+    FAMÍLIA. Passa a significar "neste desenho, o Ollama roda os candidatos" —
+    e o `title` diz a regra, porque a legenda errada desencorajava o único
+    caminho que permite um estudo completo sem cartão de crédito.
+  */
+  seat: false,
+}
+```
+
+- [ ] **Step 4: Verificar**
+
+Run: `cd frontend && npx tsc -b --force && npm run build && cd .. && uv run pytest -q`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add frontend/src/app/entrada tests/test_frontend_architecture.py
+git commit -m "fix(entrada): a legenda dizia que local nao pode julgar, e e falso
+
+A tela desenhava o Ollama com \`seat: false\` e a legenda \"roda os
+candidatos, entao nao pode julgar\". Verdadeiro para o caso desenhado —
+candidatos Qwen, jurado Qwen — e falso como REGRA: a lei do juri
+(\`protocols/jury.py\`) e sobre FAMILIA, nao sobre local versus remoto. Um
+Llama local julgando candidatos Qwen satisfaz a regra por inteiro.
+
+A legenda errada custava caro na direcao pior: desencorajava o unico caminho
+que permite um estudo completo sem cartao de credito — tres jurados locais
+de tres familias distintas, com o erro do juri MEDIDO pelo proprio Delphi.
+
+\`seat: false\` fica e passa a significar \"neste desenho o Ollama roda os
+candidatos\", com a regra no \`title\`."
+```
+
+---
+
+## Self-review da Parte F
+
+**A ordem de execução, se for para escolher o mínimo que entrega a tese:** Task
+17 (família — sem ela nada é validável), Task 18 (a sonda — sem ela o juiz local
+falha no meio do lote), Task 19 (a ordem — sem ela é insuportavelmente lento),
+Task 20 (a legenda — sem ela ninguém tenta). Quatro tarefas, e depois delas um
+estudo completo sem cartão é possível.
+
+**O que depende do que:** Task 17 alimenta a `SalaDoJuri` (Task 14) e o catálogo
+(Parte A). Task 18 depende do download (Task 2). Task 19 é independente. Task 20
+é independente e é a de maior razão valor/esforço da parte inteira.
+
+**O risco que eu não resolvi:** a sonda testa formato, não *qualidade de
+julgamento*. Um modelo pode devolver o veredito perfeitamente formatado e julgar
+mal. A defesa é o κ contra o gold set, que já existe — mas ela só aparece
+*depois* da rodada. Uma sonda de qualidade exigiria um mini gold set embutido, e
+isso é produto próprio: escolher os casos daquele mini-set é escolher o que
+"julgar bem" significa, e essa escolha pertence a quem faz o estudo.
