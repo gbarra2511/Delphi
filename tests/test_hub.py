@@ -49,6 +49,55 @@ def test_o_prefixo_UD_faz_parte_do_rotulo_e_nao_pode_ser_comido():
     assert peso_da_quantizacao("UD-Q4_K_XL") == peso_da_quantizacao("Q4_K_M")
 
 
+def test_o_gguf_PARTIDO_em_varios_arquivos_ainda_conta():
+    """`...-BF16-00001-of-00002.gguf` -> `BF16`.
+
+    Encontrado contra o Hugging Face de verdade: num repositorio de 30B, os tres
+    unicos arquivos que o leitor perdia eram as duas partes do BF16 e uma
+    ternaria. Quantizacao grande e justamente a que nao cabe num arquivo, entao a
+    regra "o nome termina em `.gguf`" apagava da lista exatamente as opcoes de
+    maior qualidade.
+
+    E o pull nao precisa da parte: `hf.co/{repo}:BF16` resolve o conjunto — o
+    Ollama junta. Quem some e a OPCAO na tela, sem erro nenhum aparecer.
+    """
+    assert (
+        quantizacao_do_arquivo("Qwen3-Coder-30B-BF16-00001-of-00002.gguf") == "BF16"
+    )
+    assert quantizacao_do_arquivo("modelo.Q8_0-00003-of-00003.gguf") == "Q8_0"
+
+
+def test_as_duas_partes_do_mesmo_peso_sao_UMA_opcao():
+    """Duas partes, uma linha na tela.
+
+    Sem isto o BF16 apareceria duas vezes, e os dois botoes mandariam o mesmo
+    `pull` — a pessoa leria como "ha duas variantes" e escolheria uma a esmo.
+    """
+    from delphi_app.hub import quantizacoes_dos_nomes
+
+    achados = quantizacoes_dos_nomes(
+        [
+            "BF16/modelo-BF16-00001-of-00002.gguf",
+            "BF16/modelo-BF16-00002-of-00002.gguf",
+            "modelo-Q4_K_M.gguf",
+        ]
+    )
+    assert [q.rotulo for q in achados] == ["Q4_K_M", "BF16"]
+
+
+def test_a_ternaria_TQ_tambem_e_uma_quantizacao():
+    """`TQ1_0` existe, e e a menor de todas.
+
+    Ela nao estava na alternancia `(IQ|Q)\\d`, entao sumia da lista sem aviso.
+    Uma quantizacao ausente nao parece defeito: parece um repositorio que nao
+    publicou aquela opcao.
+    """
+    from delphi_app.hub import peso_da_quantizacao
+
+    assert quantizacao_do_arquivo("modelo-UD-TQ1_0.gguf") == "UD-TQ1_0"
+    assert peso_da_quantizacao("TQ1_0") < peso_da_quantizacao("IQ1_M")
+
+
 def test_arquivo_sem_quantizacao_reconhecivel_e_None():
     """`None` e nao um palpite.
 

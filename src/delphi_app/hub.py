@@ -38,6 +38,17 @@ API = "https://huggingface.co/api"
 #: fica trinta segundos parada e indistinguivel de uma que travou.
 TIMEOUT = 12.0
 
+#: O sufixo de GGUF PARTIDO, opcional e fora da captura.
+#:
+#: Quantizacao grande e justamente a que nao cabe num arquivo: um 30B em BF16
+#: chega como `-00001-of-00002.gguf`. Sem reconhecer isso, o leitor devolvia
+#: `None` e a tela perdia em silencio as opcoes de maior qualidade — e "opcao
+#: ausente" nao parece defeito, parece um repositorio que nao publicou aquilo.
+#:
+#: O pull nao precisa da parte: `hf.co/{repo}:BF16` resolve o conjunto, e o
+#: Ollama junta.
+_PARTE = r"(?:-\d{5}-of-\d{5})?"
+
 #: As quantizacoes do llama.cpp, como aparecem no nome do arquivo.
 #:
 #: A ordem das alternativas importa: `IQ\d` antes de `Q\d` porque o segundo
@@ -47,14 +58,19 @@ TIMEOUT = 12.0
 #: publicadas no hub tem esse prefixo na propria tag do pull
 #: (`hf.co/{repo}:UD-Q4_K_XL`), e devolver `Q4_K_XL` faria a tela oferecer uma
 #: tag inexistente.
+#:
+#: `TQ` e a familia ternaria — a menor de todas, e existe de verdade no hub.
 _QUANT = re.compile(
-    r"[.\-_]((?:UD-)?(?:IQ|Q)\d+(?:_[A-Z0-9]+)*|BF16|F16|F32)\.gguf$",
+    r"[.\-_]((?:UD-)?(?:IQ|TQ|Q)\d+(?:_[A-Z0-9]+)*|BF16|F16|F32)"
+    + _PARTE
+    + r"\.gguf$",
     re.IGNORECASE,
 )
 
 #: Bits aproximados por peso, para ordenar por tamanho. Nao e precisao — e
 #: ordem, e a unica coisa que a lista precisa.
 _BITS = {
+    "tq1": 1.2, "tq2": 2.0,
     "iq1": 1.6, "iq2": 2.2, "iq3": 3.2, "iq4": 4.3,
     "q2": 2.6, "q3": 3.4, "q4": 4.5, "q5": 5.5, "q6": 6.6, "q8": 8.5,
     "bf16": 16.0, "f16": 16.0, "f32": 32.0,
@@ -145,6 +161,25 @@ def buscar(
     ]
 
 
+def quantizacoes_dos_nomes(nomes: list[str]) -> list[Quantizacao]:
+    """Uma entrada por QUANTIZACAO, da menor para a maior.
+
+    Uma por quantizacao e nao uma por arquivo: um peso partido em duas partes
+    apareceria duas vezes, e os dois botoes mandariam o mesmo `pull` — a pessoa
+    leria como "ha duas variantes" e escolheria uma a esmo.
+
+    Funcao separada de `arquivos` para poder ser testada sem rede, que e onde
+    esta a regra que erra.
+    """
+    vistos: dict[str, Quantizacao] = {}
+    for nome in nomes:
+        rotulo = quantizacao_do_arquivo(nome)
+        if rotulo and rotulo not in vistos:
+            vistos[rotulo] = Quantizacao(arquivo=nome, rotulo=rotulo)
+
+    return sorted(vistos.values(), key=lambda q: peso_da_quantizacao(q.rotulo))
+
+
 def arquivos(repo: str) -> tuple[list[Quantizacao], bool]:
     """As quantizacoes de um repositorio, da menor para a maior, e se e gated."""
     with httpx.Client(timeout=TIMEOUT) as cliente:
@@ -152,15 +187,10 @@ def arquivos(repo: str) -> tuple[list[Quantizacao], bool]:
         resp.raise_for_status()
         bruto = resp.json()
 
-    achados = []
-    for irmao in bruto.get("siblings") or []:
-        nome = irmao.get("rfilename") or ""
-        rotulo = quantizacao_do_arquivo(nome)
-        if rotulo:
-            achados.append(Quantizacao(arquivo=nome, rotulo=rotulo))
-
-    achados.sort(key=lambda q: peso_da_quantizacao(q.rotulo))
-    return achados, bool(bruto.get("gated"))
+    nomes = [
+        irmao.get("rfilename") or "" for irmao in (bruto.get("siblings") or [])
+    ]
+    return quantizacoes_dos_nomes(nomes), bool(bruto.get("gated"))
 
 
 def nome_do_pull(repo: str, quant: str) -> str:
