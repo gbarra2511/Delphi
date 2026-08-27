@@ -4928,3 +4928,334 @@ juiz por 20 chamadas por candidato, em vez de descobrir depois de 720.
 antes de saber se a rodada vale. É um custo real, e a tela não deve esconder —
 mas é trabalho que a pessoa faria de qualquer forma, só antecipado para o
 momento em que ele decide algo.
+# PARTE H — quando rotular pode ser um prompt, e quando não pode
+
+A plataforma **já mede** se rotular pode ser um prompt. Ela só não diz isso.
+
+`src/delphi/annotation.py` abre nomeando três saídas, e as duas primeiras são
+exatamente as duas perguntas que decidem:
+
+```
+1. Concordancia entre anotadores — a rubrica e operacionalizavel?
+2. Confiabilidade intra-anotador, do reteste — a tarefa tem teto?
+3. A matriz de confusao que corrige a taxa de vitoria observada.
+```
+
+**"A rubrica é operacionalizável?" é a mesma pergunta que "dá para escrever o
+critério?".** E um critério escrito é um critério promptável — é a mesma frase,
+num campo diferente.
+
+## H.1 O fork, e os três resultados
+
+| α (entre anotadores) | reteste (consigo mesmo) | O que isso significa | O que fazer |
+|---|---|---|---|
+| alto | alto | **o critério está escrito** | ponha na rubrica; rotular passa a medir aderência |
+| baixo | alto | a rubrica não é critério ainda | reescreva a rubrica, não rotule mais |
+| — | baixo | **a tarefa não tem teto** | pare: nenhum juiz acerta, e o número sairia ruído |
+
+**Linha 1 é o seu ponto, e ele é forte.** Se dois humanos lendo a rubrica
+concordam, a rubrica *contém* o critério — e então dar a rubrica ao juiz é dar o
+critério. Rotular deixa de medir gosto e passa a medir **aderência**: o juiz
+segue instrução? Isso é propriedade mecânica, precisa de muito menos rótulo, e é
+o caso em que a sua frase está certa.
+
+**Linha 2 é o caso comum e o mais mal diagnosticado.** α baixo com pessoas
+inteligentes não significa que elas discordam de gosto — significa que a rubrica
+tem ambiguidade, e a resposta é *editar a rubrica*. Rotular mais só produz mais
+desacordo. Hoje a plataforma reporta α e não diz o que fazer com ele.
+
+**Linha 3 é a que salva dinheiro.** Se você discorda de si mesmo no reteste, o
+teto da tarefa está abaixo do que você quer medir. Nenhum juiz — humano, local ou
+remoto — vai acertar, e qualquer κ que saia é ruído com aparência de medida. A
+plataforma tem o reteste embutido (`retest_fraction=0.15`) e essa leitura não
+aparece em lugar nenhum.
+
+## H.2 O caso perigoso: escrevível na sua cabeça, não no papel
+
+Você escreve uma rubrica, ela parece boa, o juiz obedece perfeitamente, o κ sai
+alto — **e o estudo mede a coisa errada com beleza.**
+
+O sinal é a combinação que a tabela acima não cobre por acaso: **α alto e reteste
+baixo.** Duas pessoas concordam entre si e cada uma discorda de si mesma. Isso
+não é critério operacional: é uma âncora compartilhada — as duas leram a mesma
+rubrica e caíram no mesmo atalho, e o atalho não é estável.
+
+É raro, e é o único caso em que um κ alto deve ser lido como alarme.
+
+## H.3 O que o prompt pode fazer, e o que ele não pode
+
+**Não pode produzir o gold set.** Se o gabarito vem de um modelo, o κ passa a
+medir concordância entre dois modelos, e a correção de Rogan–Gladen corrige erro
+de modelo *com* erro de modelo — não cancela nada, e o pior é que não dá para
+saber quanto sobrou. A referência humana é o que faz a correção significar
+alguma coisa.
+
+**Pode re-alocar a atenção humana**, e isso é o ganho real. Um modelo
+pré-classifica quais pares são óbvios e quais são ambíguos, e você rotula os
+ambíguos. Mesmas horas, muito mais informação por hora — porque um par em que os
+dois modelos deram respostas quase idênticas não ensina nada sobre o critério.
+
+> **O prompt não substitui o humano. Ele decide onde o humano olha.**
+
+### E há uma armadilha nisso, que é preciso resolver junto
+
+Se o modelo escolhe os pares, **o gold set deixa de ser amostra aleatória da
+fila** — e a matriz de confusão calculada nele não generaliza para a população.
+Você teria uma matriz medida nos casos difíceis, aplicada a todos.
+
+A correção é estratificar, e ela sai da própria divisão da Parte G:
+
+| Amostra | Como escolhe | Serve para |
+|---|---|---|
+| **aleatória** | a fila determinística, sem filtro | a matriz de confusão, e o κ do relatório |
+| **por incerteza** | onde os modelos mais divergem | afinar a rubrica, e escolher o juiz |
+
+Duas perguntas, duas amostras. E o manifesto grava qual par veio de qual — do
+mesmo jeito que grava seleção contra calibração.
+
+### Task 23: A leitura da rubrica, e o que fazer com ela
+
+**Files:**
+- Create: `src/delphi/diagnostico_da_rubrica.py`
+- Test: `tests/test_diagnostico_da_rubrica.py`
+
+**Interfaces:**
+- Consumes: α entre anotadores e reteste intra-anotador, ambos já calculados
+- Produces: `Diagnostico(estado: str, o_que_fazer: str, alarme: bool)`,
+  `diagnosticar(alpha: float | None, reteste: float | None) -> Diagnostico`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_diagnostico_da_rubrica.py
+from delphi.diagnostico_da_rubrica import diagnosticar
+
+
+def test_alpha_alto_com_reteste_alto_diz_que_o_criterio_esta_ESCRITO():
+    """Este e o caso em que rotular pode virar prompt.
+
+    Se dois humanos lendo a rubrica concordam, a rubrica CONTEM o criterio — e
+    dar a rubrica ao juiz e dar o criterio. Rotular deixa de medir gosto e passa
+    a medir ADERENCIA, que e propriedade mecanica e precisa de muito menos
+    rotulo.
+    """
+    d = diagnosticar(alpha=0.82, reteste=0.88)
+    assert d.estado == "criterio-escrito"
+    assert "rubrica" in d.o_que_fazer.lower()
+    assert d.alarme is False
+
+
+def test_alpha_baixo_manda_REESCREVER_e_nao_rotular_mais():
+    """Alpha baixo com gente inteligente nao e desacordo de gosto.
+
+    E ambiguidade na rubrica, e rotular mais so produz mais desacordo. A
+    plataforma reporta alpha hoje e nao diz o que fazer com ele.
+    """
+    d = diagnosticar(alpha=0.41, reteste=0.85)
+    assert d.estado == "rubrica-ambigua"
+    assert "reescrev" in d.o_que_fazer.lower()
+
+
+def test_reteste_baixo_manda_PARAR():
+    """Discordar de si mesmo significa que a tarefa nao tem teto.
+
+    Nenhum juiz — humano, local ou remoto — vai acertar, e qualquer kappa que
+    saia e ruido com aparencia de medida. E a leitura que economiza mais
+    dinheiro, e ela nao aparece em lugar nenhum hoje.
+    """
+    d = diagnosticar(alpha=0.80, reteste=0.44)
+    assert d.estado == "tarefa-sem-teto"
+    assert d.alarme is True
+
+
+def test_alpha_alto_com_reteste_baixo_e_o_UNICO_kappa_alto_que_e_alarme():
+    """Duas pessoas concordam entre si e cada uma discorda de si mesma.
+
+    Nao e criterio operacional: e ancora compartilhada — as duas leram a mesma
+    rubrica, cairam no mesmo atalho, e o atalho nao e estavel. E o unico caso em
+    que numero bom deve ser lido como aviso.
+    """
+    d = diagnosticar(alpha=0.86, reteste=0.48)
+    assert d.alarme is True
+    assert "ancora" in d.o_que_fazer.lower() or "âncora" in d.o_que_fazer.lower()
+
+
+def test_sem_medida_nao_ha_diagnostico():
+    """Antes do gold set nao ha o que diagnosticar, e inventar seria pior.
+
+    `None` diz "rotule primeiro"; um valor default diria "esta tudo bem".
+    """
+    d = diagnosticar(alpha=None, reteste=None)
+    assert d.estado == "sem-medida"
+    assert d.alarme is False
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_diagnostico_da_rubrica.py -v`
+Expected: FAIL — `No module named 'delphi.diagnostico_da_rubrica'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/diagnostico_da_rubrica.py
+"""O que fazer com o alpha e o reteste — e a plataforma nao dizia.
+
+`annotation.py` abre nomeando as tres saidas da anotacao, e as duas primeiras
+sao perguntas:
+
+1. Concordancia entre anotadores — **a rubrica e operacionalizavel?**
+2. Confiabilidade intra-anotador, do reteste — **a tarefa tem teto?**
+
+A primeira e a mesma pergunta que "da para ESCREVER o criterio?" — e criterio
+escrito e criterio promptavel. E a mesma frase, num campo diferente.
+
+Os dois numeros sao calculados hoje e reportados como diagnostico. Este modulo
+os transforma em DECISAO, porque cada combinacao tem uma acao diferente e
+nenhuma delas e "rotule mais".
+
+## A combinacao que e alarme com numero bom
+
+Alpha alto e reteste baixo: duas pessoas concordam entre si e cada uma discorda
+de si mesma. Nao e criterio operacional — e ancora compartilhada: as duas leram
+a mesma rubrica, cairam no mesmo atalho, e o atalho nao e estavel. E o unico
+caso em que um kappa alto deve ser lido como aviso.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+#: Piso de alpha para a rubrica contar como operacionalizavel. O mesmo limiar
+#: que `RunPage` ja usa para o alpha de Krippendorff.
+ALPHA_MINIMO = 0.667
+
+#: Piso de reteste. Abaixo disto a pessoa discorda de si mesma o suficiente para
+#: o teto da tarefa ficar abaixo do que se quer medir.
+RETESTE_MINIMO = 0.70
+
+
+@dataclass(frozen=True)
+class Diagnostico:
+    estado: str
+    o_que_fazer: str
+    #: `True` quando o proximo passo NAO e rotular mais. Ver a nota do modulo.
+    alarme: bool
+
+
+def diagnosticar(alpha: float | None, reteste: float | None) -> Diagnostico:
+    if alpha is None or reteste is None:
+        # Inventar um default diria "esta tudo bem" sobre uma medida que nao
+        # existe. `None` diz "rotule primeiro", que e a verdade.
+        return Diagnostico(
+            estado="sem-medida",
+            o_que_fazer=(
+                "Rotule um punhado de pares para saber se a rubrica esta "
+                "operacionalizavel."
+            ),
+            alarme=False,
+        )
+
+    if reteste < RETESTE_MINIMO and alpha >= ALPHA_MINIMO:
+        return Diagnostico(
+            estado="ancora-compartilhada",
+            o_que_fazer=(
+                "Voces concordam entre si e cada um discorda de si mesmo. Isso e "
+                "ancora compartilhada, nao criterio: a rubrica esta levando os "
+                "dois ao mesmo atalho, e o atalho nao e estavel. Reveja o que a "
+                "rubrica sugere sem dizer."
+            ),
+            alarme=True,
+        )
+
+    if reteste < RETESTE_MINIMO:
+        return Diagnostico(
+            estado="tarefa-sem-teto",
+            o_que_fazer=(
+                "O reteste mostra que a tarefa nao tem teto: nenhum juiz vai "
+                "acertar o que voce mesmo nao repete. Estreite a pergunta antes "
+                "de gastar com julgamento."
+            ),
+            alarme=True,
+        )
+
+    if alpha < ALPHA_MINIMO:
+        return Diagnostico(
+            estado="rubrica-ambigua",
+            o_que_fazer=(
+                "Reescreva a rubrica em vez de rotular mais. Alpha baixo com "
+                "anotadores atentos e ambiguidade no texto, e mais rotulo so "
+                "produz mais desacordo."
+            ),
+            alarme=True,
+        )
+
+    return Diagnostico(
+        estado="criterio-escrito",
+        o_que_fazer=(
+            "O criterio esta na rubrica: dois anotadores concordam lendo ela, e "
+            "cada um se repete. Da para dar a rubrica ao juiz e passar a medir "
+            "ADERENCIA em vez de gosto — o que precisa de muito menos rotulo."
+        ),
+        alarme=False,
+    )
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_diagnostico_da_rubrica.py -v`
+Expected: PASS, 5 testes
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/diagnostico_da_rubrica.py tests/test_diagnostico_da_rubrica.py
+git commit -m "feat(rubrica): o alpha e o reteste viram DECISAO, nao diagnostico
+
+\`annotation.py\` abre nomeando as duas perguntas — \"a rubrica e
+operacionalizavel?\" e \"a tarefa tem teto?\" — e a primeira e a mesma
+pergunta que \"da para ESCREVER o criterio?\". Criterio escrito e criterio
+promptavel: e a mesma frase, num campo diferente.
+
+Os dois numeros ja sao calculados e reportados como diagnostico. Aqui eles
+viram acao, porque cada combinacao pede uma coisa diferente e nenhuma delas
+e \"rotule mais\":
+
+- alpha alto + reteste alto: o criterio esta na rubrica. Da para dar a
+  rubrica ao juiz e passar a medir ADERENCIA em vez de gosto.
+- alpha baixo: REESCREVA a rubrica. Alpha baixo com anotadores atentos e
+  ambiguidade no texto, e mais rotulo so produz mais desacordo.
+- reteste baixo: PARE. Nenhum juiz acerta o que voce mesmo nao repete.
+
+E a combinacao que e alarme com numero bom: alpha alto com reteste baixo.
+Duas pessoas concordam entre si e cada uma discorda de si mesma — ancora
+compartilhada, nao criterio: as duas leram a mesma rubrica, cairam no mesmo
+atalho, e o atalho nao e estavel. E o unico caso em que kappa alto deve ser
+lido como aviso.
+
+Sem medida, \`None\` diz \"rotule primeiro\". Um default diria \"esta tudo
+bem\" sobre algo que nao foi medido."
+```
+
+---
+
+## Self-review da Parte H
+
+**A resposta à observação:** sim, e a plataforma já sabe *quando*. Se α é alto, o
+critério está escrito — e escrito é promptável. A partir daí rotular mede
+aderência, não gosto, e precisa de muito menos rótulo. Se α é baixo, nenhum
+prompt resolve, porque o critério ainda não existe fora da sua cabeça.
+
+**O que o prompt nunca faz:** produzir o gabarito. Gabarito de modelo faz o κ
+medir concordância entre modelos, e a correção passa a corrigir erro de modelo
+com erro de modelo.
+
+**O que ele faz bem:** decidir onde o humano olha. E isso exige estratificar —
+amostra aleatória para a matriz de confusão, amostra por incerteza para afinar a
+rubrica —, senão a matriz sai medida nos casos difíceis e aplicada a todos.
+
+**O que ficou de fora:** a amostragem por incerteza em si. Ela precisa de um
+sinal de divergência entre os candidatos, e o lugar natural é o próprio
+`samples.jsonl` — mas escolher a métrica de divergência (distância de embedding?
+desacordo do júri? comprimento?) é uma decisão de método que merece a mesma
+disciplina do resto. Não é tarefa: é a próxima spec.
