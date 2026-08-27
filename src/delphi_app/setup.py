@@ -36,9 +36,12 @@ from typing import AsyncIterator
 import httpx
 import yaml
 
+from delphi.backends import ollama_host
 from delphi.gguf import GGUFError, read_gguf_header
 
-DEFAULT_HOST = "http://localhost:11434"
+#: Mesmo dono de `runtime/ollama.py`: `delphi.backends.ollama_host`, que le
+#: `OLLAMA_HOST`. Ter duas constantes fazia metade da tela achar o Ollama.
+DEFAULT_HOST = ollama_host()
 
 #: Onde o Ollama guarda manifestos e blobs. `OLLAMA_MODELS` sobrescreve, e quem
 #: mexeu nisso tem razoes proprias — ler a variavel e mais barato que explicar

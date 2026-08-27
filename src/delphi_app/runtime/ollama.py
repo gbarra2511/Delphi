@@ -12,6 +12,8 @@ from typing import AsyncIterator
 
 import httpx
 
+from delphi.backends import ollama_host
+
 from delphi_app.config import GenerationParams, ModelSpec
 from delphi_app.runtime.base import (
     DoneEvent,
@@ -22,7 +24,10 @@ from delphi_app.runtime.base import (
     ToolCallEvent,
 )
 
-DEFAULT_BASE_URL = "http://localhost:11434"
+#: O endereco vem de `delphi.backends`, que le `OLLAMA_HOST`. Nao e reexport
+#: por conveniencia: era uma constante cravada aqui, outra em `setup.py` e uma
+#: terceira na tabela de provedores, e nenhuma lia a variavel de ambiente.
+DEFAULT_BASE_URL = ollama_host()
 KEEP_ALIVE = "30m"
 
 

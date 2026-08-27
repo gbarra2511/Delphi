@@ -37,6 +37,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from delphi.backends import ollama_base_url
+
 CONFERIDO_EM = "2026-08-27"
 
 
@@ -144,7 +146,9 @@ PROVEDORES: tuple[Provedor, ...] = (
         nome="ollama",
         rotulo="Ollama",
         console=None,
-        base_url="http://localhost:11434/v1",
+        # Deriva do dono do endereco: cravar aqui daria uma quarta copia, e
+        # esta e a que a tela leria.
+        base_url=ollama_base_url(),
         compativel_openai=True,
         familia="local",
         tem_camada_gratis=True,

@@ -103,6 +103,45 @@ class Provider:
         return override or os.environ.get(self.model_env) or self.default_model
 
 
+#: Onde o Ollama atende. UM dono, e a variavel de ambiente lida aqui.
+#:
+#: O endereco estava cravado em tres lugares — a listagem de modelos, o adaptador
+#: de runtime e a tabela de provedores —, e nenhum lia `OLLAMA_HOST`. Quem roda o
+#: Ollama noutra porta ou noutra maquina da rede nao conseguia usar a plataforma,
+#: e a incoerencia era visivel de perto: `OLLAMA_MODELS` era honrado e o host nao.
+#:
+#: Tres copias de um endereco divergem em silencio, e o sintoma e o pior tipo:
+#: metade da tela acha o Ollama e a outra metade nao.
+_OLLAMA_HOST_ENV = "OLLAMA_HOST"
+_OLLAMA_PADRAO = "http://localhost:11434"
+
+
+def ollama_host() -> str:
+    """A raiz do Ollama, com esquema garantido.
+
+    `OLLAMA_HOST=127.0.0.1:11435` sem esquema e a forma que o proprio Ollama
+    documenta, entao aceita-la nao e conveniencia: e ler a variavel como ela e
+    escrita na pratica. Sem isto, `httpx` levantaria "Request URL is missing an
+    'http://'", que nao aponta para a variavel de ambiente.
+    """
+    bruto = (os.environ.get(_OLLAMA_HOST_ENV) or "").strip()
+    if not bruto:
+        return _OLLAMA_PADRAO
+    if "://" not in bruto:
+        bruto = f"http://{bruto}"
+    return bruto.rstrip("/")
+
+
+def ollama_base_url() -> str:
+    """A base do endpoint compativel com OpenAI: `{host}/v1`.
+
+    A barra sobrando no fim do host daria `//v1`, e o 404 resultante sairia do
+    provedor — erro de configuracao aparecendo como falha do juiz tres telas
+    adiante de onde daria para entender.
+    """
+    return f"{ollama_host()}/v1"
+
+
 #: Os provedores conhecidos, em ORDEM DE PRECEDENCIA para a deteccao
 #: automatica.
 #:
@@ -481,6 +520,35 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
                 f"Backend 'compat' requested, but these variables are missing: {', '.join(faltando)}."
             )
         return OpenAICompatBackend(base_url=base_url, api_key=chave, model=alvo)
+
+    if provider == "ollama":
+        # O ASSENTO LOCAL DO JURI.
+        #
+        # Nao ha backend novo: o Ollama fala `chat/completions` em `/v1`, e a
+        # validacao do veredito e feita com Pydantic do lado do cliente de
+        # qualquer forma. E o que torna um juri numa maquina so barato — dois
+        # modelos de familias diferentes no disco, sem chave nenhuma.
+        #
+        # `model` e OBRIGATORIO, e nao ha padrao. E a mesma regra que o resto
+        # desta funcao carrega: um assento que pediu Gemini e recebeu Claude
+        # porque era o que estava configurado destroi a independencia que e a
+        # razao de o painel existir. Localmente o risco e igual — cair num
+        # modelo qualquer do disco poria no painel um jurado que ninguem
+        # escolheu, e possivelmente da familia do candidato.
+        if not model:
+            raise JudgeError(
+                "Backend 'ollama' requested with no model. A jury seat has no "
+                "default: name the model, as in `gemma3:4b`."
+            )
+        return OpenAICompatBackend(
+            base_url=ollama_base_url(),
+            # O Ollama ignora a credencial, mas o cabecalho e obrigatorio no
+            # protocolo. String fixa em vez de vazia: vazia viraria
+            # `Authorization: Bearer `, que alguns proxies recusam.
+            api_key="ollama",
+            model=model,
+            label_override="Ollama",
+        )
 
     if provider == "foundry-claude":
         if not os.environ.get(_FOUNDRY_KEY):
