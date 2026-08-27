@@ -78,14 +78,55 @@ export type Conclave = {
  */
 export const MIN_PASSO = 22;
 
-/** Abertura total do arco, em graus. 140 deixa os extremos acima da horizontal. */
-const ABERTURA = 140;
+/**
+ * Abertura total do arco, em graus — medida NA MARCA.
+ *
+ * Os cinco pontos de `DelphiMark` num quadro de 24: o do topo em (12, 6.9) e os
+ * das pontas em (3.6, 13.4). Isso dá cerca de 53° de cada lado da vertical, ou
+ * 106 de abertura. Era 140 aqui, e os extremos ficavam quase na horizontal —
+ * encostando no canto do nó, o que reduzia a linha de conexão a 5px e fazia o
+ * desenho ler como um leque, não como um conclave.
+ */
+const ABERTURA = 106;
 
 /** Raio do assento. A linha nasce na borda dele, não no meio. */
 export const RAIO_DO_ASSENTO = 15;
 
-/** O quanto o rótulo se afasta do assento, em pixels ao longo do raio. */
-const AFASTAMENTO = 26;
+/** O quanto o rótulo se afasta da BORDA do assento, ao longo do raio. */
+const AFASTAMENTO = 10;
+
+/**
+ * Largura reservada para o rótulo lateral, e ela não é opcional.
+ *
+ * Os assentos das pontas têm o texto crescendo para FORA (`text-anchor` `end` à
+ * esquerda, `start` à direita). Sem reservar essa faixa, o arco se estende até a
+ * margem e o rótulo é cortado pela borda do SVG — foi exatamente o que aconteceu:
+ * "Claude API" apareceu como "de API".
+ *
+ * O número é um orçamento, não uma medida: a geometria não pode medir texto. Quem
+ * desenha corta o rótulo em `MAX_CARACTERES` para caber nele.
+ */
+const RESERVA_LATERAL = 104;
+
+/** Caracteres que caibam em `RESERVA_LATERAL` a 11px monoespaçado. */
+export const MAX_CARACTERES = 15;
+
+/** Distância entre as duas linhas do rótulo. Quem desenha usa o mesmo valor. */
+export const ENTRELINHA_DO_ROTULO = 13;
+
+/**
+ * O espaço que o bloco de rótulo ocupa ACIMA da borda do assento.
+ *
+ * A conta é `AFASTAMENTO + ENTRELINHA + altura da maiúscula` = 10 + 13 + 11. Não
+ * é "duas linhas de 11px": o valor errado deixava o topo do texto 6px fora da
+ * margem, e a asserção contou a diferença exata.
+ *
+ * Entra em DOIS lugares. No raio vertical, para o assento do topo não empurrar o
+ * próprio rótulo fora da caixa. E no deslocamento do rótulo do assento central,
+ * que precisa subir o bloco inteiro — senão a segunda linha (a família) cai
+ * DENTRO do círculo, que foi o segundo defeito visível no render.
+ */
+const ALTURA_DO_ROTULO = AFASTAMENTO + ENTRELINHA_DO_ROTULO + 11;
 
 export function conclave(
   n: number,
@@ -110,10 +151,17 @@ export function conclave(
   // o desenho inteiro no terço de cima com o resto vazio.
   const cy = altura - margem - no.altura / 2;
 
-  // O raio vertical leva o assento mais alto até a margem de cima. O horizontal
-  // respeita a margem lateral E o espaço do rótulo, que cresce para fora.
-  const ry = cy - margem - RAIO_DO_ASSENTO;
-  const rx = Math.min(largura / 2 - margem - RAIO_DO_ASSENTO, ry * 1.35);
+  // O raio vertical leva o assento mais alto até a margem de cima, DESCONTANDO
+  // o bloco de rótulo que fica acima dele. O horizontal desconta a faixa
+  // reservada ao rótulo lateral — sem isso o texto das pontas é cortado pela
+  // borda do SVG, e "Claude API" sai como "de API".
+  const ry = cy - margem - RAIO_DO_ASSENTO - ALTURA_DO_ROTULO;
+
+  // O horizontal desconta a faixa reservada ao rótulo lateral — sem isso o
+  // texto das pontas é cortado pela borda do SVG, e "Claude API" sai como
+  // "de API". O `ry * 1.15` impede o arco de virar uma elipse muito achatada
+  // numa caixa larga, o que poria os extremos rentes ao nó.
+  const rx = Math.min(largura / 2 - margem - RESERVA_LATERAL, ry * 1.15);
 
   const total = Math.max(1, Math.floor(n));
   const passo = total > 1 ? abertura / (total - 1) : 0;
@@ -131,13 +179,21 @@ export function conclave(
 
     const ponto = { x: cx + rx * cos, y: cy - ry * sen };
 
+    const ancora = cos < -0.2 ? "end" : cos > 0.2 ? "start" : "middle";
+    const empurrao = RAIO_DO_ASSENTO + AFASTAMENTO;
+
     assentos.push({
       centro: ponto,
       rotulo: {
-        x: ponto.x + AFASTAMENTO * cos,
-        y: ponto.y - AFASTAMENTO * sen,
+        x: ponto.x + empurrao * cos,
+        // O assento do topo tem o rótulo ACIMA dele, e o bloco tem duas linhas:
+        // sem subir a segunda linha inteira, a família cai dentro do círculo.
+        y:
+          ponto.y -
+          empurrao * sen -
+          (ancora === "middle" ? ENTRELINHA_DO_ROTULO : 0),
       },
-      ancora: cos < -0.2 ? "end" : cos > 0.2 ? "start" : "middle",
+      ancora,
       linha: linhaAteONo(ponto, centro, no),
       angulo,
     });
@@ -174,7 +230,8 @@ export function linhaAteONo(
   // Do CENTRO para fora, ao longo de -u, quanto andar até sair do retângulo.
   // `Infinity` quando a componente é zero: uma linha perfeitamente vertical não
   // cruza as bordas laterais, e dividir por zero devolveria NaN em vez disso.
-  const tHorizontal = ux !== 0 ? meiaL / Math.abs(ux) : Number.POSITIVE_INFINITY;
+  const tHorizontal =
+    ux !== 0 ? meiaL / Math.abs(ux) : Number.POSITIVE_INFINITY;
   const tVertical = uy !== 0 ? meiaA / Math.abs(uy) : Number.POSITIVE_INFINITY;
   const recuoDoNo = Math.min(tHorizontal, tVertical);
 

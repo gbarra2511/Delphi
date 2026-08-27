@@ -651,6 +651,45 @@ const EN = {
       "A free tier often trains on what you send it. The platform promises your run data never leaves this machine — sending study cases to a free endpoint breaks that promise from the outside.",
   },
 
+  juri: {
+    tituloDaSala: "The jury room",
+    convocar: "Convene the jury",
+    convocarDica:
+      "The jurors judge this pair, live, with the same protocol the batch uses — including the position swap.",
+    deliberando: "Deliberating",
+    desistir: "Give up",
+    voltar: "Back to the transcript",
+    assentos: "Seats",
+    escolherJurados: "Choose the jurors",
+    semJurados: "No juror seated",
+    semJuradosDica:
+      "A jury needs at least two distinct families. Local models count — the law is about family, not about local versus remote.",
+    familiaDesconhecida: "family unknown",
+    painelNaoSeSustenta: "This is not a decorrelated panel",
+    empate: "tie",
+    inconsistente: "inconsistent under swap",
+    absteve: "abstained",
+    veredito: "Verdict",
+    swapDiscordou: "the orders disagreed",
+    swapDica:
+      "The same juror gave opposite verdicts seeing the same content in the other order. That is a failure of the judge on this pair, not a tie.",
+    naoEPainel: "not a panel",
+    abstencoes: (n: number): string =>
+      n === 1 ? "1 abstention" : `${n} abstentions`,
+    concordancia: (pct: number): string =>
+      `${pct}% of the consistent jurors voted for the winner.`,
+    concordanciaSemPainel:
+      "With jurors from the same family this figure comes out high by construction, and says nothing about agreement.",
+    excluidos: (nomes: string): string =>
+      `Excluded from the tally for inconsistency: ${nomes}. Recorded, never silent.`,
+    chamadas: (n: number): string => `${n} judge calls`,
+    rubrica: "rubric",
+    precisaDePar:
+      "Ask something first: the jury judges a pair of answers, and there is none yet.",
+    candidatoSemFamilia:
+      "One of the models being judged is not in the local list, so its family is unknown — the rule that a juror must not share a family with a candidate cannot be checked for it.",
+  },
+
   procedencia: {
     titulo: "Add a model",
     descricao:
@@ -1442,6 +1481,45 @@ const PT: Dicionario = {
       "Agregador não pode ocupar assento no júri: não se sabe qual provedor atendeu a chamada.",
     compatGratisAviso:
       "Camada gratuita costuma treinar com o que você manda. A plataforma promete que os dados da rodada nunca saem desta máquina — mandar caso de estudo para um endpoint gratuito quebra essa promessa por fora.",
+  },
+
+  juri: {
+    tituloDaSala: "A sala do júri",
+    convocar: "Convocar o júri",
+    convocarDica:
+      "Os jurados julgam este par, ao vivo, com o mesmo protocolo que o lote usa — inclusive a troca de posição.",
+    deliberando: "Deliberando",
+    desistir: "Desistir",
+    voltar: "Voltar à conversa",
+    assentos: "Assentos",
+    escolherJurados: "Escolher os jurados",
+    semJurados: "Nenhum jurado sentado",
+    semJuradosDica:
+      "Um júri precisa de pelo menos duas famílias distintas. Modelo local conta — a lei é sobre família, e não sobre local versus remoto.",
+    familiaDesconhecida: "família desconhecida",
+    painelNaoSeSustenta: "Isto não é um painel decorrelacionado",
+    empate: "empate",
+    inconsistente: "inconsistente sob troca",
+    absteve: "absteve-se",
+    veredito: "Veredito",
+    swapDiscordou: "as ordens discordaram",
+    swapDica:
+      "O mesmo jurado deu vereditos opostos vendo o mesmo conteúdo na outra ordem. Isso é falha do juiz neste par, e não empate.",
+    naoEPainel: "não é painel",
+    abstencoes: (n: number): string =>
+      n === 1 ? "1 abstenção" : `${n} abstenções`,
+    concordancia: (pct: number): string =>
+      `${pct}% dos jurados consistentes votaram no vencedor.`,
+    concordanciaSemPainel:
+      "Com jurados da mesma família este número sai alto por construção, e não diz nada sobre acordo.",
+    excluidos: (nomes: string): string =>
+      `Excluídos da contagem por inconsistência: ${nomes}. Registrado, nunca em silêncio.`,
+    chamadas: (n: number): string => `${n} chamadas ao juiz`,
+    rubrica: "rubrica",
+    precisaDePar:
+      "Pergunte algo primeiro: o júri julga um par de respostas, e ainda não há nenhum.",
+    candidatoSemFamilia:
+      "Um dos modelos julgados não está na lista local, então a família dele é desconhecida — a regra de que jurado não pode ser da família de um candidato não pode ser verificada para ele.",
   },
 
   procedencia: {

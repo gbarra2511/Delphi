@@ -59,9 +59,14 @@ from pydantic import BaseModel, Field
 from delphi.backends import JudgeError, build_backend
 from delphi.familias import Assento, familia, painel_se_sustenta
 from delphi.judge_schema import Judgment
-from delphi.protocols.base import JudgeReply
+from delphi.protocols.base import ORDER_AB, TIE, JudgeReply
 from delphi.protocols.jury import JuryProtocol
-from delphi.protocols.pairwise import PairwiseProtocol
+from delphi.protocols.pairwise import (
+    SINONIMOS_EMPATE,
+    VENCEDORES_VALIDOS,
+    PairwiseProtocol,
+    unswap,
+)
 from delphi.rubric import DEFAULT_RUBRIC, load_rubric
 
 #: Provedores cujo peso mora nesta maquina. So estes pegam a tranca de VRAM.
@@ -222,9 +227,23 @@ def create_jury_router(
                             "juror": chave,
                             "order": req.meta["order"],
                             "index": indice,
+                            # A palavra CRUA do juiz. A tela mostra o que ele
+                            # de fato disse.
                             "winner": (
                                 resposta.judgment.winner if resposta.judgment else None
                             ),
+                            # E QUEM ganhou, ja desinvertido aqui.
+                            #
+                            # Na ordem `ba` as respostas sao apresentadas
+                            # trocadas, entao um juiz que diz "A" esta dizendo
+                            # que o modelo B ganhou. `unswap` mora em
+                            # `protocols.pairwise`, num lugar so — deixar a tela
+                            # desinverter poria a regra em duas linguagens, e com
+                            # o sinal trocado numa delas todo jurado consistente
+                            # pareceria inconsistente. Nao ha erro nem teste
+                            # vermelho: sai um vies de posicao perfeito com
+                            # numeros plausiveis.
+                            "winner_model": _vencedor_do_modelo(resposta),
                             "rationale": (
                                 resposta.judgment.rationale
                                 if resposta.judgment
@@ -324,6 +343,23 @@ def chaves_dos_assentos(entradas: list[AssentoEntrada]) -> list[str]:
         vistas[base] = n + 1
         saida.append(base if n == 0 else f"{base}#{n + 1}")
     return saida
+
+
+def _vencedor_do_modelo(resposta: JudgeReply) -> str | None:
+    """Quem ganhou, no espaco dos MODELOS. `None` quando nao houve voto.
+
+    Vocabulario fora do esperado tambem e `None`: um juiz que respondeu
+    "Resposta A, claramente" parou de seguir o schema, e tratar isso como voto
+    contaria ruido como decisao. E a mesma regra que `_voto` aplica no lote.
+    """
+    if resposta.judgment is None:
+        return None
+    bruto = (resposta.judgment.winner or "").strip().lower()
+    if bruto in SINONIMOS_EMPATE:
+        bruto = TIE
+    if bruto not in VENCEDORES_VALIDOS:
+        return None
+    return unswap(bruto, resposta.request.meta.get("order", ORDER_AB))
 
 
 def _payload(request):

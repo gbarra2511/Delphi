@@ -175,6 +175,56 @@ def test_cada_jurado_e_perguntado_nas_DUAS_ordens(rubrica):
     ]
 
 
+def test_o_vencedor_chega_JA_DESINVERTIDO_no_stream(rubrica):
+    """A ordem `ba` apresenta as respostas trocadas, e a tela nao pode desfazer isso.
+
+    Na segunda ordem, "Resposta A" no prompt e o texto do modelo B — entao um
+    juiz que responde `A` esta dizendo que B ganhou. A traducao e `unswap`, e ela
+    mora no servidor, num lugar so.
+
+    Deixar a tela desinverter poria a regra em duas linguagens, e com o SINAL
+    invertido numa delas todo jurado consistente pareceria inconsistente e
+    vice-versa. Nao ha erro, nao ha teste vermelho: sai um vies de posicao
+    perfeito com numeros plausiveis.
+
+    `winner` continua sendo a palavra crua do juiz, para a tela poder mostrar o
+    que ele de fato disse; `winner_model` e quem ganhou.
+    """
+    # O falso responde sempre "A". Em `ab` isso e o modelo a; em `ba`, o b.
+    cliente = _app(lambda p, model=None: BackendFalso(p, model or "m"), rubrica)
+    resp = cliente.post(
+        "/api/jury", json={**PAR, "jurors": [{"provider": "anthropic"}]}
+    )
+    por_ordem = {
+        e["order"]: e for e in _eventos(resp) if e["type"] == "replied"
+    }
+
+    assert por_ordem["ab"]["winner"] == "A", "a palavra crua do juiz nao mudou"
+    assert por_ordem["ba"]["winner"] == "A"
+
+    assert por_ordem["ab"]["winner_model"] == "a"
+    assert por_ordem["ba"]["winner_model"] == "b", (
+        "o vencedor da ordem invertida saiu do stream sem desinverter"
+    )
+
+
+def test_empate_nao_e_invertido(rubrica):
+    """Empate na ordem `ba` continua empate. Inverter daria um vencedor do nada."""
+    cliente = _app(
+        lambda p, model=None: BackendFalso(p, model or "m", vencedor="empate"),
+        rubrica,
+    )
+    resp = cliente.post(
+        "/api/jury", json={**PAR, "jurors": [{"provider": "anthropic"}]}
+    )
+    modelos = {
+        e["order"]: e["winner_model"]
+        for e in _eventos(resp)
+        if e["type"] == "replied"
+    }
+    assert modelos == {"ab": "empate", "ba": "empate"}
+
+
 def test_jurado_que_falha_e_ABSTENCAO_e_nao_empate(rubrica):
     """Falha de provedor empurrada para o meio esconderia quantos julgaram.
 

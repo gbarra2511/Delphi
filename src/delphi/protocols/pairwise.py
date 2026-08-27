@@ -9,7 +9,7 @@ como `inconsistente` em vez de entrar na taxa de vitoria como se fosse dado.
 **O espaco de resposta do juiz nao e o espaco dos modelos.** O juiz sempre fala
 de "Resposta A" e "Resposta B", que sao POSICOES no prompt. Na ordem invertida a
 posicao A e ocupada pelo modelo B. Traduzir de volta e a unica coisa realmente
-delicada deste modulo — ver `_unswap`.
+delicada deste modulo — ver `unswap`.
 """
 
 from __future__ import annotations
@@ -36,8 +36,14 @@ VENCEDORES_VALIDOS = {WINNER_A, WINNER_B, TIE}
 SINONIMOS_EMPATE = {"empate", "tie", "draw", "igual"}
 
 
-def _unswap(winner: str, order: str) -> str:
+def unswap(winner: str, order: str) -> str:
     """Traduz o veredito do juiz para o espaco dos MODELOS.
+
+    PUBLICA de proposito. A rota do juri ao vivo precisa desta traducao para
+    mandar o vencedor ja desinvertido no stream — a alternativa era a tela
+    reimplementar a regra em TypeScript, e uma regra em duas linguagens com o
+    SINAL invertido numa delas faria todo jurado consistente parecer
+    inconsistente. Bug plausivel, do pior tipo.
 
     O juiz sempre fala em "primeira" e "segunda" resposta, rotuladas A e B no
     prompt. Na ordem `ba`, a primeira e o modelo B. Sem esta traducao, o
@@ -164,7 +170,7 @@ class PairwiseProtocol:
                 continue
             order = reply.request.meta.get("order", ORDER_AB)
             ordens.add(order)
-            votos.append(_unswap(voto, order))
+            votos.append(unswap(voto, order))
             por_modelo = _notas_por_modelo(reply, order)
             notas[WINNER_A].append(por_modelo[WINNER_A])
             notas[WINNER_B].append(por_modelo[WINNER_B])

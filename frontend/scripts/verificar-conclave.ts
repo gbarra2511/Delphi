@@ -17,7 +17,9 @@
 import { writeFileSync } from "node:fs";
 import {
   conclave,
+  ENTRELINHA_DO_ROTULO,
   linhaAteONo,
+  MAX_CARACTERES,
   MIN_PASSO,
   RAIO_DO_ASSENTO,
 } from "../src/shared/ui/conclave.ts";
@@ -30,8 +32,11 @@ function ok(condicao: boolean, o_que: string, porque: string) {
   console.error(`FALHOU: ${o_que}\n        ${porque}`);
 }
 
-const NO = { largura: 208, altura: 104 };
-const CAIXA = { largura: 480, altura: 320, no: NO, margem: 30 };
+// AS MESMAS MEDIDAS QUE `SalaDoJuri` usa. Verificar uma caixa diferente da que
+// se desenha é verificar outra composição — o script tinha 480x320 enquanto o
+// componente tinha 520x340, e nada apontava a divergência.
+const NO = { largura: 232, altura: 112 };
+const CAIXA = { largura: 520, altura: 340, no: NO, margem: 34 };
 const quase = (a: number, b: number, tol = 0.5) => Math.abs(a - b) <= tol;
 
 // ── um jurado é um juiz único, e fica no TOPO ──────────────────────────────
@@ -99,11 +104,18 @@ const quase = (a: number, b: number, tol = 0.5) => Math.abs(a - b) <= tol;
   const topo = Math.min(...c.assentos.map((a) => a.centro.y)) - RAIO_DO_ASSENTO;
   const base = c.centro.y + NO.altura / 2;
 
+  // O que encosta na margem é o RÓTULO, e não o assento: o bloco de texto fica
+  // acima do círculo do assento do topo, e é ele o elemento mais alto do
+  // desenho. Medir o assento aqui dava 28px de folga fantasma.
+  const ALTURA_DA_MAIUSCULA = 11;
+  const rotuloMaisAlto =
+    Math.min(...c.assentos.map((a) => a.rotulo.y)) - ALTURA_DA_MAIUSCULA;
   ok(
-    quase(topo, CAIXA.margem, 1),
-    "o assento mais alto encosta na margem de cima",
-    `topo=${topo.toFixed(1)}, esperado ~${CAIXA.margem}: sobra em cima é ` +
-      "desenho flutuando"
+    rotuloMaisAlto >= CAIXA.margem - 2 && rotuloMaisAlto <= CAIXA.margem + 10,
+    "o elemento mais alto do desenho encosta na margem de cima",
+    `o rótulo mais alto começa em ${rotuloMaisAlto.toFixed(1)}, esperado perto ` +
+      `de ${CAIXA.margem} (assento em ${topo.toFixed(1)}): sobra em cima é ` +
+      "desenho flutuando, e falta é texto cortado"
   );
   ok(
     quase(CAIXA.altura - base, CAIXA.margem, 1),
@@ -111,6 +123,71 @@ const quase = (a: number, b: number, tol = 0.5) => Math.abs(a - b) <= tol;
     `sobra=${(CAIXA.altura - base).toFixed(1)}, esperado ~${CAIXA.margem}: ` +
       "espaço morto embaixo foi o primeiro defeito desta geometria"
   );
+}
+
+// ── NENHUM ASSENTO SOBREPÕE O NÓ ──────────────────────────────────────────
+//
+// A primeira versão desta verificação exigia que os extremos ficassem FORA da
+// largura do nó, e isso estava errado: num arco raso — que é o da marca — os
+// extremos ficam ACIMA do nó, não ao lado. A restrição verdadeira é só esta,
+// mais a do comprimento da linha, que já existe.
+{
+  for (const n of [1, 2, 3, 5, 7]) {
+    const c = conclave(n, CAIXA);
+    for (const a of c.assentos) {
+      const dx = Math.abs(a.centro.x - c.centro.x);
+      const dy = Math.abs(a.centro.y - c.centro.y);
+      const dentro =
+        dx < NO.largura / 2 + RAIO_DO_ASSENTO &&
+        dy < NO.altura / 2 + RAIO_DO_ASSENTO;
+      ok(
+        !dentro,
+        `com ${n} jurados, o assento a ${a.angulo.toFixed(0)}° não encosta no nó`,
+        `dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} contra ` +
+          `(${NO.largura / 2 + RAIO_DO_ASSENTO}, ${NO.altura / 2 + RAIO_DO_ASSENTO})`
+      );
+    }
+  }
+}
+
+// ── O RÓTULO CABE DENTRO DA CAIXA ─────────────────────────────────────────
+//
+// Os laterais crescem para FORA. Sem faixa reservada o texto é cortado pela
+// borda do SVG — "Claude API" saiu como "de API" no primeiro render.
+{
+  const c = conclave(5, CAIXA);
+  const LARGURA_POR_CARACTERE = 6.6; // 11px monoespaçado
+  const orcamento = MAX_CARACTERES * LARGURA_POR_CARACTERE;
+
+  for (const a of c.assentos) {
+    const inicio = a.ancora === "end" ? a.rotulo.x - orcamento : a.rotulo.x;
+    const fim = a.ancora === "start" ? a.rotulo.x + orcamento : a.rotulo.x;
+    ok(
+      inicio >= -1 && fim <= CAIXA.largura + 1,
+      `o rótulo do assento a ${a.angulo.toFixed(0)}° cabe na caixa`,
+      `vai de ${inicio.toFixed(1)} a ${fim.toFixed(1)} numa caixa de ` +
+        `0..${CAIXA.largura} — texto cortado pela borda do SVG`
+    );
+  }
+}
+
+// ── O RÓTULO DO ASSENTO DO TOPO NÃO INVADE O PRÓPRIO ASSENTO ──────────────
+//
+// O bloco tem DUAS linhas. Sem subir a segunda, a família cai dentro do
+// círculo — segundo defeito visível no primeiro render.
+{
+  const c = conclave(3, CAIXA);
+  const topo = c.assentos.find((a) => a.ancora === "middle");
+  ok(topo !== undefined, "há um assento no topo num painel de três", "não há");
+  if (topo) {
+    const segundaLinha = topo.rotulo.y + ENTRELINHA_DO_ROTULO;
+    ok(
+      segundaLinha < topo.centro.y - RAIO_DO_ASSENTO,
+      "as duas linhas do rótulo ficam acima do círculo",
+      `a segunda linha em y=${segundaLinha.toFixed(1)} contra o topo do ` +
+        `círculo em ${(topo.centro.y - RAIO_DO_ASSENTO).toFixed(1)}`
+    );
+  }
 }
 
 // ── a ordem é da ESQUERDA para a DIREITA ──────────────────────────────────
