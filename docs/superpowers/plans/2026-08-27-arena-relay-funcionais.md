@@ -2098,3 +2098,1378 @@ e o campo é `confidence` nos dois.
 `entregue_por`. Se a Task 7 for executada sem a Task 8 em mente, o formato do
 turno sai incompleto e a Parte C fica sem dado. As duas tarefas dizem os nomes
 dos campos.
+
+---
+
+# ADENDO — visão de engenharia
+
+Escrito depois das dez tarefas, e muda três coisas: os endereços de conexão
+passam a ter um dono único, o suporte a modelo ganha uma checagem que ninguém
+faz antes de doer, e o júri deixa de ser lista para virar sala.
+
+## 0.5 Os provedores, com endereço — e por que a tabela mora no código
+
+O que a pessoa precisa para conectar não é uma explicação: é **o link do console
+onde a chave nasce**. Hoje a tela de chaves mostra o nome da variável de
+ambiente e nada mais, o que resolve para quem já tem a chave e não ajuda quem
+não tem.
+
+| Provedor | Onde criar a chave | Base URL | Camada grátis |
+|---|---|---|---|
+| **OpenRouter** | `https://openrouter.ai/keys` | `https://openrouter.ai/api/v1` | sim — modelos com sufixo `:free` |
+| **Groq** | `https://console.groq.com/keys` | `https://api.groq.com/openai/v1` | sim, generosa |
+| **Cerebras** | `https://cloud.cerebras.ai/platform/` | `https://api.cerebras.ai/v1` | sim |
+| **Google AI Studio** | `https://aistudio.google.com/apikey` | `https://generativelanguage.googleapis.com/v1beta/openai` | sim |
+| **Hugging Face** | `https://huggingface.co/settings/tokens` | `https://router.huggingface.co/v1` | sim, com crédito |
+| **Together** | `https://api.together.xyz/settings/api-keys` | `https://api.together.xyz/v1` | alguns modelos |
+| **Mistral** | `https://console.mistral.ai/api-keys` | `https://api.mistral.ai/v1` | camada de experimentação |
+| **Anthropic** | `https://console.anthropic.com/settings/keys` | SDK próprio | não |
+| **OpenAI** | `https://platform.openai.com/api-keys` | `https://api.openai.com/v1` | não |
+| **Ollama** | — local | `http://localhost:11434` | é local |
+
+**A tabela mora em `src/delphi/provedores.py`, com data de última conferência, e
+a interface LINKA em vez de explicar.** A razão é de engenharia, não de
+preguiça: endereço de console muda, e termo de camada gratuita muda mais rápido
+ainda. Uma tela que afirma "5 milhões de tokens por dia" fica errada sem que
+ninguém edite, e errada sobre dinheiro. Linkar transfere a autoridade para quem
+a tem.
+
+**O que a tabela guarda:** nome, URL do console, base URL, e um booleano
+`compativel_openai`. **O que ela NÃO guarda:** preço, limite de taxa, lista de
+modelos. Esses três envelhecem em semanas.
+
+### Task 11: A tabela de provedores, e os links na tela
+
+**Files:**
+- Create: `src/delphi/provedores.py`
+- Modify: `src/delphi_app/credenciais_api.py` (a situação carrega o console e a base)
+- Modify: `frontend/src/features/credentials/CredentialsPage.tsx`
+- Test: `tests/test_provedores.py`
+
+**Interfaces:**
+- Produces: `PROVEDORES: tuple[Provedor, ...]` com `nome, rotulo, console, base_url, compativel_openai, familia`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_provedores.py
+from delphi.provedores import PROVEDORES, por_nome
+
+
+def test_todo_provedor_tem_um_console_para_criar_a_chave():
+    """O link e o que a tela entrega a quem NAO tem chave.
+
+    Sem ele, a tela resolve para quem ja tem — e quem ja tem nao precisa da
+    tela. `ollama` e a excecao declarada: e local, nao ha console.
+    """
+    sem_console = [p.nome for p in PROVEDORES if not p.console and p.nome != "ollama"]
+    assert sem_console == [], f"provedor sem console: {sem_console}"
+
+
+def test_provedor_compativel_com_openai_tem_base_url():
+    """`openai-compat` precisa de endereco; o SDK proprio nao.
+
+    A Anthropic usa SDK e por isso `base_url` e `None` — e nao "" nem o
+    endereco da API REST, que confundiria quem for preencher a mao.
+    """
+    for p in PROVEDORES:
+        if p.compativel_openai:
+            assert p.base_url, f"{p.nome} e compativel e nao tem base_url"
+
+
+def test_a_familia_agrupa_o_que_correlaciona_erro():
+    """`openrouter` nao declara familia, e isso e o ponto.
+
+    A lei do juri exige jurados de familias DISTINTAS. Num agregador nao se
+    sabe qual provedor atendeu, entao dois "jurados diferentes" podem ser o
+    mesmo peso — e a interface tem de recusar agregador como jurado em vez de
+    deixar o painel parecer independente.
+    """
+    assert por_nome("openrouter").familia is None
+    assert por_nome("anthropic").familia == "anthropic"
+    assert por_nome("gemini").familia == "google"
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_provedores.py -v`
+Expected: FAIL — `No module named 'delphi.provedores'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/provedores.py
+"""Os provedores, com o endereco onde a chave nasce.
+
+## O que esta tabela guarda, e o que ela recusa guardar
+
+Guarda: nome, rotulo, URL do console, base URL, se fala o protocolo da OpenAI,
+e a familia.
+
+NAO guarda preco, limite de taxa nem lista de modelos. Os tres envelhecem em
+semanas, e uma tela que afirma "5 milhoes de tokens por dia" fica errada sem
+que ninguem edite — errada sobre dinheiro, que e o pior lugar para estar
+errado. A interface LINKA para o console; a autoridade sobre o termo fica com
+quem a tem.
+
+CONFERIDO EM: 2026-08-27. Endereco de console muda; quando um quebrar, o
+conserto e aqui e em nenhum outro lugar.
+
+## `familia` e `None` num agregador, e isso e uma recusa
+
+A lei do juri exige jurados de familias distintas: erro correlacionado entre
+jurados faz o painel de tres virar um jurado contado tres vezes, e a
+concordancia entre eles sai alta por construcao. Num agregador nao se sabe qual
+provedor atendeu a chamada — entao `familia = None` e a interface recusa
+agregador como JURADO, oferecendo-o como alvo remoto do roteamento e como
+candidato na Arena, onde ninguem julga.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+CONFERIDO_EM = "2026-08-27"
+
+
+@dataclass(frozen=True)
+class Provedor:
+    nome: str
+    rotulo: str
+    #: Onde a chave nasce. `None` so para o que e local.
+    console: str | None
+    #: `None` quando o provedor usa SDK proprio em vez de `chat/completions`.
+    base_url: str | None
+    compativel_openai: bool
+    #: `None` em agregador. Ver a nota do modulo.
+    familia: str | None
+    #: A tela mostra isto como convite, nao como promessa mensuravel.
+    tem_camada_gratis: bool
+
+
+PROVEDORES: tuple[Provedor, ...] = (
+    Provedor(
+        nome="openrouter",
+        rotulo="OpenRouter",
+        console="https://openrouter.ai/keys",
+        base_url="https://openrouter.ai/api/v1",
+        compativel_openai=True,
+        familia=None,
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="groq",
+        rotulo="Groq",
+        console="https://console.groq.com/keys",
+        base_url="https://api.groq.com/openai/v1",
+        compativel_openai=True,
+        familia=None,
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="cerebras",
+        rotulo="Cerebras",
+        console="https://cloud.cerebras.ai/platform/",
+        base_url="https://api.cerebras.ai/v1",
+        compativel_openai=True,
+        familia=None,
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="anthropic",
+        rotulo="Claude API",
+        console="https://console.anthropic.com/settings/keys",
+        base_url=None,  # SDK proprio
+        compativel_openai=False,
+        familia="anthropic",
+        tem_camada_gratis=False,
+    ),
+    Provedor(
+        nome="openai",
+        rotulo="OpenAI",
+        console="https://platform.openai.com/api-keys",
+        base_url="https://api.openai.com/v1",
+        compativel_openai=True,
+        familia="openai",
+        tem_camada_gratis=False,
+    ),
+    Provedor(
+        nome="gemini",
+        rotulo="Gemini",
+        console="https://aistudio.google.com/apikey",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        compativel_openai=True,
+        familia="google",
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="huggingface",
+        rotulo="Hugging Face",
+        console="https://huggingface.co/settings/tokens",
+        base_url="https://router.huggingface.co/v1",
+        compativel_openai=True,
+        familia=None,
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="together",
+        rotulo="Together",
+        console="https://api.together.xyz/settings/api-keys",
+        base_url="https://api.together.xyz/v1",
+        compativel_openai=True,
+        familia=None,
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="mistral",
+        rotulo="Mistral",
+        console="https://console.mistral.ai/api-keys",
+        base_url="https://api.mistral.ai/v1",
+        compativel_openai=True,
+        familia="mistral",
+        tem_camada_gratis=True,
+    ),
+    Provedor(
+        nome="ollama",
+        rotulo="Ollama",
+        console=None,  # local
+        base_url="http://localhost:11434",
+        compativel_openai=True,
+        familia="local",
+        tem_camada_gratis=True,
+    ),
+)
+
+
+def por_nome(nome: str) -> Provedor:
+    return next(p for p in PROVEDORES if p.nome == nome)
+
+
+def podem_ser_jurados() -> tuple[Provedor, ...]:
+    """Provedores com familia declarada.
+
+    Agregador fica fora: ver a nota do modulo. Nao e desconfianca do servico —
+    e que a garantia de independencia exige saber QUEM respondeu, e num
+    agregador ninguem sabe.
+    """
+    return tuple(p for p in PROVEDORES if p.familia and p.familia != "local")
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_provedores.py -v`
+Expected: PASS, 3 testes
+
+- [ ] **Step 5: A tela linka**
+
+Em `CredentialsPage.tsx`, cada linha de provedor não configurado ganha o link:
+
+```tsx
+{!p.configured && p.console && (
+  <a
+    href={p.console}
+    target="_blank"
+    rel="noreferrer noopener"
+    className="text-xs text-link underline decoration-dotted underline-offset-4 hover:text-link-hover"
+  >
+    {t.chaves.criarChave}
+  </a>
+)}
+{p.tem_camada_gratis && !p.configured && (
+  /*
+    "Tem camada grátis" e nao "5 milhoes de tokens por dia".
+
+    O numero envelhece em semanas, e envelhecer sobre dinheiro e o pior tipo.
+    O selo convida; o console informa.
+  */
+  <StatusBadge status="dado" size="sm">
+    {t.chaves.temGratis}
+  </StatusBadge>
+)}
+```
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/delphi/provedores.py tests/test_provedores.py \
+        src/delphi_app/credenciais_api.py frontend/src/features/credentials \
+        frontend/src/shared/i18n/dicionario.ts
+git commit -m "feat(provedores): a tabela com o console de cada um, e os links na tela
+
+O que a pessoa precisa para conectar nao e explicacao: e o link do console
+onde a chave nasce. A tela mostrava o nome da variavel e mais nada, o que
+resolve para quem JA tem a chave — e quem ja tem nao precisa da tela.
+
+A tabela NAO guarda preco, limite de taxa nem lista de modelos. Os tres
+envelhecem em semanas, e uma tela que afirma \"5 milhoes de tokens por dia\"
+fica errada sem ninguem editar — errada sobre dinheiro, que e o pior lugar
+para estar errado. A interface linka; a autoridade fica com quem a tem.
+
+\`familia = None\` em agregador e uma RECUSA, nao um vazio: a lei do juri
+exige familias distintas, e num agregador nao se sabe qual provedor
+atendeu, entao dois \"jurados diferentes\" podem ser o mesmo peso.
+Agregador entra como alvo remoto e como candidato, onde ninguem julga."
+```
+
+---
+
+## 0.6 Suporte a modelo — as três checagens que ninguém faz antes de doer
+
+**1. Juiz precisa de saída estruturada; candidato não.** O veredito é validado
+com Pydantic, então um modelo que ignore `response_format` falha alto — e isso
+é bom. O que não é bom é descobrir na chamada 200 de 240. A checagem é uma
+chamada de sonda com o schema do veredito, e ela já existe em
+`/api/eval/preview-judge`; falta a tela oferecê-la **antes** do lote.
+
+**2. O contexto do remoto tem de ser ≥ o do local, no Relay.** O roteamento
+carrega o contexto na passagem de bastão: se o local roda com `num_ctx 8192` e
+o remoto aceita 4096, o handoff **trunca em silêncio** e a resposta do remoto
+sai pior que a do local — resultado que parece "o remoto é ruim" e é
+configuração. É uma comparação de dois números, e vale um aviso na tela do
+Relay.
+
+**3. Quantização abaixo de Q4 muda o que está sendo medido.** Comparar um
+`Q8_0` com um `Q3_K_S` não compara treino, compara quantização. O manifesto já
+grava o hash do GGUF; a tela dos assentos deve **avisar quando as duas
+quantizações diferem**, porque é a confusão mais fácil de cometer com busca no
+hub — onde a mesma família aparece em oito quantizações.
+
+### Task 12: As três checagens, antes de custar
+
+**Files:**
+- Create: `src/delphi/compatibilidade.py`
+- Test: `tests/test_compatibilidade.py`
+
+**Interfaces:**
+- Produces: `Aviso(codigo: str, gravidade: str, detalhe: str)`,
+  `checar_assentos(a: dict, b: dict) -> list[Aviso]`,
+  `checar_relay(ctx_local: int, ctx_remoto: int | None) -> list[Aviso]`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_compatibilidade.py
+from delphi.compatibilidade import checar_assentos, checar_relay
+
+
+def test_quantizacoes_diferentes_avisam_que_a_medida_mudou():
+    """Comparar Q8_0 com Q3_K_S nao compara treino, compara quantizacao.
+
+    E a confusao mais facil de cometer com busca no hub, onde a mesma familia
+    aparece em oito quantizacoes e a lista nao diz que a escolha importa.
+    """
+    avisos = checar_assentos(
+        {"quant": "Q8_0", "familia": "qwen3-4b"},
+        {"quant": "Q3_K_S", "familia": "qwen3-4b"},
+    )
+    assert [a.codigo for a in avisos] == ["quantizacao-difere"]
+    assert avisos[0].gravidade == "degradado"
+
+
+def test_quantizacoes_iguais_nao_avisam_nada():
+    avisos = checar_assentos(
+        {"quant": "Q4_K_M", "familia": "qwen3-4b"},
+        {"quant": "Q4_K_M", "familia": "qwen3-4b-aug"},
+    )
+    assert avisos == []
+
+
+def test_contexto_remoto_menor_trunca_o_handoff_em_silencio():
+    """O roteamento carrega o contexto na passagem de bastao.
+
+    Local com 8192 e remoto com 4096: o handoff trunca, a resposta do remoto
+    sai pior, e o resultado le como "o remoto e ruim" quando e configuracao.
+    Silencioso e a parte caro.
+    """
+    avisos = checar_relay(ctx_local=8192, ctx_remoto=4096)
+    assert [a.codigo for a in avisos] == ["contexto-remoto-menor"]
+    assert "8192" in avisos[0].detalhe and "4096" in avisos[0].detalhe
+
+
+def test_contexto_remoto_desconhecido_nao_e_aviso():
+    """Nao saber nao e o mesmo que estar errado.
+
+    Muito provedor nao publica o contexto por modelo de forma legivel. Avisar
+    "pode truncar" em toda conversa gastaria a atencao que o aviso real precisa.
+    """
+    assert checar_relay(ctx_local=8192, ctx_remoto=None) == []
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_compatibilidade.py -v`
+Expected: FAIL — `No module named 'delphi.compatibilidade'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/compatibilidade.py
+"""As checagens que so doem depois de a rodada custar.
+
+Tres, e cada uma vira um resultado que PARECE achado e e configuracao:
+
+1. Quantizacoes diferentes entre os assentos — a comparacao mede quantizacao
+   em vez de treino, e o numero sai com aparencia de medida de qualidade.
+2. Contexto do remoto menor que o do local, no relay — o handoff trunca em
+   silencio, e "o remoto e ruim" e a leitura errada de uma configuracao.
+3. Juiz sem saida estruturada — este falha alto na chamada, e por isso NAO
+   esta aqui: `/api/eval/preview-judge` ja o cobre, e o que falta e a tela
+   oferecer a sonda antes do lote.
+
+Aviso e nao erro: a plataforma nao impede. Uma pessoa pode ter razao para
+comparar quantizacoes diferentes, e recusar seria decidir por ela. O que nao
+pode e ela descobrir depois.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Aviso:
+    codigo: str
+    #: `degradado` no vocabulario de estado: instrumento torto, nao medida
+    #: invalida. A rodada acontece; a leitura e que fica comprometida.
+    gravidade: str
+    detalhe: str
+
+
+def checar_assentos(a: dict, b: dict) -> list[Aviso]:
+    quant_a, quant_b = a.get("quant"), b.get("quant")
+    if quant_a and quant_b and quant_a != quant_b:
+        return [
+            Aviso(
+                codigo="quantizacao-difere",
+                gravidade="degradado",
+                detalhe=(
+                    f"O assento I esta em {quant_a} e o II em {quant_b}. "
+                    "A comparacao passa a medir quantizacao junto com treino."
+                ),
+            )
+        ]
+    return []
+
+
+def checar_relay(ctx_local: int, ctx_remoto: int | None) -> list[Aviso]:
+    # Nao saber nao e o mesmo que estar errado: muito provedor nao publica o
+    # contexto por modelo de forma legivel, e avisar "pode truncar" em toda
+    # conversa gastaria a atencao que o aviso real precisa.
+    if ctx_remoto is None:
+        return []
+    if ctx_remoto >= ctx_local:
+        return []
+    return [
+        Aviso(
+            codigo="contexto-remoto-menor",
+            gravidade="degradado",
+            detalhe=(
+                f"O local roda com {ctx_local} tokens de contexto e o remoto "
+                f"aceita {ctx_remoto}. A passagem de bastao trunca, e a "
+                "resposta do remoto sai pior por configuracao, nao por modelo."
+            ),
+        )
+    ]
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_compatibilidade.py -v`
+Expected: PASS, 4 testes
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/compatibilidade.py tests/test_compatibilidade.py
+git commit -m "feat(compatibilidade): as checagens que so doem depois de custar
+
+Tres coisas que viram resultado com APARENCIA de achado e sao configuracao:
+quantizacoes diferentes entre os assentos (a comparacao passa a medir
+quantizacao junto com treino), contexto do remoto menor que o do local no
+relay (o handoff trunca em silencio, e \"o remoto e ruim\" e a leitura errada
+de uma config), e juiz sem saida estruturada — este ultimo falha alto na
+chamada e por isso nao esta aqui: falta a tela oferecer a sonda ANTES do
+lote.
+
+AVISO e nao erro. A plataforma nao impede: alguem pode ter razao para
+comparar quantizacoes diferentes, e recusar seria decidir por ela. O que nao
+pode e descobrir depois.
+
+Contexto remoto desconhecido nao gera aviso. Nao saber nao e estar errado, e
+avisar \"pode truncar\" em toda conversa gastaria a atencao que o aviso real
+precisa."
+```
+
+---
+# PARTE D — a sala do júri
+
+O júri é hoje uma lista de provedores com um selo cada. Funciona e não ensina
+nada: a regra que importa — jurados de famílias distintas, e nenhum da família
+dos candidatos — é uma frase num parágrafo, e a lista não a desenha.
+
+**A sala desenha.** Os jurados num arco, o par de candidatos no centro, e uma
+linha de cada jurado até o centro. É a marca do Delphi em tamanho de tela: os
+cinco assentos em arco e a estimativa embaixo já são exatamente isso, e a tela
+passa a ser a logo funcionando.
+
+## A geometria é a da marca, e ela foi medida
+
+`DelphiMark` foi desenhada a olho. Medindo os cinco assentos contra um círculo:
+
+```
+centro y=15.578  raio=8.678
+  ( 3.6, 13.4)  erro +0.000
+  ( 6.4,  8.6)  erro +0.269     <- 3% para fora
+  (12.0,  6.9)  erro +0.000
+  (17.6,  8.6)  erro +0.269     <- 3% para fora
+  (20.4, 13.4)  erro +0.000
+```
+
+Os três assentos externos estão num círculo verdadeiro; os dois intermediários
+foram empurrados 3% para fora — a olho, para não parecerem apertados a 16px.
+
+**A sala usa a fórmula, e `DelphiMark` fica com as coordenadas ajustadas.** Num
+ícone de 16px o ajuste lê melhor que o círculo; numa sala de 400px o círculo lê
+melhor que o ajuste, porque a irregularidade aparece. O gesto é o mesmo; a
+escala pede precisão diferente, e o módulo compartilhado exporta a fórmula com
+essa nota escrita.
+
+## O que a sala diz, e por qual canal
+
+| Informação | Canal | Por que não cor |
+|---|---|---|
+| jurado com credencial | ponto **cheio** | é a mesma gramática do `ModelSeal` e do arco da entrada |
+| jurado sem credencial | ponto **vazado** | forma separa; matiz é reservado a estado |
+| jurado que vai votar | linha **contínua** | |
+| configurado e não escolhido | linha **tracejada** | |
+| **família colidindo** com um candidato | linha e assento em **âmbar** | é o único uso de cor aqui, e é epistêmico: o instrumento está torto |
+| agregador | assento **sem linha**, e um traço curto para fora | ele não pode julgar, e a forma diz isso antes do texto |
+| votando agora | a linha **pulsa** do jurado ao centro | mesma ideia do `PipelineRail`: o processo visível enquanto corre |
+
+O centro é o par: `ModelSeal` A e B, um de frente para o outro, com o filete de
+identidade de cada um. Abaixo deles, quando existe resultado, **a barra de
+intervalo** — e aí a tela inteira é a marca: assentos em arco, e a estimativa
+com a barra de erro embaixo.
+
+### Task 13: A geometria compartilhada
+
+**Files:**
+- Create: `frontend/src/shared/ui/arcoDoJuri.ts`
+- Modify: `frontend/src/shared/ui/DelphiMark.tsx` (a nota, não as coordenadas)
+- Test: `tests/test_frontend_architecture.py`
+
+**Interfaces:**
+- Produces: `assentosEmArco(n: number, largura: number, altura: number): Assento[]`,
+  `Assento = { x: number; y: number; angulo: number }`,
+  `CENTRO_DO_ARCO = { y: 0.649, raio: 0.362 }` (frações da largura)
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# em tests/test_frontend_architecture.py, no fim
+def test_a_sala_do_juri_usa_a_geometria_da_marca():
+    """A sala e a marca em tamanho de tela, e a proporcao tem de ser a mesma.
+
+    `DelphiMark` foi desenhada A OLHO: medida contra um circulo, os tres
+    assentos externos caem exatos e os dois intermediarios estao 3% para fora
+    — empurrados para nao parecerem apertados a 16px.
+
+    A sala usa a FORMULA e a marca fica com as coordenadas ajustadas. Num icone
+    de 16px o ajuste le melhor; numa sala de 400px o circulo le melhor, porque
+    a irregularidade aparece. O modulo compartilhado carrega a nota, e este
+    teste garante que ela nao desapareca — sem ela, a proxima pessoa "conserta"
+    a marca para usar a formula e o icone piora sem ninguem entender por que.
+    """
+    arco = (SRC / "shared/ui/arcoDoJuri.ts").read_text(encoding="utf-8")
+    marca = (SRC / "shared/ui/DelphiMark.tsx").read_text(encoding="utf-8")
+
+    assert "0.649" in arco and "0.362" in arco, (
+        "as constantes do arco mudaram sem passar por aqui"
+    )
+    assert "a olho" in marca or "ajustad" in marca, (
+        "a nota que explica por que a marca NAO usa a formula desapareceu"
+    )
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_frontend_architecture.py::test_a_sala_do_juri_usa_a_geometria_da_marca -v`
+Expected: FAIL — `FileNotFoundError: shared/ui/arcoDoJuri.ts`
+
+- [ ] **Step 3: Implementar**
+
+```ts
+// frontend/src/shared/ui/arcoDoJuri.ts
+/**
+ * O arco dos assentos — a geometria da marca, em tamanho de tela.
+ *
+ * ## De onde vêm os números
+ *
+ * `DelphiMark` foi desenhada a olho, num viewBox de 24×24. Medindo os cinco
+ * assentos contra um círculo:
+ *
+ * ```
+ * centro y=15.578  raio=8.678
+ *   ( 3.6, 13.4)  erro +0.000
+ *   ( 6.4,  8.6)  erro +0.269   <- 3% para fora
+ *   (12.0,  6.9)  erro +0.000
+ *   (17.6,  8.6)  erro +0.269   <- 3% para fora
+ *   (20.4, 13.4)  erro +0.000
+ * ```
+ *
+ * Os três externos caem num círculo verdadeiro; os dois intermediários foram
+ * empurrados 3% para fora, para não parecerem apretados a 16px.
+ *
+ * ## Por que a marca NÃO usa esta fórmula
+ *
+ * Porque a escala pede precisão diferente. Num ícone de 16px o ajuste a olho lê
+ * melhor que o círculo — os assentos ficam com espaçamento óptico uniforme. Numa
+ * sala de 400px o círculo lê melhor que o ajuste, porque a irregularidade
+ * aparece e vira erro em vez de ajuste.
+ *
+ * O gesto é o mesmo; a implementação divergiu de propósito, e há teste para a
+ * nota não desaparecer. Sem ela a próxima pessoa "conserta" a marca para usar a
+ * fórmula, e o ícone piora sem ninguém entender por quê.
+ */
+
+/** Centro e raio do arco, em fração da LARGURA. `15.578/24` e `8.678/24`. */
+export const CENTRO_DO_ARCO = { y: 0.649, raio: 0.362 } as const;
+
+/** O quanto do arco os assentos ocupam, em radianos. Medido da marca: o
+ *  primeiro e o último assento estão a ±1.116 rad do topo. */
+export const ABERTURA = 2.232;
+
+export type Assento = {
+  x: number;
+  y: number;
+  /** Radianos a partir do topo do arco, negativo à esquerda. Serve para
+   *  orientar o que se desenha no assento. */
+  angulo: number;
+};
+
+/**
+ * `n` assentos distribuídos no arco de uma caixa `largura × altura`.
+ *
+ * O raio sai da LARGURA e não da diagonal: assim mudar a altura da caixa move o
+ * arco para baixo sem esticá-lo, e a curvatura fica a mesma em qualquer
+ * proporção — que é o que faz a sala continuar parecendo a marca numa tela
+ * larga e numa estreita.
+ */
+export function assentosEmArco(
+  n: number,
+  largura: number,
+  altura: number
+): Assento[] {
+  if (n < 1) return [];
+
+  const cx = largura / 2;
+  const cy = altura * (CENTRO_DO_ARCO.y / 1);
+  const raio = largura * CENTRO_DO_ARCO.raio;
+
+  // Um assento só vai no topo; dois ou mais se espalham pela abertura inteira.
+  if (n === 1) return [{ x: cx, y: cy - raio, angulo: 0 }];
+
+  return Array.from({ length: n }, (_, i) => {
+    const angulo = -ABERTURA / 2 + (ABERTURA * i) / (n - 1);
+    return {
+      x: cx + raio * Math.sin(angulo),
+      y: cy - raio * Math.cos(angulo),
+      angulo,
+    };
+  });
+}
+```
+
+E em `DelphiMark.tsx`, acrescentar ao docstring:
+
+```
+ * ## As coordenadas são AJUSTADAS A OLHO, e continuam assim
+ *
+ * `shared/ui/arcoDoJuri.ts` tem a fórmula do arco, e a sala do júri a usa. Esta
+ * marca não: medida contra o círculo, os dois assentos intermediários estão 3%
+ * para fora, empurrados para não parecerem apertados a 16px. Num ícone o ajuste
+ * óptico lê melhor que a precisão; numa sala de 400px é o contrário, porque a
+ * irregularidade aparece. Há teste para esta nota não desaparecer.
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_frontend_architecture.py -v && cd frontend && npx tsc -b --force`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add frontend/src/shared/ui/arcoDoJuri.ts frontend/src/shared/ui/DelphiMark.tsx \
+        tests/test_frontend_architecture.py
+git commit -m "feat(ui): a geometria do arco da marca, para a sala do juri usar
+
+Medi a marca contra um circulo: os tres assentos externos caem exatos e os
+dois intermediarios estao 3% para fora — empurrados a olho para nao
+parecerem apertados a 16px.
+
+A sala usa a FORMULA e a marca fica com as coordenadas ajustadas, porque a
+escala pede precisao diferente: num icone de 16px o ajuste optico le melhor
+que o circulo; numa sala de 400px e o contrario, porque a irregularidade
+aparece e vira erro em vez de ajuste.
+
+O gesto e o mesmo; a implementacao divergiu de proposito. Ha teste para a
+nota nao desaparecer — sem ela a proxima pessoa \"conserta\" a marca para
+usar a formula e o icone piora sem ninguem entender por que.
+
+O raio sai da LARGURA e nao da diagonal: mudar a altura move o arco para
+baixo sem estica-lo, e a curvatura fica a mesma em qualquer proporcao."
+```
+
+---
+
+### Task 14: A sala
+
+**Files:**
+- Create: `frontend/src/features/eval/components/SalaDoJuri.tsx`
+- Modify: `frontend/src/features/eval/JudgePage.tsx`
+- Modify: `frontend/src/shared/i18n/dicionario.ts`
+
+**Interfaces:**
+- Consumes: `assentosEmArco` (Task 13), `podem_ser_jurados` via `GET /api/credentials` + `provedores`
+- Produces: `<SalaDoJuri jurados candidatos votando />`,
+  `Jurado = { nome: string; rotulo: string; familia: string | null; configurado: boolean; escolhido: boolean }`
+
+- [ ] **Step 1: Implementar a sala**
+
+```tsx
+// frontend/src/features/eval/components/SalaDoJuri.tsx
+import { ModelSeal } from "../../../shared/ui";
+import { assentosEmArco } from "../../../shared/ui/arcoDoJuri";
+import { useT } from "../../../shared/i18n";
+
+/**
+ * O júri como SALA: os jurados em arco, o par no centro, uma linha de cada
+ * jurado até o par.
+ *
+ * ## Por que sala e não lista
+ *
+ * A regra que importa é relacional — jurados de famílias distintas entre si, e
+ * nenhum da família dos candidatos — e uma lista não desenha relação. Ela
+ * desenha itens, e a regra fica sendo um parágrafo que ninguém lê antes de
+ * configurar dois provedores da mesma família.
+ *
+ * Na sala a colisão é uma linha âmbar atravessando o centro. Não há como
+ * configurar errado e não ver.
+ *
+ * ## É a marca em tamanho de tela
+ *
+ * `DelphiMark` já é isto: cinco assentos em arco e, embaixo, a estimativa com a
+ * barra de erro. A sala usa a mesma geometria (`arcoDoJuri`) e, quando existe
+ * resultado, põe o `IntervalBar` no lugar da estimativa. A tela inteira passa a
+ * ser a logo funcionando — e isso não é enfeite: quem entendeu o ícone já sabe
+ * ler a sala.
+ *
+ * ## Os canais, e nenhum deles é matiz por identidade
+ *
+ * Ponto cheio = tem credencial; vazado = não tem. Linha contínua = vai votar;
+ * tracejada = configurado e não escolhido; ausente = não pode votar.
+ *
+ * Âmbar aparece em UM caso: família colidindo. É estado epistêmico — o
+ * instrumento está torto — e é o único lugar desta tela onde cor carrega
+ * informação.
+ */
+
+export type Jurado = {
+  nome: string;
+  rotulo: string;
+  /** `null` em agregador: não se sabe quem atendeu, então não pode julgar. */
+  familia: string | null;
+  configurado: boolean;
+  escolhido: boolean;
+};
+
+export function SalaDoJuri({
+  jurados,
+  familiasDosCandidatos,
+  votando,
+  largura = 640,
+  altura = 340,
+}: {
+  jurados: Jurado[];
+  /** Para detectar colisão. Jurado da mesma família de um candidato tem erro
+   *  correlacionado com quem ele avalia. */
+  familiasDosCandidatos: string[];
+  /** O nome do jurado que está respondendo agora, se algum. */
+  votando?: string | null;
+  largura?: number;
+  altura?: number;
+}) {
+  const t = useT();
+  const assentos = assentosEmArco(jurados.length, largura, altura);
+
+  // O centro do par: no eixo do arco, abaixo dele. É onde a marca põe a
+  // estimativa pontual.
+  const centro = { x: largura / 2, y: altura * 0.79 };
+
+  return (
+    <svg
+      viewBox={`0 0 ${largura} ${altura}`}
+      className="block h-auto w-full"
+      role="img"
+      aria-label={t.juri.salaAriaLabel}
+    >
+      {/* AS LINHAS PRIMEIRO: elas passam por baixo dos assentos. */}
+      {jurados.map((j, i) => {
+        const a = assentos[i];
+        if (!a || !j.configurado) return null;
+
+        const colide = Boolean(
+          j.familia && familiasDosCandidatos.includes(j.familia)
+        );
+        const agregador = j.familia === null;
+        if (agregador) return null; // agregador não liga ao centro
+
+        return (
+          <line
+            key={j.nome}
+            x1={a.x}
+            y1={a.y}
+            x2={centro.x}
+            y2={centro.y}
+            strokeWidth={j.escolhido ? 1.75 : 1}
+            strokeDasharray={j.escolhido ? undefined : "3 4"}
+            className={
+              colide
+                ? "stroke-[color:var(--state-degraded-dot)]"
+                : "stroke-[color:var(--border-strong)]"
+            }
+            style={
+              votando === j.nome
+                ? { animation: "pulso-do-voto 1.1s ease-in-out infinite" }
+                : undefined
+            }
+          />
+        );
+      })}
+
+      {/* OS ASSENTOS. Cheio = tem credencial. */}
+      {jurados.map((j, i) => {
+        const a = assentos[i];
+        if (!a) return null;
+        const colide = Boolean(
+          j.familia && familiasDosCandidatos.includes(j.familia)
+        );
+
+        return (
+          <g key={j.nome}>
+            <circle
+              cx={a.x}
+              cy={a.y}
+              r={7}
+              strokeWidth={2}
+              className={
+                colide
+                  ? "fill-[color:var(--state-degraded-bg)] stroke-[color:var(--state-degraded-dot)]"
+                  : j.configurado
+                    ? "fill-[color:var(--text-primary)] stroke-[color:var(--text-primary)]"
+                    : "fill-transparent stroke-[color:var(--text-tertiary)]"
+              }
+            />
+            {/*
+              O rótulo acompanha o ÂNGULO do assento: quem está na ponta
+              esquerda tem o texto alinhado à direita, e vice-versa. Texto
+              centrado em todos empilharia nas pontas.
+            */}
+            <text
+              x={a.x + Math.sin(a.angulo) * 16}
+              y={a.y - Math.cos(a.angulo) * 16 + 4}
+              textAnchor={
+                a.angulo < -0.3 ? "end" : a.angulo > 0.3 ? "start" : "middle"
+              }
+              className="fill-[color:var(--text-secondary)] text-[11px]"
+              style={{ fontFamily: "var(--font-body)" }}
+            >
+              {j.rotulo}
+            </text>
+            {j.familia === null && (
+              /* Agregador: um traço curto para FORA, e nenhuma linha ao
+                 centro. A forma diz "não julga" antes de o texto dizer. */
+              <line
+                x1={a.x + Math.sin(a.angulo) * 9}
+                y1={a.y - Math.cos(a.angulo) * 9}
+                x2={a.x + Math.sin(a.angulo) * 20}
+                y2={a.y - Math.cos(a.angulo) * 20}
+                strokeWidth={1}
+                strokeDasharray="2 3"
+                className="stroke-[color:var(--text-muted)]"
+              />
+            )}
+          </g>
+        );
+      })}
+
+      {/* O PAR NO CENTRO. Os dois selos, um de frente para o outro. */}
+      <foreignObject
+        x={centro.x - 60}
+        y={centro.y - 18}
+        width={120}
+        height={36}
+      >
+        <div className="flex items-center justify-center gap-3">
+          <ModelSeal modelKey="a" size={22} />
+          <span className="text-xs text-tertiary">{t.juri.contra}</span>
+          <ModelSeal modelKey="b" size={22} />
+        </div>
+      </foreignObject>
+    </svg>
+  );
+}
+
+export default SalaDoJuri;
+```
+
+- [ ] **Step 2: O pulso, em `base.css`**
+
+```css
+/*
+ * O pulso do voto: a linha do jurado que está respondendo AGORA.
+ *
+ * Mesma ideia do `PipelineRail` no Relay — o processo visível enquanto corre,
+ * em vez de um spinner que diz "algo acontece" sem dizer o quê. Aqui o "quê" é
+ * qual jurado está falando.
+ *
+ * `prefers-reduced-motion` desliga: a informação continua na linha contínua, e
+ * quem pediu menos movimento não perde nada além da animação.
+ */
+@keyframes pulso-do-voto {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [style*="pulso-do-voto"] {
+    animation: none !important;
+    opacity: 1;
+  }
+}
+```
+
+- [ ] **Step 3: Verificar**
+
+Run: `cd frontend && npx tsc -b --force && npm run build && cd .. && uv run pytest -q`
+Expected: PASS
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add frontend/src/features/eval frontend/src/styles/base.css \
+        frontend/src/shared/i18n/dicionario.ts
+git commit -m "feat(juri): o juri como SALA, e a sala e a marca
+
+A regra que importa e relacional — jurados de familias distintas entre si, e
+nenhum da familia dos candidatos — e uma lista nao desenha relacao. Ela
+desenha itens, e a regra fica sendo um paragrafo que ninguem le antes de
+configurar dois provedores da mesma familia.
+
+Na sala a colisao e uma linha ambar atravessando o centro. Nao ha como
+configurar errado e nao ver.
+
+E a marca em tamanho de tela: \`DelphiMark\` ja e isto — cinco assentos em
+arco e, embaixo, a estimativa com a barra de erro. A sala usa a mesma
+geometria e, quando existe resultado, poe o \`IntervalBar\` no lugar da
+estimativa. Quem entendeu o icone ja sabe ler a sala.
+
+Os canais: ponto cheio = tem credencial, vazado = nao tem; linha continua =
+vai votar, tracejada = configurado e nao escolhido, ausente = nao pode
+votar. Agregador ganha um traco para FORA e nenhuma linha ao centro — a
+forma diz \"nao julga\" antes de o texto dizer.
+
+Ambar aparece em UM caso: familia colidindo. E estado epistemico, e e o
+unico lugar da tela onde cor carrega informacao.
+
+O rotulo acompanha o ANGULO do assento; centrado em todos, empilharia nas
+pontas. O pulso marca quem esta respondendo agora, e
+\`prefers-reduced-motion\` desliga sem perda: a informacao esta na linha."
+```
+
+---
+# PARTE E — a experiência ponta a ponta
+
+Onde a plataforma perde alguém hoje, na ordem em que ela perde.
+
+## E.1 A tela em branco do hub
+
+Busca no Hugging Face resolve "como baixo" e cria "o quê". Setenta mil
+repositórios com GGUF, e a pessoa que quer *começar um estudo* não tem opinião
+sobre quantização.
+
+**A resposta é um punhado de pares curados**, não um filtro melhor. Três ou
+quatro combinações que fazem sentido como estudo, com a razão escrita:
+
+| Par sugerido | Por que ele é um estudo |
+|---|---|
+| `Qwen3-4B` base × `Qwen3-4B` fine-tune seu | o caso canônico: mede o SEU treino, e a família é a mesma dos dois lados |
+| `Qwen3-4B` × `Llama-3.1-8B` | famílias diferentes no mesmo orçamento de VRAM — mede arquitetura, não treino |
+| `Qwen3-4B-Q8_0` × `Qwen3-4B-Q4_K_M` | mede QUANTIZAÇÃO de propósito, e a tela diz que é isso |
+
+O terceiro é o mais importante da lista, e não porque alguém vá rodá-lo: ele
+**ensina o que a comparação mede**. Quem lê os três entende que a escolha do par
+é a pergunta do estudo, e não configuração.
+
+## E.2 O custo antes de gastar
+
+O passo mais caro é `judge`, e ele é totalmente previsível:
+
+```
+chamadas = casos × n_geracoes × pares × 2 (as duas ordens) × jurados
+```
+
+Uma bateria de 40 casos, 3 gerações, 1 par, 3 jurados = **720 chamadas**. Com
+preço de entrada e saída do provedor escolhido, isso é uma estimativa antes de
+começar, e é a informação que decide se a pessoa roda hoje.
+
+Hoje não existe. Existe `--quick`, que é a resposta certa para "não sei se
+quero" — mas ninguém escolhe `--quick` sem saber o que o completo custaria.
+
+**A entrega é uma frase acima do botão:** *"720 chamadas de juiz · estimativa
+US$ 0,42 · `--quick` reduz para 72"*. Estimativa, não fatura — a mesma
+disciplina do custo local na subaba Analytics.
+
+## E.3 O caminho de quem só quer ver funcionando
+
+`scripts/demo_run.py` gera quatro rodadas sintéticas cobrindo os quatro estados
+que as telas desenham. É a melhor primeira experiência da plataforma e está
+escondida num comando de terminal, mencionado no `/docs` e em nenhum botão.
+
+**Um botão em `/runs` vazio: "Ver com dados de exemplo".** O que ele roda é o
+mesmo script; o que muda é que a tela de rodadas vazia deixa de ser um beco.
+
+## E.4 Os três erros que a pessoa vai encontrar, e o que a tela diz
+
+| Erro | O que a API devolve | O que a tela deve dizer |
+|---|---|---|
+| limite de taxa | 429, às vezes com `Retry-After` | qual jurado, quanto esperar, e que a rodada **retoma** de onde parou — o `judge` já é retomável |
+| contexto estourado | 400 com mensagem do provedor | qual caso, quantos tokens, e que `num_ctx` em Parâmetros é o ajuste |
+| juiz ignorou o schema | Pydantic recusa | qual jurado, e o link para a sonda de `/config/judge` — este modelo não serve como juiz |
+
+Os três são hoje um `toast` com a mensagem crua do provedor. O terceiro é o pior:
+"validation error for Veredito" não diz a quem lê que o problema é a escolha do
+modelo.
+
+### Task 15: A estimativa de custo, antes do botão
+
+**Files:**
+- Create: `src/delphi/orcamento.py`
+- Test: `tests/test_orcamento.py`
+
+**Interfaces:**
+- Consumes: `PrecoPorMilhao` (Task 9)
+- Produces: `chamadas_do_juiz(casos, geracoes, pares, jurados) -> int`,
+  `Orcamento(chamadas: int, tokens_estimados: int, custo: float | None)`,
+  `estimar(...) -> Orcamento`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+```python
+# tests/test_orcamento.py
+from delphi.orcamento import chamadas_do_juiz, estimar
+from delphi.routing.custo import PrecoPorMilhao
+
+
+def test_a_contagem_de_chamadas_inclui_AS_DUAS_ORDENS():
+    """O fator 2 e o controle de vies de posicao, e ele dobra a conta.
+
+    Todo par e julgado nas duas ordens de apresentacao, porque a preferencia
+    pelo primeiro lugar e um efeito medido e grande. Esquecer o fator 2 numa
+    estimativa erra por 100% — e erra para baixo, que e o lado que faz alguem
+    comecar uma rodada que nao queria pagar.
+    """
+    assert chamadas_do_juiz(casos=40, geracoes=3, pares=1, jurados=3) == 720
+
+
+def test_um_jurado_a_mais_e_um_terco_mais_caro():
+    """A conta e linear nos jurados, e a tela precisa dizer isso.
+
+    Tres jurados e o minimo do metodo — nao ha painel com dois. Mas quem
+    acrescenta o quarto merece ver o que ele custa antes.
+    """
+    tres = chamadas_do_juiz(casos=10, geracoes=1, pares=1, jurados=3)
+    quatro = chamadas_do_juiz(casos=10, geracoes=1, pares=1, jurados=4)
+    assert quatro / tres == 4 / 3
+
+
+def test_sem_preco_a_estimativa_traz_chamadas_e_custo_None():
+    """Chamadas sempre; custo so com preco.
+
+    A contagem de chamadas nao depende de provedor nenhum, e ja e util: 720
+    chamadas diz "isto e uma rodada de verdade" mesmo sem o valor em dolar.
+    Zero afirmaria que e de graca.
+    """
+    orc = estimar(casos=40, geracoes=3, pares=1, jurados=3, preco=None)
+    assert orc.chamadas == 720
+    assert orc.custo is None
+
+
+def test_com_preco_a_estimativa_soma_entrada_e_saida():
+    preco = PrecoPorMilhao(entrada=0.15, saida=0.60)
+    orc = estimar(casos=10, geracoes=1, pares=1, jurados=3, preco=preco)
+    assert orc.chamadas == 60
+    assert orc.custo is not None and orc.custo > 0
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `uv run pytest tests/test_orcamento.py -v`
+Expected: FAIL — `No module named 'delphi.orcamento'`
+
+- [ ] **Step 3: Implementar**
+
+```python
+# src/delphi/orcamento.py
+"""Quantas chamadas de juiz uma rodada custa, e quanto isso da em dinheiro.
+
+## Por que isto existe
+
+O passo caro e `judge`, e ele e TOTALMENTE previsivel antes de comecar. Uma
+bateria de 40 casos com 3 geracoes, um par e tres jurados sao 720 chamadas — e
+essa informacao decide se a pessoa roda hoje.
+
+Existe `--quick`, que e a resposta certa para "nao sei se quero". Mas ninguem
+escolhe `--quick` sem saber o que o completo custaria, e por isso a estimativa
+vem ANTES do botao.
+
+## O fator 2 nao e detalhe
+
+Todo par e julgado nas DUAS ordens de apresentacao, porque a preferencia pelo
+primeiro lugar e um efeito medido e grande. Esquecer o fator numa estimativa
+erra por 100%, e erra para BAIXO — o lado que faz alguem comecar uma rodada que
+nao queria pagar.
+
+## Estimativa, e a tela nao a chama de fatura
+
+Os tokens por chamada sao uma media grosseira: o prompt do juiz mais duas
+respostas. A ordem de grandeza e util e a precisao nao existe, e chamar isso de
+fatura daria ao numero uma autoridade que ele nao tem.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from delphi.routing.custo import PrecoPorMilhao, custo_remoto
+
+#: Media grosseira por chamada de juiz: rubrica + caso + duas respostas.
+#: Ordem de grandeza, nao medida — ver a nota do modulo.
+TOKENS_ENTRADA_POR_CHAMADA = 1800
+#: O veredito e estruturado e curto: notas por criterio mais uma justificativa.
+TOKENS_SAIDA_POR_CHAMADA = 220
+
+#: As duas ordens de apresentacao. Ver a nota do modulo.
+ORDENS = 2
+
+
+@dataclass(frozen=True)
+class Orcamento:
+    chamadas: int
+    tokens_estimados: int
+    #: `None` sem preco configurado. Zero afirmaria que e de graca.
+    custo: float | None
+
+
+def chamadas_do_juiz(casos: int, geracoes: int, pares: int, jurados: int) -> int:
+    return casos * geracoes * pares * ORDENS * jurados
+
+
+def estimar(
+    casos: int,
+    geracoes: int,
+    pares: int,
+    jurados: int,
+    preco: PrecoPorMilhao | None,
+) -> Orcamento:
+    chamadas = chamadas_do_juiz(casos, geracoes, pares, jurados)
+    entrada = chamadas * TOKENS_ENTRADA_POR_CHAMADA
+    saida = chamadas * TOKENS_SAIDA_POR_CHAMADA
+
+    return Orcamento(
+        chamadas=chamadas,
+        tokens_estimados=entrada + saida,
+        custo=None if preco is None else custo_remoto(entrada, saida, preco),
+    )
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `uv run pytest tests/test_orcamento.py -v`
+Expected: PASS, 4 testes
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/delphi/orcamento.py tests/test_orcamento.py
+git commit -m "feat(orcamento): quantas chamadas de juiz, antes do botao
+
+O passo caro e \`judge\`, e ele e TOTALMENTE previsivel: 40 casos, 3
+geracoes, um par e tres jurados sao 720 chamadas. Essa informacao decide se
+a pessoa roda hoje, e hoje ela nao existe em lugar nenhum.
+
+Existe \`--quick\`, que e a resposta certa para \"nao sei se quero\" — mas
+ninguem escolhe \`--quick\` sem saber o que o completo custaria.
+
+O FATOR 2 nao e detalhe: todo par e julgado nas duas ordens de
+apresentacao, porque a preferencia pelo primeiro lugar e um efeito medido e
+grande. Esquece-lo erra por 100%, e erra para BAIXO — o lado que faz alguem
+comecar uma rodada que nao queria pagar.
+
+Sem preco, chamadas sim e custo \`None\`: a contagem nao depende de provedor
+e ja e util. Zero afirmaria que e de graca."
+```
+
+---
+
+### Task 16: Os pares curados, e o botão de exemplo
+
+**Files:**
+- Create: `frontend/src/features/models/paresSugeridos.ts`
+- Modify: `frontend/src/features/runs/RunsPage.tsx` (o vazio ganha saída)
+- Modify: `frontend/src/shared/i18n/dicionario.ts`
+
+**Interfaces:**
+- Produces: `PARES_SUGERIDOS: ParSugerido[]` com `{ id, a, b, mede }`
+
+- [ ] **Step 1: Implementar os pares**
+
+```ts
+// frontend/src/features/models/paresSugeridos.ts
+import type { IdDoPar } from "../../shared/i18n/dicionario";
+
+/**
+ * Pares curados, para a busca no hub não ser uma tela em branco.
+ *
+ * ## O problema que eles resolvem
+ *
+ * Busca no Hugging Face resolve "como baixo" e cria "o quê": setenta mil
+ * repositórios com GGUF, e quem quer *começar um estudo* não tem opinião sobre
+ * quantização. Um filtro melhor não resolve isso — resolve um punhado de
+ * combinações que fazem sentido, com a razão escrita.
+ *
+ * ## O terceiro par é o mais importante, e ninguém vai rodá-lo
+ *
+ * `Q8_0` contra `Q4_K_M` mede QUANTIZAÇÃO, e a tela diz que é isso. Ele está na
+ * lista para ensinar: quem lê os três entende que a escolha do par é a pergunta
+ * do estudo, e não configuração. Sem ele, alguém compara duas quantizações por
+ * acidente e lê o resultado como qualidade de treino.
+ *
+ * `mede` é a chave do dicionário — a frase é prosa e vive nos dois idiomas.
+ */
+
+export type ParSugerido = {
+  id: IdDoPar;
+  /** O repositório e a quantização, como vão para o `pull`. */
+  a: { repo: string; quant: string };
+  b: { repo: string; quant: string };
+};
+
+export const PARES_SUGERIDOS: ParSugerido[] = [
+  {
+    id: "seuTreino",
+    a: { repo: "unsloth/Qwen3-4B-GGUF", quant: "Q4_K_M" },
+    b: { repo: "", quant: "Q4_K_M" }, // o assento II é o seu fine-tune
+  },
+  {
+    id: "arquitetura",
+    a: { repo: "unsloth/Qwen3-4B-GGUF", quant: "Q4_K_M" },
+    b: { repo: "unsloth/Llama-3.1-8B-Instruct-GGUF", quant: "Q4_K_M" },
+  },
+  {
+    id: "quantizacao",
+    a: { repo: "unsloth/Qwen3-4B-GGUF", quant: "Q8_0" },
+    b: { repo: "unsloth/Qwen3-4B-GGUF", quant: "Q4_K_M" },
+  },
+];
+```
+
+- [ ] **Step 2: O vazio de `/runs` ganha saída**
+
+```tsx
+<EmptyState
+  icon={<RunsIcon size={24} strokeWidth={1.75} />}
+  title={t.runs.semRodadaTitulo}
+  description={t.runs.semRodadaDescricao}
+>
+  {/*
+    DUAS SAÍDAS, e a primeira não custa nada.
+
+    `scripts/demo_run.py` gera quatro rodadas sintéticas cobrindo os quatro
+    estados que as telas desenham — é a melhor primeira experiência da
+    plataforma, e estava escondida num comando de terminal mencionado no
+    `/docs` e em nenhum botão. Uma tela de rodadas vazia era um beco.
+  */}
+  <div className="flex flex-wrap items-center justify-center gap-3">
+    <ActionButton onClick={() => void gerarExemplos()}>
+      {t.runs.verComExemplos}
+    </ActionButton>
+    <ActionButton
+      variant="outline"
+      iconAfter={<ChevronRightIcon size={14} />}
+      onClick={() => navegar("/docs")}
+    >
+      {t.nav.docs}
+    </ActionButton>
+  </div>
+</EmptyState>
+```
+
+- [ ] **Step 3: Verificar**
+
+Run: `cd frontend && npx tsc -b --force && npm run build && cd .. && uv run pytest -q`
+Expected: PASS
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add frontend/src/features/models/paresSugeridos.ts \
+        frontend/src/features/runs/RunsPage.tsx \
+        frontend/src/shared/i18n/dicionario.ts
+git commit -m "feat(models): pares curados, e o vazio de /runs deixa de ser beco
+
+Busca no hub resolve \"como baixo\" e cria \"o que\": setenta mil
+repositorios com GGUF, e quem quer comecar um estudo nao tem opiniao sobre
+quantizacao. Um filtro melhor nao resolve — resolve um punhado de
+combinacoes com a razao escrita.
+
+O terceiro par e o mais importante e ninguem vai roda-lo: \`Q8_0\` contra
+\`Q4_K_M\` mede QUANTIZACAO, e a tela diz que e isso. Ele esta na lista para
+ENSINAR — quem le os tres entende que a escolha do par e a pergunta do
+estudo, nao configuracao. Sem ele, alguem compara duas quantizacoes por
+acidente e le o resultado como qualidade de treino.
+
+E \`/runs\` vazio ganha \"ver com dados de exemplo\". O
+\`scripts/demo_run.py\` gera quatro rodadas cobrindo os quatro estados que
+as telas desenham; era a melhor primeira experiencia da plataforma,
+escondida num comando de terminal."
+```
+
+---
+
+## Self-review do adendo
+
+**Cobertura do pedido.** Links → §0.5 e Task 11. Suporte a modelo → §0.6 e Task
+12. Sala do júri → Parte D, Tasks 13–14. Experiência ponta a ponta → Parte E,
+§E.1–E.4 e Tasks 15–16.
+
+**A ordem certa de executar, se for para escolher pouco:** Task 11 (os links —
+menor esforço, maior desbloqueio), Task 15 (o orçamento — a informação que falta
+antes de gastar), Tasks 13–14 (a sala — o maior ganho de compreensão por linha
+escrita).
+
+**Consistência.** `PrecoPorMilhao` (Task 9) é consumido por `estimar` (Task 15).
+`podem_ser_jurados()` (Task 11) alimenta `jurados` de `SalaDoJuri` (Task 14), e
+`familia: null` é o mesmo sinal nos dois: agregador não julga.
+`assentosEmArco` (Task 13) é a única fonte da geometria da sala.
+
+**O que ficou de fora, e é honesto dizer:** o §E.4 (as três mensagens de erro)
+não virou tarefa. Cada uma depende do formato exato que o provedor devolve, e
+escrever o parser dos três sem ter os três erros na mão produziria adivinhação —
+o caminho certo é capturar o corpo real na primeira vez que cada um acontecer.
