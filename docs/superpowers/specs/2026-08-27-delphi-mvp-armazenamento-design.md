@@ -190,8 +190,9 @@ rota, store ou tool cria pool próprio.
 Startup, quando há URL:
 
 1. ler e validar `StoreSettings`;
-2. criar `AsyncConnectionPool` fechado, com `dict_row` e limites configurados;
-3. publicar `connecting` e abrir o pool;
+2. criar `AsyncConnectionPool(..., open=False)`, com `dict_row` e limites
+   configurados;
+3. publicar `connecting` e `await pool.open()`;
 4. configurar cada conexão com `autocommit=True`, `dict_row` e
    `statement_timeout`;
 5. `SELECT 1`;
@@ -213,6 +214,13 @@ class StoreRuntime:
 
 Devolve o `Protocol`, nunca o pool. `None` só nos três estados quebrados —
 nunca quando a URL está ausente.
+
+`open=False` é **explícito e obrigatório**, não estilo. Abrir pool assíncrono no
+construtor está deprecado no `psycopg_pool`, emite `RuntimeWarning`, e o default
+do parâmetro vai virar `False` numa versão futura — o padrão documentado para
+ASGI é construir fechado e abrir no `lifespan`. O código do plano de 26/08 usa
+`open=True` no construtor, o que era correto para o pool **síncrono** e deixa de
+ser ao converter.
 
 - **DB-LIFE-001:** URL ausente nunca impede `uv run delphi` de iniciar.
 - **DB-LIFE-002:** pool único por processo, aberto e fechado no `lifespan`.
@@ -271,6 +279,17 @@ verificar novamente; liberar o lock em `finally`.
 - **DB-MIG-003:** DDL e registro da versão são atômicos.
 - **DB-MIG-004:** falha nunca registra a migration como aplicada.
 - **DB-MIG-005:** executar sem pendências é no-op.
+- **DB-MIG-006:** a migration usa **uma conexão dedicada**, tomada fora do fluxo
+  normal, e libera o lock em `finally` nela mesma.
+
+O `DB-MIG-006` tem uma razão que só aparece em produção: advisory lock de sessão
+precisa ser liberado **na mesma conexão** que o adquiriu. Um PgBouncer em modo
+transação devolve outra conexão a cada transação, e o `pg_advisory_unlock`
+executa numa sessão que nunca teve o lock — que fica preso até a conexão morrer,
+e a próxima subida pendura sem dizer por quê. É a armadilha documentada do
+Flyway. A spec adia pooler externo (§27), mas um usuário de projeto aberto pode
+pôr um na frente sem avisar ninguém, então: **conexão dedicada, e o
+`.env.example` avisa que pooler em modo transação quebra a migration.**
 
 CLI: `delphi db status` (read-only) e `delphi db migrate` (idempotente, sob o
 mesmo lock, código diferente de zero em qualquer divergência). Não existem
@@ -385,6 +404,35 @@ conversations/<conv_id>/
 Append-only no turno; regravação só do `meta.json`, que é pequeno e muda em
 renomear e arquivar. `turns` é contagem de linhas. `conv_id` passa pela mesma
 guarda de travessia de `run_lookup`.
+
+### 11.1 A atomicidade que o disco não tem de graça
+
+`CONV-011` exige que um turno grave tudo ou nada. No Postgres isso é uma
+transação. Em disco são **duas escritas** — `append` no `turns.jsonl` e
+regravação do `meta.json` —, e nenhuma transação as une. Falhar entre as duas
+deixa o turno gravado com `updated_at` velho, e `CONV-011` seria violado no
+backend em disco e não no outro. É exatamente a costura que a crítica ao padrão
+repositório prevê: a interface colapsa para a interseção das capacidades, e
+transação é a capacidade que só um lado tem.
+
+A solução não é simular transação; é tornar a ordem irrelevante:
+
+- **CONV-015:** o turno é gravado **primeiro**, e o `meta.json` depois. O turno é
+  o dado; o `meta.json` é índice derivável.
+- **CONV-016:** na leitura, se o último turno for mais novo que
+  `meta.updated_at`, o turno ganha. O backend se autocorrige em vez de exigir
+  reparo manual, e a janela de falha deixa de produzir estado inconsistente.
+- **CONV-017:** `flush` + `fsync` por linha. O contrato do JSONL é "no máximo uma
+  linha corrompida", nunca "zero" — e ele só vale se a linha estiver no disco
+  antes de a requisição seguir. Sem isso, o buffer do SO perde turnos inteiros
+  numa queda.
+- **CONV-018:** o leitor tolera linha truncada: registra e segue. Uma linha
+  parcial de um processo morto no meio não pode derrubar a leitura da conversa
+  inteira — é o modo de falha documentado de quem grava JSONL sem isso.
+
+`meta.json` é reescrito por arquivo temporário e `rename`, nunca no lugar: ele é
+lido inteiro, e um `meta.json` truncado perderia título e perfil de uma conversa
+cujos turnos estão intactos.
 
 Este backend é `sessions.py` reescrito, não código novo: 37 linhas com um único
 call site (`api.py:178`), que regravavam o JSON inteiro a cada turno. Ele
@@ -615,8 +663,22 @@ GET    /api/assets/{sha}/bytes     ETag = sha, Cache-Control: immutable
 GET    /api/catalog/{property_id}
 ```
 
+Os cabeçalhos, exatos:
+
+```http
+ETag: "<sha256>"
+Cache-Control: public, max-age=31536000, immutable
+```
+
 `immutable` é verdade aqui, e é o único lugar da aplicação onde é — o conteúdo
-sob um digest não pode mudar por definição.
+sob um digest não pode mudar por definição, então a revalidação no reload é
+trabalho puro. As aspas **fazem parte** do valor do `ETag` e voltam idênticas no
+`If-None-Match`; omiti-las é o erro comum que faz o cache nunca casar. Não há
+`Last-Modified`: em armazenamento endereçado por conteúdo, o mesmo byte
+reescrito em máquinas diferentes tem datas diferentes e conteúdo idêntico, e o
+digest é o validador forte que não tem esse problema.
+
+- **AST-011:** a rota de bytes responde `304` a `If-None-Match` com o digest.
 
 ---
 
@@ -785,30 +847,55 @@ chega com um agente de código junto, e um agente sem instrução inventa: cria
 `docker-compose.yml` novo, tenta `pip install psycopg2`, ou põe a senha num
 arquivo versionado.
 
-Ele declara: que a aplicação sobe sem banco e isso não é falha a consertar; o
-comando exato para subir o Postgres e o piso de versão; que migration é
-automática e não se escreve SQL à mão para criar tabela; que correção é
-migration nova e **nunca** editar uma aplicada; que `src/delphi/` não importa
-`delphi_app` nem `psycopg`, verificado por AST; que teste de integração faz skip
-sem `DELPHI_TEST_DATABASE_URL` e que esse skip é esperado, não bug; e que
-credencial não vai para arquivo versionado.
+**Ele é curto de propósito, e isso é achado de pesquisa e não estilo.** Um
+estudo de 2026 sobre 138 repositórios reais mediu que arquivo de contexto
+gerado por LLM **reduz** a taxa de sucesso do agente e aumenta o custo de
+inferência em mais de 20%; escrito por humano rende cerca de +4%, e só quando
+mínimo e preciso. Conteúdo duplicado do README mede pior que sua ausência, e
+mapa de diretórios não acelera descoberta — agentes navegam sem ele.
+
+Conteúdo, nessa ordem, em **20 a 30 linhas**: os comandos exatos de build e
+teste primeiro, porque o agente volta neles durante a tarefa inteira; as
+restrições duras de versão, porque sem elas o agente assume a convenção mais
+representada no treino — que para Postgres em Python é `psycopg2` síncrono, o
+oposto do que esta spec exige; e as fronteiras do que não se toca.
+
+Cinco fatos que só ele pode dar, porque nenhum é inferível do código:
+
+1. a aplicação sobe sem banco, e isso **não é falha a consertar**;
+2. `psycopg` 3 assíncrono, nunca `psycopg2`, e o pool abre com `open=False`;
+3. tabela se cria por migration numerada, nunca por SQL à mão; correção é
+   migration nova e **nunca** editar uma aplicada;
+4. teste de integração faz skip sem `DELPHI_TEST_DATABASE_URL`, e esse skip é
+   esperado — não é bug a "consertar" removendo o skip;
+5. `src/delphi/` não importa `delphi_app` nem `psycopg`, verificado por AST.
 
 - **SUP-008:** `AGENTS.md` cita os requisitos desta spec por identificador em
-  vez de reescrevê-los, para que ele não vire uma segunda fonte de verdade que
-  diverge da primeira.
+  vez de reescrevê-los, e não repete o README. Duas fontes de verdade divergem;
+  e a medição diz que a duplicação piora o agente em vez de ajudá-lo.
 
 `compose.yaml` sobe PostgreSQL 16 em `localhost:5433` — não `5432`, para não
 colidir com instalação local —, cria `delphi` e `delphi_test`, tem healthcheck e
 volume nomeado.
 
-**Piso de versão: PostgreSQL 14.** O `compose.yaml` entrega 16 para quem usa o
-caminho pronto, mas o Delphi aceita 14. Nada no schema exige 16: o recurso mais
-novo em uso é `GENERATED ALWAYS AS IDENTITY`, de 2017 (PG 10); `JSONB`, índice
-parcial, `CHECK` e `pg_advisory_lock` são bem mais antigos. Exigir 16 seria uma
-barreira inventada contra quem tem um Postgres de laboratório ou de
-universidade que não administra — e este é um projeto aberto, então o usuário
-não é quem escreveu o schema. O piso é 14 e não 10 porque 14 ainda recebe
-suporte; abaixo disso ninguém deveria estar rodando.
+**Piso de versão: PostgreSQL 14, e o critério é compatibilidade de schema.** O
+`compose.yaml` entrega 16 para quem usa o caminho pronto, mas o Delphi aceita
+14. Nada no schema exige 16: o recurso mais novo em uso é
+`GENERATED ALWAYS AS IDENTITY`, de 2017 (PG 10); `JSONB`, índice parcial,
+`CHECK` e `pg_advisory_lock` são bem mais antigos.
+
+O critério é deliberadamente **o que o schema precisa**, não o que a comunidade
+ainda suporta. PG 14 chega a EOL em 12/11/2026 — poucas semanas depois desta
+spec —, então justificar o piso por suporte seria justificá-lo com um fato que
+expira. E não caberia ao Delphi decidir: ele não distribui o banco, o usuário
+distribui; patch de segurança é responsabilidade de quem administra o servidor.
+Exigir 16 seria uma barreira sem motivo técnico contra quem tem um Postgres de
+laboratório ou de universidade que não administra, e este é um projeto aberto —
+o usuário não é quem escreveu o schema.
+
+O piso desce até 14 e não até 10 por prudência de teste: o CI verifica duas
+versões, e declarar um piso que ninguém exercita seria declarar o que não se
+sabe. Se aparecer usuário com 13, a decisão é medir e baixar — não presumir.
 
 - **SUP-009:** a versão do servidor é verificada na conexão. Abaixo de 14, o
   estado é `unavailable` com a versão encontrada e a exigida — não um erro de
