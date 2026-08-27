@@ -1,12 +1,19 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { credentialsApi, type Provedor } from "./api";
+import {
+  credentialsApi,
+  type Catalogo,
+  type Provedor,
+  type ProvedorDoCatalogo,
+  type SlotCompat,
+} from "./api";
 import { useResource } from "../../shared/lib/useResource";
 import {
   ActionButton,
   CheckIcon,
   DataCard,
   ErrorState,
+  ExternalLinkIcon,
   PageContainer,
   PageHeader,
   Secao,
@@ -41,14 +48,47 @@ import { useT, type Dicionario } from "../../shared/i18n";
  * no ambiente antes de o servidor subir não é nossa para remover, e um botão que
  * diz "apagado" e não apaga é pior que um botão desabilitado com o motivo
  * escrito.
+ *
+ * ## O link do console é parte da instrução, não enfeite
+ *
+ * "Configure sua chave" sem link é uma instrução que não instrui. A chave da
+ * Gemini nasce no AI Studio e não no Google Cloud; o caminho errado leva a uma
+ * tela de faturamento, e a pessoa conclui que precisa de cartão para uma coisa
+ * que tem camada gratuita. O endereço vem de `GET /api/credentials/catalog`, com
+ * a data em que foi conferido — porque provedor muda de endereço.
  */
+
+/** O link para onde a chave nasce. Fora do catálogo, não renderiza nada. */
+function LinkDoConsole({
+  cat,
+  t,
+}: {
+  cat: ProvedorDoCatalogo | undefined;
+  t: Dicionario;
+}) {
+  if (!cat?.console) return null;
+  return (
+    <a
+      href={cat.console}
+      target="_blank"
+      rel="noreferrer noopener"
+      title={t.chaves.consoleDica(cat.label)}
+      className="inline-flex flex-none items-center gap-1 text-xs font-medium text-accent hover:underline"
+    >
+      {t.chaves.console}
+      <ExternalLinkIcon size={12} />
+    </a>
+  );
+}
 
 function Linha({
   p,
+  cat,
   aoAtualizar,
   t,
 }: {
   p: Provedor;
+  cat: ProvedorDoCatalogo | undefined;
   aoAtualizar: (lista: Provedor[]) => void;
   t: Dicionario;
 }) {
@@ -101,8 +141,20 @@ function Linha({
               {t.chaves.naoConfigurada}
             </StatusBadge>
           )}
+          {cat?.free_tier && (
+            <StatusBadge
+              status="dado"
+              size="sm"
+              title={t.chaves.camadaGratisDica}
+            >
+              {t.chaves.camadaGratis}
+            </StatusBadge>
+          )}
         </div>
-        <code className="mono shrink-0 text-2xs text-tertiary">{p.env}</code>
+        <div className="flex shrink-0 items-center gap-3">
+          <LinkDoConsole cat={cat} t={t} />
+          <code className="mono text-2xs text-tertiary">{p.env}</code>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -157,9 +209,240 @@ function Linha({
   );
 }
 
+/**
+ * O slot compatível com OpenAI — a porta de entrada de quem não tem cartão.
+ *
+ * ## O que ele resolve
+ *
+ * O backend `openai-compat` já existia e já falava com qualquer endpoint que
+ * implemente `chat/completions` — que é todo agregador do mercado. O que faltava
+ * era configurável: exigia saber que a base do OpenRouter é
+ * `https://openrouter.ai/api/v1`, dado que mora no console dele a três cliques,
+ * num lugar que quem está começando não sabe procurar.
+ *
+ * A tabela do servidor JÁ tem o endereço. Então a tela pede duas coisas — qual
+ * provedor e qual modelo — e a base URL é preenchida por dentro. Pedir para
+ * digitar seria pedir para copiar um dado que o Delphi possui.
+ *
+ * ## UM slot, e a limitação é real
+ *
+ * As três variáveis (`JUDGE_BASE_URL`, `JUDGE_API_KEY`, `JUDGE_MODEL`) valem
+ * para o processo inteiro, então não existe "OpenRouter e Groq ao mesmo tempo".
+ * E um júri de três agregadores também não faria sentido: não se sabe qual
+ * provedor atendeu, então dois jurados podem ser o mesmo peso.
+ *
+ * ## As duas ressalvas ficam ONDE a escolha é feita
+ *
+ * Agregador não pode ser jurado, e camada gratuita costuma treinar com o que
+ * você manda. As duas mudam a decisão, e uma ressalva que aparece na
+ * documentação depois do fato não é ressalva — é desculpa.
+ */
+function SlotCompativel({
+  catalogo,
+  t,
+}: {
+  catalogo: Catalogo;
+  t: Dicionario;
+}) {
+  const recurso = useResource(() => credentialsApi.compat(), []);
+  const [slot, setSlot] = useState<SlotCompat | null>(null);
+  const [provedor, setProvedor] = useState("");
+  const [modelo, setModelo] = useState("");
+  const [chave, setChave] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  // Só quem fala `chat/completions` e tem console entra na lista. O Ollama fica
+  // fora por um motivo específico: ele é compatível, mas não tem chave para
+  // pedir, e um formulário que exige credencial para um servidor local pede um
+  // dado que não existe. O júri local é assunto da Parte F do plano.
+  const opcoes = catalogo.providers.filter(
+    (p) => p.openai_compatible && p.console
+  );
+  const escolhido = opcoes.find((p) => p.provider === provedor);
+
+  const atual = slot ?? (recurso.status === "ready" ? recurso.data : null);
+
+  async function ligar() {
+    if (!escolhido || !chave.trim() || !modelo.trim() || ocupado) return;
+    setOcupado(true);
+    try {
+      setSlot(
+        await credentialsApi.ligarCompat(
+          escolhido.provider,
+          chave,
+          modelo.trim()
+        )
+      );
+      setChave("");
+      toast.success(t.chaves.compatLigado(escolhido.label));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function desligar() {
+    setOcupado(true);
+    try {
+      setSlot(await credentialsApi.desligarCompat());
+      toast.success(t.chaves.compatDesligadoAviso);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <DataCard padding="md" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="text-base font-semibold text-primary">
+            {t.chaves.compatTitulo}
+          </h3>
+          {atual?.configured ? (
+            <StatusBadge status="decisivo" size="sm">
+              {atual.label ?? t.chaves.salva}
+            </StatusBadge>
+          ) : (
+            <StatusBadge status="inconclusivo" size="sm">
+              {t.chaves.naoConfigurada}
+            </StatusBadge>
+          )}
+        </div>
+        <LinkDoConsole cat={escolhido} t={t} />
+      </div>
+
+      <p className="max-w-[70ch] text-sm leading-relaxed text-secondary">
+        {t.chaves.compatDescricao}
+      </p>
+
+      {atual?.configured ? (
+        <>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+            <dt className="text-tertiary">{t.chaves.compatBase}</dt>
+            <dd className="mono min-w-0 truncate text-primary">
+              {atual.base_url ?? "—"}
+            </dd>
+            <dt className="text-tertiary">{t.chaves.compatModelo}</dt>
+            <dd className="mono min-w-0 truncate text-primary">
+              {atual.model ?? "—"}
+            </dd>
+          </dl>
+          <ActionButton
+            variant="danger"
+            size="md"
+            icon={<TrashIcon size={15} />}
+            disabled={ocupado}
+            onClick={() => void desligar()}
+          >
+            {t.chaves.compatDesligar}
+          </ActionButton>
+        </>
+      ) : (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-secondary">
+                {t.chaves.compatProvedor}
+              </span>
+              <select
+                value={provedor}
+                onChange={(e) => setProvedor(e.target.value)}
+                className="w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary"
+              >
+                <option value="">{t.chaves.compatEscolha}</option>
+                {opcoes.map((p) => (
+                  <option key={p.provider} value={p.provider}>
+                    {p.label}
+                    {p.free_tier ? ` — ${t.chaves.camadaGratis}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-secondary">
+                {t.chaves.compatModelo}
+              </span>
+              <input
+                value={modelo}
+                onChange={(e) => setModelo(e.target.value)}
+                placeholder={t.chaves.compatModeloPlaceholder}
+                spellCheck={false}
+                className="mono w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary placeholder:text-tertiary"
+              />
+            </label>
+          </div>
+
+          {/*
+            A base URL aparece PREENCHIDA, e não como campo.
+
+            Mostrá-la é o que ensina que o Delphi já sabia o endereço; esconder
+            deixaria a pessoa achando que faltou configurar algo.
+          */}
+          {escolhido?.base_url && (
+            <p className="text-2xs text-tertiary">
+              {t.chaves.compatBase}:{" "}
+              <code className="mono text-tertiary">{escolhido.base_url}</code> ·{" "}
+              {t.chaves.compatBaseDica}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={chave}
+              onChange={(e) => setChave(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void ligar();
+              }}
+              placeholder={t.chaves.colar}
+              aria-label={t.chaves.campoAriaLabel(
+                escolhido?.label ?? t.chaves.compatTitulo
+              )}
+              className="mono min-w-0 flex-1 rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary placeholder:text-tertiary"
+            />
+            <ActionButton
+              size="md"
+              icon={<CheckIcon size={15} />}
+              disabled={
+                !escolhido || !chave.trim() || !modelo.trim() || ocupado
+              }
+              onClick={() => void ligar()}
+            >
+              {t.chaves.compatLigar}
+            </ActionButton>
+          </div>
+
+          <p className="max-w-[70ch] text-2xs leading-relaxed text-tertiary">
+            {t.chaves.compatModeloDica}
+          </p>
+        </div>
+      )}
+
+      <ul className="max-w-[70ch] space-y-1.5 border-t border-default pt-3 text-xs leading-relaxed text-secondary">
+        <li>{t.chaves.compatUmSo}</li>
+        <li>
+          <strong className="font-semibold text-primary">
+            {t.chaves.compatNaoJurado}
+          </strong>
+        </li>
+        <li>{t.chaves.compatGratisAviso}</li>
+      </ul>
+    </DataCard>
+  );
+}
+
 export function CredentialsPage() {
   const t = useT();
-  const recurso = useResource(() => credentialsApi.list(), []);
+  const recurso = useResource(
+    () => Promise.all([credentialsApi.list(), credentialsApi.catalog()]),
+    []
+  );
   const [lista, setLista] = useState<Provedor[] | null>(null);
 
   const atualizar = useCallback((nova: Provedor[]) => setLista(nova), []);
@@ -189,7 +472,9 @@ export function CredentialsPage() {
     );
   }
 
-  const provedores = lista ?? recurso.data;
+  const [inicial, catalogo] = recurso.data;
+  const provedores = lista ?? inicial;
+  const porNome = new Map(catalogo.providers.map((p) => [p.provider, p]));
 
   return (
     <PageContainer maxWidth="prose">
@@ -201,9 +486,22 @@ export function CredentialsPage() {
       >
         <div className="space-y-3">
           {provedores.map((p) => (
-            <Linha key={p.provider} p={p} aoAtualizar={atualizar} t={t} />
+            <Linha
+              key={p.provider}
+              p={p}
+              cat={porNome.get(p.provider)}
+              aoAtualizar={atualizar}
+              t={t}
+            />
           ))}
         </div>
+        <p className="text-2xs text-tertiary">
+          {t.chaves.conferido(catalogo.checked_at)}
+        </p>
+      </Secao>
+
+      <Secao titulo={t.chaves.compatTitulo}>
+        <SlotCompativel catalogo={catalogo} t={t} />
       </Secao>
 
       {/*

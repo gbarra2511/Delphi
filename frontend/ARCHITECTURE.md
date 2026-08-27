@@ -134,7 +134,8 @@ src/
 
   shared/
     ui/                   design system — blind to the domain
-    lib/                  useResource, formatters, http, tema
+    lib/                  useResource, formatters, http, tema, modelos, contrato
+    models/               model PROVENANCE — the picker three screens share
     i18n/                 the dictionary, the provider, the language hook
 
   styles/
@@ -166,6 +167,65 @@ literals — not line by line. A test that looks for `.catch(() => undefined)` o
 one line stops finding anything the day the formatter breaks the expression
 across three, and starts approving everything without anyone noticing, because
 a passing test draws no attention. There is a meta-test for that.
+
+### `shared/models/` is not a feature, and the test is what proved it
+
+**The defect:** the model picker was written as `features/models` — the four
+provenances (installed, local file, Hugging Face, remote API), the hub search,
+the automatic download. It looked like a feature: it had a screen, a client and
+its own types.
+
+Then the second consumer appeared. The setup screen wanted the hub search inside
+its existing pull flow, and `test_a_feature_does_not_import_from_a_sibling_feature`
+went red immediately — `features/setup → features/models`. Arena seats and the
+two Relay legs want the same picker, which would have been the third and fourth
+violation.
+
+Picking a model is not a screen; it is **a gesture that several screens make**.
+So it lives in `shared/models/`, and its API client (`/api/setup/ollama-models`,
+`/inspect`, `/pull`) lives in `shared/lib/modelos.ts`.
+
+Two things came out of `features/setup/api.ts` in the same move, and it still
+re-exports both so the setup screen and the onboarding step kept their imports:
+
+- `shared/lib/modelos.ts` — `ModeloLocal`, `Inspecao`, `PullEvent`, the two read
+  routes, `pullModel` and `tamanho`.
+- `shared/lib/contrato.ts` — `validado(schema, promise)`, the Zod check. Two
+  clients needed it, and copying a validation helper is how one of the copies
+  stops throwing.
+
+**The rule this makes concrete:** the sibling-import test is not bureaucracy —
+it is the thing that tells you your feature was actually a shared capability,
+and it tells you the first time a second screen asks for it.
+
+### One download client, because the errors arrive inside the body
+
+`pullModel` in `shared/lib/modelos.ts` is the only thing in the frontend that
+posts to `/api/setup/pull`, and there is a test that fails if a second one
+appears.
+
+The reason is specific: it is gigabytes over SSE, and **the error does not come
+back as an HTTP status.** The request already answered `200` by the time Ollama
+discovers the repository is gated or the disk is full — the failure arrives as an
+`error` field inside a frame. A second copy of that read is the one that forgets
+to check the field, and the symptom is a progress bar that reaches 100% and
+installs nothing.
+
+The bar itself is `shared/ui/ProgressoDeDownload.tsx`, for the same reason at the
+presentation level: the setup screen had one, the picker needed one, and "another
+similar bar" is how two screens diverge in silence — one treats a missing
+`completed` as 0, the other makes the bar disappear, and the second one blinks
+on every new layer as though it had stalled.
+
+### The screen never builds `hf.co/{repo}:{quant}`
+
+Each quantization arrives from `GET /api/hub/files` with the `pull` field already
+assembled. Interpolating it in the TSX would be one template string, and it would
+put the rule in two languages — with the duplicate being exactly the one no test
+covers. The day the prefix changes, Python stays green and the screen starts
+asking for a repository that does not exist.
+
+There is a test asserting `hf.co/` does not appear in `ProcedenciaHub.tsx`.
 
 ### Where the API types live
 
@@ -526,6 +586,52 @@ This is also why deleting from the screen can have no effect: a key that came
 from the shell is not ours to remove, and the button says so instead of
 pretending it deleted something.
 
+### The catalogue: where the key is BORN, and who may judge
+
+"Configure your key" without a link is an instruction that does not instruct. The
+Gemini key is born in AI Studio, not in Google Cloud; the wrong path lands on a
+billing page and the person concludes they need a card for something that has a
+free tier. `GET /api/credentials/catalog` returns, per provider: `console`,
+`base_url`, `openai_compatible`, `family`, `free_tier`, `can_be_juror`, plus a
+`checked_at` date — console addresses move, and a screen that does not say when it
+was checked gives you no way to tell whether it aged.
+
+**It deliberately carries no price and no rate limit.** Those age in weeks, and a
+screen asserting "5 million tokens a day" becomes wrong with nobody editing it —
+wrong about money, which is the worst place to be wrong. The interface links to
+the console; authority over the terms stays with whoever has it. There is a test
+for that refusal.
+
+`can_be_juror` exists so the screen does not offer a seat it will lose. An
+aggregator's `family` is `null`, and that is a **refusal, not a blank**: you
+cannot know which provider answered, so two "different jurors" may be the same
+weights, and the agreement the report measures would come out high by
+construction. Leaving the check to the backend would let someone assemble the
+whole jury and get refused at the end.
+
+### The `compat` slot: filling in the base URL from the table
+
+The `openai-compat` backend already spoke to any endpoint implementing
+`chat/completions` — which is every aggregator on the market. What was missing was
+being *configurable*: it required knowing that OpenRouter's base is
+`https://openrouter.ai/api/v1`, a datum that lives three clicks into their
+console, in a place a beginner does not know to look.
+
+So `PUT /api/credentials/compat` takes **provider and model**, and fills
+`JUDGE_BASE_URL` from `delphi/provedores.py`. Asking you to type it would be
+asking you to copy something Delphi already has.
+
+`PUT` and not `POST` because it is **one** slot, replaced whole: the three
+variables are process-wide, so there is no "OpenRouter and Groq at the same
+time". That is a real limitation, and it is stated on screen rather than
+discovered.
+
+**Route order is load-bearing.** `/catalog` and `/compat` are declared *before*
+`/{provider}`. FastAPI matches by declaration order, so with the wildcard first,
+`DELETE /api/credentials/compat` would land in the provider handler and the
+disconnect button would answer "unknown provider: 'compat'" — an error accusing
+the person of choosing something they never chose. There is a test.
+
 ---
 
 ## 9. What the tests enforce
@@ -555,6 +661,11 @@ failure announces itself, it does not need a test here.
 | a 600-char path is not a 500 | `is_dir()` raises instead of returning `False` |
 | no credential in any response | the rule that survived the rule change |
 | the credentials file is `0600` | a world-readable window at creation |
+| the catalogue names no price or rate limit | being wrong about money, with nobody editing |
+| an aggregator is not offered a jury seat | opaque provider = correlated jurors, silently |
+| `/compat` is not eaten by `/{provider}` | route order decides matching; the error accuses the user |
+| the hub screen does not build `hf.co/…` | the rule would live in two languages, one untested |
+| exactly one download client | the second copy forgets the in-body `error` field |
 | body text meets WCAG AA | `text-tertiary` shipped at 2.54:1 |
 | the accent is legible in both themes | a hue swap breaks nothing visibly |
 
@@ -618,6 +729,16 @@ navigating by keyboard, and that person gets stuck: the focus is in a menu they
 can no longer see, with no way out. The `Tab` cycle is hand-written because
 `inert` is not yet reliable in the Safari this project supports, and a focus-trap
 dependency for one drawer would weigh more than the problem.
+
+Those four fixes are now a component: **`shared/ui/Dialogo.tsx`**. It arrived
+when the model picker needed a modal, and writing the second copy by hand would
+have guaranteed one of the two ended up behind the other. The drawer in
+`AppShell` predates it and still carries its own hand-written cycle; that is
+technical debt with a known shape, not a second opinion about how modals work.
+
+`Dialogo` renders `null` when closed, so the content's state is discarded with
+it. That is deliberate for the picker: reopening with the previous search still
+on screen would show results for a question the person has already forgotten.
 
 ---
 

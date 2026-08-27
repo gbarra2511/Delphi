@@ -809,3 +809,54 @@ def test_no_screen_keeps_its_own_copy_of_a_preference_key():
             if chave in texto:
                 intrusos.append(f"{rel}: {chave}")
     assert intrusos == [], f"copia de chave de preferencia em: {intrusos}"
+
+
+def test_a_tela_do_hub_NAO_monta_o_nome_do_download():
+    """`hf.co/{repo}:{quant}` sai do backend pronto, no campo `pull`.
+
+    Montar no frontend pareceria mais simples — e uma interpolacao de uma linha.
+    Mas poria a regra em duas linguagens, e a copia duplicada seria justamente a
+    que nenhum teste cobre: no dia em que o Ollama mudar o prefixo, o Python
+    continua verde e a tela passa a pedir um repositorio que nao existe.
+
+    Por isso `GET /api/hub/files` devolve cada quantizacao com o `pull` embutido,
+    e a tela so repassa.
+    """
+    fonte = (SRC / "shared/models/ProcedenciaHub.tsx").read_text(encoding="utf-8")
+    limpo = _sem_comentario(fonte)
+
+    assert "hf.co/" not in limpo, (
+        "a tela voltou a montar o nome do download; ele vem no campo `pull` da "
+        "rota `/api/hub/files`"
+    )
+    assert "q.pull" in limpo, "a tela deixou de repassar o `pull` que a rota entrega"
+
+
+def test_existe_UM_cliente_de_download_de_modelo():
+    """Quem baixa e `pullModel`, em `shared/lib/modelos.ts`. So ele.
+
+    Sao gigabytes por stream de SSE, com erro que chega DENTRO do corpo em vez
+    de como status HTTP — a requisicao ja respondeu 200 quando o Ollama descobre
+    que o repositorio e gated ou que faltou disco. Uma segunda copia dessa
+    leitura seria a que esquece de olhar `evento.error`, e o sintoma e uma barra
+    que chega a 100% e nao instala nada.
+
+    Duas telas baixam (a configuracao e o seletor de procedencia) e ambas chamam
+    a mesma funcao. Este teste falha se aparecer um segundo `fetch` para a rota
+    de pull.
+    """
+    dono = "shared/lib/modelos.ts"
+    intrusos = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        rel = str(arquivo.relative_to(SRC))
+        if rel == dono:
+            continue
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        if "/api/setup/pull" in limpo:
+            intrusos.append(rel)
+
+    assert intrusos == [], (
+        "segundo cliente de download em: "
+        + ", ".join(intrusos)
+        + f" — use `pullModel` de `{dono}`"
+    )

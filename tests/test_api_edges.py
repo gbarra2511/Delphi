@@ -583,7 +583,15 @@ def credencial(tmp_path, monkeypatch):
 
     monkeypatch.setattr(credenciais, "ARQUIVO", tmp_path / "credentials.json")
 
-    variaveis = {nome for p in PROVIDERS for nome in p.key_envs}
+    # As tres do backend compativel entram na limpeza junto: o slot `compat`
+    # escreve nelas, e uma delas vazando faz `detect_backend` escolher o
+    # provedor errado em qualquer teste que rode depois.
+    variaveis = {nome for p in PROVIDERS for nome in p.key_envs} | {
+        "JUDGE_BASE_URL",
+        "JUDGE_API_KEY",
+        "JUDGE_MODEL",
+        "DELPHI_COMPAT_PROVIDER",
+    }
     antes = {nome: os.environ.get(nome) for nome in variaveis}
     for nome in variaveis:
         os.environ.pop(nome, None)
@@ -711,3 +719,124 @@ def test_an_empty_key_is_refused(credencial):
     cliente, _ = credencial
     assert cliente.post("/api/credentials/openai", json={"key": ""}).status_code == 422
     assert cliente.post("/api/credentials/openai", json={"key": "   "}).status_code == 422
+
+
+# ── o catalogo: onde a chave NASCE, e quem pode ser jurado ────────────────
+
+
+def test_o_catalogo_diz_onde_a_chave_nasce(credencial):
+    """Cada provedor vem com a URL do console.
+
+    Sem isto, "configure sua chave" e uma instrucao que nao instrui: a pessoa
+    tem de descobrir sozinha que a chave da Gemini nasce no AI Studio e nao no
+    Google Cloud, e o caminho errado leva a uma tela de faturamento. O link e a
+    diferenca entre uma tela que pede e uma tela que leva.
+
+    O catalogo tambem NAO traz preco nem limite de taxa — eles envelhecem em
+    semanas, e estar errado sobre dinheiro e o pior tipo de errado. Ha teste
+    disso em `test_provedores.py`; aqui garante-se que a rota nao os inventou.
+    """
+    cliente, _ = credencial
+    resp = cliente.get("/api/credentials/catalog")
+    assert resp.status_code == 200
+
+    corpo = resp.json()
+    assert corpo["checked_at"], "sem data de conferencia nao se sabe se envelheceu"
+
+    por_nome = {p["provider"]: p for p in corpo["providers"]}
+    assert por_nome["gemini"]["console"] == "https://aistudio.google.com/apikey"
+    assert por_nome["openrouter"]["base_url"] == "https://openrouter.ai/api/v1"
+
+    bruto = resp.text.lower()
+    for proibido in ("price", "preco", "rate_limit", "tokens_per"):
+        assert proibido not in bruto, f"o catalogo passou a afirmar {proibido!r}"
+
+
+def test_agregador_no_catalogo_NAO_pode_ser_jurado(credencial):
+    """`can_be_juror: false` no agregador, e o motivo nao e desconfianca.
+
+    A lei do juri exige familias diferentes entre si e diferentes dos
+    candidatos: erro correlacionado entre jurados faz o painel de tres virar um
+    jurado contado tres vezes, e a concordancia que o relatorio mede sai alta
+    por construcao. Num agregador nao se sabe qual provedor atendeu — dois
+    "jurados diferentes" podem ser o mesmo peso.
+
+    A tela precisa deste campo para nao oferecer o assento. Deixar a checagem
+    para o backend faria a pessoa montar o juri, rodar e receber a recusa
+    depois de escolher tudo.
+    """
+    cliente, _ = credencial
+    por_nome = {
+        p["provider"]: p for p in cliente.get("/api/credentials/catalog").json()["providers"]
+    }
+
+    assert por_nome["openrouter"]["can_be_juror"] is False
+    assert por_nome["openrouter"]["family"] is None
+    assert por_nome["anthropic"]["can_be_juror"] is True
+    # Local pode julgar — a lei e sobre FAMILIA — mas a familia sai do modelo, e
+    # nao do nome do provedor. Ollama serve Llama, Qwen, Mistral e o que baixar.
+    assert por_nome["ollama"]["can_be_juror"] is False
+
+
+def test_conectar_pelo_compat_nao_pede_base_url_e_nao_devolve_a_chave(credencial):
+    """A pessoa escolhe o provedor e cola a chave. A base URL vem da tabela.
+
+    E o ponto inteiro do slot: hoje conectar o OpenRouter exige saber que a base
+    e `https://openrouter.ai/api/v1`, dado que esta no console dele a tres
+    cliques, num lugar que quem esta comecando nao sabe procurar.
+    """
+    import os
+
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/compat",
+        json={"provider": "openrouter", "key": SEGREDO, "model": "llama-3.1-8b:free"},
+    )
+    assert resp.status_code == 200
+    assert SEGREDO not in resp.text, "a chave voltou na resposta do slot compat"
+
+    corpo = resp.json()
+    assert corpo["configured"] is True
+    assert corpo["base_url"] == "https://openrouter.ai/api/v1"
+    assert corpo["label"] == "OpenRouter"
+    assert os.environ["JUDGE_API_KEY"] == SEGREDO
+
+    lido = cliente.get("/api/credentials/compat")
+    assert lido.status_code == 200
+    assert SEGREDO not in lido.text, "a chave voltou na leitura do slot compat"
+
+
+def test_a_rota_compat_nao_e_engolida_pelo_curinga_de_provedor(credencial):
+    """`/compat` e rota, nao nome de provedor.
+
+    `DELETE /api/credentials/{provider}` casaria com `/compat` se fosse
+    declarada antes, e o resultado seria um 404 dizendo "provedor desconhecido:
+    'compat'" no botao de desconectar — um erro que acusa a pessoa de ter
+    escolhido um provedor que ela nunca escolheu.
+    """
+    cliente, _ = credencial
+    cliente.put(
+        "/api/credentials/compat",
+        json={"provider": "groq", "key": SEGREDO, "model": "llama-3.3-70b"},
+    )
+
+    resp = cliente.delete("/api/credentials/compat")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["configured"] is False
+
+
+def test_o_compat_recusa_provedor_de_sdk_proprio_com_422(credencial):
+    """A Anthropic nao tem `chat/completions`: nao ha base URL para preencher.
+
+    422 e nao 500, e com o motivo legivel — aceitar gravaria `JUDGE_BASE_URL`
+    vazio e o erro apareceria na primeira chamada do lote, falando de variavel
+    de ambiente em vez de da escolha feita no formulario.
+    """
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/compat",
+        json={"provider": "anthropic", "key": SEGREDO, "model": "claude-sonnet-5"},
+    )
+    assert resp.status_code == 422
+    assert "SDK" in resp.json()["detail"]
+    assert SEGREDO not in resp.text

@@ -611,6 +611,97 @@ const EN = {
       "— outside the repository, so no `git add` can ever publish it.",
     shellGanha:
       "A key exported in your shell wins over the saved one, and shows as “from the shell”. A study that needs a specific key must not be silently switched to something saved weeks ago.",
+
+    // ── onde a chave nasce ──
+    console: "Get a key",
+    consoleDica: (label: string): string =>
+      `Opens ${label}'s console in a new tab. This is where the key is created — not in the provider's billing page.`,
+    conferido: (data: string): string =>
+      `Console addresses checked on ${data}. Providers move them; if a link breaks, the fix is in one file.`,
+    camadaGratis: "free tier",
+    camadaGratisDica:
+      "There is a way to try it without a card. The platform does not state limits: they change in weeks, and being wrong about money is the worst kind of wrong.",
+    podeSerJurado: "juror",
+    naoPodeSerJurado: "not for the jury",
+    naoPodeSerJuradoDica:
+      "The jury needs distinct families. Here the answering provider is not knowable, so two “different jurors” may be the same weights — and the agreement the report measures would come out high by construction.",
+
+    // ── o slot compatível ──
+    compatTitulo: "Aggregator or compatible endpoint",
+    compatDescricao:
+      "One address, many models, and a free tier to try the whole thing. Serves as the remote routing target and as an Arena candidate.",
+    compatProvedor: "Provider",
+    compatEscolha: "Choose a provider…",
+    compatModelo: "Model",
+    compatModeloPlaceholder: "e.g. meta-llama/llama-3.3-70b-instruct:free",
+    compatModeloDica:
+      "Exactly as the provider names it — the id is copied from their catalogue. There is no default: a wrong name fails on the first call of the batch, and here it fails in the form.",
+    compatBase: "Base URL",
+    compatBaseDica:
+      "Filled from the platform's table. Asking you to type it would be asking you to copy something Delphi already has.",
+    compatLigar: "Connect",
+    compatDesligar: "Disconnect",
+    compatLigado: (label: string): string => `${label} connected.`,
+    compatDesligadoAviso: "Slot disconnected.",
+    compatUmSo:
+      "One slot only. The three variables the compatible backend reads are process-wide, so there is no “OpenRouter and Groq at the same time”.",
+    compatNaoJurado:
+      "An aggregator cannot hold a jury seat: you cannot know which provider answered.",
+    compatGratisAviso:
+      "A free tier often trains on what you send it. The platform promises your run data never leaves this machine — sending study cases to a free endpoint breaks that promise from the outside.",
+  },
+
+  procedencia: {
+    titulo: "Add a model",
+    descricao:
+      "Four ways in, and only one of them downloads anything. What the seat needs is a name it can call.",
+    abaInstalado: "On this machine",
+    abaArquivo: "Local file",
+    abaHub: "Hugging Face",
+    abaApi: "Remote API",
+
+    // ── o hub ──
+    placeholderBusca: "Search GGUF — model, family or author…",
+    procurar: "Search",
+    buscarPrimeiro: "Type a name and search",
+    buscarPrimeiroDica:
+      "The catalogue is large and the list is ordered by downloads, which is the cheap proxy for “this repository works”.",
+    nenhumResultado: "Nothing found",
+    nenhumResultadoDica:
+      "Only repositories that publish GGUF appear here — that is the format Ollama runs. A repository with weights in another format will not show up.",
+    precisaAceitar: "license",
+    precisaAceitarDica:
+      "This repository asks you to accept its license on the site first. Without a Hugging Face token the download fails, and the message would come from Ollama three screens away from where it could be understood.",
+    quantizacoes: "Quantization, smallest first",
+    quantizacoesDica:
+      "Choosing a quantization is choosing how much VRAM to spend. Smaller runs on less and answers worse — and how much worse is exactly what the Arena is for.",
+    abrirNoHub: "Open on Hugging Face",
+    baixar: "Download",
+    baixando: "Downloading",
+    baixadoOk: (nome: string): string => `${nome} is ready to use.`,
+    baixarDica:
+      "Delphi hands the name to Ollama, which resolves the repository, downloads, converts and registers it. Gigabytes: leave the screen open.",
+
+    // ── o que já está aqui ──
+    instaladoVazio: "No model installed",
+    instaladoVazioDica:
+      "Nothing has been pulled on this machine yet. The Hugging Face tab downloads the first one.",
+    semGguf: "no .gguf resolved",
+    semGgufDica:
+      "It answers in conversation, but it cannot enter a study: the report records the file's hash, and provenance without a file is a claim with nothing behind it.",
+    usar: "Use",
+
+    // ── arquivo ──
+    arquivoCampo: "Full path to the .gguf",
+    arquivoPlaceholder: "/Users/you/models/model-Q4_K_M.gguf",
+    arquivoConferir: "Check",
+    arquivoDica:
+      "Read before accepting, not after: architecture and quantization that differ between seats invalidate the comparison, and finding that out at configuration time costs one click.",
+
+    // ── api ──
+    apiTexto:
+      "There is nothing to download here — a remote provider runs the weights. What is missing is a key, and the keys screen has the link to each provider's console.",
+    apiBotao: "Open the keys screen",
   },
 
   ferramentas: {
@@ -1313,6 +1404,97 @@ const PT: Dicionario = {
       "— fora do repositório, então nenhum `git add` consegue publicá-la.",
     shellGanha:
       "Uma chave exportada no seu shell ganha da salva, e aparece como “do shell”. Um estudo que precisa de uma chave específica não pode ser trocado em silêncio por algo salvo semanas atrás.",
+
+    // ── onde a chave nasce ──
+    console: "Pegar uma chave",
+    consoleDica: (label: string): string =>
+      `Abre o console do ${label} em outra aba. É lá que a chave é criada — e não na página de faturamento do provedor.`,
+    conferido: (data: string): string =>
+      `Endereços de console conferidos em ${data}. Provedor muda de endereço; quando um quebrar, o conserto é num arquivo só.`,
+    camadaGratis: "camada gratuita",
+    camadaGratisDica:
+      "Há como testar sem cartão. A plataforma não afirma limites: eles mudam em semanas, e estar errado sobre dinheiro é o pior tipo de errado.",
+    podeSerJurado: "jurado",
+    naoPodeSerJurado: "não serve para o júri",
+    naoPodeSerJuradoDica:
+      "O júri precisa de famílias distintas. Aqui não se sabe qual provedor atendeu, então dois “jurados diferentes” podem ser o mesmo peso — e a concordância que o relatório mede sairia alta por construção.",
+
+    // ── o slot compatível ──
+    compatTitulo: "Agregador ou endpoint compatível",
+    compatDescricao:
+      "Um endereço, muitos modelos, e camada gratuita para testar tudo. Serve como alvo remoto do roteamento e como candidato na Arena.",
+    compatProvedor: "Provedor",
+    compatEscolha: "Escolha um provedor…",
+    compatModelo: "Modelo",
+    compatModeloPlaceholder: "ex.: meta-llama/llama-3.3-70b-instruct:free",
+    compatModeloDica:
+      "Exatamente como o provedor o nomeia — o id se copia do catálogo dele. Não há padrão: nome errado falha na primeira chamada do lote, e aqui falha no formulário.",
+    compatBase: "Base URL",
+    compatBaseDica:
+      "Preenchida pela tabela da plataforma. Pedir para digitar seria pedir para copiar um dado que o Delphi já possui.",
+    compatLigar: "Conectar",
+    compatDesligar: "Desconectar",
+    compatLigado: (label: string): string => `${label} conectado.`,
+    compatDesligadoAviso: "Slot desconectado.",
+    compatUmSo:
+      "Um slot só. As três variáveis que o backend compatível lê valem para o processo inteiro, então não existe “OpenRouter e Groq ao mesmo tempo”.",
+    compatNaoJurado:
+      "Agregador não pode ocupar assento no júri: não se sabe qual provedor atendeu a chamada.",
+    compatGratisAviso:
+      "Camada gratuita costuma treinar com o que você manda. A plataforma promete que os dados da rodada nunca saem desta máquina — mandar caso de estudo para um endpoint gratuito quebra essa promessa por fora.",
+  },
+
+  procedencia: {
+    titulo: "Adicionar um modelo",
+    descricao:
+      "Quatro caminhos de entrada, e só um deles baixa algo. O que o assento precisa é de um nome que ele consiga chamar.",
+    abaInstalado: "Nesta máquina",
+    abaArquivo: "Arquivo local",
+    abaHub: "Hugging Face",
+    abaApi: "API remota",
+
+    // ── o hub ──
+    placeholderBusca: "Buscar GGUF — modelo, família ou autor…",
+    procurar: "Buscar",
+    buscarPrimeiro: "Digite um nome e busque",
+    buscarPrimeiroDica:
+      "O catálogo é grande, e a lista vem ordenada por download — a proxy barata de “este repositório funciona”.",
+    nenhumResultado: "Nada encontrado",
+    nenhumResultadoDica:
+      "Aqui aparecem só repositórios que publicam GGUF — o formato que o Ollama roda. Repositório com pesos em outro formato não aparece.",
+    precisaAceitar: "licença",
+    precisaAceitarDica:
+      "Este repositório pede que você aceite a licença no site antes. Sem token do Hugging Face o download falha, e a mensagem viria do Ollama três telas depois do lugar onde daria para entender.",
+    quantizacoes: "Quantização, da menor para a maior",
+    quantizacoesDica:
+      "Escolher quantização é escolher quanto de VRAM gastar. Menor roda em menos e responde pior — e o quanto pior é exatamente o que a Arena serve para medir.",
+    abrirNoHub: "Abrir no Hugging Face",
+    baixar: "Baixar",
+    baixando: "Baixando",
+    baixadoOk: (nome: string): string => `${nome} está pronto para usar.`,
+    baixarDica:
+      "O Delphi entrega o nome ao Ollama, que resolve o repositório, baixa, converte e registra. São gigabytes: deixe a tela aberta.",
+
+    // ── o que já está aqui ──
+    instaladoVazio: "Nenhum modelo instalado",
+    instaladoVazioDica:
+      "Nada foi baixado nesta máquina ainda. A aba do Hugging Face baixa o primeiro.",
+    semGguf: "sem .gguf resolvido",
+    semGgufDica:
+      "Responde em conversa, mas não entra em estudo: o relatório registra o hash do arquivo, e procedência sem arquivo é afirmação sem nada atrás.",
+    usar: "Usar",
+
+    // ── arquivo ──
+    arquivoCampo: "Caminho completo do .gguf",
+    arquivoPlaceholder: "/Users/voce/models/modelo-Q4_K_M.gguf",
+    arquivoConferir: "Conferir",
+    arquivoDica:
+      "Ler antes de aceitar, e não depois: arquitetura e quantização divergentes entre os assentos invalidam a comparação, e descobrir isso na configuração custa um clique.",
+
+    // ── api ──
+    apiTexto:
+      "Aqui não há o que baixar — um provedor remoto roda os pesos. O que falta é a chave, e a tela de chaves tem o link para o console de cada provedor.",
+    apiBotao: "Abrir a tela de chaves",
   },
 
   ferramentas: {
