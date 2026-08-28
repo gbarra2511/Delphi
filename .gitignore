@@ -83,11 +83,18 @@ node_modules/
 /runs/
 
 # Perfis de estudo ficam fora do versionamento: eles carregam casos derivados
-# de dataset real. So o perfil de REFERENCIA e versionado — ele e ficticio de
-# ponta a ponta (spec 1 §9.3).
+# de dataset real. So perfil FICTICIO de ponta a ponta e versionado (spec 1
+# §9.3) — hoje sao dois:
+#   - profiles/delphi/  o perfil de referencia da plataforma (Aurora Fibra).
+#   - profiles/morada/  a bateria de teste cego da POC da Morada: o imovel,
+#     o contexto e os criterios sao inventados, sem nenhum dado real de
+#     cliente. Fica versionado de proposito para rodar em outra maquina —
+#     quem monta a bateria nem sempre tem o modelo local para gerar/julgar.
 /profiles/*
 !/profiles/delphi/
 !/profiles/delphi/**
+!/profiles/morada/
+!/profiles/morada/**
 
 # Briefs para ferramenta de design, e rascunho de spec. Ficam fora do
 # versionamento: sao material de trabalho endereçado a um agente externo, com
