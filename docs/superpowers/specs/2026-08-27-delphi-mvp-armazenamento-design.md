@@ -9,7 +9,7 @@
 | I — Fundação (§3–§7) | **feita.** Pool assíncrono, migrations sob advisory lock com checksum, `delphi db status`/`migrate`, bloco `store` em `/api/health`, `compose.yaml`. Verificada contra PostgreSQL 14.20 real. |
 | II — Conversas (§8–§12) | **feita** nos dois backends, com suíte de contrato parametrizada. Rotas HTTP prontas em `store/conversations/api.py`. |
 | III — Ativos (§13–§19) | **feita** nos dois backends. Rotas prontas em `store/assets/api.py`. |
-| IV — Superfície (§20–§22) | **parcial.** Falta registrar os routers em `api.py`, `/api/store`, o manifesto e as três telas. |
+| IV — Superfície (§20–§22) | **parcial.** `/api/store`, os routers montados em `api.py` e o manifesto estão feitos. Faltam as três telas. |
 
 O que os números escondem e vale dizer: a suíte de contrato **encontrou dois
 defeitos reais** que os dois backends teriam divergido em silêncio — o
@@ -842,11 +842,28 @@ POST   /api/store/migrate       aplica as pendências
 metade que não mudou. Guarda em `os.environ` do processo, e opcionalmente em
 `~/.delphi/credentials.json` a 0600, fora do repositório de propósito: dentro
 dele um `git add -A` distraído publica a senha, e não há como despublicar.
-Variável já presente no ambiente **não** é sobrescrita — quem exportou no shell
-fez a escolha mais explícita.
+
+**O que a pessoa salvou pela tela ganha do `export` do shell**, e o `export`
+perdido é reportado. Esta versão da spec dizia o contrário — que variável já
+presente no ambiente não é sobrescrita, porque quem exportou fez a escolha mais
+explícita. Estava errada, e o motivo vale registrar em vez de apagar:
+`credenciais.py` já havia invertido essa precedência para chaves de API, com o
+argumento de que quem configura pela tela espera que aquilo valha, e que um
+`export` esquecido semanas atrás vencendo em silêncio deixa a tela mostrando um
+valor fora de uso. O comentário lá diz, em letras: *uma regra de precedência,
+não duas.*
+
+Duas regras contrárias na mesma plataforma seria o pior dos mundos — a pessoa
+salva na tela, a chave passa a valer e a URL do banco não, e nada explica a
+diferença. A spec foi corrigida contra si mesma porque o código já tinha
+decidido melhor.
 
 - **SUP-004:** nenhuma rota devolve a senha. `GET /api/store` devolve a URL
   mascarada, o estado e as versões — nunca o valor.
+- **SUP-010:** o `export` que a URL salva substituiu é reportado como
+  `shadowing`. Inverter a precedência sem isso trocaria um silêncio por outro. É
+  sobre **divergência**, não coincidência: quem salvou e depois exportou o mesmo
+  valor não precisa de aviso, e avisar ali treinaria a pessoa a ignorar avisos.
 - **SUP-005:** a tela **não** executa `docker compose`. Um servidor que roda
   comando de shell a pedido do navegador é outra classe de problema. Ela
   mostra o comando para copiar, e verifica o resultado.
