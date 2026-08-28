@@ -21,7 +21,10 @@ T0 = "2026-08-26T10:00:00Z"
 T1 = "2026-08-26T10:05:00Z"
 T2 = "2026-08-26T10:10:00Z"
 
-TETO = 4096
+#: 32 KiB. Era 4096, escolhido quando a fixture de PNG tinha 50 bytes porque
+#: era so cabecalho. Com IDAT de verdade um 80x60 passa de 10 KB, e um teto
+#: apertado transformaria todo teste de upload num teste de tamanho.
+TETO = 32 * 1024
 
 
 @pytest.fixture(params=["fs", "pg"])
@@ -76,10 +79,13 @@ async def store(request, tmp_path):
 
 
 async def test_guardar_devolve_o_ativo_com_tipo_e_dimensao(store):
-    ativo = await store.guardar(png(800, 600), source="fachada.png", agora=T0)
+    # Dimensao MODESTA de proposito: a fixture agora gera IDAT de verdade, e um
+    # PNG 800x600 real passa de 300 KB — estouraria o teto do teste sem que a
+    # propriedade afirmada (o eco da dimensao) mudasse em nada.
+    ativo = await store.guardar(png(80, 60), source="fachada.png", agora=T0)
     assert ativo.media_type == "image/png"
-    assert (ativo.width, ativo.height) == (800, 600)
-    assert ativo.bytes == len(png(800, 600))
+    assert (ativo.width, ativo.height) == (80, 60)
+    assert ativo.bytes == len(png(80, 60))
     assert ativo.source == "fachada.png"
     assert ativo.created_at == T0
     assert len(ativo.sha256) == 64
@@ -158,8 +164,10 @@ async def test_um_upload_vazio_e_recusado(store):
 async def test_acima_do_teto_e_recusado_e_a_mensagem_diz_a_variavel(store):
     """`AST-007`. O teto e checado ANTES de decodificar: um arquivo de 500 MB nao
     deve ser lido para descobrirmos que era grande demais."""
+    # O tamanho e checado ANTES do tipo, entao carga generica basta — e nao
+    # precisa gerar um PNG gigante so para ser recusado.
     with pytest.raises(AtivoRejeitado) as erro:
-        await store.guardar(png(2000, 2000) + b"\x00" * TETO, agora=T0)
+        await store.guardar(b"\x00" * (TETO + 1), agora=T0)
     assert "DELPHI_ASSET_MAX_BYTES" in str(erro.value)
 
 

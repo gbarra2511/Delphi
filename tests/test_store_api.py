@@ -45,7 +45,7 @@ async def cliente(tmp_path):
             {
                 "DELPHI_CONVERSATIONS_DIR": str(tmp_path / "conv"),
                 "DELPHI_ASSETS_DIR": str(tmp_path / "assets"),
-                "DELPHI_ASSET_MAX_BYTES": "2048",
+                "DELPHI_ASSET_MAX_BYTES": "32768",
             }
         )
     )
@@ -177,13 +177,13 @@ def test_turnos_de_conversa_nova_e_lista_vazia(cliente):
 
 def test_enviar_devolve_201_com_o_digest_e_a_dimensao(cliente):
     resposta = cliente.post(
-        "/api/assets?source=fachada.png", content=png(120, 80)
+        "/api/assets?source=fachada.png", content=png(60, 40)
     )
     assert resposta.status_code == 201
     corpo = resposta.json()
     assert len(corpo["sha256"]) == 64
     assert corpo["media_type"] == "image/png"
-    assert (corpo["width"], corpo["height"]) == (120, 80)
+    assert (corpo["width"], corpo["height"]) == (60, 40)
     assert corpo["source"] == "fachada.png"
 
 
@@ -217,7 +217,7 @@ def test_acima_do_teto_devolve_413_e_nao_422(cliente):
     422 diria "o conteudo nao serve", que e outra coisa: aqui o conteudo poderia
     servir, o tamanho e que nao.
     """
-    resposta = cliente.post("/api/assets", content=b"\x00" * 5000)
+    resposta = cliente.post("/api/assets", content=b"\x00" * 40000)
     assert resposta.status_code == 413
 
 
@@ -228,8 +228,8 @@ def test_um_content_length_mentiroso_ainda_e_barrado(cliente):
     """
     resposta = cliente.post(
         "/api/assets",
-        content=b"\x00" * 5000,
-        headers={"content-length": "5000"},
+        content=b"\x00" * 40000,
+        headers={"content-length": "40000"},
     )
     assert resposta.status_code == 413
 

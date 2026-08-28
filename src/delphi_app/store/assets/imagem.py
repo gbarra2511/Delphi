@@ -15,7 +15,7 @@ O tipo e decidido pelo CONTEUDO, nunca pelo nome do arquivo nem pelo
 
 from __future__ import annotations
 
-__all__ = ["TIPOS_ACEITOS", "dimensoes", "tipo_de_midia"]
+__all__ = ["TIPOS_ACEITOS", "dimensoes", "esta_completo", "tipo_de_midia"]
 
 TIPOS_ACEITOS: tuple[str, ...] = ("image/jpeg", "image/png")
 
@@ -39,6 +39,33 @@ def tipo_de_midia(dados: bytes) -> str | None:
     if dados.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     return None
+
+
+def esta_completo(dados: bytes) -> bool:
+    """O arquivo TERMINA onde o formato diz que termina.
+
+    Ler o `IHDR` prova que o cabecalho e PNG — nao que a imagem existe. Um upload
+    cortado no meio da transferencia produz exatamente o caso ruim: assinatura
+    valida, dimensao legivel, `IDAT` ausente. A validacao aceitava, a linha
+    entrava no banco com largura e altura corretas, e a TELA desenhava buraco.
+
+    Isso foi encontrado rodando a aplicacao, nao pelos testes — porque as
+    fixtures dos testes eram elas mesmas so-cabecalho, e o que elas exercitavam
+    era truncar o cabecalho, nao truncar depois dele.
+
+    E o mesmo furo que o `AST-005` fecha, pelo outro lado: la a dimensao era
+    ilegivel e a recusa vinha dai; aqui ela e legivel e mente sobre haver imagem.
+    """
+    tipo = tipo_de_midia(dados)
+    if tipo == "image/png":
+        # `IEND` e o ultimo chunk, e ele e obrigatorio. Procurar no fim e nao no
+        # meio: `IEND` como bytes pode aparecer dentro de dados comprimidos.
+        return dados[-8:].endswith(b"IEND\xae\x42\x60\x82")
+    if tipo == "image/jpeg":
+        # `EOI`. Alguns codificadores deixam lixo depois do marcador, entao a
+        # busca e numa cauda curta em vez de exigir os dois ultimos bytes.
+        return b"\xff\xd9" in dados[-16:]
+    return False
 
 
 def dimensoes(dados: bytes) -> tuple[int, int] | None:
