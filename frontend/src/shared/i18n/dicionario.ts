@@ -528,7 +528,6 @@ const EN = {
     empate: "tie",
     vence: (letra: string) => `${letra} wins`,
     juizIndisponivel: "judge unavailable",
-    juizDesligado: "No case judged — the judge was switched off.",
     juizFalhouEmTudo: (n: number): string =>
       n === 1
         ? "No case judged: the judge was on and the single call failed. This is a credential or provider problem, not a switch."
@@ -545,11 +544,6 @@ const EN = {
     porqueMaisDeUmaFamilia: "Why more than one family",
     regraJuriTexto:
       "The jury composition rule is strict: no juror from the same family as the candidates, and the families must differ from each other. With a single provider, a “jury” is one model answering three times — perfectly correlated errors, and inter-juror agreement would come out high by construction rather than by genuine accord. The literature measures roughly two effectively independent votes in a panel of nine similar judges.",
-    assentoPrefixo:
-      "Every seat in the profile declares its own provider, and a missing credential in a seat is an",
-    erroPalavra: "error",
-    assentoSufixo:
-      ", not a silent substitution: a juror that asked for Gemini and got Claude would judge anyway, and lie in the manifest.",
     emUso: "in use",
     emUsoDica:
       "This is the one that runs when the judge is on. JUDGE_PROVIDER switches it.",
@@ -1428,7 +1422,6 @@ const PT: Dicionario = {
     empate: "empate",
     vence: (letra: string) => `${letra} vence`,
     juizIndisponivel: "juiz indisponível",
-    juizDesligado: "Nenhum caso julgado — o juiz estava desligado.",
     juizFalhouEmTudo: (n: number): string =>
       n === 1
         ? "Nenhum caso julgado: o juiz estava ligado e a única chamada falhou. É problema de credencial ou de provedor, não de interruptor."
@@ -1445,11 +1438,6 @@ const PT: Dicionario = {
     porqueMaisDeUmaFamilia: "Por que mais de uma família",
     regraJuriTexto:
       "A regra de composição do júri é estrita: nenhum jurado da mesma família dos candidatos, e as famílias precisam diferir entre si. Com um único provedor, um “júri” é um modelo respondendo três vezes — erros perfeitamente correlacionados, e a concordância entre jurados sairia alta por construção, não por acordo genuíno. A literatura mede cerca de dois votos efetivamente independentes num painel de nove juízes parecidos.",
-    assentoPrefixo:
-      "Cada assento do perfil declara o próprio provedor, e uma credencial faltando num assento é um",
-    erroPalavra: "erro",
-    assentoSufixo:
-      ", não uma substituição silenciosa: um jurado que pediu Gemini e recebeu Claude julgaria assim mesmo, e mentiria no manifesto.",
     emUso: "em uso",
     emUsoDica:
       "É este que roda quando o juiz está ligado. JUDGE_PROVIDER troca qual é.",

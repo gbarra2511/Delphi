@@ -87,8 +87,8 @@ function LinhaCaso({
         ) : result.judgment ? (
           <span className="flex-none rounded-full bg-action px-2.5 py-0.5 text-xs font-medium text-action-fg">
             {result.judgment.winner === "empate"
-              ? "tie"
-              : `${result.judgment.winner.toUpperCase()} wins`}
+              ? t.bench.empate
+              : t.bench.vence(result.judgment.winner.toUpperCase())}
           </span>
         ) : (
           <span className="flex-none text-xs text-tertiary">
@@ -168,8 +168,8 @@ function LinhaCaso({
                           {!c.passed && (
                             <span className="text-tertiary">
                               {" "}
-                              — expected {JSON.stringify(c.expected)}, got{" "}
-                              {JSON.stringify(c.got)}
+                              — {t.bench.esperado} {JSON.stringify(c.expected)},{" "}
+                              {t.bench.obtido} {JSON.stringify(c.got)}
                             </span>
                           )}
                         </span>
@@ -324,17 +324,16 @@ export function EvalPage() {
         title={t.bench.titulo}
         subtitle={
           battery
-            ? `${objetivos} objective · ${conversacionais} conversational · fixed seed ${battery.seed}`
+            ? t.bench.subtitulo(objetivos, conversacionais, battery.seed)
             : t.comum.carregando
         }
         description={
           <>
-            Every case runs in{" "}
+            {t.bench.descricaoPrefixo}{" "}
             <strong className="font-semibold text-primary">
-              single mode, one model at a time
+              {t.bench.modoUnico}
             </strong>{" "}
-            — the procedure R8 demands of any evaluative claim. In Both mode,
-            contention for the GPU makes the columns diverge on numerical noise.
+            {t.bench.descricaoSufixo}
           </>
         }
         actions={
@@ -351,7 +350,7 @@ export function EvalPage() {
               disabled={!battery?.cases.length}
               onClick={rodar}
             >
-              Run battery
+              {t.bench.rodarLote}
             </ActionButton>
           </>
         }
@@ -380,7 +379,7 @@ export function EvalPage() {
         plataforma em que algo deixa a máquina. Por isso nasce desligado, diz
         qual modelo recebe, e deixa inspecionar o payload ANTES de enviar.
       */}
-      <Secao titulo="Judge">
+      <Secao titulo={t.bench.juiz}>
         <div className="rounded-lg border border-default bg-sunken p-4">
           <label className="flex min-h-[44px] cursor-pointer select-none items-start gap-3">
             <input
@@ -392,7 +391,7 @@ export function EvalPage() {
             />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-primary">
-                Use a cloud judge for the conversational axis
+                {t.bench.usarJuizNuvem}
               </span>
               <span className="mt-0.5 block text-xs text-secondary">
                 {battery?.judge.available ? (
@@ -400,13 +399,13 @@ export function EvalPage() {
                      Microsoft Foundry" — o rótulo do provedor já carrega o
                      "via". */
                   <>
-                    Sends the case and both answers to{" "}
-                    <code className="font-mono">{battery.judge.model}</code>,
-                    through{" "}
+                    {t.bench.enviaCasoPara}{" "}
+                    <code className="font-mono">{battery.judge.model}</code>,{" "}
+                    {t.bench.atraves}{" "}
                     <span className="font-medium text-secondary">
                       {battery.judge.provider_label}
                     </span>
-                    . The objective axis never leaves the machine.
+                    {t.bench.eixoObjetivoNuncaSai}
                   </>
                 ) : (
                   /* `whitespace-pre-line`: a razão vem do servidor com a
@@ -458,6 +457,20 @@ export function EvalPage() {
                   {preview.note}
                 </p>
               )}
+              {/*
+                O `note` EXISTE e não era lido.
+
+                Quando a bateria não tem caso conversacional, a rota devolve
+                `{payload: null, note: "..."}`. O botão trocava para "Esconder" e
+                não mostrava NADA — silêncio indistinguível de "o payload é
+                vazio", que é exatamente o que o comentário acima diz que não
+                pode acontecer.
+              */}
+              {preview && !preview.payload && preview.note && (
+                <p className="mt-2 max-w-[70ch] text-xs leading-relaxed text-secondary">
+                  {preview.note}
+                </p>
+              )}
               {preview?.payload && (
                 <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-card p-3 font-mono text-xs leading-relaxed text-secondary">
                   {preview.payload.system}
@@ -493,7 +506,7 @@ export function EvalPage() {
               ))}
             </div>
             <p className="mt-2 text-xs text-secondary">
-              mean over {summary.objective.cases} cases with a gold answer
+              {t.bench.mediaSobre(summary.objective.cases)}
             </p>
           </DataCard>
 
@@ -519,7 +532,7 @@ export function EvalPage() {
                   ? t.bench.juizFalhouEmTudo(
                       summary.conversational.judge_errors
                     )
-                  : t.bench.juizDesligado}
+                  : t.bench.nenhumCasoJulgado}
               </p>
             ) : (
               <>
@@ -530,13 +543,17 @@ export function EvalPage() {
                       <span className="text-2xl font-bold tabular-nums text-primary">
                         {summary.conversational.wins[k] ?? 0}
                       </span>
-                      <span className="text-sm text-secondary">wins</span>
+                      <span className="text-sm text-secondary">
+                        {t.bench.vitorias}
+                      </span>
                     </div>
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-secondary">
-                  {summary.conversational.ties} tied of{" "}
-                  {summary.conversational.judged} judged
+                  {t.bench.empatesDe(
+                    summary.conversational.ties,
+                    summary.conversational.judged
+                  )}
                 </p>
               </>
             )}

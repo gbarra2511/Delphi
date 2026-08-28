@@ -970,3 +970,59 @@ def test_shared_ui_nao_crava_STRING_DO_DICIONARIO_PT():
         + "\n  ".join(ofensores)
         + "\n\nUse a chave: `shared/ui` nao decide o idioma da aplicacao."
     )
+
+
+def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
+    """Chave que existe nos dois idiomas e nao e usada por ninguem.
+
+    ## O defeito
+
+    A tela `/probe` (Bench) tinha 51 chaves em `bench`, escritas em INGLES e
+    PORTUGUES — alguem fez o trabalho inteiro — e o componente cravava os
+    literais em ingles no JSX. Com o idioma em portugues, a tela continuava em
+    ingles inteira.
+
+    Nao e "falta traduzir": e traducao pronta, no arquivo, sem consumidor. E o
+    detector barato para isso nao e procurar ingles cravado — e conferir se as
+    chaves de um namespace tem uso.
+
+    ## O limiar comecou frouxo, e vale registrar
+
+    A primeira versao exigia 60% das chaves usadas. Reintroduzi NOVE literais
+    cravados no `bench` e o teste passou verde: com 51 chaves, nove sem uso ainda
+    deixam 82%. Um limiar que aceita nove regressoes nao guarda nada.
+
+    Ficou em 90%, que ainda tolera a chave escrita para um estado raro — apagar
+    aquela seria pior — mas nao tolera uma tela voltando a cravar texto. Conferido
+    reintroduzindo os mesmos nove.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    corte = fonte.index("const PT: Dicionario = {")
+    en = fonte[:corte]
+
+    tsx = "\n".join(
+        _sem_comentario(a.read_text(encoding="utf-8"))
+        for a in _fontes("features") + _fontes("app") + _fontes("shared")
+    )
+
+    ruins = []
+    for namespace in ("bench", "juri", "procedencia", "estudo", "chaves", "routing"):
+        inicio = en.index(f"  {namespace}: {{")
+        fim = en.index("\n  },", inicio)
+        chaves = re.findall(r"^\s{4}(\w+):", en[inicio:fim], re.M)
+        if len(chaves) < 5:
+            continue
+        usadas = [k for k in chaves if f".{k}" in tsx]
+        fracao = len(usadas) / len(chaves)
+        if fracao < 0.9:
+            nao_usadas = sorted(set(chaves) - set(usadas))
+            ruins.append(
+                f"{namespace}: {len(usadas)}/{len(chaves)} usadas — sem uso: "
+                + ", ".join(nao_usadas[:8])
+            )
+
+    assert ruins == [], (
+        "namespace com traducao pronta e sem consumidor:\n  "
+        + "\n  ".join(ruins)
+        + "\n\nA tela provavelmente crava o texto em vez de ler a chave."
+    )
