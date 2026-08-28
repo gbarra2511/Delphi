@@ -202,6 +202,56 @@ the read API respects the same rule, serving only counts out of `data/`.
 
 ---
 
+## Storage: conversations and images
+
+A run is a self-sufficient directory, and that does not change. But two things
+are **not** runs, and they had nowhere to live: the Arena and Relay
+conversations — the exploration that *precedes* a study — and the images that
+tools show.
+
+Both now persist, and **you do not have to install anything for that**.
+
+```bash
+# Try it. Nothing beyond what was already needed.
+uv sync && uv run delphi
+
+# Massive testing, or several processes. Docker, and the screen guides the rest.
+docker compose up -d db
+uv run delphi          # then configure the database on the Storage screen
+```
+
+If you would rather automate it, the environment variable works too, and
+`delphi db status` tells you where you stand:
+
+```bash
+export DELPHI_DATABASE_URL=postgresql://delphi:delphi@localhost:5433/delphi
+uv run delphi db status
+```
+
+Port 5433 and not 5432 on purpose: colliding with a PostgreSQL you already have
+installed would produce the worst possible error — connecting to the wrong
+database and *working*.
+
+Without `DELPHI_DATABASE_URL` the on-disk backend serves and everything works —
+that is a supported mode, not a degradation. With a database configured, the same
+screens read from PostgreSQL 14 or newer. One `Protocol`, two backends, and the
+same test suite runs against both.
+
+**The images stay out of the database in either case.** They are addressed by
+content: the bytes live under `assets/sha256/ab/cd/<digest>`, and the database —
+when there is one — holds only the row. That is what lets run N prove it showed
+the same image as run M, which is the same requirement the GGUF fingerprint
+solves for a model. It also means moving to S3 later is swapping one class, not
+migrating data.
+
+The rule that matters if something goes wrong: **the backend is chosen by
+configuration, never by health.** If you configure a database and it stops
+answering, storage becomes unavailable and the screen tells you — it does *not*
+quietly fall back to disk. Falling back would leave half your history in each
+place with nothing saying which half.
+
+---
+
 ## The profile
 
 A study describes itself completely **without code**. A new study is a new
@@ -468,6 +518,21 @@ cited in this README actually exists.
 The platform is careful about what it asserts, and this section is the same
 carefulness applied to the platform itself. Everything below is a real limit, not
 a caveat added to look modest.
+
+**Concurrent annotation has no support.** Labels go to
+`runs/<id>/data/annotations.jsonl` because the run is the immutable artefact and
+publishing is copying the root. Storage in a database does not change that: for
+two annotators on two machines you would have to move labelling into the
+database, and then `manifest.json` would point at rows that travel separately —
+the run would stop being self-sufficient. That is an architectural decision this
+MVP does not take, and the escape hatch is exporting the whole state as a
+package, which does not exist yet either.
+
+**On-disk listing is O(n).** Without a database, listing conversations reads the
+metadata file of every one of them and sorts in memory. For dozens or hundreds this is
+irrelevant; at tens of thousands it is not, and the answer is to configure the
+database — which is what the variable exists for. The same applies to the asset
+catalogue, which reads one sidecar per image.
 
 **A jury of one is a judge.** The live room will convene with a single juror and
 say so — `panel_holds: false` — because refusing would block the commonest case.
