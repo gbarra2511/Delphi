@@ -61,7 +61,13 @@ class RemoteTarget:
     """
 
     key: str
-    backend: str
+    #: PREFERENCIA de provedor, nao exigencia. `None` deixa a maquina decidir.
+    #:
+    #: Era exigencia, e isso tornava o perfil de referencia inutilizavel para quem
+    #: nao tem exatamente a credencial de quem o escreveu — numa ferramenta local
+    #: e open source, isso e a maioria das pessoas. `resolver_remoto` atende a
+    #: preferencia quando da e cai no que existe quando nao, dizendo qual foi.
+    backend: str | None
     model: str
     price: PriceTable
 
@@ -256,7 +262,12 @@ def _parse_remote(bruto) -> RemoteTarget | None:
 
     return RemoteTarget(
         key=bruto.get("key", "remoto"),
-        backend=bruto.get("backend", "anthropic"),
+        # SEM padrao: `anthropic` cravado aqui fazia todo perfil que omite o
+        # campo declarar uma preferencia que o autor nunca escreveu — e ela seria
+        # atendida ou substituida como se fosse escolha dele.
+        #
+        # `None` diz o que e verdade: o perfil nao opinou, a maquina decide.
+        backend=bruto.get("backend") or None,
         model=bruto.get("model", ""),
         price=tabela,
     )

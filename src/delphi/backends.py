@@ -484,6 +484,13 @@ class BackendInfo:
     #: chaves no shell, silenciar a alternativa esconde por que o juiz do run
     #: de hoje nao e o de ontem.
     also_available: tuple[str, ...] = ()
+    #: Preferencia do perfil que NAO pudemos atender, quando houve substituicao.
+    #:
+    #: `None` quando a preferencia foi atendida ou nao havia nenhuma. Existe
+    #: porque escolher em silencio esconderia um fato da medicao: a identidade do
+    #: destino remoto e parte do que o run afirma, e "pedi X, respondeu Y" nao e
+    #: a mesma coisa que "pedi X, respondeu X".
+    substituiu: str | None = None
 
 
 def available_providers() -> tuple[str, ...]:
@@ -698,4 +705,82 @@ def detect_backend() -> BackendInfo:
             f"  {_FOUNDRY_KEY} + {_FOUNDRY_RESOURCE}\n\n"
             f"With more than one configured, {_PROVIDER_ENV} picks which."
         ),
+    )
+
+
+def resolver_remoto(preferencia: str | None, modelo: str | None) -> BackendInfo:
+    """O destino remoto: o perfil declara PREFERENCIA, a maquina resolve.
+
+    ## Por que preferencia e nao exigencia
+
+    `profile.yaml` cravava `remote.backend: anthropic`. Num projeto local e open
+    source isso e defeito de fabrica: quem escreveu o perfil tinha uma credencial,
+    e quem baixa tem outra. Uma pessoa tem Foundry, a maioria tem a API da
+    Anthropic, outra tem OpenAI — e o MESMO perfil precisa servir aos tres, senao
+    a primeira coisa que a plataforma faz e recusar de trabalhar.
+
+    ## E as duas metades discordavam
+
+    `delphi remote` chamava `detect_backend()` — ja rodava com qualquer credencial,
+    ignorando o `backend` declarado. O Relay chamava
+    `build_backend(perfil.remote.backend)` — exigia o backend exato. Na maquina em
+    que so existe a credencial do Foundry, o lote geraria e a tela diria "sem
+    destino remoto": duas respostas para a mesma pergunta, e a divergencia so
+    aparece para quem usa as duas.
+
+    Agora ha UMA resolucao, e as duas a chamam.
+
+    ## O que ela NAO faz: escolher em silencio
+
+    `substituiu` carrega a preferencia que nao pudemos atender. A identidade do
+    destino remoto e parte da medicao — o run registra quem RESPONDEU, nao quem
+    foi pedido —, e substituir sem dizer transformaria isso em ficcao.
+
+    E o MODELO nao viaja com a substituicao: `claude-sonnet-5` num backend da
+    OpenAI seria um 404 do provedor, tres passos depois de a troca ter acontecido
+    calada. Modelo pertence a provedor.
+    """
+    if preferencia:
+        try:
+            b = build_backend(preferencia, modelo)
+        except JudgeError:
+            pass
+        else:
+            return BackendInfo(
+                backend=b,
+                label=b.label,
+                model=b.model,
+                provider=preferencia,
+                also_available=tuple(
+                    p for p in available_providers() if p != preferencia
+                ),
+            )
+
+    # A preferencia nao deu, ou nao havia. Cai na deteccao — e o modelo declarado
+    # fica de fora dela, por pertencer ao provedor que nao respondeu.
+    info = detect_backend()
+    if info.backend is None:
+        return BackendInfo(
+            backend=None,
+            label=info.label,
+            reason=(
+                (f"O perfil pede o destino remoto '{preferencia}' e "
+                 if preferencia
+                 else "")
+                + "nao ha credencial de nenhum provedor no ambiente. Qualquer uma "
+                "destas serve:\n"
+                + "\n".join(f"  {p.key_envs[0]:<28} {p.label}" for p in PROVIDERS)
+                + f"\n  {_FOUNDRY_KEY:<28} Claude via Microsoft Foundry"
+                + f" (+ {_FOUNDRY_RESOURCE})"
+            ),
+            provider=None,
+        )
+
+    return BackendInfo(
+        backend=info.backend,
+        label=info.label,
+        model=info.model,
+        provider=info.provider,
+        also_available=info.also_available,
+        substituiu=preferencia if preferencia != info.provider else None,
     )

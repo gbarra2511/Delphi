@@ -17,10 +17,39 @@ export type RelayStatus = {
   local: string | null;
   local_label: string | null;
   judge: { available: boolean; label: string; model: string | null };
+  /**
+   * O destino remoto como ele É — não como o perfil o pediu.
+   *
+   * O perfil declara uma PREFERÊNCIA de provedor, e a máquina resolve pelo que
+   * há de credencial: um perfil que exige `anthropic` só funciona na máquina de
+   * quem o escreveu, e numa ferramenta local e open source quem baixa tem outra
+   * chave — uma pessoa tem Foundry, a maioria tem a API da Anthropic, outra tem
+   * OpenAI.
+   *
+   * Este objeto reportava `perfil.remote` cru, então com a preferência
+   * substituída a tela afirmava `backend: anthropic` enquanto o Foundry
+   * atendia. A identidade do destino remoto é parte da medição.
+   */
   remote: {
     key: string;
+    /** Quem VAI responder. */
     backend: string;
+    label: string;
     model: string;
+    /** O que o perfil pediu. `null` quando ele não opinou. */
+    requested_backend: string | null;
+    /** A preferência que não pôde ser atendida, quando houve troca. */
+    substituted: string | null;
+    available: boolean;
+    /**
+     * A tabela de preço ainda descreve quem respondeu?
+     *
+     * Ela vem do perfil, com fonte e data, e descreve o modelo DECLARADO.
+     * Substituição entre FAMÍLIAS a torna ficção — `deferral.py` calcularia a
+     * economia com números de um provedor que não atendeu. Entre deployments do
+     * mesmo modelo (Claude API e Foundry) o modelo é o mesmo e ela vale.
+     */
+    price_matches_answerer: boolean;
     price: {
       input_per_mtok: number;
       output_per_mtok: number;

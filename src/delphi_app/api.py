@@ -401,37 +401,81 @@ def create_app(
             raise HTTPException(503, str(exc)) from exc
 
     def _remoto(perfil):
-        """O backend do destino remoto, ou por que ele nao existe.
+        """O destino remoto: PREFERENCIA do perfil, resolvida pela maquina.
 
-        DUAS ausencias diferentes, e a tela precisa distinguir: o perfil nao
-        declara `remote` (falta configurar o estudo) ou declara e a credencial
-        nao esta no ambiente (falta exportar uma chave). Colapsar as duas em
-        "sem remoto" manda a pessoa procurar no lugar errado.
+        Isto exigia o backend exato — `build_backend(perfil.remote.backend)` — e o
+        lote (`delphi remote`) chamava `detect_backend()`, que roda com qualquer
+        credencial. Duas respostas para a mesma pergunta: na maquina onde so
+        existe a credencial do Foundry, o lote geraria e a tela diria "sem destino
+        remoto". Agora as duas chamam `resolver_remoto`.
 
-        `build_backend` LEVANTA quando falta credencial, e aqui isso nao pode
-        derrubar o turno: o roteador ainda mede a suficiencia, e um turno que
-        escalou sem ter para onde e informacao — dizer nada deixaria parecer
-        que a resposta local passou no limiar.
+        A mudanca e de produto, e nao de conveniencia: um perfil que crava
+        `backend: anthropic` so funciona na maquina de quem o escreveu. Numa
+        ferramenta local e open source, quem baixa tem outra credencial — uma
+        pessoa tem Foundry, a maioria tem a API da Anthropic, outra tem OpenAI — e
+        o mesmo perfil precisa servir aos tres.
+
+        Substituicao nao e silenciosa: `info.substituiu` diz qual preferencia nao
+        foi atendida, e a tela mostra. A identidade do destino remoto e parte da
+        medicao.
         """
-        from delphi.backends import JudgeError, build_backend
+        from delphi.backends import resolver_remoto
 
         if perfil.remote is None:
             return None, "the profile declares no `remote` target"
-        try:
-            # `build_backend` DEVOLVE o backend; `detect_backend` devolve um
-            # informe com `.backend` dentro. O `.backend` que estava aqui era o
-            # idioma da segunda aplicado na primeira, e levantava
-            # `AttributeError: 'ClaudeBackend' object has no attribute 'backend'`.
-            #
-            # Ficou meses invisivel porque so dispara com credencial PRESENTE: o
-            # perfil de referencia declara `backend: anthropic` e o ambiente
-            # daqui tem `ANTHROPIC_FOUNDRY_API_KEY`, entao `build_backend`
-            # levantava `JudgeError` antes de chegar na linha. O caminho de erro
-            # escondia o caminho de sucesso — configurar a variavel certa
-            # quebraria as duas rotas do relay de uma vez.
-            return build_backend(perfil.remote.backend, perfil.remote.model), None
-        except JudgeError as exc:
-            return None, str(exc)
+
+        info = resolver_remoto(perfil.remote.backend, perfil.remote.model)
+        if info.backend is None:
+            return None, info.reason
+        if info.substituiu:
+            # Nao e erro, e e fato: o turno segue e a tela conta a troca.
+            return info.backend, (
+                f"The profile asks for '{info.substituiu}' and this machine has "
+                f"{info.label} — that is what answered."
+            )
+        return info.backend, None
+
+    def _remoto_para_tela(perfil) -> dict | None:
+        """O destino remoto como ele E, e nao como o perfil o pediu.
+
+        Inclui `price_matches_answerer`: a tabela de preco vem do perfil e
+        descreve o modelo DECLARADO. Quando a maquina resolve para outra FAMILIA,
+        ela deixa de descrever quem respondeu — e `deferral.py` calcularia a
+        economia com numeros de um provedor que nao atendeu. Entre deployments do
+        mesmo modelo (Claude API e Foundry) o modelo e o mesmo e a tabela ainda
+        significa algo; entre fornecedores, nao ha relacao.
+        """
+        from delphi.backends import FAMILY_OF, resolver_remoto
+        from delphi.provedores import PROVEDORES
+
+        if perfil.remote is None:
+            return None
+
+        info = resolver_remoto(perfil.remote.backend, perfil.remote.model)
+        declarado = perfil.remote.to_dict()
+
+        familias = {p.nome: p.familia for p in PROVEDORES} | FAMILY_OF
+        familia_de = lambda nome: familias.get(  # noqa: E731
+            (nome or "").removesuffix("-claude"), familias.get(nome)
+        )
+
+        mesma_familia = (
+            info.substituiu is None
+            or familia_de(info.provider) == familia_de(info.substituiu)
+        )
+
+        return {
+            **declarado,
+            #: O que o perfil PEDIU. `None` quando ele nao opinou.
+            "requested_backend": perfil.remote.backend,
+            #: Quem VAI responder.
+            "backend": info.provider,
+            "label": info.label,
+            "model": info.model,
+            "substituted": info.substituiu,
+            "available": info.backend is not None,
+            "price_matches_answerer": mesma_familia,
+        }
 
     @app.get("/api/relay/status")
     def relay_status() -> dict:
@@ -478,7 +522,12 @@ def create_app(
                       "model": info.model},
             # O remoto e opcional: sem ele o roteador ainda MEDE a suficiencia,
             # e a tela mostra o turno que teria escalado sem ter para onde.
-            "remote": perfil.remote.to_dict() if perfil.remote else None,
+            #
+            # E ele reporta QUEM VAI RESPONDER, nao quem o perfil pediu. Isto
+            # devolvia `perfil.remote.to_dict()` cru: com a preferencia
+            # substituida, a tela afirmava `backend: anthropic` enquanto o Foundry
+            # e que atendia. A identidade do destino remoto e parte da medicao.
+            "remote": _remoto_para_tela(perfil),
             "remote_reason": _remoto(perfil)[1],
             "moments": list(MOMENTOS),
             "profile": str(profile_path),

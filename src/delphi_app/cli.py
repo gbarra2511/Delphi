@@ -662,12 +662,26 @@ def cmd_remote(args) -> int:
     if store is None:
         return 1
 
-    info = detect_backend()
+    # A MESMA resolucao que o Relay usa. Isto chamava `detect_backend()` direto,
+    # ignorando o `backend` declarado no perfil — entao o lote rodava com
+    # qualquer credencial enquanto a tela exigia a exata. Duas respostas para a
+    # mesma pergunta.
+    from delphi.backends import resolver_remoto
+
+    info = resolver_remoto(profile.remote.backend, profile.remote.model)
     if info.backend is None:
         return _fail(info.reason or "No credential for the remote target.")
 
     sistema = profile.generation.get("system_prompt") or args.system
-    print(f"Gerando remoto ({profile.remote.model}) em {store.root}")
+    if info.substituiu:
+        # Em stderr e antes de gastar: a identidade do destino remoto e parte da
+        # medicao, e descobri-la lendo o artefato depois e descobrir tarde.
+        print(
+            f"  ! O perfil pede '{info.substituiu}' e esta maquina tem "
+            f"{info.label}. E ele que vai responder.",
+            file=sys.stderr,
+        )
+    print(f"Gerando remoto ({info.label} · {info.model}) em {store.root}")
 
     async def rodar() -> None:
         async for evento in generate_remote(
