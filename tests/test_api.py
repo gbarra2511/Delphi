@@ -155,6 +155,43 @@ def test_health_reports_acceleration():
     assert body["warning"] is None
 
 
+def test_health_reports_the_store_and_defaults_to_disk():
+    """`store_runtime=None` significa runtime desabilitado, nao "descubra".
+
+    Os testes existentes constroem o app sem armazenamento, e continuam
+    valendo — sem isto, cada um deles passaria a precisar de um Postgres.
+    """
+    bloco = _client().get("/api/health").json()["store"]
+    assert bloco["state"] == "filesystem"
+    assert bloco["current_version"] is None
+
+
+def test_health_never_leaks_the_database_address():
+    """`SUP-001`. `/api/health` e diagnostico de leitura ampla.
+
+    Estado e versoes, e nada de endereco — nem mascarado. Quem precisa saber
+    QUAL banco esta ligado e o operador, e ele le `/api/store`.
+    """
+    from delphi_app.store.runtime import StoreRuntime
+    from delphi_app.store.settings import StoreSettings
+
+    settings = StoreSettings.from_env(
+        {"DELPHI_DATABASE_URL": "postgresql://gustavo:s3cr3t@umhost:5432/umbanco"}
+    )
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        ToolRegistry(),
+        Path("/tmp/nao_existe_arena.json"),
+        store_runtime=StoreRuntime(settings),
+    )
+    # Sem `with`: o `lifespan` tentaria conectar. Aqui interessa o SHAPE da
+    # resposta, e o estado inicial ja serve para provar o que ela nao carrega.
+    bruto = TestClient(app).get("/api/health").text
+    for segredo in ("s3cr3t", "gustavo", "umhost", "umbanco"):
+        assert segredo not in bruto, f"{segredo} vazou em /api/health"
+
+
 def test_chat_persists_session_when_id_given(tmp_path: Path):
     client = _client(runtime=ArenaRuntime(scripts={"a": ["Ola"]}), sessions_dir=tmp_path)
     with client.stream(

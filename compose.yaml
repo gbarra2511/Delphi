@@ -1,0 +1,34 @@
+# Postgres para desenvolvimento e CI. Conveniencia, nao requisito: sem ele o
+# Delphi sobe no backend em disco, e essa e a promessa do README.
+#
+# Porta 5433 e nao 5432 de proposito: colidir com um Postgres ja instalado na
+# maquina produziria o pior erro possivel — conectar no banco errado e "funcionar".
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: delphi-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: delphi
+      # Credencial LOCAL e ficticia. Nao serve a ambiente compartilhado, e o
+      # `.env.example` repete o aviso.
+      POSTGRES_PASSWORD: delphi
+      POSTGRES_DB: delphi
+    ports:
+      - "5433:5432"
+    volumes:
+      - delphi-pgdata:/var/lib/postgresql/data
+      # Roda uma vez, na criacao do volume: cria o banco exclusivo de testes.
+      - ./compose-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # `pg_isready` e nao "porta aberta": a porta abre antes de o servidor
+      # aceitar conexao, e `depends_on` sem healthcheck deixa o CI falhar de
+      # forma intermitente na primeira consulta.
+      test: ["CMD-SHELL", "pg_isready -U delphi -d delphi"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  delphi-pgdata:

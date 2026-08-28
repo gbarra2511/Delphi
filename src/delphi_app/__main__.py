@@ -26,7 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 #: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
-PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route")
+#: `db` entra aqui porque `delphi db migrate` precisa rodar SEM subir o
+#: servidor — em pipeline de deploy, migrar e passo separado.
+PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route", "db")
 
 
 def main() -> int:
@@ -35,6 +37,26 @@ def main() -> int:
 
         return cli_main(sys.argv[1:])
     return serve()
+
+
+def _store_runtime():
+    """O runtime do armazenamento, ou `None` se a configuracao nao presta.
+
+    Configuracao invalida NAO impede o servidor de subir: ela e reportada e o
+    Delphi segue no backend em disco. Devolver `None` aqui e o mesmo movimento
+    do `AppConfig()` vazio logo abaixo — estado incompleto e legitimo, e a tela
+    de Armazenamento e onde ele se resolve.
+    """
+    import os
+
+    from delphi_app.store.runtime import StoreRuntime
+    from delphi_app.store.settings import ConfiguracaoInvalida, StoreSettings
+
+    try:
+        return StoreRuntime(StoreSettings.from_env(dict(os.environ)))
+    except ConfiguracaoInvalida as exc:
+        print(f"\n{exc}\n", file=sys.stderr)
+        return None
 
 
 def serve() -> int:
@@ -73,6 +95,13 @@ def serve() -> int:
             )
 
     registry = ToolRegistry.load(ROOT / "tools.json")
+
+    # `serve()` le o ambiente e injeta; `create_app` nao le ambiente nem abre
+    # conexao na construcao sincrona. O pool abre no `lifespan`, e uma URL
+    # invalida vira estado publicado em vez de impedir o servidor de subir —
+    # pela mesma razao que faltar `models.yaml` deixou de ser saida com erro.
+    store_runtime = _store_runtime()
+
     app = create_app(
         config,
         runtime,
@@ -84,6 +113,7 @@ def serve() -> int:
         ROOT / "runs",
         config_path,
         ROOT / "profiles" / "delphi",
+        store_runtime=store_runtime,
     )
 
     print("\nDelphi em http://localhost:8000\n")

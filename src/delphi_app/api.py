@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import AsyncIterator
@@ -173,8 +174,24 @@ def create_app(
     models_yaml: Path = Path("models.yaml"),
     profile_path: Path = Path("profiles/delphi"),
     annotators: list[str] | None = None,
+    store_runtime=None,
 ) -> FastAPI:
-    app = FastAPI(title="Delphi")
+    # `store_runtime=None` significa runtime explicitamente desabilitado, e nao
+    # "leia o ambiente e descubra". `create_app` e sincrona e nao le ambiente
+    # nem abre conexao: quem injeta e `serve()`, e e o `lifespan` que abre o
+    # pool. Sem isso, os testes que constroem o app teriam de ter um Postgres.
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if store_runtime is not None:
+            await store_runtime.start()
+        try:
+            yield
+        finally:
+            if store_runtime is not None:
+                await store_runtime.stop()
+
+    app = FastAPI(title="Delphi", lifespan=lifespan)
+    app.state.store_runtime = store_runtime
     state = {"config": config}
     store = SessionStore(sessions_dir)
 
@@ -273,7 +290,24 @@ def create_app(
     @app.get("/api/health")
     async def health() -> dict:
         report = await runtime.detect_acceleration()
-        return {"using_gpu": report.using_gpu, "warning": report.warning}
+        # O bloco `store` traz estado e versoes, e NUNCA host, usuario, senha ou
+        # nome do banco — nem a URL mascarada. `/api/health` e diagnostico de
+        # leitura ampla; quem precisa saber QUAL banco esta ligado e o operador,
+        # e a superficie dele e a tela de Armazenamento.
+        if store_runtime is not None:
+            store_bloco = store_runtime.status.para_health()
+        else:
+            store_bloco = {
+                "state": "filesystem",
+                "reason": None,
+                "current_version": None,
+                "latest_version": None,
+            }
+        return {
+            "using_gpu": report.using_gpu,
+            "warning": report.warning,
+            "store": store_bloco,
+        }
 
     @app.post("/api/chat")
     async def chat(req: ChatRequest) -> StreamingResponse:

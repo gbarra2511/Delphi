@@ -95,3 +95,14 @@ node_modules/
 # descreve uma tela que ja mudou e pior que nenhum. O que sobrevive da decisao
 # vai para `ARCHITECTURE.md`.
 /specs/
+
+# Armazenamento local: os BYTES dos ativos e as conversas do backend em disco.
+# Sao dados de uso, nao fonte — e ativo e binario endereçado por conteudo, que
+# num repositorio cresce e nunca encolhe.
+#
+# A BARRA INICIAL, aqui, e critica pela mesma razao registrada acima para
+# `runs/`: sem ela estes padroes casariam com `frontend/src/features/assets/` e
+# `frontend/src/features/conversations/` — as duas telas desta mesma spec —, e a
+# pasta inteira sairia do versionamento em silencio.
+/assets/
+/conversations/

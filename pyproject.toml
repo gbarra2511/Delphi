@@ -10,6 +10,12 @@ dependencies = [
     "pydantic>=2.9",
     "pyyaml>=6.0",
     "anthropic>=0.122.0",
+    # Uma dependencia nova, e uma so. O extra `binary` traz a libpq compilada:
+    # sem ele, `uv sync` exige `pg_config` e toolchain na maquina, e o projeto
+    # promete um comando e nao uma cacada a header de sistema. O extra `pool`
+    # instala o pacote separado `psycopg_pool` — a entrada e uma, os pacotes
+    # instalados sao dois. Sem ORM e sem Alembic, por decisao registrada na spec.
+    "psycopg[binary,pool]>=3.2,<4",
 ]
 
 [project.scripts]
