@@ -96,6 +96,9 @@ node_modules/
 # vai para `ARCHITECTURE.md`.
 /specs/
 
+# Notas pessoais de onboarding — nao sao codigo do projeto, ficam fora do PR.
+/NOTAS.md
+
 # Armazenamento local: os BYTES dos ativos e as conversas do backend em disco.
 # Sao dados de uso, nao fonte — e ativo e binario endereçado por conteudo, que
 # num repositorio cresce e nunca encolhe.
