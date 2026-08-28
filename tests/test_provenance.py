@@ -3,7 +3,9 @@
 import struct
 import subprocess
 
+from delphi.contamination import ContaminationReport
 from delphi.run.provenance import (
+    build_manifest,
     check_model_compatibility,
     fingerprint_model,
     git_state,
@@ -11,7 +13,7 @@ from delphi.run.provenance import (
     sha256_path,
     sha256_text,
 )
-from delphi.run.schema import ModelFingerprint
+from delphi.run.schema import ModelFingerprint, RunManifest
 
 
 def _gguf_bytes(arch: str, file_type: int, template: str) -> bytes:
@@ -56,6 +58,21 @@ def _fp(key: str, **overrides) -> ModelFingerprint:
     )
     base.update(overrides)
     return ModelFingerprint(**base)
+
+
+def _manifest(repo, **overrides) -> RunManifest:
+    base = dict(
+        run_id="r1",
+        models=[_fp("a")],
+        generation={"seed": 1, "n_samples": 2},
+        battery_sha256="b1",
+        profile_sha256="p1",
+        contamination=ContaminationReport(kept=1),
+        acceleration={"using_gpu": True, "warning": None},
+        repo=repo,
+    )
+    base.update(overrides)
+    return build_manifest(**base)
 
 
 def test_git_state_on_a_clean_tree(tmp_path):
@@ -156,3 +173,50 @@ def test_divergent_chat_template_is_reported():
 def test_divergent_architecture_is_reported():
     problemas = check_model_compatibility([_fp("a"), _fp("b", architecture="llama")])
     assert any("arquitetura" in p for p in problemas)
+
+
+def test_assets_are_ordered_and_deduplicated(tmp_path):
+    """A lista responde QUAIS ativos a rodada podia mostrar (spec §21).
+
+    Sem ordenar, dois runs com os mesmos ativos teriam manifestos diferentes
+    conforme a ordem em que o chamador colheu; sem deduplicar, um ativo
+    mostrado em tres casos apareceria tres vezes e a lista viraria contagem.
+    """
+    manifesto = _manifest(_git_repo(tmp_path), assets=["ddd", "aaa", "ddd", "ccc"])
+    assert manifesto.assets == ["aaa", "ccc", "ddd"]
+
+
+def test_a_run_without_assets_is_a_complete_manifest(tmp_path):
+    """`assets` fora dos REQUIRED_*: rodada sem imagem e o caso comum.
+
+    `_require` reprova `[]` como vazio. Se `assets` entrasse na lista de
+    obrigatorios, todo run que nao mostra imagem — a maioria — seria recusado
+    como manifesto incompleto.
+    """
+    manifesto = _manifest(_git_repo(tmp_path))
+    assert manifesto.assets == []
+    manifesto.validate()  # nao levanta
+    manifesto.rubric_sha256 = "r1"
+    manifesto.protocol = {"kind": "pairwise"}
+    manifesto.jurors = [{"key": "j1"}]
+    manifesto.validate_for_judge()  # nao levanta
+
+
+def test_a_manifest_written_before_assets_existed_stays_readable(tmp_path):
+    """Manifesto ja gravado em disco nao precisa de migracao de formato.
+
+    `from_dict` usa `d.get`, entao a chave ausente vira lista vazia em vez de
+    KeyError — os runs de `runs/*/manifest.json` continuam sendo relidos.
+    """
+    antigo = _manifest(_git_repo(tmp_path)).to_dict()
+    del antigo["assets"]
+
+    voltou = RunManifest.from_dict(antigo)
+    assert voltou.assets == []
+    voltou.validate()
+
+
+def test_assets_survive_the_round_trip(tmp_path):
+    """Digest perdido na ida e volta e uma imagem que o relatorio nao pode citar."""
+    original = _manifest(_git_repo(tmp_path), assets=["aaa", "bbb"])
+    assert RunManifest.from_dict(original.to_dict()) == original

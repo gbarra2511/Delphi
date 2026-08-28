@@ -138,12 +138,18 @@ def build_manifest(
     repo: Path,
     quick: bool = False,
     ollama_version: str | None = None,
+    assets: list[str] | None = None,
 ) -> RunManifest:
     """Monta o manifesto colhendo git e plataforma na hora.
 
     `contamination` e um `ContaminationReport`, tipado de forma frouxa para que
     este modulo nao dependa de `delphi.contamination` — a dependencia util e a
     inversa.
+
+    `assets` segue o mesmo padrao, e por motivo mais forte: e uma lista de
+    digests ja colhida pelo chamador em `delphi_app`. Este modulo vive no
+    nucleo, que nao pode importar `delphi_app` nem psycopg, entao ele nunca le
+    ativo de store nenhum — recebe dado puro.
 
     Nao chama `validate()`: montar e validar sao passos separados para que o
     chamador possa inspecionar um manifesto incompleto antes de decidir o que
@@ -164,4 +170,7 @@ def build_manifest(
         platform=platform_info(),
         acceleration=acceleration,
         ollama_version=ollama_version,
+        # Ordenado e sem repeticao: a lista responde QUAIS ativos a rodada
+        # podia mostrar, nao quantas vezes cada um apareceu.
+        assets=sorted(set(assets or [])),
     )

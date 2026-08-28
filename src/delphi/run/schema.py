@@ -240,6 +240,10 @@ class RunManifest:
     acceleration: dict
     finished_at: str | None = None
     ollama_version: str | None = None
+    #: Digests dos ativos que a rodada podia mostrar (spec §21). Fica FORA de
+    #: REQUIRED_FOR_GENERATE de proposito: `_require` trata `[]` como vazio, e
+    #: rodada sem imagem e o caso comum — exigi-lo reprovaria quase todo run.
+    assets: list[str] = field(default_factory=list)
     #: Preenchidos pelo estagio de julgamento (plano 2).
     rubric_id: str | None = None
     rubric_sha256: str | None = None
@@ -281,6 +285,7 @@ class RunManifest:
             "platform": self.platform,
             "acceleration": self.acceleration,
             "ollama_version": self.ollama_version,
+            "assets": self.assets,
             "rubric_id": self.rubric_id,
             "rubric_sha256": self.rubric_sha256,
             "protocol": self.protocol,
@@ -304,6 +309,7 @@ class RunManifest:
             platform=d.get("platform", {}),
             acceleration=d.get("acceleration", {}),
             ollama_version=d.get("ollama_version"),
+            assets=d.get("assets", []),
             rubric_id=d.get("rubric_id"),
             rubric_sha256=d.get("rubric_sha256"),
             protocol=d.get("protocol", {}),
