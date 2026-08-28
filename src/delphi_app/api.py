@@ -39,6 +39,9 @@ from delphi_app.study_api import create_study_router
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
+from delphi_app.store.api import create_store_router
+from delphi_app.store.assets.api import create_assets_router
+from delphi_app.store.conversations.api import create_conversations_router
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -249,6 +252,17 @@ def create_app(
     # implementacao. O perfil vem por NOME e e resolvido contra o disco — ver a
     # nota de `study_api`, porque esta e a rota que dispara processo.
     app.include_router(create_study_router(_ROOT / "profiles"))
+
+    # Armazenamento: conversas, ativos e a superficie do operador. Os tres
+    # recebem o `StoreRuntime` e nunca o pool — e o que faz cada rota nao saber
+    # qual backend a atende (`DB-BACK-003`).
+    #
+    # Montados mesmo com `store_runtime=None`: nesse caso eles respondem o estado
+    # `disabled` de forma explicita. Nao montar deixaria a tela levando 404, que
+    # e indistinguivel de "esta versao nao tem essa tela".
+    app.include_router(create_conversations_router(store_runtime))
+    app.include_router(create_assets_router(store_runtime))
+    app.include_router(create_store_router(store_runtime))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)

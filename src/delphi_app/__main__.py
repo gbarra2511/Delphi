@@ -40,23 +40,36 @@ def main() -> int:
 
 
 def _store_runtime():
-    """O runtime do armazenamento, ou `None` se a configuracao nao presta.
+    """O runtime do armazenamento. SEMPRE um objeto, nunca `None`.
 
-    Configuracao invalida NAO impede o servidor de subir: ela e reportada e o
-    Delphi segue no backend em disco. Devolver `None` aqui e o mesmo movimento
-    do `AppConfig()` vazio logo abaixo — estado incompleto e legitimo, e a tela
-    de Armazenamento e onde ele se resolve.
+    Configuracao invalida nao impede o servidor de subir — ela e reportada e o
+    Delphi segue no backend em disco. Mas devolver `None` aqui era um defeito, e
+    ele era exatamente a armadilha que o README registra sobre o servidor
+    recusar subir: com `store_runtime=None` nao ha objeto para a tela de
+    Armazenamento consertar, e ela responde "desabilitado" para a pessoa que
+    veio justamente arrumar a URL errada. A ferramenta exigiria o problema
+    resolvido para poder ajudar a resolve-lo.
+
+    Configuracao ruim cai no modo disco, que funciona, e a tela conserta.
     """
     import os
 
+    from delphi_app.store import api as store_api
     from delphi_app.store.runtime import StoreRuntime
     from delphi_app.store.settings import ConfiguracaoInvalida, StoreSettings
+
+    # A URL que a pessoa salvou pela tela tem de voltar no boot. Isto roda ANTES
+    # de ler o ambiente, e nao depois: `create_app` so chama
+    # `credenciais.carregar_do_disco()` mais tarde, e ai o runtime ja teria sido
+    # construido sem a URL.
+    store_api.carregar_url_do_disco()
 
     try:
         return StoreRuntime(StoreSettings.from_env(dict(os.environ)))
     except ConfiguracaoInvalida as exc:
         print(f"\n{exc}\n", file=sys.stderr)
-        return None
+        # Sem a URL invalida, e nao sem armazenamento.
+        return StoreRuntime(StoreSettings())
 
 
 def serve() -> int:

@@ -224,6 +224,35 @@ class StoreRuntime:
             state="ready", current_version=atual, latest_version=ultima
         )
 
+    async def adotar(self, outro: StoreRuntime) -> None:
+        """Assume o estado de `outro`, preservando a IDENTIDADE deste objeto.
+
+        Existe porque conectar um banco pela tela precisa mudar o que TODAS as
+        rotas veem, e elas capturam o runtime em closure no boot. Trocar
+        `app.state.store_runtime` mudaria so a tela de Armazenamento: Conversas e
+        Ativos continuariam lendo o objeto antigo e servindo do disco enquanto
+        `/api/store` afirma `ready`. Seriam duas verdades — a mesma split-brain
+        do `DB-BACK-002`, agora causada pela interface.
+
+        Ha um objeto so, e ele nunca e substituido.
+
+        `vars().update()` em vez de lista de campos a mao: campo novo em
+        `StoreRuntime` viaja junto, e a lista envelheceria em silencio deixando
+        metade do estado velho. Isto vive AQUI, no modulo dono dos atributos —
+        fazer o mesmo de fora seria mexer em privado alheio.
+        """
+        await self.stop()
+        vars(self).update(vars(outro))
+
+        # Neutraliza a sonda. Ela e descartavel, mas ainda segura o MESMO pool
+        # que este objeto passou a usar — e um `stop()` nela depois disto
+        # fecharia esse pool. O sintoma seria conexao fechada no meio de uma
+        # requisicao, longe da causa.
+        outro._pool = None
+        outro._database = None
+        outro._conversations = None
+        outro._assets = None
+
     async def stop(self) -> None:
         await self._descartar_pool()
 
