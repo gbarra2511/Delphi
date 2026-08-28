@@ -45,6 +45,17 @@ class RespostaGravada:
     #: preenchido em vez de nao gravar.
     error: str | None = None
     tool_calls: list[dict] = field(default_factory=list)
+    #: Os digests das imagens que esta resposta MOSTROU.
+    #:
+    #: Sem isto, imagem em ferramenta e decoracao. A pergunta que a plataforma
+    #: tem de responder e "o modelo escolheu a ordem 3, e a ordem 3 era qual
+    #: arquivo?". Guardar so a ordem faria trocar a foto de um imovel REESCREVER
+    #: retroativamente o que toda conversa passada mostrou — e uma rodada que
+    #: afirmou "o modelo apresentou a fachada" viraria inverificavel.
+    #:
+    #: Digest e nao caminho nem ordem: ele identifica os bytes para sempre, onde
+    #: eles estiverem.
+    assets: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

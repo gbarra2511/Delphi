@@ -422,6 +422,57 @@ async def test_as_tool_calls_voltam_na_ordem(store):
     assert chamadas[1]["result"] is None
 
 
+async def test_a_resposta_grava_o_que_MOSTROU_por_digest(store):
+    """`AST-010`, e o que faz imagem em ferramenta nao ser decoracao.
+
+    A pergunta que a plataforma tem de responder e "o modelo escolheu a ordem 3,
+    e a ordem 3 era qual arquivo?". Guardar so a ordem faria trocar a foto de um
+    imovel reescrever retroativamente o que toda conversa passada mostrou.
+    """
+    c = await store.criar("relay", agora=T0)
+    fachada = "a" * 64
+    cozinha = "b" * 64
+    await store.gravar_turno(
+        c.id,
+        question="me mostre o imovel 7",
+        answers=[
+            {
+                "role": "local",
+                "text": "aqui estao as fotos",
+                "tool_calls": [{"tool": "apresentar_imovel", "arguments": {"id": "7"}}],
+                "assets": [fachada, cozinha],
+            }
+        ],
+        agora=T0,
+    )
+    resposta = (await store.turnos(c.id))[0].answers[0]
+    assert resposta.assets == sorted([fachada, cozinha])
+
+
+async def test_o_mesmo_digest_duas_vezes_colapsa(store):
+    """No Postgres a chave primaria de `answer_asset` e (answer_id, asset_sha),
+    entao o repetido colapsa. Disco tem de fazer o mesmo, ou os dois backends
+    divergiriam numa resposta que mostrou a mesma foto duas vezes."""
+    c = await store.criar("relay", agora=T0)
+    digest = "c" * 64
+    await store.gravar_turno(
+        c.id,
+        question="q",
+        answers=[{"role": "local", "text": "r", "assets": [digest, digest]}],
+        agora=T0,
+    )
+    assert (await store.turnos(c.id))[0].answers[0].assets == [digest]
+
+
+async def test_uma_resposta_sem_imagem_tem_lista_vazia(store):
+    """Lista vazia e nao `None`: o consumidor itera sem checar."""
+    c = await store.criar("relay", agora=T0)
+    await store.gravar_turno(
+        c.id, question="q", answers=[{"role": "local", "text": "r"}], agora=T0
+    )
+    assert (await store.turnos(c.id))[0].answers[0].assets == []
+
+
 async def test_gravar_turno_no_que_nao_existe_levanta_keyerror(store):
     with pytest.raises(KeyError):
         await store.gravar_turno(

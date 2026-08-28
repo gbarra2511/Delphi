@@ -368,6 +368,10 @@ def _normalizar_resposta(bruta: dict) -> dict:
             _normalizar_chamada(c, indice)
             for indice, c in enumerate(bruta.get("tool_calls") or [], 1)
         ],
+        # Ordenado e sem repeticao, igual ao outro backend: la a chave primaria
+        # de `answer_asset` e (answer_id, asset_sha), entao o mesmo digest duas
+        # vezes colapsa e a ordem vem do indice. Guardar verbatim aqui divergiria.
+        "assets": sorted(set(bruta.get("assets") or [])),
     }
 
 
@@ -404,6 +408,7 @@ def _para_turno(bruto: dict) -> TurnoGravado:
                 timings=a.get("timings"),
                 error=a.get("error"),
                 tool_calls=list(a.get("tool_calls") or []),
+                assets=list(a.get("assets") or []),
             )
             for a in bruto.get("answers") or []
         ],

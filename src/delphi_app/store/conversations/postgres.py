@@ -152,6 +152,14 @@ class PgConversationStore:
             )
             chamadas = await cur.fetchall()
 
+            cur = await conn.execute(
+                "SELECT aa.answer_id, aa.asset_sha "
+                "FROM answer_asset aa JOIN answer a ON a.id = aa.answer_id "
+                "WHERE a.turn_id = ANY(%s) ORDER BY aa.answer_id, aa.asset_sha",
+                (ids,),
+            )
+            vistos = await cur.fetchall()
+
         por_resposta: dict[int, list[dict]] = {}
         for chamada in chamadas:
             por_resposta.setdefault(chamada["answer_id"], []).append(
@@ -161,6 +169,12 @@ class PgConversationStore:
                     "arguments": chamada["arguments"],
                     "result": chamada["result"],
                 }
+            )
+
+        ativos_por_resposta: dict[int, list[str]] = {}
+        for visto in vistos:
+            ativos_por_resposta.setdefault(visto["answer_id"], []).append(
+                visto["asset_sha"]
             )
 
         por_turno: dict[int, list[RespostaGravada]] = {}
@@ -173,6 +187,7 @@ class PgConversationStore:
                     timings=resposta["timings"],
                     error=resposta["error"],
                     tool_calls=por_resposta.get(resposta["id"], []),
+                    assets=ativos_por_resposta.get(resposta["id"], []),
                 )
             )
 
@@ -325,6 +340,17 @@ class PgConversationStore:
                     ),
                 )
                 resposta_id = (await cur.fetchone())["id"]
+
+                # A trilha de auditoria. `asset_sha` e DIGEST e nao foreign key:
+                # ele identifica os bytes para sempre, onde eles estiverem, e uma
+                # trilha que quebrasse quando alguem poda a tabela `asset` nao
+                # seria trilha de auditoria.
+                for digest in sorted(set(bruta.get("assets") or [])):
+                    await conn.execute(
+                        "INSERT INTO answer_asset (answer_id, asset_sha) "
+                        "VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                        (resposta_id, digest),
+                    )
 
                 for indice, chamada in enumerate(bruta.get("tool_calls") or [], 1):
                     await conn.execute(

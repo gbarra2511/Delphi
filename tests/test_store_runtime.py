@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import sys
 
+import pytest
+
 from delphi_app.store.runtime import PISO_DE_VERSAO, StoreRuntime, _categoria
 from delphi_app.store.settings import StoreSettings
 from delphi_app.store.status import StoreStatus
@@ -102,6 +104,41 @@ async def test_o_store_e_o_mesmo_objeto_entre_chamadas(tmp_path):
     assert runtime.conversations() is runtime.conversations()
 
 
+async def test_o_modo_disco_ENTREGA_store_de_ativos(tmp_path):
+    from tests.test_store_imagem import png
+
+    runtime = StoreRuntime(
+        StoreSettings.from_env({"DELPHI_ASSETS_DIR": str(tmp_path / "assets")})
+    )
+    await runtime.start()
+    store = runtime.assets()
+    assert store is not None
+
+    ativo = await store.guardar(png(12, 8), source="teste.png")
+    assert (ativo.width, ativo.height) == (12, 8)
+    assert await store.ler(ativo.sha256) == png(12, 8)
+
+
+async def test_o_teto_do_upload_chega_ao_store_de_ativos(tmp_path):
+    """A configuracao tem de atravessar. Um teto que ficasse no `StoreSettings` e
+    nunca chegasse ao store deixaria o limite sem efeito — e o sintoma seria um
+    upload de 2 GB aceito em silencio."""
+    from delphi_app.store.assets.models import AtivoRejeitado
+    from tests.test_store_imagem import png
+
+    runtime = StoreRuntime(
+        StoreSettings.from_env(
+            {
+                "DELPHI_ASSETS_DIR": str(tmp_path / "assets"),
+                "DELPHI_ASSET_MAX_BYTES": "10",
+            }
+        )
+    )
+    await runtime.start()
+    with pytest.raises(AtivoRejeitado):
+        await runtime.assets().guardar(png(100, 100))
+
+
 async def test_estado_quebrado_nao_entrega_store():
     """Nos tres estados de falha a capability fica indisponivel, e nao cai para
     disco — `DB-BACK-002`. Entregar o store em disco aqui seria a split-brain
@@ -110,6 +147,7 @@ async def test_estado_quebrado_nao_entrega_store():
     await runtime.start()
     runtime._status = StoreStatus(state="unavailable", reason="banco fora")
     assert runtime.conversations() is None
+    assert runtime.assets() is None
 
 
 # ── DB-SEC-002: a razao publicada nao carrega credencial ────────────────────

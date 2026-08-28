@@ -40,6 +40,7 @@ class StoreRuntime:
         self._pool = None
         self._database = None
         self._conversations = None
+        self._assets = None
         self._status = StoreStatus(state="filesystem")
 
     @property
@@ -82,6 +83,33 @@ class StoreRuntime:
         from delphi_app.store.conversations.filesystem import FsConversationStore
 
         return FsConversationStore(self._settings.conversations_dir)
+
+    def assets(self):
+        """O `AssetStore`, ou `None` quando a capability nao serve.
+
+        Mesma regra de `conversations()`: `None` so nos tres estados quebrados,
+        nunca em `filesystem`.
+        """
+        if not self._status.serve:
+            return None
+        if self._assets is None:
+            self._assets = self._construir_assets()
+        return self._assets
+
+    def _construir_assets(self):
+        # `assets_dir` vale nos DOIS backends: os bytes vivem em disco em ambos, e
+        # so o metadado muda de lugar. E o §14 da spec em duas linhas.
+        raiz = self._settings.assets_dir
+        teto = self._settings.asset_max_bytes
+
+        if self._status.state == "ready":
+            from delphi_app.store.assets.postgres import PgAssetStore
+
+            return PgAssetStore(self._database, raiz, teto=teto)
+
+        from delphi_app.store.assets.filesystem import FsAssetStore
+
+        return FsAssetStore(raiz, teto=teto)
 
     async def start(self) -> StoreStatus:
         if not self._settings.enabled:
@@ -204,6 +232,7 @@ class StoreRuntime:
         # depois de fechar o pool entregaria um store que estoura na primeira
         # consulta, em vez de um `None` que a tela sabe desenhar.
         self._conversations = None
+        self._assets = None
         self._database = None
         if self._pool is not None:
             try:
