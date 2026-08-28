@@ -25,6 +25,17 @@ export type Provedor = {
    * apagou.
    */
   source: "shell" | "file" | null;
+  /**
+   * Há um `export` ativo no shell que o arquivo está SOMBREANDO.
+   *
+   * A precedência virou: o que você salvou por aqui ganha no boot, porque numa
+   * ferramenta local "o shell" e "a tela" são a mesma pessoa — e uma chave colada
+   * na tela não pode ser calada por um `export` esquecido no `.zshrc`.
+   *
+   * Este campo é o que impede a inversão de ser silenciosa. Quem exportou precisa
+   * poder ver que a variável dele não está em uso.
+   */
+  shadowing: boolean;
 };
 
 /**

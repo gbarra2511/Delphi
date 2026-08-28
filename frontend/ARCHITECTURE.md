@@ -590,16 +590,42 @@ impossible by construction rather than by discipline. The file is created
 *already* at `0600` via `os.open` — creating it with the system default and
 fixing the mode afterwards leaves a window in which the key is world-readable.
 
-### The shell wins over the file
+### What you saved in the UI wins over a shell export
 
-On boot, a variable that already exists in the environment is not overwritten,
-and the status reports `source: "shell" | "file" | null`. Whoever exported made
-the more explicit of the two choices, and a study silently run with the wrong
-judge is an error that does not show up in the result.
+**This rule was reversed, and the reversal is the interesting part.**
 
-This is also why deleting from the screen can have no effect: a key that came
-from the shell is not ours to remove, and the button says so instead of
-pretending it deleted something.
+It used to say "the shell wins over the file": on boot, a variable already in the
+environment was not overwritten, because whoever exported made the more explicit
+of the two choices, and a study silently run with the wrong judge is an error
+that does not show up in the result.
+
+The argument mattered. What it missed is the fact at the centre of this platform:
+**it is local and single-user.** "The shell" and "the screen" are the *same
+person*. The old rule came from a world where the environment belongs to whoever
+operates the server and the interface belongs to whoever uses it; here both are
+one person, running their own models.
+
+The effect was the worst kind: paste the key on screen, watch it work, restart,
+and the platform ignores your choice in favour of an `export` you forgot about in
+`.zshrc` — saying nothing.
+
+**What the old rule actually protected was against a SILENT switch, and that
+survives.** When the file wins over a value present in the environment, the
+status reports `shadowing: true` and the screen says there is an active export
+that is *not* in use. Reversing precedence without that would trade one silence
+for another.
+
+Two details worth keeping:
+
+- `shadowing` is about **divergence**, not coincidence. Someone who saved a key
+  and then exported the same one has no conflict, and an alarm about nothing
+  teaches people to ignore alarms.
+- The trace is **recomputed on every load**, not accumulated. A shadow that
+  existed in a previous load must not keep being reported after the variable is
+  gone — same reason.
+
+Deleting from the screen still can have no effect, and the button still says so:
+a key that came only from the shell is not ours to remove.
 
 ### The catalogue: where the key is BORN, and who may judge
 
@@ -675,6 +701,10 @@ failure announces itself, it does not need a test here.
 | a traversing `run_id` is rejected | one of two guards was copied |
 | a 600-char path is not a 500 | `is_dir()` raises instead of returning `False` |
 | no credential in any response | the rule that survived the rule change |
+| the UI-saved key wins, and says when it shadows | "configured it and it did not take", silently |
+| a one-seat jury gets that judge's verdict | the panel quorum made a consistent judge come out inconsistent |
+| a one-juror profile is refused at load | it would produce `inconsistente` for every pair |
+| Foundry shares Anthropic's family | the same weights behind two doors are not two jurors |
 | the credentials file is `0600` | a world-readable window at creation |
 | the catalogue names no price or rate limit | being wrong about money, with nobody editing |
 | an aggregator is not offered a jury seat | opaque provider = correlated jurors, silently |

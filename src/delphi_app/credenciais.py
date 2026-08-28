@@ -30,12 +30,31 @@ repositorio de proposito: dentro dele, um `.gitignore` mal editado ou um `git ad
 -A` distraido publica a chave, e nao ha como despublicar. Fora dele isso e
 impossivel por construcao, nao por disciplina.
 
-## O shell ganha do arquivo
+## O QUE A PESSOA SALVOU PELA TELA GANHA NO BOOT
 
-Na leitura de boot, variavel que JA existe no ambiente nao e sobrescrita. Quem
-exportou no shell fez a escolha mais explicita das duas, e uma sessao de estudo
-que precisa de uma chave especifica nao pode ser silenciosamente trocada por
-algo que ficou salvo semanas atras.
+A regra era o contrario — "o shell ganha do arquivo" — com este argumento: quem
+exportou fez a escolha mais explicita das duas, e uma sessao de estudo que precisa
+de uma chave especifica nao pode ser trocada em silencio por algo salvo semanas
+atras.
+
+O argumento importava, e faltava nele o fato central desta plataforma: **ela e
+local e de um usuario so.** "O shell" e "a tela" sao a MESMA pessoa. A regra
+antiga vinha de um mundo em que o ambiente pertence a quem opera o servidor e a
+interface a quem usa; aqui os dois sao a mesma pessoa, rodando os modelos dela.
+
+O efeito era o pior possivel: colar a chave na tela, ver funcionar, reiniciar, e
+a plataforma ignorar a escolha em favor de um `export` esquecido num `.zshrc` —
+sem dizer nada.
+
+## O que a regra antiga protegia DE VERDADE, e o que ficou
+
+Ela protegia contra TROCA SILENCIOSA, e isso continua valendo — agora nos dois
+sentidos. Quando o arquivo ganha de uma variavel presente no ambiente, a situacao
+reporta `shadowing=True`, e a tela diz que existe um `export` ativo que NAO esta
+em uso. Inverter a precedencia sem isso trocaria um silencio por outro.
+
+`shadowing` e sobre DIVERGENCIA, nao coincidencia: quem salvou e depois exportou
+a mesma chave nao tem conflito, e alarme sobre nada ensina a ignorar alarme.
 """
 
 from __future__ import annotations
@@ -87,6 +106,15 @@ class Situacao:
     #: `"shell"`, `"file"` ou `None`. E o que explica por que apagar por aqui
     #: pode nao ter efeito: chave exportada no shell nao e nossa para remover.
     source: str | None
+    #: Ha um `export` ativo no shell que o arquivo esta SOMBREANDO.
+    #:
+    #: Existe porque a precedencia virou: o que a pessoa salvou pela tela ganha
+    #: no boot. Sem este aviso, a inversao trocaria um silencio por outro — quem
+    #: exportou continuaria achando que a variavel dele esta em uso.
+    #:
+    #: `False` quando os dois valores coincidem: sombra e divergencia, e alarme
+    #: sobre nada ensina a ignorar alarme.
+    shadowing: bool = False
 
 
 def _ler_arquivo() -> dict[str, str]:
@@ -115,6 +143,14 @@ def _escrever_arquivo(dados: dict[str, str]) -> None:
     os.chmod(ARQUIVO, 0o600)
 
 
+#: Provedores cujo `export` do shell foi sombreado pelo arquivo neste boot.
+#:
+#: Rastro deixado por `carregar_do_disco`, porque depois de sobrescrever nao ha
+#: mais como saber que havia outro valor ali. Sem ele, a inversao da precedencia
+#: seria silenciosa — que e exatamente o que a regra antiga existia para evitar.
+_SOMBREADOS: dict[str, bool] = {}
+
+
 def carregar_do_disco() -> list[str]:
     """Popula `os.environ` com o que estiver salvo. Devolve o que carregou.
 
@@ -123,6 +159,14 @@ def carregar_do_disco() -> list[str]:
     """
     carregadas = []
     dados = _ler_arquivo()
+
+    # O RASTRO E RECALCULADO A CADA CARGA, e nao acumulado.
+    #
+    # Ele descreve o estado DESTA leitura. Acumular faria uma sombra que existiu
+    # numa carga anterior continuar sendo reportada depois de a variavel ter
+    # sumido do ambiente — a tela avisaria sobre um conflito que nao existe mais,
+    # e aviso sobre nada ensina a ignorar aviso.
+    _SOMBREADOS.clear()
 
     # O slot compat vem de uma chave reservada, e nao de um provedor: ele grava
     # tres variaveis em vez de uma, e o provedor escolhido junto.
@@ -134,8 +178,8 @@ def carregar_do_disco() -> list[str]:
             salvo = json.loads(bruto_foundry)
         except json.JSONDecodeError:
             salvo = None
-        # O SHELL GANHA: variavel ja exportada nao e sobrescrita.
-        if salvo and not os.environ.get(_FOUNDRY_KEY):
+        # UMA regra de precedencia, nao duas: o arquivo ganha aqui tambem.
+        if salvo:
             try:
                 guardar_foundry(
                     salvo["key"], recurso=salvo.get("resource", ""), persistir=False
@@ -170,8 +214,13 @@ def carregar_do_disco() -> list[str]:
         nome = _VARIAVEL.get(provedor)
         if not nome or not chave:
             continue
-        if os.environ.get(nome):
-            continue  # o shell ganha
+        anterior = os.environ.get(nome)
+        if anterior and anterior != chave:
+            _SOMBREADOS[provedor] = True
+        # O ARQUIVO GANHA. Ver a nota do modulo: numa ferramenta local, o que a
+        # pessoa salvou pela tela e a escolha dela, e um `export` esquecido nao
+        # pode calar essa escolha. Quando ha divergencia, `situacao()` reporta
+        # `shadowing=True` — a precedencia muda, o silencio nao volta.
         os.environ[nome] = chave
         carregadas.append(provedor)
     return carregadas
@@ -220,12 +269,22 @@ def _situacao_de(provedor: str) -> Situacao:
         (nome for nome in _ALTERNATIVAS[provedor] if os.environ.get(nome)), None
     )
 
+    salvo = do_arquivo.get(provedor)
+    em_uso = os.environ.get(presente) if presente else None
+
     if presente is None:
         origem = None
-    elif do_arquivo.get(provedor) == os.environ.get(presente):
-        origem = "file"
+    elif salvo == em_uso:
+        origem = "file" if salvo else "shell"
     else:
         origem = "shell"
+
+    # SOMBRA: ha algo salvo, ele esta em uso, e havia OUTRO valor no ambiente.
+    #
+    # O caso e detectavel so no boot, e por isso `carregar_do_disco` deixa o
+    # rastro: depois de sobrescrever, o valor antigo do ambiente nao existe mais
+    # para comparar. Sem o rastro, esta funcao nao teria como saber.
+    sombreando = bool(salvo and em_uso == salvo and _SOMBREADOS.get(provedor))
 
     return Situacao(
         provider=provedor,
@@ -233,6 +292,7 @@ def _situacao_de(provedor: str) -> Situacao:
         env=_VARIAVEL[provedor],
         configured=presente is not None,
         source=origem,
+        shadowing=sombreando,
     )
 
 

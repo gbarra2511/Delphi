@@ -115,15 +115,16 @@ def test_o_que_estava_salvo_volta_no_BOOT(ambiente):
     assert os.environ["ANTHROPIC_FOUNDRY_RESOURCE"] == "meu-recurso"
 
 
-def test_o_SHELL_ganha_do_arquivo_tambem_no_foundry(ambiente):
-    """A mesma regra do resto do modulo, e pelo mesmo motivo.
+def test_o_ARQUIVO_ganha_do_shell_tambem_no_foundry(ambiente):
+    """UMA regra de precedencia para a plataforma inteira, nao duas.
 
-    Quem exportou fez a escolha mais explicita, e um estudo que precisa de um
-    recurso especifico nao pode ser trocado em silencio pelo que ficou salvo.
+    Este teste dizia o contrario ate a regra virar — ver a nota do modulo
+    `credenciais`. Duas regras de precedencia divergiriam, e a divergencia
+    apareceria como "configurei e nao pegou" em metade dos provedores.
     """
-    ambiente.guardar_foundry("do-arquivo", recurso="recurso-do-arquivo")
+    ambiente.guardar_foundry("da-tela", recurso="recurso-da-tela")
     os.environ["ANTHROPIC_FOUNDRY_API_KEY"] = "do-shell"
 
     ambiente.carregar_do_disco()
 
-    assert os.environ["ANTHROPIC_FOUNDRY_API_KEY"] == "do-shell"
+    assert os.environ["ANTHROPIC_FOUNDRY_API_KEY"] == "da-tela"

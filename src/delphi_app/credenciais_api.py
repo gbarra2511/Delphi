@@ -31,6 +31,12 @@ class SituacaoDoProvedor(BaseModel):
     env: str
     configured: bool
     source: str | None = None
+    #: Ha um `export` ativo no shell que o arquivo esta SOMBREANDO.
+    #:
+    #: A precedencia virou — o que a pessoa salvou pela tela ganha no boot —, e
+    #: sem este campo a inversao seria silenciosa. Quem exportou continuaria
+    #: achando que a variavel dele esta em uso.
+    shadowing: bool = False
 
 
 class ProvedorDoCatalogo(BaseModel):

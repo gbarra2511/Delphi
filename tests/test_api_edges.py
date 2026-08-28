@@ -680,33 +680,63 @@ def test_the_credentials_file_is_not_readable_by_anyone_else(credencial):
     assert modo == 0o600, f"permissao {oct(modo)}, esperado 0o600"
 
 
-def test_the_shell_wins_over_the_saved_file(credencial):
-    """Variavel ja exportada nao e sobrescrita pelo que estava salvo.
+def test_what_you_saved_in_the_UI_wins_over_a_shell_export(credencial):
+    """A REGRA VIROU, e este teste guarda a inversao com o motivo.
 
-    Quem exportou no shell fez a escolha mais explicita das duas. Uma sessao de
-    estudo que precisa de uma chave especifica nao pode ser silenciosamente
-    trocada por algo que ficou salvo semanas atras — e o efeito seria um estudo
-    rodado com o juiz errado, que e o tipo de erro que nao aparece no resultado.
+    Ela dizia o contrario — "o shell ganha do arquivo" — com este argumento: quem
+    exportou fez a escolha mais explicita das duas, e uma sessao de estudo que
+    precisa de uma chave especifica nao pode ser trocada em silencio por algo
+    salvo semanas atras.
+
+    O argumento importava, e faltava nele o fato central desta plataforma: **ela
+    e local e de um usuario so.** "O shell" e "a tela" sao a MESMA pessoa. A regra
+    vinha de um mundo em que o ambiente pertence a quem opera o servidor e a
+    interface a quem usa; aqui os dois sao a mesma pessoa, rodando os modelos
+    dela.
+
+    O efeito era o pior possivel: colar a chave na tela, ver funcionar, reiniciar,
+    e a plataforma ignorar a escolha em favor de um `export` esquecido num
+    `.zshrc` — sem dizer nada.
+
+    O que a regra antiga protegia de verdade era contra TROCA SILENCIOSA, e isso
+    continua: `shadowing` diz que ha um export ativo fora de uso.
     """
     import os
 
     cliente, credenciais = credencial
-    cliente.post("/api/credentials/openai", json={"key": "do-arquivo"})
+    cliente.post("/api/credentials/openai", json={"key": "da-tela"})
 
     # `os.environ` direto, e NAO `monkeypatch.setenv`.
     #
     # A ordem de teardown morde aqui: `monkeypatch` e montado antes da fixture
     # `credencial` (ela depende dele), entao e desmontado DEPOIS. Ele gravaria
-    # como "valor original" o `do-arquivo` que a linha acima acabou de escrever,
-    # e no teardown reporia esse valor por cima da restauracao da fixture — a
-    # chave vazava para `test_eval.py` e quebrava quatro testes a dez arquivos
-    # de distancia, nenhum deles sobre credencial.
+    # como "valor original" o `da-tela` que a linha acima acabou de escrever, e no
+    # teardown reporia esse valor por cima da restauracao da fixture — a chave
+    # vazava para `test_eval.py` e quebrava quatro testes a dez arquivos de
+    # distancia, nenhum deles sobre credencial.
     os.environ["OPENAI_API_KEY"] = "do-shell"
     credenciais.carregar_do_disco()
-    assert os.environ["OPENAI_API_KEY"] == "do-shell"
+    assert os.environ["OPENAI_API_KEY"] == "da-tela"
 
     situacao = {s.provider: s for s in credenciais.situacao()}
-    assert situacao["openai"].source == "shell"
+    assert situacao["openai"].source == "file"
+    assert situacao["openai"].shadowing is True, (
+        "a inversao precisa ser visivel: quem exportou tem de ver que a variavel "
+        "dele nao esta em uso"
+    )
+
+
+def test_the_shadowed_value_never_crosses_the_api(credencial):
+    """O valor sombreado e uma credencial como qualquer outra."""
+    import os
+
+    cliente, credenciais = credencial
+    cliente.post("/api/credentials/openai", json={"key": "da-tela"})
+    os.environ["OPENAI_API_KEY"] = SEGREDO
+    credenciais.carregar_do_disco()
+
+    listagem = cliente.get("/api/credentials")
+    assert SEGREDO not in listagem.text, "o valor sombreado vazou na listagem"
 
 
 def test_an_unknown_provider_is_a_404_not_a_500(credencial):

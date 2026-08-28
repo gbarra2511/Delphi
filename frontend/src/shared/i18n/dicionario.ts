@@ -594,6 +594,9 @@ const EN = {
     provedores: "Providers",
     provedoresDescricao:
       "Three distinct families, and that is the point: jurors whose errors correlate are one juror counted three times.",
+    sombreada: "shell export ignored",
+    sombreadaDica:
+      "There is a different value exported in your shell for this provider, and it is NOT in use: what you saved here wins. The platform is local and single-user, so a key you pasted on screen should not be silenced by an export you forgot about — but the override is stated rather than silent. Remove the key here to go back to using the shell one.",
     doShell: "from the shell",
     doShellDica:
       "Exported in the shell before the server started. This screen cannot remove it.",
@@ -1468,6 +1471,9 @@ const PT: Dicionario = {
     provedores: "Provedores",
     provedoresDescricao:
       "Três famílias distintas, e é justamente o ponto: jurados cujos erros se correlacionam são um jurado contado três vezes.",
+    sombreada: "export do shell ignorado",
+    sombreadaDica:
+      "Há um valor diferente exportado no seu shell para este provedor, e ele NÃO está em uso: o que você salvou aqui ganha. A plataforma é local e de um usuário só, então uma chave que você colou na tela não deve ser calada por um export que você esqueceu — mas a troca é dita, e não silenciosa. Remova a chave daqui para voltar a usar a do shell.",
     doShell: "do shell",
     doShellDica:
       "Exportada no shell antes de o servidor subir. Esta tela não consegue removê-la.",

@@ -142,6 +142,15 @@ function Linha({
               {t.chaves.naoConfigurada}
             </StatusBadge>
           )}
+          {p.shadowing && (
+            <StatusBadge
+              status="degradado"
+              size="sm"
+              title={t.chaves.sombreadaDica}
+            >
+              {t.chaves.sombreada}
+            </StatusBadge>
+          )}
           {cat?.free_tier && (
             <StatusBadge
               status="dado"
