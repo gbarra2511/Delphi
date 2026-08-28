@@ -927,3 +927,46 @@ def test_a_tela_do_relay_nao_afirma_um_modo_como_se_fosse_O_comportamento():
     assert "t.relay.rodapeAntes" in limpo and "t.relay.rodapeDepois" in limpo, (
         "a tela deixou de escolher a explicacao pelo modo ativo"
     )
+
+
+def test_shared_ui_nao_crava_STRING_DO_DICIONARIO_PT():
+    """Componente do design system nao decide o idioma da aplicacao.
+
+    ## O defeito
+
+    `ErrorState` tinha "Tentar de novo" CRAVADO no JSX — com `useT()` ja chamado
+    duas linhas acima e a chave `comum.tentarDeNovo` existindo nos dois idiomas.
+    Como ele aparece em nove telas, TODO estado de erro da aplicacao mostrava um
+    botao em portugues no modo ingles.
+
+    ## A primeira versao deste teste era VACUA, e vale registrar
+
+    Ela procurava letra acentuada no texto do JSX. "Tentar de novo" nao tem
+    acento nenhum: reintroduzi o defeito exato e o teste passou verde. Detector
+    que nao pega o caso que o motivou nao vale nada, e verde nao chama atencao.
+
+    A versao que ficou compara com o DICIONARIO: qualquer literal de JSX que seja
+    igual a um valor do lado PT e portugues cravado, com ou sem acento. Strings
+    iguais nos dois idiomas ficam de fora — "Pull" e ".gguf file" nao se traduzem,
+    e acusa-las seria alarme sobre nada.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    corte_pt = fonte.index("const PT: Dicionario = {")
+    literal = re.compile(r'"((?:[^"\\]|\\.){3,})"')
+
+    do_en = set(literal.findall(fonte[:corte_pt]))
+    do_pt = set(literal.findall(fonte[corte_pt:]))
+    so_em_pt = {v for v in do_pt - do_en if len(v) >= 4 and " " in v}
+
+    ofensores = []
+    for arquivo in _fontes("shared/ui") + _fontes("shared/models"):
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for frase in so_em_pt:
+            if frase in limpo:
+                ofensores.append(f"{arquivo.relative_to(SRC)}: {frase[:45]!r}")
+
+    assert ofensores == [], (
+        "string do dicionario PT cravada no design system:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nUse a chave: `shared/ui` nao decide o idioma da aplicacao."
+    )

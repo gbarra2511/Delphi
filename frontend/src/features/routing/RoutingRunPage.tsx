@@ -6,8 +6,10 @@ import { useResource } from "../../shared/lib/useResource";
 import { contagem, percentual } from "../../shared/lib/format";
 import { useT } from "../../shared/i18n";
 import {
+  Comando,
   DataCard,
   DataCardHeader,
+  EmptyState,
   ErrorState,
   Metric,
   ModelSeal,
@@ -15,6 +17,7 @@ import {
   PageHeader,
   SegmentedControl,
   Secao,
+  SlidersIcon,
   Skeleton,
   StatusBadge,
 } from "../../shared/ui";
@@ -51,14 +54,48 @@ export function RoutingRunPage() {
     );
   }
   if (recurso.status === "error") {
+    /*
+      CURVA AUSENTE NÃO É ERRO, e desenhá-la em vermelho afirma o contrário.
+
+      `delphi route` é um estágio OPCIONAL: um run julgado e analisado é
+      completo sem ele. A tela mostrava um cartão vermelho com ícone de alerta
+      para o estado normal de todo run que nunca passou por aquele comando — e
+      nesta aplicação cor carrega estado epistêmico, então vermelho diz "não
+      sustenta afirmação". Aqui não há afirmação nenhuma para não sustentar.
+
+      O que distingue os dois casos é o 404: a rota o usa exatamente para "esta
+      curva não existe", e reserva 422 para "existe e está ilegível". Ler isso da
+      mensagem é frágil, mas é o que o `useResource` entrega — e um estado
+      inventado no cliente seria pior que uma heurística declarada.
+    */
+    const naoTemCurva = /no deferral curve/i.test(recurso.error.message);
+
     return (
       <PageContainer maxWidth="wide">
         {cabecalho}
-        <ErrorState
-          error={recurso.error}
-          retry={recurso.retry}
-          title={t.routing.semCurvaErro}
-        />
+        {naoTemCurva ? (
+          <EmptyState
+            icon={<SlidersIcon size={28} />}
+            title={t.routing.semCurvaTitulo}
+            /*
+              O MESMO texto que a LISTA usa para o estado vazio.
+
+              Ele ja explicava que a curva sai de tres comandos, cada um lendo o
+              que o anterior escreveu, e que quem quer VER o roteador decidir tem
+              o Relay. Escrever uma segunda explicacao aqui daria duas versoes da
+              mesma coisa para divergirem.
+            */
+            description={t.routing.semCurvaDescricao(t.nav.relay)}
+          >
+            <Comando>{`delphi route --run runs/${runId} --profile profiles/<profile>`}</Comando>
+          </EmptyState>
+        ) : (
+          <ErrorState
+            error={recurso.error}
+            retry={recurso.retry}
+            title={t.routing.semCurvaErro}
+          />
+        )}
       </PageContainer>
     );
   }

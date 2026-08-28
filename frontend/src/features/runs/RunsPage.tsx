@@ -6,6 +6,7 @@ import { StageRail } from "./components/StageRail";
 import { useResource } from "../../shared/lib/useResource";
 import { contagem, dataHora, shaCurto } from "../../shared/lib/format";
 import {
+  Comando,
   ActionButton,
   ChevronRightIcon,
   CommitIcon,
@@ -24,14 +25,6 @@ import { useT } from "../../shared/i18n";
 import { LancarEstudo } from "./LancarEstudo";
 
 /** Um comando copiável — o estado vazio desta plataforma quase sempre é um. */
-export function Comando({ children }: { children: string }) {
-  return (
-    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-secondary">
-      {children}
-    </code>
-  );
-}
-
 /**
  * O identificador de run é `<carimbo>--<rótulo>`. O carimbo ordena e o rótulo
  * é o que se lembra, então o rótulo vem grande e o carimbo como metadado —

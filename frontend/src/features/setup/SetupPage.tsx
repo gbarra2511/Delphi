@@ -14,6 +14,7 @@ import {
 import { useResource } from "../../shared/lib/useResource";
 import { useT, type Dicionario } from "../../shared/i18n";
 import {
+  Comando,
   ActionButton,
   AlertTriangleIcon,
   CheckCircleIcon,
@@ -127,14 +128,6 @@ function OllamaParado({ status }: { status: SetupStatus }) {
       <Comando>ollama serve</Comando>
       <p className="text-xs text-tertiary">{t.modelos.depoisRecarregue}</p>
     </DataCard>
-  );
-}
-
-export function Comando({ children }: { children: string }) {
-  return (
-    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-secondary">
-      {children}
-    </code>
   );
 }
 

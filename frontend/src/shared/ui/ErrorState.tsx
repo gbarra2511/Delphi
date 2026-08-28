@@ -61,7 +61,15 @@ export function ErrorState({ title, error, retry }: Props) {
             icon={<UndoIcon size={14} />}
             onClick={retry}
           >
-            Tentar de novo
+            {/*
+              A CHAVE, e nao o literal. Estava "Tentar de novo" cravado aqui —
+              com `useT()` ja chamado duas linhas acima e a chave existindo nos
+              dois idiomas. Este componente aparece em NOVE telas, entao todo
+              estado de erro da aplicacao mostrava um botao em portugues no modo
+              ingles. O tipo de defeito que nao quebra nada: a tela funciona, o
+              botao funciona, e a lingua esta errada para quem trocou.
+            */}
+            {t.comum.tentarDeNovo}
           </ActionButton>
         </div>
       </div>

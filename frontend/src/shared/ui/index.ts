@@ -1,6 +1,7 @@
 export * from "./Icons";
 export { ActionButton, IconButton } from "./ActionButton";
 export { Badge } from "./Badge";
+export { Comando } from "./Comando";
 export { DataCard, DataCardHeader } from "./DataCard";
 export { Dialogo } from "./Dialogo";
 export { DelphiMark } from "./DelphiMark";
