@@ -1,8 +1,13 @@
 """Os estados do armazenamento, e o relatorio sanitizado que sai deles.
 
-Nao existe `disabled`. Ele seria mentira: sem `DELPHI_DATABASE_URL` o backend em
-disco atende e a capability funciona. O estado se chama `filesystem` porque e
-isso que ele e — modo suportado, nao degradacao.
+**URL ausente NAO e `disabled`.** Chamar isso de desabilitado seria mentira: o
+backend em disco atende e a capability funciona. O estado se chama `filesystem`
+porque e isso que ele e — modo suportado, nao degradacao.
+
+`disabled` existe, mas quer dizer outra coisa: nenhum runtime foi injetado neste
+processo. Este modulo ja dizia "nao existe `disabled`" enquanto as rotas o
+emitiam — o texto vinha da versao em que URL ausente era o unico jeito de nao ter
+banco, e ficou para tras quando `create_app` ganhou `store_runtime=None`.
 
 A divisao que governa o resto: `filesystem` e `ready` SERVEM; os tres estados de
 falha NAO servem, e nenhum deles cai para disco. Cair seria deixar metade do
@@ -19,6 +24,18 @@ __all__ = ["ESTADOS_QUE_SERVEM", "StoreState", "StoreStatus"]
 StoreState = Literal[
     # URL ausente — backend em disco, tudo operante.
     "filesystem",
+    # Nenhum runtime injetado neste processo. NAO e o mesmo que `filesystem`, e a
+    # distincao e a razao de existir: em `filesystem` a capability ATENDE, aqui
+    # nao ha armazenamento nenhum.
+    #
+    # Entrou no tipo porque as rotas ja o emitiam e um valor que atravessa a rede
+    # tem de estar no tipo que o cliente consulta — fora dele, o cliente adivinha
+    # ou o TypeScript recusa a uniao correta.
+    #
+    # Depois da correcao em `__main__._store_runtime`, isto so acontece em teste
+    # que constroi `create_app` sem armazenamento: no servidor real, configuracao
+    # ruim cai em `filesystem` em vez de desligar a capability.
+    "disabled",
     # Caminho Postgres, em progresso ou pronto.
     "connecting",
     "migrating",
