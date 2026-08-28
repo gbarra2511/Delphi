@@ -259,6 +259,19 @@ def _executar(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        # ENCODING EXPLICITO, e nao o padrao do sistema.
+        #
+        # `text=True` sem `encoding` usa `locale.getpreferredencoding()`: cp1252
+        # no Windows. O CLI imprime UTF-8 — nomes de perfil, mensagens com acento,
+        # os proprios avisos desta plataforma —, e o resultado la e mojibake no
+        # log, ou um `UnicodeDecodeError` que derruba o stream SSE no MEIO da
+        # rodada. Perder o log de um `generate` de dez minutos por causa de um
+        # acento e o tipo de falha que nao se atribui a codificacao.
+        #
+        # `errors="replace"` porque log truncado e pior que log com um caractere
+        # errado: o objetivo dele e contar o que aconteceu.
+        encoding="utf-8",
+        errors="replace",
         bufsize=1,
         cwd=str(cwd) if cwd else None,
     )

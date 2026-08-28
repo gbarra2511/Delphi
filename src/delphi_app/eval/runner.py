@@ -202,6 +202,14 @@ def summarize(resultados: list[CaseResult], model_keys: list[str]) -> dict:
         "conversational": {
             "cases": len(conversacionais),
             "judged": sum(1 for r in conversacionais if r.judgment),
+            # QUANTOS FALHARAM, e nao so quantos julgaram.
+            #
+            # `judged == 0` acontece de dois modos: o juiz estava DESLIGADO, ou
+            # estava ligado e todas as chamadas falharam. Sem esta contagem a
+            # tela nao tem como distinguir, e afirmava "o juiz estava desligado"
+            # nos dois — mandando a pessoa procurar um interruptor em vez da
+            # credencial.
+            "judge_errors": sum(1 for r in conversacionais if r.judge_error),
             "wins": vitorias,
             "ties": empates,
         },

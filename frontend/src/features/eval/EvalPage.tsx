@@ -92,7 +92,17 @@ function LinhaCaso({
           </span>
         ) : (
           <span className="flex-none text-xs text-tertiary">
-            {result.judge_error ? "{t.bench.juizIndisponivel}" : "not judged"}
+            {/*
+              A INTERPOLAÇÃO ESTAVA DENTRO DAS ASPAS.
+
+              `"{t.bench.juizIndisponivel}"` é uma string comum, não uma
+              expressão: a tela renderizava literalmente o texto
+              `{t.bench.juizIndisponivel}` quando o juiz falhava num caso. Nada
+              erra — TypeScript vê uma string válida, o bundle a publica, e o
+              defeito só aparece na linha de um caso que falhou, que é
+              justamente a que ninguém está olhando quando tudo dá certo.
+            */}
+            {result.judge_error ? t.bench.juizIndisponivel : t.bench.naoJulgado}
           </span>
         )}
       </summary>
@@ -332,7 +342,7 @@ export function EvalPage() {
             {running && progress && (
               <span className="inline-flex items-center gap-2 text-sm tabular-nums text-secondary">
                 <SpinnerIcon size={14} className="animate-spin" />
-                {progress.done} de {progress.total}
+                {t.bench.progresso(progress.done, progress.total)}
               </span>
             )}
             <ActionButton
@@ -434,6 +444,20 @@ export function EvalPage() {
               >
                 {preview ? t.bench.esconder : t.bench.verOQueSai}
               </button>
+              {/*
+                O `note` EXISTE e não era lido.
+
+                Quando a bateria não tem caso conversacional, a rota devolve
+                `{payload: null, note: "..."}`. O botão trocava para "Esconder" e
+                não mostrava NADA — silêncio indistinguível de "o payload é
+                vazio", que é exatamente o que o comentário acima diz que não
+                pode acontecer.
+              */}
+              {preview && !preview.payload && preview.note && (
+                <p className="mt-2 max-w-[70ch] text-xs leading-relaxed text-secondary">
+                  {preview.note}
+                </p>
+              )}
               {preview?.payload && (
                 <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-card p-3 font-mono text-xs leading-relaxed text-secondary">
                   {preview.payload.system}
@@ -479,8 +503,23 @@ export function EvalPage() {
               <p className={LABEL}>{t.bench.eixoConversacional}</p>
             </div>
             {summary.conversational.judged === 0 ? (
+              /*
+                DUAS CAUSAS, e a tela afirmava uma delas.
+
+                `judged` conta quantos casos têm veredito. Zero acontece de dois
+                modos: o juiz estava DESLIGADO, ou ele estava ligado e TODAS as
+                chamadas falharam. A frase dizia "the judge was switched off" nos
+                dois — uma explicação falsa para um estado de falha, e a pessoa
+                iria procurar um interruptor em vez da credencial.
+
+                `judge_errors` distingue: se houve erro, o juiz tentou.
+              */
               <p className="text-sm text-secondary">
-                No case judged — the judge was switched off.
+                {summary.conversational.judge_errors > 0
+                  ? t.bench.juizFalhouEmTudo(
+                      summary.conversational.judge_errors
+                    )
+                  : t.bench.juizDesligado}
               </p>
             ) : (
               <>

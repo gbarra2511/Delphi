@@ -528,6 +528,11 @@ const EN = {
     empate: "tie",
     vence: (letra: string) => `${letra} wins`,
     juizIndisponivel: "judge unavailable",
+    juizDesligado: "No case judged — the judge was switched off.",
+    juizFalhouEmTudo: (n: number): string =>
+      n === 1
+        ? "No case judged: the judge was on and the single call failed. This is a credential or provider problem, not a switch."
+        : `No case judged: the judge was on and all ${n} calls failed. This is a credential or provider problem, not a switch.`,
     naoJulgado: "not judged",
     doCache: "from cache",
     criterio: "Criterion",
@@ -601,7 +606,8 @@ const EN = {
     doShellDica:
       "Exported in the shell before the server started. This screen cannot remove it.",
     salva: "saved",
-    salvaDica: "Saved on this machine, in ~/.delphi/credentials.json (0600).",
+    salvaDica:
+      "Saved on this machine, in ~/.delphi/credentials.json. Mode 0600 on macOS and Linux; on Windows the mode is not enforced.",
     naoConfigurada: "not configured",
     substituir: "Replace the key…",
     colar: "Paste the key…",
@@ -619,7 +625,7 @@ const EN = {
     ondeFicaInicio: "With the checkbox on, it is written to",
     ondeFicaMeio: "with permission",
     ondeFicaFim:
-      "— outside the repository, so no `git add` can ever publish it.",
+      "— outside the repository, so no `git add` can ever publish it. On Windows that permission is not enforced: `chmod` there only toggles the read-only bit, so the file stays readable by other users of the machine. Being outside the repository holds everywhere; the mode does not.",
     shellGanha:
       "A key exported in your shell wins over the saved one, and shows as “from the shell”. A study that needs a specific key must not be silently switched to something saved weeks ago.",
 
@@ -854,6 +860,11 @@ const EN = {
     continuar: "Continue",
     naoConfigurado: "not configured",
     naoRodando: "not running",
+    // TRES exemplos, um por sistema. Um caminho de macOS na unica tela que pede
+    // caminho digitado a mao deixa quem esta no Windows sem referencia — e ele e
+    // exatamente quem mais precisa, porque a forma do caminho la e outra.
+    caminhoExemplo:
+      "/Users/you/models/m.Q4_K_M.gguf · /home/you/models/… · C:\\models\\…",
     modelosSalvos: "Models saved.",
 
     // Os quatro passos da tese, e o que cada um CUSTA — é o que decide se a
@@ -882,6 +893,11 @@ const EN = {
 
   modelos: {
     naoRodando: "not running",
+    // TRES exemplos, um por sistema. Um caminho de macOS na unica tela que pede
+    // caminho digitado a mao deixa quem esta no Windows sem referencia — e ele e
+    // exatamente quem mais precisa, porque a forma do caminho la e outra.
+    caminhoExemplo:
+      "/Users/you/models/m.Q4_K_M.gguf · /home/you/models/… · C:\\models\\…",
     depoisRecarregue: "Then reload this page.",
     jaNoOllama: "Already in Ollama",
     jaNoOllamaDica: "Pick from the models this Ollama already has.",
@@ -1412,6 +1428,11 @@ const PT: Dicionario = {
     empate: "empate",
     vence: (letra: string) => `${letra} vence`,
     juizIndisponivel: "juiz indisponível",
+    juizDesligado: "Nenhum caso julgado — o juiz estava desligado.",
+    juizFalhouEmTudo: (n: number): string =>
+      n === 1
+        ? "Nenhum caso julgado: o juiz estava ligado e a única chamada falhou. É problema de credencial ou de provedor, não de interruptor."
+        : `Nenhum caso julgado: o juiz estava ligado e todas as ${n} chamadas falharam. É problema de credencial ou de provedor, não de interruptor.`,
     naoJulgado: "não julgado",
     doCache: "do cache",
     criterio: "Critério",
@@ -1484,7 +1505,8 @@ const PT: Dicionario = {
     doShellDica:
       "Exportada no shell antes de o servidor subir. Esta tela não consegue removê-la.",
     salva: "salva",
-    salvaDica: "Salva nesta máquina, em ~/.delphi/credentials.json (0600).",
+    salvaDica:
+      "Salva nesta máquina, em ~/.delphi/credentials.json. Modo 0600 no macOS e no Linux; no Windows o modo não vale.",
     naoConfigurada: "não configurada",
     substituir: "Trocar a chave…",
     colar: "Cole a chave…",
@@ -1502,7 +1524,7 @@ const PT: Dicionario = {
     ondeFicaInicio: "Com a caixa marcada, ela é gravada em",
     ondeFicaMeio: "com permissão",
     ondeFicaFim:
-      "— fora do repositório, então nenhum `git add` consegue publicá-la.",
+      "— fora do repositório, então nenhum `git add` consegue publicá-la. No Windows essa permissão não vale: `chmod` lá só mexe no bit de somente-leitura, e o arquivo continua legível por outros usuários da máquina. Estar fora do repositório vale em toda plataforma; o modo não.",
     shellGanha:
       "Uma chave exportada no seu shell ganha da salva, e aparece como “do shell”. Um estudo que precisa de uma chave específica não pode ser trocado em silêncio por algo salvo semanas atrás.",
 
@@ -1738,6 +1760,8 @@ const PT: Dicionario = {
     continuar: "Continuar",
     naoConfigurado: "não configurado",
     naoRodando: "não está rodando",
+    caminhoExemplo:
+      "/Users/voce/models/m.Q4_K_M.gguf · /home/voce/models/… · C:\\models\\…",
     modelosSalvos: "Modelos salvos.",
 
     teseGerar: "os dois modelos respondem a mesma bateria de casos",
@@ -1763,6 +1787,8 @@ const PT: Dicionario = {
 
   modelos: {
     naoRodando: "não está rodando",
+    caminhoExemplo:
+      "/Users/voce/models/m.Q4_K_M.gguf · /home/voce/models/… · C:\\models\\…",
     depoisRecarregue: "Depois recarregue esta página.",
     jaNoOllama: "Já no Ollama",
     jaNoOllamaDica: "Escolha entre os modelos que este Ollama já tem.",

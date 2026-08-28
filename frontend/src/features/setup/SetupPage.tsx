@@ -425,6 +425,7 @@ function ApontarArquivo({
 }: {
   onPronto: (nomeSugerido: string, ggufPath: string) => void;
 }) {
+  const t = useT();
   const [caminho, setCaminho] = useState("");
   const [insp, setInsp] = useState<Inspecao | null>(null);
   const [checando, setChecando] = useState(false);
@@ -469,7 +470,7 @@ function ApontarArquivo({
             onKeyDown={(e) => {
               if (e.key === "Enter") void checar();
             }}
-            placeholder="/Users/you/Downloads/model.Q4_K_M.gguf"
+            placeholder={t.modelos.caminhoExemplo}
             autoComplete="off"
             spellCheck={false}
             className={`${CAMPO} min-w-0 flex-1 font-mono`}

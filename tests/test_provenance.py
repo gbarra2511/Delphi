@@ -220,3 +220,111 @@ def test_assets_survive_the_round_trip(tmp_path):
     """Digest perdido na ida e volta e uma imagem que o relatorio nao pode citar."""
     original = _manifest(_git_repo(tmp_path), assets=["aaa", "bbb"])
     assert RunManifest.from_dict(original.to_dict()) == original
+
+
+def test_o_hash_de_diretorio_usa_SEMPRE_barra_normal():
+    """O separador de caminho nao pode entrar no hash.
+
+    ## O defeito
+
+    `str(item.relative_to(raiz))` devolve o separador NATIVO: `perfil/bateria.json`
+    em POSIX e `perfil\\bateria.json` no Windows. Como o caminho relativo entra no
+    hash junto com o conteudo — de proposito, para que trocar dois arquivos de
+    nome nao passe despercebido —, o MESMO perfil produzia `profile_sha256`
+    diferente conforme o sistema operacional.
+
+    Consequencia: os dois campos do manifesto cuja unica razao de existir e
+    responder "e o mesmo perfil?" deixavam de comparar entre plataformas. Dois
+    runs identicos, um em Mac e um em Windows, apareciam como perfis distintos — e
+    a proveniencia, que e o produto desta plataforma, dizia o contrario da
+    verdade.
+
+    ## Por que este teste passa em POSIX antes e depois
+
+    Em POSIX `str()` e `as_posix()` devolvem a mesma coisa, entao a correcao nao
+    muda nenhum hash existente — nao ha migracao. O teste calcula o digest
+    ESPERADO com barra normal explicita: em POSIX ele confirma o invariante, e no
+    Windows ele fica vermelho antes da correcao.
+    """
+    import hashlib
+    import tempfile
+    from pathlib import Path
+
+    from delphi.run.provenance import sha256_path
+
+    raiz = Path(tempfile.mkdtemp())
+    (raiz / "sub").mkdir()
+    (raiz / "sub" / "dentro.txt").write_bytes(b"conteudo")
+    (raiz / "topo.txt").write_bytes(b"outro")
+
+    esperado = hashlib.sha256()
+    for relativo, dados in (("sub/dentro.txt", b"conteudo"), ("topo.txt", b"outro")):
+        esperado.update(relativo.encode("utf-8"))
+        esperado.update(dados)
+
+    assert sha256_path(raiz) == esperado.hexdigest(), (
+        "o hash nao corresponde ao caminho em forma POSIX: o separador nativo "
+        "entrou no digest, e o mesmo perfil hasheia diferente por sistema"
+    )
+
+
+def test_a_ORDEM_dos_arquivos_no_hash_e_estavel_e_por_caminho_posix():
+    """Ordenar por `Path` ordena por partes; o digest exige ordem declarada.
+
+    Ela ja era ordenada — o comentario da funcao diz por que —, e este teste fixa
+    que a ordem e a do caminho POSIX, que e a mesma em toda plataforma.
+    """
+    import hashlib
+    import tempfile
+    from pathlib import Path
+
+    from delphi.run.provenance import sha256_path
+
+    raiz = Path(tempfile.mkdtemp())
+    for nome in ("b.txt", "a.txt", "c/d.txt"):
+        alvo = raiz / nome
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(nome.encode())
+
+    esperado = hashlib.sha256()
+    for relativo in sorted(("b.txt", "a.txt", "c/d.txt")):
+        esperado.update(relativo.encode("utf-8"))
+        esperado.update(relativo.encode())
+
+    assert sha256_path(raiz) == esperado.hexdigest()
+
+
+def test_o_hash_NUNCA_usa_str_num_caminho_relativo():
+    """Guarda de FONTE, porque o teste de comportamento nao morde em POSIX.
+
+    Em POSIX `str(Path("a/b"))` e `Path("a/b").as_posix()` devolvem a mesma
+    coisa. O teste que verifica o digest documenta o invariante e fica verde nas
+    duas versoes do codigo aqui — ele so ficaria vermelho no Windows, onde
+    ninguem esta rodando isto agora.
+
+    Um teste que so morde na plataforma que ninguem usa e um teste que nao
+    protege nada. Esta guarda le a arvore e recusa `str(...)` aplicado a um
+    `relative_to`, que e a forma exata do defeito.
+    """
+    import ast
+    from pathlib import Path
+
+    fonte = (
+        Path(__file__).resolve().parent.parent
+        / "src" / "delphi" / "run" / "provenance.py"
+    ).read_text(encoding="utf-8")
+
+    ofensores = []
+    for no in ast.walk(ast.parse(fonte)):
+        if not isinstance(no, ast.Call):
+            continue
+        if ast.unparse(no.func) != "str" or not no.args:
+            continue
+        if "relative_to" in ast.unparse(no.args[0]):
+            ofensores.append(f"linha {no.lineno}: {ast.unparse(no)[:60]}")
+
+    assert ofensores == [], (
+        "caminho relativo virando string com o separador NATIVO: "
+        + ", ".join(ofensores)
+        + " — use `.as_posix()`, senao o mesmo perfil hasheia diferente por SO"
+    )

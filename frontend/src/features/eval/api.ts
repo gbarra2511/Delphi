@@ -51,6 +51,14 @@ export type EvalSummary = {
   conversational: {
     cases: number;
     judged: number;
+    /**
+     * Quantos casos o juiz TENTOU e falhou.
+     *
+     * `judged === 0` acontece de dois modos — juiz desligado, ou ligado com
+     * todas as chamadas falhando —, e a tela afirmava o primeiro nos dois. Este
+     * campo é o que distingue: se houve erro, o juiz tentou.
+     */
+    judge_errors: number;
     wins: Record<string, number>;
     ties: number;
   };

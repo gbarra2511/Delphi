@@ -30,6 +30,13 @@ repositorio de proposito: dentro dele, um `.gitignore` mal editado ou um `git ad
 -A` distraido publica a chave, e nao ha como despublicar. Fora dele isso e
 impossivel por construcao, nao por disciplina.
 
+**O 0600 NAO VALE NO WINDOWS**, e a tela diz isso. `os.chmod` la so mexe no bit
+de somente-leitura: o arquivo continua legivel por outros usuarios da maquina.
+Das duas protecoes, a que sobrevive em toda plataforma e estar FORA do
+repositorio — e ela e a que importa mais, porque vazamento por `git` e publico e
+permanente enquanto leitura local exige acesso a maquina. Afirmar as duas sem
+distinguir seria prometer um sigilo que o sistema nao cumpre.
+
 ## O QUE A PESSOA SALVOU PELA TELA GANHA NO BOOT
 
 A regra era o contrario — "o shell ganha do arquivo" — com este argumento: quem
