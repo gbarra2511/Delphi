@@ -74,6 +74,44 @@ async def test_database_e_None_no_modo_disco():
     assert runtime.database() is None
 
 
+async def test_o_modo_disco_ENTREGA_store_de_conversas(tmp_path):
+    """`DB-BACK-001` de novo, agora onde ele importa.
+
+    `filesystem` nao e degradacao: a capability funciona, e `conversations()`
+    devolve um store utilizavel. Devolver `None` aqui obrigaria a Arena a exigir
+    Docker.
+    """
+    runtime = StoreRuntime(
+        StoreSettings.from_env({"DELPHI_CONVERSATIONS_DIR": str(tmp_path)})
+    )
+    await runtime.start()
+    store = runtime.conversations()
+    assert store is not None
+
+    c = await store.criar("relay")
+    assert (await store.obter(c.id)).id == c.id
+
+
+async def test_o_store_e_o_mesmo_objeto_entre_chamadas(tmp_path):
+    """Memoizado: um store novo por chamada nao quebraria nada hoje, mas jogaria
+    fora qualquer estado que uma implementacao futura queira manter."""
+    runtime = StoreRuntime(
+        StoreSettings.from_env({"DELPHI_CONVERSATIONS_DIR": str(tmp_path)})
+    )
+    await runtime.start()
+    assert runtime.conversations() is runtime.conversations()
+
+
+async def test_estado_quebrado_nao_entrega_store():
+    """Nos tres estados de falha a capability fica indisponivel, e nao cai para
+    disco — `DB-BACK-002`. Entregar o store em disco aqui seria a split-brain
+    que a spec inteira evita."""
+    runtime = StoreRuntime(StoreSettings.from_env({}))
+    await runtime.start()
+    runtime._status = StoreStatus(state="unavailable", reason="banco fora")
+    assert runtime.conversations() is None
+
+
 # ── DB-SEC-002: a razao publicada nao carrega credencial ────────────────────
 
 

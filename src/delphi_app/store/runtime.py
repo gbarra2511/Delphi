@@ -39,6 +39,7 @@ class StoreRuntime:
         self._settings = settings
         self._pool = None
         self._database = None
+        self._conversations = None
         self._status = StoreStatus(state="filesystem")
 
     @property
@@ -56,6 +57,31 @@ class StoreRuntime:
         quem pergunta deve estar pedindo o `Protocol` de dominio, nao o pool.
         """
         return self._database if self._status.state == "ready" else None
+
+    def conversations(self):
+        """O `ConversationStore`, ou `None` quando a capability nao serve.
+
+        Devolve o `Protocol` e nunca o pool: e o que faz o call site nao saber
+        qual backend o atende (`DB-BACK-003`).
+
+        `None` acontece nos tres estados quebrados, e **nunca** em `filesystem`
+        — nesse modo o store em disco atende normalmente.
+        """
+        if not self._status.serve:
+            return None
+        if self._conversations is None:
+            self._conversations = self._construir_conversations()
+        return self._conversations
+
+    def _construir_conversations(self):
+        if self._status.state == "ready":
+            from delphi_app.store.conversations.postgres import PgConversationStore
+
+            return PgConversationStore(self._database)
+
+        from delphi_app.store.conversations.filesystem import FsConversationStore
+
+        return FsConversationStore(self._settings.conversations_dir)
 
     async def start(self) -> StoreStatus:
         if not self._settings.enabled:
@@ -174,6 +200,10 @@ class StoreRuntime:
         await self._descartar_pool()
 
     async def _descartar_pool(self) -> None:
+        # O store memoizado carrega o `Database` dentro dele; deixa-lo vivo
+        # depois de fechar o pool entregaria um store que estoura na primeira
+        # consulta, em vez de um `None` que a tela sabe desenhar.
+        self._conversations = None
         self._database = None
         if self._pool is not None:
             try:
