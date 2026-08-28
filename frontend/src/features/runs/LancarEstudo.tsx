@@ -41,9 +41,11 @@ import { useT } from "../../shared/i18n";
 
 type Passo = { name: string; argv: string[]; cost: "gpu" | "money" | "none" };
 type Plano = {
-  profile: string;
-  path: string;
+  /** `null` quando há vários perfis e nenhum foi escolhido, ou nenhum existe. */
+  profile: string | null;
+  path: string | null;
   available: string[];
+  /** Vazio quando não há perfil resolvido: comando incompleto convida a colar. */
   steps: Passo[];
 };
 
@@ -68,7 +70,15 @@ const CUSTO: Record<string, "degradado" | "invalido" | "dado"> = {
 
 export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
   const t = useT();
-  const plano = useResource(() => json<Plano>("/api/study/plan"), []);
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const plano = useResource(
+    () =>
+      json<Plano>(
+        "/api/study/plan" +
+          (escolhido ? `?profile=${encodeURIComponent(escolhido)}` : "")
+      ),
+    [escolhido]
+  );
   const [aberto, setAberto] = useState(false);
   const [rodando, setRodando] = useState(false);
   const [linhas, setLinhas] = useState<string[]>([]);
@@ -80,7 +90,7 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
   const abortar = useRef<AbortController | null>(null);
 
   async function rodar() {
-    if (plano.status !== "ready" || rodando) return;
+    if (plano.status !== "ready" || !plano.data.profile || rodando) return;
     setRodando(true);
     setLinhas([]);
     setFim(null);
@@ -92,7 +102,7 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
       const resp = await fetch("/api/study/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: plano.data.profile }),
+        body: JSON.stringify({ profile: dados?.profile }),
         signal: controle.signal,
       });
       if (!resp.ok || !resp.body) {
@@ -140,7 +150,20 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
     }
   }
 
-  if (plano.status !== "ready") return null;
+  /*
+    O BOTÃO NÃO DESAPARECE. Isto era `if (status !== "ready") return null`.
+
+    Com qualquer falha no plano — nenhum perfil, vários, um perfil quebrado, o
+    servidor tossindo — o botão "Rodar o estudo" saía da tela sem explicação, e a
+    pessoa concluía que a plataforma não tem a feature. É o modo de falha que
+    este projeto persegue: nada erra, a tela só fica um pouco errada.
+
+    Agora o botão fica, e o diálogo diz o que falta.
+  */
+  if (plano.status === "loading") return null;
+
+  const dados: Plano | null = plano.status === "ready" ? plano.data : null;
+  const semPerfil = dados !== null && dados.profile === null;
 
   return (
     <>
@@ -161,11 +184,15 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
           setAberto(false);
         }}
         titulo={t.estudo.titulo}
-        descricao={t.estudo.descricao(plano.data.profile)}
+        descricao={
+          dados?.profile
+            ? t.estudo.descricao(dados.profile)
+            : t.estudo.semPerfilResolvido
+        }
         largura="lg"
         rodape={
           <>
-            {rodando ? (
+            {plano.status === "error" || semPerfil ? null : rodando ? (
               <ActionButton
                 variant="danger"
                 size="md"
@@ -186,8 +213,47 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
         }
       >
         <div className="space-y-4">
+          {plano.status === "error" && (
+            <p className="text-sm leading-relaxed text-invalid-fg">
+              {plano.error.message}
+            </p>
+          )}
+
+          {/*
+            A ESCOLHA DE PERFIL SÓ APARECE QUANDO HÁ ESCOLHA A FAZER.
+
+            Ela não é uma feature que eu quis: ela cai de graça, porque o plano já
+            devolve `available`. Um seletor permanente com um item só seria
+            mobília perguntando algo óbvio.
+          */}
+          {dados && dados.available.length > 1 && (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-secondary">
+                {t.estudo.qualPerfil}
+              </span>
+              <select
+                value={escolhido ?? ""}
+                onChange={(e) => setEscolhido(e.target.value || null)}
+                className="w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary"
+              >
+                <option value="">{t.estudo.escolhaPerfil}</option>
+                {dados.available.map((nome) => (
+                  <option key={nome} value={nome}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {dados && dados.available.length === 0 && (
+            <p className="max-w-[70ch] text-sm leading-relaxed text-secondary">
+              {t.estudo.nenhumPerfil}
+            </p>
+          )}
+
           <ol className="space-y-2">
-            {plano.data.steps.map((p) => (
+            {(dados?.steps ?? []).map((p) => (
               <li
                 key={p.name}
                 className={`rounded-xl border px-3.5 py-2.5 ${

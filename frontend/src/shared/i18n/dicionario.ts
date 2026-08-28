@@ -694,6 +694,12 @@ const EN = {
     prontoTexto:
       "The run is on disk with its manifest — GGUF hashes, rubric, jurors, git SHA and platform. It is the artefact, and it is what a claim rests on.",
     falhouAoIniciar: "The study could not be started.",
+    qualPerfil: "Which study",
+    escolhaPerfil: "Choose a profile…",
+    semPerfilResolvido:
+      "Pick which study to run. There is more than one profile on disk, and choosing for you would be guessing which one you meant — the next step spends GPU minutes.",
+    nenhumPerfil:
+      "There is no study profile on disk yet. A profile is the directory with profile.yaml, the case battery and the rubric — it is what says which models are compared, by which criteria, and by which jurors.",
   },
 
   juri: {
@@ -1571,6 +1577,12 @@ const PT: Dicionario = {
     prontoTexto:
       "O run está no disco com o manifesto — hashes dos GGUF, rubrica, jurados, SHA do git e plataforma. É o artefato, e é nele que uma afirmação se apoia.",
     falhouAoIniciar: "O estudo não pôde ser iniciado.",
+    qualPerfil: "Qual estudo",
+    escolhaPerfil: "Escolha um perfil…",
+    semPerfilResolvido:
+      "Escolha qual estudo rodar. Há mais de um perfil no disco, e escolher por você seria adivinhar qual — e o próximo passo gasta minutos de GPU.",
+    nenhumPerfil:
+      "Ainda não há perfil de estudo no disco. Um perfil é o diretório com profile.yaml, a bateria de casos e a rubrica — é o que diz quais modelos são comparados, por quais critérios e por quais jurados.",
   },
 
   juri: {

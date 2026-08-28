@@ -96,6 +96,66 @@ def test_o_plano_usa_o_perfil_QUE_EXISTE_e_nao_um_chute(perfis):
     )
 
 
+def test_com_VARIOS_perfis_o_plano_RELATA_a_ambiguidade_em_vez_de_recusar(perfis):
+    """Ler tolera ambiguidade e a descreve; AGIR exige a escolha.
+
+    Isto respondia 422 "Ha mais de um perfil; diga qual". Confundia duas coisas:
+    "nao consigo adivinhar" e "voce pediu algo invalido". O plano e uma
+    PRE-VISUALIZACAO somente-leitura — ter varios perfis nao e erro de ninguem, e
+    e um estado que a tela precisa poder desenhar.
+
+    O custo do 422 nao era teorico: `LancarEstudo` faz
+    `if (plano.status !== "ready") return null`, entao o botao "Rodar o estudo"
+    DESAPARECIA da tela sem explicacao. Nao so com dois perfis — com nenhum, com
+    um perfil quebrado, ou com o servidor tossindo. A feature evaporava e a pessoa
+    concluia que a plataforma nao tem isso.
+    """
+    (perfis / "outro-estudo").mkdir()
+    (perfis / "outro-estudo" / "profile.yaml").write_text("name: outro\n", encoding="utf-8")
+
+    cliente = _app(perfis)
+    resp = cliente.get("/api/study/plan")
+    assert resp.status_code == 200, "ambiguidade nao e erro de quem pediu"
+
+    corpo = resp.json()
+    assert corpo["profile"] is None, "sem escolha, nao ha perfil resolvido"
+    assert corpo["steps"] == [], "sem perfil nao ha comando para mostrar"
+    assert sorted(corpo["available"]) == ["meu-estudo", "outro-estudo"]
+
+
+def test_com_varios_perfis_RODAR_ainda_exige_a_escolha(perfis):
+    """Ler e agir tem exigencias diferentes, e essa e a divisao.
+
+    Escolher por ordem alfabetica seria adivinhar qual estudo a pessoa quer
+    rodar — e o proximo passo gasta minutos de GPU.
+    """
+    (perfis / "outro-estudo").mkdir()
+    (perfis / "outro-estudo" / "profile.yaml").write_text("name: outro\n", encoding="utf-8")
+
+    executado = []
+    cliente = _app(perfis, executor=lambda argv, **k: executado.append(argv))
+    resp = cliente.post("/api/study/run", json={})
+    assert resp.status_code == 422
+    assert "meu-estudo" in resp.text and "outro-estudo" in resp.text
+    assert executado == []
+
+
+def test_SEM_perfil_nenhum_o_plano_tambem_relata(perfis, tmp_path):
+    """Diretorio vazio e o primeiro estado de todo mundo.
+
+    Responder 503 fazia o botao sumir justamente para quem ainda nao configurou
+    nada — a pessoa que mais precisa de instrucao na tela.
+    """
+    vazio = tmp_path / "sem-perfis"
+    vazio.mkdir()
+    cliente = _app(vazio)
+
+    resp = cliente.get("/api/study/plan")
+    assert resp.status_code == 200
+    assert resp.json()["available"] == []
+    assert resp.json()["profile"] is None
+
+
 def test_perfil_inexistente_e_404_com_a_lista_do_que_existe(perfis):
     cliente = _app(perfis)
     resp = cliente.get("/api/study/plan?profile=nao-existe")

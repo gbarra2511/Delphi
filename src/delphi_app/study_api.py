@@ -119,7 +119,9 @@ def _perfis_disponiveis(raiz: Path) -> list[str]:
     )
 
 
-def _resolver(raiz: Path, nome: str | None) -> tuple[str, Path]:
+def _resolver(
+    raiz: Path, nome: str | None, *, exigir: bool = True
+) -> tuple[str | None, Path | None]:
     """O perfil pedido, ou o unico que existe. Levanta 404 com a lista.
 
     A resolucao e por CASAMENTO EXATO contra os nomes do disco. Nao ha
@@ -128,7 +130,20 @@ def _resolver(raiz: Path, nome: str | None) -> tuple[str, Path]:
     um caso, casamento exato nao tem caso para esquecer.
     """
     disponiveis = _perfis_disponiveis(raiz)
+
+    # LER TOLERA AMBIGUIDADE; AGIR EXIGE A ESCOLHA. `exigir=False` e a leitura.
+    #
+    # Isto respondia 503 (sem perfil) e 422 (varios perfis) nos dois casos, e
+    # confundia "nao consigo adivinhar" com "voce pediu algo invalido". Nenhum
+    # dos dois e erro de quem pediu: diretorio vazio e o primeiro estado de todo
+    # mundo, e ter dois estudos e normal.
+    #
+    # E o custo nao era teorico: a tela faz `if (plano.status !== "ready") return
+    # null`, entao o botao de rodar DESAPARECIA sem explicacao — inclusive para
+    # quem ainda nao configurou nada, que e quem mais precisa de instrucao.
     if not disponiveis:
+        if not exigir:
+            return None, None
         raise HTTPException(
             503,
             f"Nenhum perfil de estudo em {raiz}. Um perfil e o diretorio com "
@@ -137,9 +152,12 @@ def _resolver(raiz: Path, nome: str | None) -> tuple[str, Path]:
 
     if nome is None:
         # Sem pedido explicito: se ha um so, ele e obvio. Com varios, escolher
-        # por ordem alfabetica seria adivinhar qual estudo a pessoa quer rodar.
+        # por ordem alfabetica seria adivinhar qual estudo a pessoa quer rodar —
+        # e o proximo passo gasta minutos de GPU.
         if len(disponiveis) == 1:
             escolhido = disponiveis[0]
+        elif not exigir:
+            return None, None
         else:
             raise HTTPException(
                 422,
@@ -270,12 +288,19 @@ def create_study_router(
     @router.get("/plan")
     def plano(profile: str | None = Query(default=None, max_length=120)) -> dict:
         """O comando exato que rodaria, e o que cada passo custa."""
-        nome, caminho = _resolver(Path(profiles_dir), profile)
+        nome, caminho = _resolver(Path(profiles_dir), profile, exigir=False)
         return {
             "profile": nome,
-            "path": str(caminho),
+            "path": str(caminho) if caminho else None,
             "available": _perfis_disponiveis(Path(profiles_dir)),
-            "steps": [p.to_dict() for p in plano_do_estudo(caminho, quick=False)],
+            # Sem perfil resolvido nao ha comando para mostrar. Lista vazia e nao
+            # um passo com placeholder: um comando incompleto na tela convida a
+            # copiar e colar algo que nao roda.
+            "steps": (
+                [p.to_dict() for p in plano_do_estudo(caminho, quick=False)]
+                if caminho
+                else []
+            ),
         }
 
     @router.post("/run")
