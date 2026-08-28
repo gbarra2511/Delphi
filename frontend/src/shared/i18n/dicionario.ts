@@ -657,6 +657,18 @@ const EN = {
       "An aggregator cannot hold a jury seat: you cannot know which provider answered.",
     compatGratisAviso:
       "A free tier often trains on what you send it. The platform promises your run data never leaves this machine — sending study cases to a free endpoint breaks that promise from the outside.",
+    // ── o Foundry ──
+    familia: "family",
+    foundryTitulo: "Claude via Microsoft Foundry",
+    foundryDescricao:
+      "The same Claude models through an Azure AI deployment. Needs two things: the key and the resource — the key alone connects nothing.",
+    foundryRecurso: "Resource",
+    foundryRecursoPlaceholder:
+      "my-resource  ·  or  https://my.services.ai.azure.com",
+    foundryRecursoDica:
+      "The name of the Azure AI resource, or the endpoint's full URL. Whichever you have — asking for the name from someone holding the URL would make you take an address apart for the platform to put it back together.",
+    foundryFamiliaDica:
+      "Foundry is a DEPLOYMENT of Claude, not a new family. Seated next to the Claude API in a jury it would be the same model counted twice, and the agreement between the two would come out near perfect — a high figure by construction, which is worse than no figure because it convinces.",
   },
 
   estudo: {
@@ -1519,6 +1531,18 @@ const PT: Dicionario = {
       "Agregador não pode ocupar assento no júri: não se sabe qual provedor atendeu a chamada.",
     compatGratisAviso:
       "Camada gratuita costuma treinar com o que você manda. A plataforma promete que os dados da rodada nunca saem desta máquina — mandar caso de estudo para um endpoint gratuito quebra essa promessa por fora.",
+    // ── o Foundry ──
+    familia: "família",
+    foundryTitulo: "Claude via Microsoft Foundry",
+    foundryDescricao:
+      "Os mesmos modelos Claude através de um deployment da Azure AI. Precisa de duas coisas: a chave e o recurso — só a chave não liga nada.",
+    foundryRecurso: "Recurso",
+    foundryRecursoPlaceholder:
+      "meu-recurso  ·  ou  https://meu.services.ai.azure.com",
+    foundryRecursoDica:
+      "O nome do recurso da Azure AI, ou a URL completa do endpoint. O que você tiver — exigir o nome de quem tem a URL faria você desmontar um endereço para a plataforma remontar.",
+    foundryFamiliaDica:
+      "O Foundry é um DEPLOYMENT de Claude, e não uma família nova. Sentado ao lado da Claude API num júri seria o mesmo modelo contado duas vezes, e a concordância entre os dois sairia quase perfeita — um número alto por construção, que é pior que número nenhum porque convence.",
   },
 
   estudo: {

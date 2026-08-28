@@ -114,6 +114,25 @@ PROVEDORES: tuple[Provedor, ...] = (
         familia="anthropic",
         tem_camada_gratis=False,
     ),
+    # O Foundry vem colado na Anthropic de proposito: eles COMPARTILHAM familia.
+    #
+    # `familia="anthropic"` e a correcao que importa nesta entrada. O Foundry e um
+    # DEPLOYMENT de Claude, nao um modelo novo — se ele tivesse familia propria, a
+    # lei do painel aprovaria um juri com Claude API e Claude via Foundry como se
+    # fossem independentes, quando sao o mesmo peso atras de duas portas. O erro
+    # correlacionado seria total, a concordancia entre eles sairia perfeita, e o
+    # relatorio mostraria isso como acordo genuino.
+    Provedor(
+        nome="foundry",
+        rotulo="Claude via Microsoft Foundry",
+        # A chave nasce no portal da Azure AI, e nao no console da Anthropic:
+        # quem procura no lugar errado nao encontra, porque o recurso e da Azure.
+        console="https://ai.azure.com/",
+        base_url=None,  # SDK proprio (`anthropic.AnthropicFoundry`)
+        compativel_openai=False,
+        familia="anthropic",
+        tem_camada_gratis=False,
+    ),
     Provedor(
         nome="openai",
         rotulo="OpenAI",

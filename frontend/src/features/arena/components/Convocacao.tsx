@@ -75,6 +75,12 @@ export function Convocacao({
         modelosApi.instalados(),
         json<ProvedorConfigurado[]>("/api/credentials"),
         json<{ providers: ProvedorDoCatalogo[] }>("/api/credentials/catalog"),
+        // O FOUNDRY TEM SLOT PROPRIO, e por isso nao aparece em
+        // `/api/credentials`: aquela lista sai de `delphi.backends.PROVIDERS`,
+        // que tem tres entradas. Sem esta quarta chamada, um Foundry ligado e
+        // funcionando nao apareceria como assento disponivel — e ele e o unico
+        // jurado remoto que esta maquina tem.
+        json<{ configured: boolean }>("/api/credentials/foundry"),
       ]),
     []
   );
@@ -84,7 +90,7 @@ export function Convocacao({
 
   const disponiveis = useMemo(() => {
     if (recurso.status !== "ready") return [];
-    const [locais, credenciais, catalogo] = recurso.data;
+    const [locais, credenciais, catalogo, foundry] = recurso.data;
     const porNome = new Map(catalogo.providers.map((p) => [p.provider, p]));
 
     // Remotos que TÊM credencial e podem ser jurados. Oferecer um provedor sem
@@ -99,6 +105,22 @@ export function Convocacao({
         assento: { provider: c.provider } as AssentoDoJuri,
         local: false,
       }));
+
+    // O Foundry entra pelo slot dele. A FAMILIA vem do catalogo, e la ela e
+    // `anthropic`: ele e um deployment de Claude, entao o chip mostra
+    // "anthropic" e o servidor recusa o painel se a Claude API estiver sentada
+    // ao lado — o mesmo modelo contado duas vezes.
+    const doFoundry = foundry.configured
+      ? [
+          {
+            chave: "foundry",
+            rotulo: porNome.get("foundry")?.label ?? "Foundry",
+            familia: porNome.get("foundry")?.family ?? null,
+            assento: { provider: "foundry" } as AssentoDoJuri,
+            local: false,
+          },
+        ]
+      : [];
 
     // Locais: TODOS, mesmo sem `.gguf` resolvido. Um jurado não entra no
     // estudo — ele só precisa responder —, então a exigência de arquivo que
@@ -115,7 +137,7 @@ export function Convocacao({
       local: true,
     }));
 
-    return [...remotos, ...daMaquina];
+    return [...remotos, ...doFoundry, ...daMaquina];
   }, [recurso]);
 
   /*

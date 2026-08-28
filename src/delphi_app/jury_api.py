@@ -72,6 +72,20 @@ from delphi.rubric import DEFAULT_RUBRIC, load_rubric
 #: Provedores cujo peso mora nesta maquina. So estes pegam a tranca de VRAM.
 _LOCAIS = {"ollama"}
 
+#: Nome no CATALOGO -> nome no SDK, quando os dois divergem.
+#:
+#: Os dois existem por razoes diferentes e nenhum ganha do outro: a tabela de
+#: `delphi.provedores` fala a lingua da TELA — o que aparece no chip, onde a
+#: chave nasce, qual a familia — e `build_backend` fala a lingua do SDK. Sem a
+#: traducao, um assento Foundry escolhido na tela morreria com "provedor
+#: desconhecido: 'foundry'", acusando a pessoa de ter escolhido algo que a
+#: propria tela ofereceu.
+#:
+#: A familia continua vindo do catalogo, e no Foundry ela e `anthropic`: ele e um
+#: DEPLOYMENT de Claude, e sentado ao lado da Claude API seria um jurado contado
+#: duas vezes.
+_NOME_NO_SDK = {"foundry": "foundry-claude"}
+
 
 class AssentoEntrada(BaseModel):
     provider: str = Field(min_length=1)
@@ -142,7 +156,10 @@ def create_jury_router(
         assentos: list[tuple[AssentoEntrada, object]] = []
         for entrada in pedido.jurors:
             try:
-                backend = construir_backend(entrada.provider, model=entrada.model)
+                backend = construir_backend(
+                    _NOME_NO_SDK.get(entrada.provider, entrada.provider),
+                    model=entrada.model,
+                )
             except JudgeError as exc:
                 raise HTTPException(422, str(exc))
             except KeyError:
@@ -173,6 +190,25 @@ def create_jury_router(
             for chave in chaves
         ]
         juri = JuryProtocol(membros)
+
+        # UM ASSENTO E UM JUIZ, e o quorum do painel nao se aplica a ele.
+        #
+        # `JuryProtocol.aggregate` exige `QUORUM_MINIMO = 2` consistentes, e o
+        # motivo esta escrito na constante: "com um voto nao existe maioria, e
+        # chamar o voto unico de veredito do juri esconderia que os outros
+        # assentos falharam". Isso e sobre um painel que PERDEU assentos por
+        # inconsistencia — nao sobre um juri deliberadamente montado com um.
+        #
+        # Aplicado a um assento so, o efeito era mentir: um jurado que concordou
+        # consigo nas duas ordens saia como `inconsistente`. Achado rodando com
+        # credencial de verdade, e a tela mostrava a contradicao — "nao e painel"
+        # ao lado de "veredito: inconsistente" — jogando fora a unica informacao
+        # que o turno produziu.
+        #
+        # Com um assento, o veredito e o DAQUELE JUIZ. `juror_agreement` continua
+        # `None`, porque concordancia entre jurados nao existe com um; e
+        # `panel_holds` ja diz que nao e painel.
+        agregar = membros[0].aggregate if len(membros) == 1 else juri.aggregate
 
         caso = SimpleNamespace(
             id="ao-vivo",
@@ -287,7 +323,7 @@ def create_jury_router(
                     respostas = await asyncio.gather(
                         *(perguntar(i, r) for i, r in enumerate(pedidos))
                     )
-                    veredito = juri.aggregate(list(respostas))
+                    veredito = agregar(list(respostas))
 
                     saida = veredito.to_dict()
                     # As requisicoes inteiras nao entram no evento: sao o prompt

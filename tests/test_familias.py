@@ -169,3 +169,44 @@ def test_provedor_desconhecido_levanta_em_vez_de_virar_None_silencioso():
     """
     with pytest.raises(KeyError):
         familia(Assento("torto", provedor="anthropicc"))
+
+
+def test_CLAUDE_API_e_FOUNDRY_no_mesmo_juri_NAO_formam_painel():
+    """O mesmo peso atras de duas portas nao sao dois jurados.
+
+    E a armadilha mais convidativa que esta plataforma tem: o Foundry aparece na
+    interface com outro nome, outra credencial e outro endereco, entao parece um
+    provedor independente. Ele e um DEPLOYMENT de Claude.
+
+    Sentado ao lado da Claude API, o painel de dois vira um jurado contado duas
+    vezes — e o pior e que a concordancia entre eles sairia proxima de perfeita, o
+    que a tela mostraria como acordo forte. Um numero alto por construcao e pior
+    que numero nenhum, porque ele convence.
+
+    A recusa vem da FAMILIA, que a tabela declara igual nos dois.
+    """
+    ok, motivo = painel_se_sustenta(
+        [
+            Assento("Claude API", provedor="anthropic"),
+            Assento("Claude via Foundry", provedor="foundry"),
+        ],
+        candidatos=[],
+    )
+    assert not ok
+    assert "anthropic" in motivo
+    assert "Claude API" in motivo and "Claude via Foundry" in motivo, (
+        "o motivo precisa apontar os DOIS assentos: com tres na tela, dizer so a "
+        "familia manda a pessoa procurar qual trocar"
+    )
+
+
+def test_FOUNDRY_com_OPENAI_forma_painel():
+    """A recusa e sobre familia igual, e nao sobre o Foundry ser Foundry."""
+    ok, motivo = painel_se_sustenta(
+        [
+            Assento("Claude via Foundry", provedor="foundry"),
+            Assento("OpenAI", provedor="openai"),
+        ],
+        candidatos=[],
+    )
+    assert ok, motivo

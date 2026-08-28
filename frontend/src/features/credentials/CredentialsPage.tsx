@@ -6,6 +6,7 @@ import {
   type Provedor,
   type ProvedorDoCatalogo,
   type SlotCompat,
+  type SlotFoundry,
 } from "./api";
 import { useResource } from "../../shared/lib/useResource";
 import {
@@ -437,6 +438,183 @@ function SlotCompativel({
   );
 }
 
+/**
+ * O Claude via Microsoft Foundry — dois campos, e a família é a da Anthropic.
+ *
+ * ## Por que ele tem cartão próprio
+ *
+ * Ele precisa de DOIS valores: a chave e o recurso da Azure AI (ou a URL do
+ * endpoint). O fluxo de uma chave só grava uma variável, e sem a segunda o SDK
+ * levanta na primeira chamada — falando de variável de ambiente para quem acabou
+ * de preencher um formulário.
+ *
+ * Antes disto, ligar o Foundry exigia `export` num shell e reiniciar o servidor,
+ * que é exatamente a regra que esta tela existe para abandonar.
+ *
+ * ## A família dele é `anthropic`, e a tela DIZ isso
+ *
+ * O Foundry é um deployment de Claude. Ele aparece com outro nome, outra
+ * credencial e outro endereço, então parece um provedor independente — e sentado
+ * ao lado da Claude API num júri seria **o mesmo modelo contado duas vezes**, com
+ * a concordância entre os dois saindo quase perfeita. Um número alto por
+ * construção é pior que número nenhum, porque ele convence.
+ *
+ * Quem recusa o painel é o servidor. O que a tela faz é não deixar a pessoa
+ * descobrir isso só depois de montar o júri.
+ */
+function CartaoDoFoundry({
+  cat,
+  t,
+}: {
+  cat: ProvedorDoCatalogo | undefined;
+  t: Dicionario;
+}) {
+  const recurso = useResource(() => credentialsApi.foundry(), []);
+  const [slot, setSlot] = useState<SlotFoundry | null>(null);
+  const [chave, setChave] = useState("");
+  const [alvo, setAlvo] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const atual = slot ?? (recurso.status === "ready" ? recurso.data : null);
+
+  async function ligar() {
+    if (!chave.trim() || !alvo.trim() || ocupado) return;
+    setOcupado(true);
+    try {
+      setSlot(await credentialsApi.ligarFoundry(chave, alvo.trim()));
+      setChave("");
+      toast.success(t.chaves.aplicada(t.chaves.foundryTitulo));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function desligar() {
+    setOcupado(true);
+    try {
+      setSlot(await credentialsApi.desligarFoundry());
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (recurso.status === "loading")
+    return <Skeleton className="h-40 rounded-2xl" />;
+
+  const doShell = atual?.source === "shell";
+
+  return (
+    <DataCard padding="md" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="text-base font-semibold text-primary">
+            {t.chaves.foundryTitulo}
+          </h3>
+          {atual?.configured ? (
+            <StatusBadge
+              status={doShell ? "dado" : "decisivo"}
+              size="sm"
+              title={doShell ? t.chaves.doShellDica : t.chaves.salvaDica}
+            >
+              {doShell ? t.chaves.doShell : t.chaves.salva}
+            </StatusBadge>
+          ) : (
+            <StatusBadge status="inconclusivo" size="sm">
+              {t.chaves.naoConfigurada}
+            </StatusBadge>
+          )}
+          {/*
+            A FAMÍLIA APARECE NO CARTÃO, e não num rodapé.
+
+            É o dado que decide se ele pode sentar ao lado da Claude API, e
+            descobrir isso depois de montar o júri é descobrir tarde.
+          */}
+          <StatusBadge
+            status="dado"
+            size="sm"
+            title={t.chaves.foundryFamiliaDica}
+          >
+            {t.chaves.familia}: {cat?.family ?? "anthropic"}
+          </StatusBadge>
+        </div>
+        <LinkDoConsole cat={cat} t={t} />
+      </div>
+
+      <p className="max-w-[70ch] text-sm leading-relaxed text-secondary">
+        {t.chaves.foundryDescricao}
+      </p>
+
+      {atual?.configured ? (
+        <>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+            <dt className="text-tertiary">{t.chaves.foundryRecurso}</dt>
+            <dd className="mono min-w-0 truncate text-primary">
+              {atual.resource ?? atual.base_url ?? "—"}
+            </dd>
+          </dl>
+          {!doShell && (
+            <ActionButton
+              variant="danger"
+              size="md"
+              icon={<TrashIcon size={15} />}
+              disabled={ocupado}
+              onClick={() => void desligar()}
+            >
+              {t.chaves.remover}
+            </ActionButton>
+          )}
+        </>
+      ) : (
+        <div className="space-y-3">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-secondary">
+              {t.chaves.foundryRecurso}
+            </span>
+            <input
+              value={alvo}
+              onChange={(e) => setAlvo(e.target.value)}
+              placeholder={t.chaves.foundryRecursoPlaceholder}
+              spellCheck={false}
+              className="mono w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary placeholder:text-tertiary"
+            />
+            <span className="mt-1.5 block max-w-[70ch] text-2xs leading-relaxed text-tertiary">
+              {t.chaves.foundryRecursoDica}
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={chave}
+              onChange={(e) => setChave(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void ligar();
+              }}
+              placeholder={t.chaves.colar}
+              aria-label={t.chaves.campoAriaLabel(t.chaves.foundryTitulo)}
+              className="mono min-w-0 flex-1 rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary placeholder:text-tertiary"
+            />
+            <ActionButton
+              size="md"
+              icon={<CheckIcon size={15} />}
+              disabled={!chave.trim() || !alvo.trim() || ocupado}
+              onClick={() => void ligar()}
+            >
+              {t.chaves.aplicar}
+            </ActionButton>
+          </div>
+        </div>
+      )}
+    </DataCard>
+  );
+}
+
 export function CredentialsPage() {
   const t = useT();
   const recurso = useResource(
@@ -498,6 +676,10 @@ export function CredentialsPage() {
         <p className="text-2xs text-tertiary">
           {t.chaves.conferido(catalogo.checked_at)}
         </p>
+      </Secao>
+
+      <Secao titulo={t.chaves.foundryTitulo}>
+        <CartaoDoFoundry cat={porNome.get("foundry")} t={t} />
       </Secao>
 
       <Secao titulo={t.chaves.compatTitulo}>

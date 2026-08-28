@@ -73,6 +73,24 @@ class SituacaoDoCompat(BaseModel):
     configured: bool
 
 
+class SituacaoDoFoundry(BaseModel):
+    """O slot do Foundry. Sem campo de chave — mesma razao do modulo."""
+
+    configured: bool
+    resource: str | None
+    base_url: str | None
+    source: str | None
+
+
+class EnvioDeFoundry(BaseModel):
+    key: str = Field(min_length=1, description="A chave. Entra e nao volta.")
+    #: O NOME do recurso da Azure AI ou a URL completa do endpoint. Obrigatorio:
+    #: so a chave nao liga nada, e gravar meia configuracao faz
+    #: `detect_backend` ESCOLHER o Foundry e falhar em toda chamada.
+    resource: str = Field(min_length=1)
+    persist: bool = True
+
+
 class EnvioDeCompat(BaseModel):
     provider: str = Field(min_length=1)
     key: str = Field(min_length=1, description="A chave. Entra e nao volta.")
@@ -131,6 +149,30 @@ def create_credentials_router() -> APIRouter:
                 for p in provedores.PROVEDORES
             ],
         )
+
+    @router.get("/foundry")
+    def ler_foundry() -> SituacaoDoFoundry:
+        """O que a tela pode saber do Foundry. **Nunca** a chave."""
+        return SituacaoDoFoundry(**vars(credenciais.situacao_do_foundry()))
+
+    @router.put("/foundry")
+    def ligar_foundry(envio: EnvioDeFoundry) -> SituacaoDoFoundry:
+        """Liga o Claude via Microsoft Foundry: chave E recurso.
+
+        `PUT` porque e um slot substituido por inteiro, como o compat: as
+        variaveis sao globais ao processo e nao existe "um segundo Foundry".
+        """
+        try:
+            credenciais.guardar_foundry(
+                envio.key, recurso=envio.resource, persistir=envio.persist
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return SituacaoDoFoundry(**vars(credenciais.situacao_do_foundry()))
+
+    @router.delete("/foundry")
+    def desligar_foundry() -> SituacaoDoFoundry:
+        return SituacaoDoFoundry(**vars(credenciais.apagar_foundry()))
 
     @router.get("/compat")
     def ler_compat() -> SituacaoDoCompat:

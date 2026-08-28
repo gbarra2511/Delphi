@@ -45,7 +45,15 @@ def test_podem_ser_jurados_exclui_agregador_e_local():
     propriedade do provedor, e por isso ele nao entra nesta lista por nome.
     """
     nomes = {p.nome for p in podem_ser_jurados()}
-    assert nomes == {"anthropic", "openai", "gemini", "mistral"}
+    assert nomes == {"anthropic", "foundry", "openai", "gemini", "mistral"}
+
+    # `foundry` entra porque a familia dele E declarada — e e a MESMA da
+    # Anthropic. Poder sentar nao significa poder sentar JUNTO: dois assentos com
+    # familia igual sao um jurado contado duas vezes, e quem recusa isso e
+    # `familias.painel_se_sustenta`, nao esta lista.
+    from delphi.provedores import por_nome
+
+    assert por_nome("foundry").familia == por_nome("anthropic").familia
 
 
 def test_a_tabela_NAO_guarda_preco_nem_limite_de_taxa():
@@ -65,3 +73,44 @@ def test_a_data_de_conferencia_existe():
     from delphi.provedores import CONFERIDO_EM
 
     assert CONFERIDO_EM.count("-") == 2
+
+
+def test_o_FOUNDRY_esta_na_tabela_com_o_console_certo():
+    """A chave do Foundry nasce no portal da Azure AI, e nao no console da Anthropic.
+
+    Sem o endereco, "configure sua chave do Foundry" nao instrui: quem procura no
+    `console.anthropic.com` nao encontra, porque o recurso e da Azure.
+    """
+    from delphi.provedores import por_nome
+
+    f = por_nome("foundry")
+    assert "azure" in f.console.lower() or "ai.azure" in f.console
+    assert f.compativel_openai is False, (
+        "o Foundry Claude usa o SDK da Anthropic (`AnthropicFoundry`), nao "
+        "`chat/completions`"
+    )
+
+
+def test_o_FOUNDRY_TEM_A_FAMILIA_DA_ANTHROPIC_e_isso_e_o_ponto():
+    """Foundry e um DEPLOYMENT de Claude, e nao uma familia nova.
+
+    E a correcao mais importante desta entrada. Se `familia` fosse `"foundry"`, a
+    lei do painel aprovaria um juri com Claude API e Claude via Foundry como se
+    fossem dois jurados independentes — e eles sao o MESMO modelo atras de duas
+    portas. O erro correlacionado seria total, a concordancia entre eles sairia
+    perfeita, e o relatorio mostraria isso como acordo.
+
+    O componente `JudgeProviders` ja dizia isso em comentario; agora a tabela
+    afirma.
+    """
+    from delphi.provedores import por_nome
+
+    assert por_nome("foundry").familia == "anthropic"
+    assert por_nome("foundry").familia == por_nome("anthropic").familia
+
+
+def test_o_FOUNDRY_pode_ser_jurado():
+    """Ele tem familia declarada, entao ocupa assento — como qualquer outro."""
+    from delphi.provedores import podem_ser_jurados
+
+    assert "foundry" in {p.nome for p in podem_ser_jurados()}

@@ -344,3 +344,131 @@ def test_nenhuma_credencial_atravessa_o_stream(rubrica, monkeypatch):
         json={**PAR, "jurors": [{"provider": "anthropic"}, {"provider": "openai"}]},
     )
     assert SEGREDO not in resp.text
+
+
+def test_o_FOUNDRY_pode_sentar_no_juri(rubrica):
+    """O nome no catalogo e `foundry`; o backend chama `foundry-claude`.
+
+    Os dois nomes existem por razoes diferentes e nenhum pode ganhar do outro: a
+    tabela de provedores fala a lingua da TELA (o que aparece no chip, onde a
+    chave nasce), e `build_backend` fala a lingua do SDK. A traducao mora num
+    lugar so, e sem ela um assento Foundry escolhido na tela morreria com
+    "provedor desconhecido: 'foundry'" — acusando a pessoa de ter escolhido algo
+    que a propria tela ofereceu.
+    """
+    pedidos = []
+
+    def construir(p, model=None):
+        pedidos.append(p)
+        return BackendFalso(p, model or "m")
+
+    cliente = _app(construir, rubrica)
+    resp = cliente.post(
+        "/api/jury",
+        json={**PAR, "jurors": [{"provider": "foundry"}, {"provider": "openai"}]},
+    )
+    assert resp.status_code == 200, resp.text
+    assert "foundry-claude" in pedidos, (
+        f"a rota pediu {pedidos} ao `build_backend`; o nome do SDK e "
+        "`foundry-claude`"
+    )
+
+    painel = _eventos(resp)[0]
+    familias = {a["provider"]: a["family"] for a in painel["seats"]}
+    assert familias["foundry"] == "anthropic", (
+        "o Foundry apareceu com familia propria: sentado ao lado da Claude API "
+        "ele seria um jurado contado duas vezes"
+    )
+    assert painel["holds"] is True, painel["reason"]
+
+
+def test_FOUNDRY_e_ANTHROPIC_juntos_NAO_formam_painel(rubrica):
+    """A armadilha, do lado da rota: dois nomes, um modelo."""
+    cliente = _app(lambda p, model=None: BackendFalso(p, model or "m"), rubrica)
+    resp = cliente.post(
+        "/api/jury",
+        json={**PAR, "jurors": [{"provider": "anthropic"}, {"provider": "foundry"}]},
+    )
+    painel = _eventos(resp)[0]
+    assert painel["holds"] is False
+    assert "anthropic" in painel["reason"]
+
+
+def test_UM_jurado_consistente_NAO_sai_como_inconsistente(rubrica):
+    """O quorum do painel nao se aplica a um juiz unico, e aplicava.
+
+    ## O defeito, achado rodando com a chave de verdade
+
+    Um jurado Foundry julgou as duas ordens e concordou consigo mesmo — `a` numa,
+    `b` na outra, que desinvertidas sao o MESMO vencedor. E o veredito voltou
+    `winner='inconsistente'`, `position_consistent=False`.
+
+    A causa e `QUORUM_MINIMO = 2` em `JuryProtocol.aggregate`, e o motivo dela
+    esta escrito na propria constante: "com um voto nao existe maioria, e chamar
+    o voto unico de veredito do juri esconderia que os outros assentos
+    falharam". Isso e sobre um painel que PERDEU assentos por inconsistencia —
+    nao sobre um juri deliberadamente montado com um.
+
+    O efeito na tela era uma contradicao: a sala dizia "nao e painel" (verdade) e
+    "veredito: inconsistente" (falso), jogando fora a unica informacao que aquele
+    turno produziu — que o juiz foi coerente e escolheu A.
+
+    Um juiz unico e instrumento legitimo. O que ele nao tem e concordancia entre
+    jurados, e `juror_agreement` continua `None` por isso.
+    """
+    cliente = _app(lambda p, model=None: BackendFalso(p, model or "m"), rubrica)
+    resp = cliente.post(
+        "/api/jury", json={**PAR, "jurors": [{"provider": "anthropic"}]}
+    )
+    eventos = _eventos(resp)
+
+    # O falso responde "A" nas duas ordens: em `ab` isso e o modelo a, em `ba` e
+    # o b — entao ele e INCONSISTENTE de verdade. Confere que a rota nao passou a
+    # aprovar tudo.
+    veredito = next(e for e in eventos if e["type"] == "verdict")
+    assert veredito["winner"] == "inconsistente", (
+        "o falso discorda de si mesmo entre as ordens; aprovar isso seria trocar "
+        "um defeito por outro"
+    )
+
+
+def test_um_juiz_unico_COERENTE_tem_o_veredito_dele(rubrica):
+    """O caso que estava quebrado: coerente nas duas ordens, um assento so."""
+
+    class Coerente(BackendFalso):
+        """Responde de forma a ganhar o modelo `a` nas DUAS ordens.
+
+        Em `ab` o modelo a e a primeira resposta ("A"); em `ba` ele e a segunda
+        ("B"). Um juiz coerente que prefere o modelo a diz "A" e depois "B".
+        """
+
+        def judge(self, payload, schema=Judgment):
+            # Onde o texto do modelo `a` foi APRESENTADO: antes ou depois do
+            # rotulo "Resposta B"? Comparar com "Resposta A" nao serve — ele vem
+            # primeiro no prompt nas duas ordens, e a heuristica dava sempre o
+            # mesmo resultado.
+            u = payload.user
+            ordem_ba = u.index("Vou verificar") > u.index("Resposta B")
+            return Judgment(
+                winner="B" if ordem_ba else "A",
+                rationale="prefiro a resposta que resolve",
+                scores=[CriterionScore(criterion="clareza", a=2, b=1)],
+            )
+
+    cliente = _app(lambda p, model=None: Coerente(p, model or "m"), rubrica)
+    resp = cliente.post(
+        "/api/jury", json={**PAR, "jurors": [{"provider": "anthropic"}]}
+    )
+    eventos = _eventos(resp)
+    veredito = next(e for e in eventos if e["type"] == "verdict")
+
+    assert veredito["winner"] == "a", (
+        f"o juiz foi coerente nas duas ordens e o veredito saiu "
+        f"{veredito['winner']!r}: o quorum do painel foi aplicado a um juiz unico"
+    )
+    assert veredito["position_consistent"] is True
+    assert veredito["juror_agreement"] is None, (
+        "um juiz unico nao tem concordancia entre jurados; um numero aqui "
+        "afirmaria acordo que nao foi medido"
+    )
+    assert veredito["panel_holds"] is False, "continua nao sendo painel"

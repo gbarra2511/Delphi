@@ -255,7 +255,13 @@ def test_a_run_without_manifest_is_actionable_too(tmp_path, capsys):
     (tmp_path / "runs" / "meio-run").mkdir(parents=True)
     perfil = tmp_path / "perfil"
     perfil.mkdir()
-    (perfil / "profile.yaml").write_text("name: p\njurors:\n  - key: j1\n", encoding="utf-8")
+    # DOIS jurados, e nao um: o perfil aqui e incidental — este teste e sobre o
+    # run sem manifesto —, mas um juri de um assento e recusado na carga, porque
+    # o quorum garante que ele produziria `inconsistente` em todo par. A fixture
+    # precisa representar uma configuracao que existe.
+    (perfil / "profile.yaml").write_text(
+        "name: p\njurors:\n  - key: j1\n  - key: j2\n", encoding="utf-8"
+    )
 
     codigo = cmd_judge(
         _Args(run=str(tmp_path / "runs" / "meio-run"), profile=str(perfil),

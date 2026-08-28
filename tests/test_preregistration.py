@@ -88,3 +88,57 @@ def test_the_log_carries_the_preregistration_hash(tmp_path):
 def test_an_unanalysed_run_has_an_empty_log(tmp_path):
     store = RunStore.create(tmp_path / "runs", "r1")
     assert read_analyses(store) == []
+
+
+def test_um_juri_de_UM_jurado_e_recusado_no_perfil():
+    """Ele produz `inconsistente` em TODO par, e o estudo sai inteiro nulo.
+
+    ## O defeito, achado ao vivo e confirmado no lote
+
+    `JuryProtocol.aggregate` exige `QUORUM_MINIMO = 2` consistentes. Com um
+    assento so, `len(consistentes)` nunca alcanca dois, entao o veredito e
+    sempre `inconsistente` — inclusive quando aquele juiz concordou consigo
+    mesmo nas duas ordens de apresentacao.
+
+    Conferido: um jurado coerente, sozinho, devolve
+    `winner='inconsistente', position_consistent=False`.
+
+    A constante esta certa e o motivo dela esta escrito: "com um voto nao existe
+    maioria, e chamar o voto unico de veredito do juri esconderia que os outros
+    assentos falharam". Ela e sobre um painel que PERDEU assentos. O que faltava
+    era recusar a CONFIGURACAO que so pode produzir nada.
+
+    Recusar na carga, e nao no meio do lote: `delphi generate` gasta GPU por
+    minutos antes de chegar no julgamento, e descobrir la que nenhum par vai
+    valer e descobrir depois de pagar.
+
+    A sala ao vivo trata o caso de outro jeito — com um assento ela usa o
+    veredito DAQUELE juiz e etiqueta "nao e painel" —, porque la a pessoa esta
+    olhando um par e nao produzindo um artefato.
+    """
+    import pytest
+
+    from delphi.profile import ProfileError, _validate_jurors, Juror
+
+    with pytest.raises(ProfileError, match="dois|two|painel|panel"):
+        _validate_jurors([Juror(key="j1", backend="anthropic")])
+
+
+def test_um_juri_de_dois_passa():
+    """Meta: a recusa nao pode barrar o painel minimo."""
+    from delphi.profile import _validate_jurors, Juror
+
+    _validate_jurors(
+        [Juror(key="j1", backend="anthropic"), Juror(key="j2", backend="openai")]
+    )
+
+
+def test_perfil_SEM_jurado_nenhum_continua_permitido():
+    """Perfil so de geracao existe: `delphi generate` nao precisa de juri.
+
+    Recusar lista vazia impediria configurar um estudo em duas etapas, com os
+    jurados definidos depois.
+    """
+    from delphi.profile import _validate_jurors
+
+    _validate_jurors([])

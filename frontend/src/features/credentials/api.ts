@@ -82,6 +82,25 @@ export type SlotCompat = {
   configured: boolean;
 };
 
+/**
+ * O slot do Foundry — chave E recurso.
+ *
+ * Ele não cabe no fluxo de uma chave só: `guardar(provedor, chave)` grava uma
+ * variável, e o Foundry precisa de duas. Sem a segunda o SDK levanta na primeira
+ * chamada, falando de variável de ambiente para quem acabou de preencher um
+ * formulário.
+ *
+ * Sem campo de chave, como o resto deste arquivo.
+ */
+export type SlotFoundry = {
+  configured: boolean;
+  /** O nome do recurso da Azure AI, quando foi assim que se configurou. */
+  resource: string | null;
+  /** A URL completa, quando foi assim. Um dos dois, nunca os dois. */
+  base_url: string | null;
+  source: "shell" | "file" | null;
+};
+
 export const credentialsApi = {
   list: () => json<Provedor[]>("/api/credentials"),
 
@@ -99,6 +118,23 @@ export const credentialsApi = {
       "/api/credentials/compat",
       asPut({ provider, key, model, persist })
     ),
+
+  foundry: () => json<SlotFoundry>("/api/credentials/foundry"),
+
+  /**
+   * `resource` aceita o NOME do recurso ou a URL completa do endpoint.
+   *
+   * O backend já lia as duas variáveis; exigir o nome de quem tem a URL faria a
+   * pessoa desmontar um endereço para a plataforma remontar.
+   */
+  ligarFoundry: (key: string, resource: string, persist = true) =>
+    json<SlotFoundry>(
+      "/api/credentials/foundry",
+      asPut({ key, resource, persist })
+    ),
+
+  desligarFoundry: () =>
+    json<SlotFoundry>("/api/credentials/foundry", { method: "DELETE" }),
 
   desligarCompat: () =>
     json<SlotCompat>("/api/credentials/compat", { method: "DELETE" }),

@@ -49,6 +49,10 @@ from delphi.backends import PROVIDERS
 
 __all__ = [
     "ARQUIVO",
+    "SituacaoDoFoundry",
+    "apagar_foundry",
+    "guardar_foundry",
+    "situacao_do_foundry",
     "Situacao",
     "apagar",
     "carregar_do_disco",
@@ -122,6 +126,26 @@ def carregar_do_disco() -> list[str]:
 
     # O slot compat vem de uma chave reservada, e nao de um provedor: ele grava
     # tres variaveis em vez de uma, e o provedor escolhido junto.
+    # O slot do Foundry, pela mesma razao do compat: ele grava DUAS variaveis
+    # em vez de uma, entao nao cabe no laco de `provedor -> variavel`.
+    bruto_foundry = dados.pop("_foundry", None)
+    if bruto_foundry:
+        try:
+            salvo = json.loads(bruto_foundry)
+        except json.JSONDecodeError:
+            salvo = None
+        # O SHELL GANHA: variavel ja exportada nao e sobrescrita.
+        if salvo and not os.environ.get(_FOUNDRY_KEY):
+            try:
+                guardar_foundry(
+                    salvo["key"], recurso=salvo.get("resource", ""), persistir=False
+                )
+                carregadas.append("foundry")
+            except (KeyError, ValueError):
+                # Recurso vazio no arquivo. O servidor sobe sem ele em vez de
+                # recusar subir — e melhor que gravar meia configuracao.
+                pass
+
     bruto = dados.pop("_compat", None)
     if bruto:
         try:
@@ -320,3 +344,111 @@ def apagar_compat() -> SituacaoDoCompat:
         _escrever_arquivo(dados)
 
     return situacao_do_compat()
+
+
+# ── O SLOT `foundry`: chave E recurso, porque uma sozinha nao liga nada ────
+#
+# O Foundry ja funcionava como juiz — `detect_backend` cai nele quando a chave
+# esta no ambiente. O que faltava era ser CONFIGURAVEL: a lista de provedores
+# desta API sai de `delphi.backends.PROVIDERS`, que tem tres entradas, e o
+# Foundry nao e uma delas. A unica forma de ligar era `export` num shell e
+# reiniciar o servidor, que e exatamente a regra que este modulo abandonou.
+#
+# Ele nao cabe em `guardar(provedor, chave)` porque precisa de DOIS valores. Sem
+# o segundo, o SDK levanta na primeira chamada falando de variavel de ambiente
+# para quem acabou de preencher um formulario.
+
+_FOUNDRY_KEY = "ANTHROPIC_FOUNDRY_API_KEY"
+_FOUNDRY_RECURSO = "ANTHROPIC_FOUNDRY_RESOURCE"
+_FOUNDRY_BASE_URL = "ANTHROPIC_FOUNDRY_BASE_URL"
+
+
+@dataclass(frozen=True)
+class SituacaoDoFoundry:
+    """O slot do Foundry. Nunca o valor da chave."""
+
+    configured: bool
+    #: O nome do recurso, quando foi assim que se configurou.
+    resource: str | None
+    #: A URL completa, quando foi assim. Um dos dois, nunca os dois.
+    base_url: str | None
+    source: str | None
+
+
+def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None:
+    """Liga o Claude via Microsoft Foundry.
+
+    `recurso` aceita o NOME do recurso ou a URL completa — o backend ja lia as
+    duas variaveis, e exigir o nome de quem tem a URL faria a pessoa desmontar um
+    endereco para a plataforma remontar.
+
+    Grava UM dos dois, nunca os dois: com `RESOURCE` e `BASE_URL` presentes ao
+    mesmo tempo, qual vale depende da ordem de leitura do SDK, e isso nao pode
+    ser decidido por acidente.
+    """
+    chave = chave.strip()
+    recurso = recurso.strip()
+
+    if not chave:
+        raise ValueError("a chave esta vazia")
+    if not recurso:
+        # Recusar ANTES de gravar a chave. Gravar so a chave e o pior dos dois
+        # estados: `detect_backend` passa a ESCOLHER o Foundry, e a falhar.
+        raise ValueError(
+            "Falta o recurso do Foundry: o nome do recurso da Azure AI ou a URL "
+            "completa do endpoint. So a chave nao liga nada."
+        )
+
+    os.environ[_FOUNDRY_KEY] = chave
+    e_url = recurso.startswith("http://") or recurso.startswith("https://")
+    if e_url:
+        os.environ[_FOUNDRY_BASE_URL] = recurso
+        os.environ.pop(_FOUNDRY_RECURSO, None)
+    else:
+        os.environ[_FOUNDRY_RECURSO] = recurso
+        os.environ.pop(_FOUNDRY_BASE_URL, None)
+
+    if persistir:
+        dados = _ler_arquivo()
+        dados["_foundry"] = json.dumps({"key": chave, "resource": recurso})
+        _escrever_arquivo(dados)
+
+
+def situacao_do_foundry() -> SituacaoDoFoundry:
+    """O que a tela pode saber. **Nunca** a chave."""
+    chave = os.environ.get(_FOUNDRY_KEY)
+    recurso = os.environ.get(_FOUNDRY_RECURSO)
+    base = os.environ.get(_FOUNDRY_BASE_URL)
+
+    if not chave:
+        origem = None
+    else:
+        salvo = _ler_arquivo().get("_foundry")
+        do_arquivo = None
+        if salvo:
+            try:
+                do_arquivo = json.loads(salvo).get("key")
+            except json.JSONDecodeError:
+                do_arquivo = None
+        origem = "file" if do_arquivo == chave else "shell"
+
+    return SituacaoDoFoundry(
+        # `configured` exige os DOIS: so a chave nao liga nada, e dizer
+        # "configurado" para meia configuracao e o mesmo que mentir.
+        configured=bool(chave and (recurso or base)),
+        resource=recurso,
+        base_url=base,
+        source=origem,
+    )
+
+
+def apagar_foundry() -> SituacaoDoFoundry:
+    """Desliga as duas variaveis e limpa o arquivo."""
+    for nome in (_FOUNDRY_KEY, _FOUNDRY_RECURSO, _FOUNDRY_BASE_URL):
+        os.environ.pop(nome, None)
+
+    dados = _ler_arquivo()
+    if dados.pop("_foundry", None) is not None:
+        _escrever_arquivo(dados)
+
+    return situacao_do_foundry()

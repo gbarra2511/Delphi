@@ -591,6 +591,9 @@ def credencial(tmp_path, monkeypatch):
         "JUDGE_API_KEY",
         "JUDGE_MODEL",
         "DELPHI_COMPAT_PROVIDER",
+        "ANTHROPIC_FOUNDRY_API_KEY",
+        "ANTHROPIC_FOUNDRY_RESOURCE",
+        "ANTHROPIC_FOUNDRY_BASE_URL",
     }
     antes = {nome: os.environ.get(nome) for nome in variaveis}
     for nome in variaveis:
@@ -719,6 +722,58 @@ def test_an_empty_key_is_refused(credencial):
     cliente, _ = credencial
     assert cliente.post("/api/credentials/openai", json={"key": ""}).status_code == 422
     assert cliente.post("/api/credentials/openai", json={"key": "   "}).status_code == 422
+
+
+def test_o_foundry_se_liga_pela_API_com_chave_e_recurso(credencial):
+    """Duas coisas num pedido, e nenhuma delas volta.
+
+    O Foundry ja julgava quando a variavel estava exportada. O que faltava era
+    ligar sem `export` + reiniciar — que e a regra que esta plataforma abandonou.
+    """
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/foundry",
+        json={"key": SEGREDO, "resource": "meu-recurso"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert SEGREDO not in resp.text, "a chave voltou na resposta"
+
+    corpo = resp.json()
+    assert corpo["configured"] is True
+    assert corpo["resource"] == "meu-recurso"
+
+    lido = cliente.get("/api/credentials/foundry")
+    assert lido.status_code == 200
+    assert SEGREDO not in lido.text
+
+
+def test_o_foundry_SEM_recurso_e_422_e_nao_grava_meia_configuracao(credencial):
+    """So a chave e o pior dos dois estados.
+
+    Com ela gravada e o recurso faltando, `detect_backend` passa a ESCOLHER o
+    Foundry — e a falhar em toda chamada. Nao configurar nada e melhor.
+    """
+    import os
+
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/foundry", json={"key": SEGREDO, "resource": ""}
+    )
+    assert resp.status_code == 422
+    assert "recurso" in resp.text.lower() or "resource" in resp.text.lower()
+    assert os.environ.get("ANTHROPIC_FOUNDRY_API_KEY") != SEGREDO
+
+
+def test_a_rota_do_foundry_nao_e_engolida_pelo_curinga(credencial):
+    """`/foundry` e rota, nao nome de provedor. Mesma armadilha de `/compat`."""
+    cliente, _ = credencial
+    cliente.put(
+        "/api/credentials/foundry",
+        json={"key": SEGREDO, "resource": "meu-recurso"},
+    )
+    resp = cliente.delete("/api/credentials/foundry")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["configured"] is False
 
 
 # ── o catalogo: onde a chave NASCE, e quem pode ser jurado ────────────────
