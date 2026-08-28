@@ -40,7 +40,15 @@ export const DESFECHO = {
  * `Record<Tela, …>` incompleto é erro de compilação. Antes disso a garantia era
  * um teste, e um teste só reclama depois — o compilador reclama na hora.
  */
-export type Tela = "Runs" | "Label" | "Routing" | "Arena" | "Relay" | "Bench";
+export type Tela =
+  | "Runs"
+  | "Label"
+  | "Routing"
+  | "Arena"
+  | "Relay"
+  | "Bench"
+  | "Conversations"
+  | "Assets";
 
 export type ItemDaNav = { label: Tela; active?: boolean };
 
@@ -81,7 +89,13 @@ export const NAV_DO_APP: { grupo: string; itens: ItemDaNav[] }[] = [
   },
   {
     grupo: "Explore",
-    itens: [{ label: "Arena" }, { label: "Relay" }, { label: "Bench" }],
+    itens: [
+      { label: "Arena" },
+      { label: "Relay" },
+      { label: "Bench" },
+      { label: "Conversations" },
+      { label: "Assets" },
+    ],
   },
 ];
 
@@ -101,17 +115,36 @@ export const TELAS: Tela[] = NAV_DO_APP.flatMap((g) =>
 export const CONFIGURACAO_DO_APP = { label: "Settings" };
 
 /**
- * Os assentos do júri.
+ * Os assentos do júri — e o Ollama ocupa um.
  *
- * `seat: false` no Ollama é o ponto inteiro: ele roda os CANDIDATOS, e por isso
- * não pode julgar. Um jurado da mesma família dos candidatos teria erro
- * correlacionado com quem avalia — a regra do §6.2, desenhada como um ponto que
- * não foi preenchido.
+ * ## A versão anterior AFIRMAVA algo falso
+ *
+ * O Ollama vinha com `seat: false`, e a legenda dizia "roda os candidatos, então
+ * não pode julgar". Isso é verdade para o caso DESENHADO — candidatos Qwen,
+ * jurado Qwen — e falso como REGRA: a lei do painel é sobre **família**, não
+ * sobre local versus remoto. Um Llama local julgando candidatos Qwen a satisfaz
+ * por inteiro.
+ *
+ * E deixou de ser simplificação e virou contradição: `delphi/familias.py`
+ * codifica a lei pela família, `build_backend("ollama", model=…)` monta o assento
+ * local, e a sala do júri já rodou com dois modelos locais. A plataforma faz o
+ * que esta tela dizia ser impossível.
+ *
+ * ## O custo era na pior direção
+ *
+ * A legenda desencorajava o ÚNICO caminho que permite um estudo completo sem
+ * cartão de crédito — o que importa mais numa ferramenta local e de código
+ * aberto, onde a maioria de quem baixa não tem credencial de provedor nenhum.
+ *
+ * O que continua verdade, e é o que a legenda diz agora: um jurado da mesma
+ * família dos candidatos tem erro correlacionado com quem ele avalia. Isso vale
+ * para local e para remoto igualmente, e quem recusa o painel é
+ * `familias.painel_se_sustenta` — não uma tabela desenhada.
  */
 export const PROVEDORES = [
   { name: "Anthropic", seat: true },
   { name: "OpenAI", seat: true },
   { name: "Google", seat: true },
   { name: "Mistral", seat: true },
-  { name: "Ollama", seat: false },
+  { name: "Ollama", seat: true },
 ];

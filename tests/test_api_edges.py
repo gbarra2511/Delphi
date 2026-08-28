@@ -429,7 +429,12 @@ def _rotas_do_backend() -> set[tuple[str, str]]:
 
     app_dir = ROOT / "src" / "delphi_app"
     saida: set[tuple[str, str]] = set()
-    for arquivo in app_dir.glob("*.py"):
+    # `rglob` e nao `glob`: routers em SUBPACOTE existem — `store/api.py`,
+    # `store/conversations/api.py`, `store/assets/api.py` —, e com `glob` eles
+    # eram invisiveis. O efeito nao era teste vermelho: era teste VERDE sem ter
+    # olhado, e as rotas de armazenamento ficaram sem checagem de contrato desde
+    # que entraram.
+    for arquivo in app_dir.rglob("*.py"):
         texto = arquivo.read_text(encoding="utf-8")
         # UM arquivo pode declarar VARIOS routers — `setup_api` tem
         # `/api/profiles` e `/api/setup`. Por isso o prefixo e resolvido pelo
@@ -437,9 +442,17 @@ def _rotas_do_backend() -> set[tuple[str, str]]:
         # por arquivo: um prefixo por arquivo casaria `/api/profiles/status`,
         # que nao existe, e deixaria `/api/setup/status` de fora.
         prefixo = ""
+        # Sem o `\)` no fim dos dois padroes. Ele exigia que o parentese fechasse
+        # logo depois da string, e por isso `APIRouter(prefix="/api/store",
+        # tags=[...])` e `@router.post("", status_code=201)` nao casavam — duas
+        # formas idiomaticas do FastAPI, e as duas saiam do teste em silencio.
+        #
+        # `patch` na alternancia porque `PATCH /api/conversations/{id}` existe.
+        # Sem ele a chamada da tela nao achava rota nenhuma e o teste acusava a
+        # TELA por um furo do extrator.
         for m in re.finditer(
-            r'APIRouter\(prefix="([^"]+)"\)'
-            r'|@(?:app|router)\.(get|post|put|delete)\("([^"]*)"\)',
+            r'APIRouter\(prefix="([^"]+)"'
+            r'|@(?:app|router)\.(get|post|put|patch|delete)\("([^"]*)"',
             texto,
         ):
             if m.group(1) is not None:
@@ -517,6 +530,36 @@ def test_the_call_extractor_actually_sees_the_calls():
     )
     assert ("PUT", "/api/config") in caminhos
     assert ("GET", "/api/runs") in caminhos
+
+
+def test_o_extrator_do_BACKEND_tambem_ve_as_rotas():
+    """O meta-teste que faltava, e a ausencia dele custou caro.
+
+    O meta-teste acima guarda o extrator do FRONTEND contra "nao casar nada faz
+    o teste passar sempre". O mesmo modo de falha estava aberto do lado do
+    BACKEND, e passou: o `glob` nao era recursivo, os dois padroes exigiam `)`
+    logo depois da string, e `patch` nao estava na alternancia. Resultado — as
+    rotas de armazenamento entraram e ficaram sem checagem de contrato, com o
+    teste verde.
+
+    Defender um lado e nao o outro e pior que nao defender nenhum: o verde
+    afirma cobertura que nao existe.
+
+    As asserções abaixo sao o piso, e cada uma cobre uma das quatro cegueiras.
+    """
+    rotas = _rotas_do_backend()
+    assert len(rotas) >= 30, f"o extrator viu so {len(rotas)} rotas"
+
+    # Router em SUBPACOTE — o `glob` nao recursivo.
+    assert ("GET", "/api/conversations") in rotas
+    # `APIRouter(prefix=..., tags=[...])` — o `\)` no fim do padrao.
+    assert ("GET", "/api/store") in rotas
+    # `@router.post("", status_code=201)` — o mesmo `\)`, agora no decorador.
+    assert ("POST", "/api/conversations") in rotas
+    # `patch` na alternancia de verbos.
+    assert ("PATCH", "/api/conversations/{conversa_id}") in rotas
+    # Rota sem prefixo de router, declarada em `app` — nao pode ter regredido.
+    assert ("GET", "/api/health") in rotas
 
 
 def test_every_frontend_call_uses_a_method_the_backend_serves():

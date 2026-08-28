@@ -45,7 +45,8 @@ export const TEXTOS = {
      */
     cupula: "2000 hierarchical bootstrap resamples of the win rate",
     jurados: "Jurors from four distinct families · local candidates",
-    semAssento: "runs the candidates, so it cannot judge",
+    regraDoAssento:
+      "any of them can hold a seat — what a jury refuses is two jurors of the same family, or a juror from the family of a candidate",
     telas: "What each screen is for",
     /**
      * O texto dos cards, e ele é o MÉTODO — não o rótulo outra vez.
@@ -80,6 +81,14 @@ export const TEXTOS = {
         diz: "A quick batch on the bench: no jury, no swap, no bootstrap. The screen says so, so nothing from here leaves as a finding.",
         saida: "not publishable",
       },
+      Conversations: {
+        diz: "Every Arena and Relay conversation, kept. Reopen one, read the turns, and see the score that decided each handoff — which is what makes moving the threshold cost nothing.",
+        saida: "survives a refresh",
+      },
+      Assets: {
+        diz: "The images the tools show, addressed by content. The digest is the identity, so run N can prove it showed the same photo as run M.",
+        saida: "sha256 = identity",
+      },
     },
     autoria: "Gustavo Felizardo · 2026",
     rodape: "A measurement instrument, not a leaderboard.",
@@ -95,7 +104,8 @@ export const TEXTOS = {
     tese: "Qual destes modelos é melhor — e o quanto dá para acreditar nisso.",
     cupula: "2000 reamostragens da taxa de vitória, por bootstrap hierárquico",
     jurados: "Jurados de quatro famílias distintas · candidatos locais",
-    semAssento: "roda os candidatos, então não pode julgar",
+    regraDoAssento:
+      "qualquer um deles pode ocupar assento — o que o júri recusa é dois jurados da mesma família, ou um jurado da família de um candidato",
     telas: "Para que serve cada tela",
     features: {
       Runs: {
@@ -121,6 +131,14 @@ export const TEXTOS = {
       Bench: {
         diz: "Um lote na bancada: sem júri, sem troca de posição, sem bootstrap. A tela diz isso, e nada daqui sai como achado.",
         saida: "não publicável",
+      },
+      Conversations: {
+        diz: "Toda conversa de Arena e Relay, guardada. Reabra uma, leia os turnos, e veja a nota que decidiu cada passagem — é ela que faz mover o limiar não custar nada.",
+        saida: "sobrevive ao F5",
+      },
+      Assets: {
+        diz: "As imagens que as ferramentas mostram, endereçadas por conteúdo. O digest é a identidade, então a rodada N pode provar que mostrou a mesma foto que a M.",
+        saida: "sha256 = identidade",
       },
     },
     autoria: "Gustavo Felizardo · 2026",

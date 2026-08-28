@@ -1026,3 +1026,39 @@ def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
         + "\n  ".join(ruins)
         + "\n\nA tela provavelmente crava o texto em vez de ler a chave."
     )
+
+
+def test_a_entrada_nao_afirma_que_LOCAL_nao_pode_julgar():
+    """A legenda simplificava ate errar, e a tela de entrada e a primeira frase.
+
+    Ela desenhava o Ollama com `seat: false` e dizia "roda os candidatos, entao
+    nao pode julgar". Verdadeiro para o caso DESENHADO — candidatos Qwen, jurado
+    Qwen — e falso como REGRA: a lei do painel e sobre FAMILIA, nao sobre local
+    versus remoto. Um Llama local julgando candidatos Qwen a satisfaz por inteiro.
+
+    Isto deixou de ser opiniao e virou contradicao: `delphi/familias.py` codifica
+    a lei pela familia, `build_backend("ollama", model=...)` monta o assento
+    local, e ha teste chamado `test_um_juri_LOCAL_de_familias_distintas_se_sustenta`.
+    A plataforma faz o que a propria tela de abertura diz ser impossivel.
+
+    E a legenda errada custa na pior direcao: desencoraja o UNICO caminho que
+    permite um estudo completo sem cartao de credito — o que importa mais numa
+    ferramenta local e de codigo aberto, onde a maioria de quem baixa nao tem
+    credencial de provedor nenhum.
+    """
+    textos = _sem_comentario(
+        (SRC / "app/entrada/textos.ts").read_text(encoding="utf-8")
+    )
+    dados = _sem_comentario((SRC / "app/entrada/dados.ts").read_text(encoding="utf-8"))
+
+    assert "cannot judge" not in textos and "não pode julgar" not in textos, (
+        "a entrada voltou a afirmar que modelo local nao pode julgar; a lei e "
+        "sobre familia, e `familias.painel_se_sustenta` e quem a aplica"
+    )
+    assert '"Ollama",seat:false' not in dados.replace(" ", ""), (
+        "o Ollama voltou a aparecer sem assento na tela de entrada"
+    )
+    assert "regraDoAssento" in textos, (
+        "a legenda deixou de dizer a regra (familias distintas) e voltou a "
+        "pendurar um aviso num provedor especifico"
+    )

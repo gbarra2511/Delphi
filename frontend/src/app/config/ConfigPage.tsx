@@ -5,9 +5,10 @@ import { useResource } from "../../shared/lib/useResource";
 import { useT } from "../../shared/i18n";
 import {
   ChevronRightIcon,
-  KeyIcon,
   DataCard,
+  DiskIcon,
   JudgeIcon,
+  KeyIcon,
   PageContainer,
   PageHeader,
   SettingsIcon,
@@ -94,6 +95,25 @@ export function ConfigPage() {
       icon: SlidersIcon,
       titulo: t.config.parametros,
       texto: t.config.parametrosTexto,
+      estado: null,
+    },
+    {
+      /*
+        ARMAZENAMENTO VEM POR ULTIMO, e isso e a mensagem.
+
+        As outras cinco entradas sao coisas SEM as quais o estudo nao roda: sem
+        chave nao ha veredito, sem modelo nao ha resposta. Armazenamento nao e
+        assim — o modo em disco serve, e `uv run delphi` basta. Poe-lo no topo
+        sugeriria um passo obrigatorio que nao existe.
+
+        O estado usa `dado` nos DOIS modos, e nunca `invalido`: disco e modo
+        suportado, e pintar de vermelho quem nao configurou banco seria a tela
+        cobrando o que a plataforma nao exige.
+      */
+      to: "/config/storage",
+      icon: DiskIcon,
+      titulo: t.armazenamento.banco.titulo,
+      texto: t.armazenamento.banco.descricao,
       estado: null,
     },
   ];

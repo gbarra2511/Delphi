@@ -807,7 +807,20 @@ adiante do lugar onde daria para entender."
 
 ---
 
-### Task 4: Os assentos da Arena, e a fronteira do terceiro
+### Task 4: Os assentos da Arena — ❌ REFUTADA (2026-08-28)
+
+> A premissa caiu quando fui verificar antes de escrever: `/api/chat` so aceita
+> as CHAVES configuradas (`known = {m.key for m in config.models}`), entao um
+> seletor livre na Arena exigiria reescrever `models.yaml` e reiniciar o servidor
+> no meio da conversa.
+>
+> E isso esta CERTO: a Arena existe para prever os dois candidatos do estudo, nao
+> para ser playground. Trocar os modelos e ato de configuracao, e a configuracao
+> ja tem o seletor.
+>
+> O dono certo do seletor livre e a SALA DO JURI (Task 14): `/api/jury` aceita
+> `provider` + `model` arbitrarios, porque jurado nao e candidato e nao entra em
+> `models.yaml`. E la que ele deixou de ser codigo morto.
 
 **Files:**
 - Create: `frontend/src/features/arena/components/Assentos.tsx`
@@ -2691,7 +2704,16 @@ identidade de cada um. Abaixo deles, quando existe resultado, **a barra de
 intervalo** — e aí a tela inteira é a marca: assentos em arco, e a estimativa
 com a barra de erro embaixo.
 
-### Task 13: A geometria compartilhada
+### Task 13: A geometria compartilhada — ✅ FEITA (2026-08-27)
+
+> `shared/ui/conclave.ts` + `scripts/verificar-conclave.ts`, rodado por
+> `tests/test_conclave.py`. O frontend ganhou teste de logica pura no caminho: o
+> Node tira os tipos nativamente, entao o MESMO `.ts` que a tela importa e o que o
+> script executa.
+>
+> A marca NAO reusa as coordenadas, e a nota do modulo diz por que: num glifo de
+> 16px o arco precisa de ajuste otico. Sao a mesma FIGURA com tolerancias
+> diferentes.
 
 **Files:**
 - Create: `frontend/src/shared/ui/arcoDoJuri.ts`
@@ -2863,7 +2885,16 @@ baixo sem estica-lo, e a curvatura fica a mesma em qualquer proporcao."
 
 ---
 
-### Task 14: A sala
+### Task 14: A sala — ✅ FEITA (2026-08-27/28)
+
+> `POST /api/jury` em SSE + `features/arena/components/SalaDoJuri.tsx`. A Arena
+> VIRA sala quando o juri e convocado.
+>
+> A rota nao e um segundo juiz: `JuryProtocol.render()` ja devolve as requisicoes
+> com o swap feito e `aggregate()` devolve o `Verdict` — o MESMO codigo do lote. E
+> o que faz o numero da sala ter relacao com o numero do relatorio.
+>
+> Conferido ao vivo com dois modelos locais e depois com o Foundry de verdade.
 
 **Files:**
 - Create: `frontend/src/features/eval/components/SalaDoJuri.tsx`
@@ -3695,7 +3726,19 @@ O segundo caminho é o mais valioso do produto inteiro, porque ele é
 custaria o júri remoto, e a pessoa sabe se precisa — em vez de pagar por
 precaução.
 
-### Task 17: `familia(provedor, modelo)`
+### Task 17: `familia(provedor, modelo)` — ❌ REFUTADA, e substituida (2026-08-27)
+
+> Ela pedia um mapa de nome-de-modelo para familia. Isso CONTRADIZ uma decisao
+> registrada em `backends.py:78`: familia e declarada pelo provedor e nao inferida
+> do nome, porque um mapa desses envelhece em semanas.
+>
+> O terceiro caminho ja estava no codigo: **o proprio Ollama declara a familia**,
+> em `/api/tags -> details.family`. Conferido ao vivo — um `qwen3:4b` volta
+> `family='qwen3'`.
+>
+> Entao a regra se ESTENDE em vez de cair: familia e sempre declarada por quem
+> sabe. `delphi/familias.py` a aplica, com `None` significando "nao da para
+> afirmar" — e nao "pode passar".
 
 **Files:**
 - Create: `src/delphi/familias.py`
@@ -4089,7 +4132,16 @@ geralmente e obvio."
 
 ---
 
-### Task 19: O laço por jurado, quando o júri é local
+### Task 19: O laco por jurado, quando o juri e local — 🟡 FEITA AO VIVO (2026-08-27)
+
+> `jury_api` tem uma tranca de VRAM compartilhada pelos assentos locais, e o teste
+> exige AGRUPAMENTO por jurado — nao so ausencia de sobreposicao. Intercalar
+> `base-ab, aug-ab, base-ba, aug-ba` tambem nao sobrepoe e da quatro recargas de
+> modelo em vez de duas.
+>
+> Falta no LOTE: `stages/judge.py` continua iterando por PAR com os jurados em
+> paralelo, o que da uma troca de modelo por chamada quando todos os assentos sao
+> locais.
 
 **Files:**
 - Modify: `src/delphi/stages/judge.py:212`
@@ -4234,7 +4286,17 @@ nao de estado, com teste comparando os dois conjuntos."
 
 ---
 
-### Task 20: A legenda da entrada, corrigida
+### Task 20: A legenda da entrada, corrigida — ✅ FEITA (2026-08-28)
+
+> O Ollama vinha com `seat: false` e a legenda dizia "roda os candidatos, entao
+> nao pode julgar". Deixou de ser simplificacao e virou CONTRADICAO:
+> `delphi/familias.py` codifica a lei pela familia, `build_backend("ollama",
+> model=…)` monta o assento local, e a sala ja rodou com dois modelos locais. A
+> tela de abertura afirmava impossivel o que a plataforma faz.
+>
+> A legenda agora diz a regra — familias distintas entre si e diferentes dos
+> candidatos — e vale para local e remoto igualmente. Quem recusa o painel e
+> `familias.painel_se_sustenta`, nao uma tabela desenhada.
 
 **Files:**
 - Modify: `frontend/src/app/entrada/dados.ts` (`PROVEDORES`)

@@ -58,6 +58,8 @@ const EN = {
     arena: "Arena",
     relay: "Relay",
     bench: "Bench",
+    conversas: "Conversations",
+    ativos: "Assets",
     docs: "Step by step",
     settings: "Settings",
     secoes: "Sections",
@@ -913,6 +915,174 @@ const EN = {
       "One model is enough to chat in the Arena, but not to compare.",
     escreveEm: "Writes to",
   },
+
+  /**
+   * As três telas do armazenamento: o banco, as conversas e os ativos.
+   *
+   * **Um espaço de nomes, e não três**, porque as três nascem da mesma spec e
+   * dividem vocabulário — "sai de vista", "continua em disco", "digest". Separá-las
+   * faria a mesma frase ser escrita duas vezes, e a segunda cópia é sempre a que
+   * envelhece sozinha.
+   */
+  armazenamento: {
+    comum: {
+      indisponivelDica:
+        "The most likely cause is the configured database not answering. The Storage screen says which mode is on and how to fix it.",
+      irParaArmazenamento: "Open Storage",
+      carregarMais: "Load more",
+    },
+
+    banco: {
+      secao: "Setup",
+      titulo: "Storage",
+      descricao:
+        "Where conversations and assets are kept. The on-disk backend is a supported mode — PostgreSQL is what you connect for massive testing and concurrent annotation.",
+      modo: "Current mode",
+      atende: "serving",
+      naoAtende: "not serving",
+      disco: "On-disk backend",
+      discoDica:
+        "Nothing to install and nothing to configure: `uv run delphi` is enough, and everything is written under the data directory.",
+      postgres: "PostgreSQL",
+      conectando: "Connecting",
+      migrando: "Migrating",
+      indisponivel: "Unavailable",
+      migracaoFalhou: "Migration failed",
+      schemaIncompativel: "Incompatible schema",
+      desligado: "Disabled in this process",
+      conectadoA: "Connected to",
+      senhaMascarada:
+        "The server masks the password, and it never travels back — not even masked into a form field.",
+      origem: "Where the URL came from",
+      origemShell: "shell export",
+      origemShellDica:
+        "It was exported before the server started. Disconnecting drops it for this session, and it comes back on the next boot.",
+      origemArquivo: "saved here",
+      origemArquivoDica:
+        "Kept in `~/.delphi/credentials.json`, mode 0600, outside the repository.",
+      versao: "Schema version",
+      versaoDica: "Applied over available.",
+      migracaoPendente: "Migration pending",
+      migrar: "Apply migrations",
+      migrou: "The schema is up to date.",
+      erroMigrar: "The migration did not go through.",
+      conectarTitulo: "Connect PostgreSQL",
+      conectarDescricao:
+        "Optional. Delphi opens the connection and reads the schema before switching anything — if the database does not answer, the backend that is serving keeps serving.",
+      campoUrl: "Database URL",
+      campoUrlAria: "PostgreSQL connection URL",
+      campoUrlPlaceholder: "postgresql://user:password@host:port/database",
+      campoOculto:
+        "The field is masked because the URL carries the password. Use the example below if you started the bundled database.",
+      usarExemplo: "Use the bundled example",
+      usarExemploDica:
+        "Fills the field with the URL that matches compose.yaml. The credential there is local and fictitious.",
+      guardar: "Keep it for the next boot",
+      conectar: "Connect",
+      conectou: "Connected. Delphi now reads from PostgreSQL.",
+      erroConectar: "The database did not accept the connection.",
+      desconectar: "Disconnect",
+      desconectou: "Back to the on-disk backend.",
+      desconectarDica:
+        "Conversations written to PostgreSQL go out of view, the same way the on-disk ones do when you connect. Nothing is deleted on either side.",
+      dockerTitulo: "No database yet?",
+      dockerDescricao:
+        "compose.yaml brings a PostgreSQL on port 5433 — chosen so it does not collide with one you may already have installed.",
+      dockerNaoExecuta:
+        "This screen does not run Docker. Copy the command and run it in your terminal: a server that runs shell commands on the browser's request is a different class of problem.",
+      avisoTitulo: "Before you connect",
+      avisoConversas: (quantas: string, aoMenos: boolean): string =>
+        `${quantas}${aoMenos ? "+" : ""} conversation(s) stored on disk will go out of view.`,
+      avisoIntactas:
+        "They stay on disk, untouched. What changes is where Delphi reads from — there is no import yet.",
+      sombraTitulo: "There is an export that is not in use",
+      sombraTexto:
+        "DELPHI_DATABASE_URL is set in the environment, and the URL saved here replaced it. Changing that variable will not change anything until you disconnect.",
+      erroLer: "Could not read the storage state",
+      desligadoDica:
+        "Storage is disabled in this process. Set DELPHI_DATABASE_URL and restart the server, or start it without disabling storage.",
+    },
+
+    conversas: {
+      secao: "Explore",
+      titulo: "Conversations",
+      descricao:
+        "Every Arena and Relay session that was recorded, most recently touched first.",
+      filtroAria: "Filter by kind",
+      todas: "All",
+      arena: "Arena",
+      relay: "Relay",
+      arquivadasAria: "Archived conversations",
+      soAtivas: "Active",
+      comArquivadas: "With archived",
+      arquivada: "archived",
+      turnos: (n: number): string => `${n} ${n === 1 ? "turn" : "turns"}`,
+      semNome: (tipo: string, n: number): string =>
+        `${tipo} · ${n} ${n === 1 ? "turn" : "turns"}`,
+      semNomeDica:
+        "Nobody has named this one. The turn count is what identifies it until someone does.",
+      renomear: "Rename",
+      campoTitulo: "Conversation title",
+      salvarTitulo: "Save the title",
+      limparTitulo: "Leaving it empty clears the title.",
+      renomeou: "Title saved.",
+      arquivar: "Archive",
+      desarquivar: "Unarchive",
+      apagar: "Delete this conversation",
+      apagarTitulo: "Delete this conversation?",
+      apagarDescricao: "This one does not come back.",
+      apagarAlternativa:
+        "Archiving hides it and keeps it. Deleting removes the turns too, and a conversation that became a battery case cannot be recovered from anywhere.",
+      apagarConfirmar: "Delete for good",
+      apagou: "Conversation deleted.",
+      verTurnos: "View turns",
+      turnosTitulo: "Turns",
+      turnosVazio: "No turn was recorded in this conversation yet.",
+      turnoOrdinal: (n: number): string => `Turn ${n}`,
+      entreguePor: "delivered by",
+      erroNaResposta: "generation stopped midway",
+      erroTurnos: "Could not read the turns",
+      vazioTitulo: "No conversation recorded",
+      vazioDescricao:
+        "The Arena and the Relay write here as you talk. Open one of them and ask something.",
+      vazioFiltroTitulo: "Nothing under this filter",
+      vazioFiltroDescricao:
+        "No conversation of this kind was recorded. Try all of them, including the archived ones.",
+      erroListar: "Could not list the conversations",
+    },
+
+    ativos: {
+      secao: "Explore",
+      titulo: "Assets",
+      descricao:
+        "The images the platform can show, addressed by digest — the same bytes get the same name on any machine, which is what lets a run claim it showed the same image as another.",
+      soltar: "Drop the images here",
+      soltarDica:
+        "JPEG and PNG. The type is decided by the content, not by the file name or by what the browser declares.",
+      escolher: "Choose files",
+      escolherAria: "Choose image files to upload",
+      enviando: "Uploading…",
+      enviado: (nome: string): string => `${nome} added.`,
+      jaExistia: (nome: string): string =>
+        `${nome} was already in the collection — same bytes, same digest.`,
+      erroGrande: (nome: string): string => `${nome} is too large.`,
+      erroConteudo: (nome: string): string =>
+        `${nome} is not something we can store: only JPEG and PNG, decided by the content.`,
+      erroEnvio: (nome: string): string => `${nome} was not stored.`,
+      dimensoes: (largura: number, altura: number): string =>
+        `${largura} × ${altura}`,
+      digest: "SHA-256",
+      copiar: "Copy the full digest",
+      copiou: "Digest copied.",
+      naoCopiou: "The browser refused access to the clipboard.",
+      miniaturaAlt: (nome: string): string => `Asset ${nome}`,
+      noAcervo: (quantos: string): string => `${quantos} in the collection`,
+      vazioTitulo: "No asset yet",
+      vazioDescricao:
+        "Drop a JPEG or a PNG above, or pick the files from disk. Nothing else on the platform needs to change.",
+      erroListar: "Could not list the assets",
+    },
+  },
 } satisfies Record<string, Record<string, unknown>>;
 
 /** A forma exigida dos dois idiomas. Ver a nota do módulo. */
@@ -944,6 +1114,8 @@ const PT: Dicionario = {
     arena: "Arena",
     relay: "Revezamento",
     bench: "Bancada",
+    conversas: "Conversas",
+    ativos: "Ativos",
     docs: "Passo a passo",
     settings: "Configuração",
     secoes: "Seções",
@@ -1797,6 +1969,166 @@ const PT: Dicionario = {
     umBastaParaConversar:
       "Um modelo basta para conversar na Arena, mas não para comparar.",
     escreveEm: "Escreve em",
+  },
+
+  armazenamento: {
+    comum: {
+      indisponivelDica:
+        "A causa mais provável é o banco configurado não estar respondendo. A tela de Armazenamento diz qual modo está no ar e como resolver.",
+      irParaArmazenamento: "Abrir Armazenamento",
+      carregarMais: "Carregar mais",
+    },
+
+    banco: {
+      secao: "Preparo",
+      titulo: "Armazenamento",
+      descricao:
+        "Onde as conversas e os ativos ficam guardados. O backend em disco é modo suportado — o PostgreSQL é o que se liga para teste massivo e anotação concorrente.",
+      modo: "Modo atual",
+      atende: "atendendo",
+      naoAtende: "não atende",
+      disco: "Backend em disco",
+      discoDica:
+        "Nada a instalar e nada a configurar: `uv run delphi` basta, e tudo é gravado no diretório de dados.",
+      postgres: "PostgreSQL",
+      conectando: "Conectando",
+      migrando: "Migrando",
+      indisponivel: "Indisponível",
+      migracaoFalhou: "A migration falhou",
+      schemaIncompativel: "Schema incompatível",
+      desligado: "Desligado neste processo",
+      conectadoA: "Conectado a",
+      senhaMascarada:
+        "O servidor mascara a senha, e ela nunca volta — nem mascarada dentro de um campo de formulário.",
+      origem: "De onde veio a URL",
+      origemShell: "export no shell",
+      origemShellDica:
+        "Ela foi exportada antes de o servidor subir. Desconectar vale para esta sessão, e ela volta no próximo boot.",
+      origemArquivo: "salva aqui",
+      origemArquivoDica:
+        "Guardada em `~/.delphi/credentials.json`, a 0600, fora do repositório.",
+      versao: "Versão do schema",
+      versaoDica: "Aplicada sobre disponível.",
+      migracaoPendente: "Migration pendente",
+      migrar: "Aplicar as migrations",
+      migrou: "O schema está em dia.",
+      erroMigrar: "A migration não passou.",
+      conectarTitulo: "Conectar o PostgreSQL",
+      conectarDescricao:
+        "Opcional. O Delphi abre a conexão e lê o schema antes de trocar qualquer coisa — se o banco não responder, o backend que está atendendo continua atendendo.",
+      campoUrl: "URL do banco",
+      campoUrlAria: "URL de conexão do PostgreSQL",
+      campoUrlPlaceholder: "postgresql://usuario:senha@host:porta/banco",
+      campoOculto:
+        "O campo é oculto porque a URL carrega a senha. Use o exemplo abaixo se você subiu o banco que vem junto.",
+      usarExemplo: "Usar o exemplo que vem junto",
+      usarExemploDica:
+        "Preenche o campo com a URL que casa com o compose.yaml. A credencial de lá é local e fictícia.",
+      guardar: "Guardar para o próximo boot",
+      conectar: "Conectar",
+      conectou: "Conectado. O Delphi passa a ler do PostgreSQL.",
+      erroConectar: "O banco não aceitou a conexão.",
+      desconectar: "Desconectar",
+      desconectou: "De volta ao backend em disco.",
+      desconectarDica:
+        "As conversas gravadas no PostgreSQL saem de vista, do mesmo jeito que as de disco saem quando você conecta. Nada é apagado de nenhum dos dois lados.",
+      dockerTitulo: "Ainda não tem banco?",
+      dockerDescricao:
+        "O compose.yaml traz um PostgreSQL na porta 5433 — escolhida para não colidir com um que você já tenha instalado.",
+      dockerNaoExecuta:
+        "Esta tela não executa Docker. Copie o comando e rode no seu terminal: um servidor que roda comando de shell a pedido do navegador é outra classe de problema.",
+      avisoTitulo: "Antes de conectar",
+      avisoConversas: (quantas: string, aoMenos: boolean): string =>
+        `${quantas}${aoMenos ? "+" : ""} conversa(s) gravada(s) em disco vão sair de vista.`,
+      avisoIntactas:
+        "Elas continuam em disco, intactas. O que muda é de onde o Delphi lê — ainda não há importação.",
+      sombraTitulo: "Existe um export que não está em uso",
+      sombraTexto:
+        "DELPHI_DATABASE_URL está definida no ambiente, e a URL salva aqui a substituiu. Mudar aquela variável não muda nada enquanto você não desconectar.",
+      erroLer: "Não foi possível ler o estado do armazenamento",
+      desligadoDica:
+        "O armazenamento está desligado neste processo. Defina DELPHI_DATABASE_URL e reinicie o servidor, ou suba-o sem desligar o armazenamento.",
+    },
+
+    conversas: {
+      secao: "Explorar",
+      titulo: "Conversas",
+      descricao:
+        "Todas as sessões de Arena e de Relay que foram gravadas, da mexida mais recente para a mais antiga.",
+      filtroAria: "Filtrar por tipo",
+      todas: "Todas",
+      arena: "Arena",
+      relay: "Relay",
+      arquivadasAria: "Conversas arquivadas",
+      soAtivas: "Ativas",
+      comArquivadas: "Com arquivadas",
+      arquivada: "arquivada",
+      turnos: (n: number): string => `${n} ${n === 1 ? "turno" : "turnos"}`,
+      semNome: (tipo: string, n: number): string =>
+        `${tipo} · ${n} ${n === 1 ? "turno" : "turnos"}`,
+      semNomeDica:
+        "Ninguém nomeou esta conversa. A contagem de turnos é o que a identifica até que alguém o faça.",
+      renomear: "Renomear",
+      campoTitulo: "Título da conversa",
+      salvarTitulo: "Salvar o título",
+      limparTitulo: "Deixar em branco limpa o título.",
+      renomeou: "Título salvo.",
+      arquivar: "Arquivar",
+      desarquivar: "Desarquivar",
+      apagar: "Apagar esta conversa",
+      apagarTitulo: "Apagar esta conversa?",
+      apagarDescricao: "Esta não volta.",
+      apagarAlternativa:
+        "Arquivar esconde e mantém. Apagar leva os turnos junto, e uma conversa que virou caso de bateria não é recuperável de lugar nenhum.",
+      apagarConfirmar: "Apagar de vez",
+      apagou: "Conversa apagada.",
+      verTurnos: "Ver os turnos",
+      turnosTitulo: "Turnos",
+      turnosVazio: "Nenhum turno foi gravado nesta conversa ainda.",
+      turnoOrdinal: (n: number): string => `Turno ${n}`,
+      entreguePor: "entregue por",
+      erroNaResposta: "geração interrompida no meio",
+      erroTurnos: "Não foi possível ler os turnos",
+      vazioTitulo: "Nenhuma conversa gravada",
+      vazioDescricao:
+        "A Arena e o Relay gravam aqui conforme você conversa. Abra uma das duas e pergunte alguma coisa.",
+      vazioFiltroTitulo: "Nada sob este filtro",
+      vazioFiltroDescricao:
+        "Nenhuma conversa deste tipo foi gravada. Experimente ver todas, inclusive as arquivadas.",
+      erroListar: "Não foi possível listar as conversas",
+    },
+
+    ativos: {
+      secao: "Explorar",
+      titulo: "Ativos",
+      descricao:
+        "As imagens que a plataforma pode mostrar, endereçadas por digest — os mesmos bytes recebem o mesmo nome em qualquer máquina, e é isso que permite a uma rodada afirmar que mostrou a mesma imagem que outra.",
+      soltar: "Solte as imagens aqui",
+      soltarDica:
+        "JPEG e PNG. O tipo é decidido pelo conteúdo, não pelo nome do arquivo nem pelo que o navegador declara.",
+      escolher: "Escolher arquivos",
+      escolherAria: "Escolher arquivos de imagem para enviar",
+      enviando: "Enviando…",
+      enviado: (nome: string): string => `${nome} entrou no acervo.`,
+      jaExistia: (nome: string): string =>
+        `${nome} já estava no acervo — mesmos bytes, mesmo digest.`,
+      erroGrande: (nome: string): string => `${nome} é grande demais.`,
+      erroConteudo: (nome: string): string =>
+        `${nome} não é conteúdo que sirva: só JPEG e PNG, decididos pelo conteúdo.`,
+      erroEnvio: (nome: string): string => `${nome} não foi guardado.`,
+      dimensoes: (largura: number, altura: number): string =>
+        `${largura} × ${altura}`,
+      digest: "SHA-256",
+      copiar: "Copiar o digest inteiro",
+      copiou: "Digest copiado.",
+      naoCopiou: "O navegador recusou o acesso à área de transferência.",
+      miniaturaAlt: (nome: string): string => `Ativo ${nome}`,
+      noAcervo: (quantos: string): string => `${quantos} no acervo`,
+      vazioTitulo: "Nenhum ativo ainda",
+      vazioDescricao:
+        "Solte um JPEG ou um PNG acima, ou escolha os arquivos no disco. Nada mais na plataforma precisa mudar.",
+      erroListar: "Não foi possível listar os ativos",
+    },
   },
 };
 

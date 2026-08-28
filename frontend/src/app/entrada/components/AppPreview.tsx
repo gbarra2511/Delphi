@@ -54,6 +54,8 @@ const CHAVE_DA_NAV: Record<Tela, keyof Dicionario["nav"]> = {
   Arena: "arena",
   Relay: "relay",
   Bench: "bench",
+  Conversations: "conversas",
+  Assets: "ativos",
 };
 
 function Item({ item, t }: { item: ItemDaNav; t: Dicionario }) {
