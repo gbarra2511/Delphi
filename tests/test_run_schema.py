@@ -131,3 +131,36 @@ def test_validate_does_not_reject_legitimate_false_booleans():
     falharia — o modo de falha mais idiota possivel.
     """
     _manifest(quick=False, git_dirty=False).validate()
+
+
+def test_to_dict_cobre_TODO_campo_do_dataclass():
+    """A guarda que faltava, e ela e estrutural de proposito.
+
+    `to_dict` e `from_dict` enumeram campos a mao. O teste de round-trip usa o
+    helper `_manifest()`, que nao preenche os campos de default falsy — entao um
+    campo esquecido em `to_dict` compararia `[] == []` e o round-trip PASSARIA em
+    silencio. Ja aconteceu de haver campo novo com default `[]`; sem esta
+    comparacao estrutural, o proximo sai do manifesto sem ninguem notar, e o
+    sintoma e um `manifest.json` que perdeu proveniencia.
+
+    Comparar contra `dataclasses.fields` e o unico jeito que nao depende de
+    alguem lembrar de estender uma lista de nomes.
+    """
+    import dataclasses
+
+    campos = {f.name for f in dataclasses.fields(RunManifest)}
+    chaves = set(_manifest().to_dict())
+    assert campos - chaves == set(), f"campos ausentes em to_dict: {campos - chaves}"
+    assert chaves - campos == set(), f"chaves extra em to_dict: {chaves - campos}"
+
+
+def test_from_dict_reconstroi_TODO_campo_que_to_dict_emite():
+    """O outro lado da mesma guarda.
+
+    `to_dict` completo e `from_dict` incompleto produz perda silenciosa na
+    LEITURA: o arquivo tem o dado, e quem le nao ve. Pior que perder na escrita,
+    porque o `manifest.json` no disco parece correto.
+    """
+    original = _manifest(assets=["a" * 64, "b" * 64], rubric_id="r1")
+    de_volta = RunManifest.from_dict(original.to_dict())
+    assert de_volta.to_dict() == original.to_dict()
