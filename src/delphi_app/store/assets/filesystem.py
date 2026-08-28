@@ -26,6 +26,7 @@ from delphi_app.store.assets.catalogo import CatalogoEmMemoria
 from delphi_app.store.assets.conteudo import ArmazemDeBytes
 from delphi_app.store.assets.models import Ativo
 from delphi_app.store.assets.validacao import inspecionar
+from delphi_app.store.cursor import partir as partir_cursor
 from delphi_app.store.tempo import agora_utc, para_iso
 
 __all__ = ["FsAssetStore"]
@@ -123,6 +124,10 @@ class FsAssetStore:
     async def listar(
         self, *, limite: int = 100, desde: str | None = None
     ) -> list[Ativo]:
+        # Validado ANTES do atalho de diretorio ausente, senao a recusa de um
+        # cursor malformado dependeria de haver ativo no acervo.
+        corte = partir_cursor(desde) if desde is not None else None
+
         pasta = self._raiz / "sha256"
         if not pasta.is_dir():
             return []
@@ -140,9 +145,9 @@ class FsAssetStore:
         # cursor poderia repetir ou perder item.
         achados.sort(key=lambda a: (a.created_at, a.sha256), reverse=True)
 
-        if desde is not None:
-            corte = para_iso(desde)
-            achados = [a for a in achados if a.created_at < corte]
+        if corte is not None:
+            # Pela TUPLA, igual a ordenacao — ver `store.cursor`.
+            achados = [a for a in achados if (a.created_at, a.sha256) < corte]
         return achados[:limite]
 
     async def ler(self, sha: str) -> bytes:

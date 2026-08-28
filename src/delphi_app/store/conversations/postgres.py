@@ -36,6 +36,7 @@ from delphi_app.store.conversations.models import (
     RespostaGravada,
     TurnoGravado,
 )
+from delphi_app.store.cursor import partir as partir_cursor
 from delphi_app.store.tempo import para_iso
 
 __all__ = ["PgConversationStore"]
@@ -100,10 +101,12 @@ class PgConversationStore:
             # porque a tela nunca pede as arquivadas.
             onde.append("c.archived_at IS NULL")
         if desde is not None:
-            # ESTRITAMENTE menor: incluir o cursor repetiria o ultimo item da
-            # pagina anterior.
-            onde.append("c.updated_at < %s")
-            params.append(para_iso(desde))
+            # Comparacao de LINHA, nativa do Postgres e capaz de usar o indice
+            # composto. Filtrar so pelo instante descartaria as conversas que
+            # compartilham o segundo do cursor — ver `store.cursor`.
+            instante, chave = partir_cursor(desde)
+            onde.append("(c.updated_at, c.id) < (%s, %s)")
+            params.extend([instante, chave])
         clausula = f"WHERE {' AND '.join(onde)}" if onde else ""
         params.append(limite)
 

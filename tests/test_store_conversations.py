@@ -558,3 +558,27 @@ async def test_o_historico_esta_na_ordem_dos_turnos(store):
         )
     conteudos = [m["content"] for m in await store.historico_entregue(c.id)]
     assert conteudos == ["pergunta 1", "resposta 1", "pergunta 2", "resposta 2"]
+
+
+async def test_a_paginacao_nao_perde_conversas_do_MESMO_instante(store):
+    """A regressao do cursor composto, no contrato e nos dois backends.
+
+    Quatro conversas no mesmo segundo. Paginar de duas em duas tem de devolver as
+    quatro, sem repetir nenhuma. A versao que paginava so pelo instante devolvia
+    as duas primeiras e depois LISTA VAZIA — perdendo metade em silencio.
+    """
+    from delphi_app.store.cursor import montar
+
+    criadas = {(await store.criar("relay", agora=T0)).id for _ in range(4)}
+
+    vistas: list[str] = []
+    cursor = None
+    for _ in range(4):  # limite de seguranca contra laco infinito
+        pagina = await store.listar(limite=2, desde=cursor)
+        if not pagina:
+            break
+        vistas.extend(c.id for c in pagina)
+        cursor = montar(pagina[-1].updated_at, pagina[-1].id)
+
+    assert len(vistas) == len(set(vistas)), f"repetiu item: {vistas}"
+    assert set(vistas) == criadas

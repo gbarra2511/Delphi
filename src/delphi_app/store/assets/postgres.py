@@ -14,6 +14,7 @@ from delphi_app.store.assets.catalogo import CatalogoEmMemoria
 from delphi_app.store.assets.conteudo import ArmazemDeBytes
 from delphi_app.store.assets.models import Ativo
 from delphi_app.store.assets.validacao import inspecionar
+from delphi_app.store.cursor import partir as partir_cursor
 from delphi_app.store.tempo import para_iso
 
 __all__ = ["PgAssetStore"]
@@ -89,8 +90,10 @@ class PgAssetStore:
         onde = ""
         params: list = []
         if desde is not None:
-            onde = "WHERE created_at < %s"
-            params.append(para_iso(desde))
+            # Comparacao de linha, e ela casa com `idx_asset_recentes`.
+            instante, chave = partir_cursor(desde)
+            onde = "WHERE (created_at, sha256) < (%s, %s)"
+            params.extend([instante, chave])
         params.append(limite)
         async with self._db.connection() as conn:
             cur = await conn.execute(

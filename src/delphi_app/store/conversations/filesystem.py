@@ -50,6 +50,7 @@ from delphi_app.store.conversations.models import (
     RespostaGravada,
     TurnoGravado,
 )
+from delphi_app.store.cursor import montar as montar_cursor, partir as partir_cursor
 from delphi_app.store.tempo import agora_utc, para_iso
 
 __all__ = ["FsConversationStore"]
@@ -239,6 +240,11 @@ class FsConversationStore:
         nao e, e a saida e configurar o banco — que e o que a variavel existe
         para fazer.
         """
+        # O cursor e validado ANTES do atalho de diretorio ausente. Sem isso a
+        # recusa seria dependente de estado: `?since=ontem` devolveria 422 num
+        # acervo com conversas e 200 vazio num acervo novo.
+        corte = partir_cursor(desde) if desde is not None else None
+
         if not self._raiz.is_dir():
             return []
 
@@ -261,11 +267,11 @@ class FsConversationStore:
         # paginacao por cursor poderia repetir ou perder item.
         achadas.sort(key=lambda c: (c.updated_at, c.id), reverse=True)
 
-        if desde is not None:
-            # ESTRITAMENTE menor: incluir o cursor repetiria o ultimo item da
-            # pagina anterior, e a tela mostraria a mesma conversa duas vezes.
-            corte = para_iso(desde)
-            achadas = [c for c in achadas if c.updated_at < corte]
+        if corte is not None:
+            # Comparacao pela TUPLA, igual a ordenacao. Filtrar so pelo instante
+            # descartaria todas as conversas que compartilham o segundo do cursor
+            # — ver a nota de `store.cursor`.
+            achadas = [c for c in achadas if (c.updated_at, c.id) < corte]
 
         return achadas[:limite]
 
