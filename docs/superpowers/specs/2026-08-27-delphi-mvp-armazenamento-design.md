@@ -1,6 +1,20 @@
 # Spec — Armazenamento do MVP do Delphi
 
-**Status:** proposta para revisão · **Data:** 2026-08-27
+**Status:** em implementação · **Data:** 2026-08-27
+
+## Estado da implementação
+
+| Parte | Estado |
+|---|---|
+| I — Fundação (§3–§7) | **feita.** Pool assíncrono, migrations sob advisory lock com checksum, `delphi db status`/`migrate`, bloco `store` em `/api/health`, `compose.yaml`. Verificada contra PostgreSQL 14.20 real. |
+| II — Conversas (§8–§12) | **feita** nos dois backends, com suíte de contrato parametrizada. Rotas HTTP prontas em `store/conversations/api.py`. |
+| III — Ativos (§13–§19) | **feita** nos dois backends. Rotas prontas em `store/assets/api.py`. |
+| IV — Superfície (§20–§22) | **parcial.** Falta registrar os routers em `api.py`, `/api/store`, o manifesto e as três telas. |
+
+O que os números escondem e vale dizer: a suíte de contrato **encontrou dois
+defeitos reais** que os dois backends teriam divergido em silêncio — o
+`tool_calls` sem a chave `result` em disco (§9) e o cursor que só carregava o
+instante (`CONV-019`). Ela pagou o próprio custo antes de a Parte IV começar.
 
 **Escopo:** fundação de persistência, conversas, ativos endereçados por conteúdo
 e a superfície mínima que os alcança.
@@ -135,6 +149,8 @@ src/delphi_app/store/
   pool.py         Database — AsyncConnectionPool, connection(), transaction()
   migrations.py   discovery, checksum, advisory lock, aplicação
   runtime.py      StoreRuntime — escolhe o backend, publica status
+  tempo.py        normalização ISO-8601 UTC na fronteira (§10)
+  cursor.py       cursor composto de paginação (CONV-019)
   api.py          /api/store — conectar, migrar, desconectar (§22.1)
   migrations/
     README.md
@@ -364,9 +380,32 @@ Regras de comportamento, afirmadas uma vez e verificadas nos dois backends:
   Guardar `""` faria a tela desenhar cabeçalho vazio em vez de cair no
   provisório.
 - **CONV-006:** renomear, arquivar ou apagar inexistente levanta `KeyError`.
-- **CONV-007:** paginação por cursor sobre `updated_at`, estritamente menor.
-  Offset repetiria e sumiria com itens, e nesta tela a inserção acontece
-  enquanto se rola.
+- **CONV-007:** paginação por cursor, estritamente menor. Offset repetiria e
+  sumiria com itens, e nesta tela a inserção acontece enquanto se rola.
+- **CONV-019:** o cursor é a **tupla** `(instante, chave)`, comparada
+  lexicograficamente — nunca só o instante.
+
+O `CONV-019` foi aprendido caro, e vale registrar por quê. A primeira
+implementação paginava só por `updated_at`. A ordenação já desempatava por `id`,
+então a *ordem* estava correta — mas o cursor não carregava o desempate. Com
+granularidade de um segundo (§10), quatro conversas criadas no mesmo segundo
+compartilham o `updated_at`, e pedir a página seguinte com esse instante e filtro
+estritamente menor **descartava as quatro**.
+
+Perder item em silêncio é o pior modo de falha de uma listagem: ninguém percebe
+que faltou. Aumentar a precisão do relógio não resolveria — só tornaria o
+encontro mais raro, e bug raro custa mais que bug frequente.
+
+A forma correta é keyset pagination sobre a mesma tupla que a ordenação usa,
+para que cursor e ordem sejam a mesma coisa por construção. No Postgres,
+`(a, b) < (%s, %s)` é comparação de linha nativa e usa o índice composto.
+
+- **CONV-020:** o cursor é **opaco** na resposta HTTP. Foi por presumir que ele
+  era só o instante que a primeira versão errou; a tela não deve poder repetir
+  essa suposição.
+- **CONV-021:** cursor malformado é recusado **antes** de qualquer atalho de
+  "não há dado". Do contrário a recusa depende de estado: `?since=ontem` daria
+  422 num acervo com conversas e 200 vazio num acervo novo.
 - **CONV-008:** `kind` separa Arena de Relay; uma tela nunca lista a outra.
 - **CONV-009:** `profile` viaja com a conversa. Sem ele, uma promoção futura a
   caso de bateria não sabe contra que rubrica.
@@ -656,12 +695,28 @@ retroativamente** o que toda conversa passada mostrou, e uma rodada que afirmou
 ## 19. HTTP
 
 ```text
-POST   /api/assets                 multipart; 201 novo, 200 se já existia
+POST   /api/assets                 corpo CRU; 201 novo, 200 se já existia
 GET    /api/assets?limit=&since=
 GET    /api/assets/{sha}           metadado
 GET    /api/assets/{sha}/bytes     ETag = sha, Cache-Control: immutable
 GET    /api/catalog/{property_id}
 ```
+
+**O upload recebe o corpo cru, e não multipart.** `UploadFile` do FastAPI exige
+`python-multipart`, e a única dependência nova permitida já foi gasta no Psycopg.
+Corpo cru resolve sem custo — e aqui é melhor: o tipo é decidido pelo conteúdo
+(`AST-004`), então o nome de arquivo e o `Content-Type` que o multipart
+carregaria nunca foram confiáveis. No navegador,
+`fetch(url, {method: "POST", body: file})` envia os bytes crus. O nome original,
+quando interessa, vem por `?source=`.
+
+- **AST-012:** o teto é imposto **enquanto** o corpo é lido, num laço que para em
+  `teto + 1` bytes, e a resposta é **413**. `await request.body()` bufferizaria o
+  corpo inteiro antes de qualquer checagem, e um POST de 2 GB derrubaria o
+  processo por memória antes de a validação rodar. `Content-Length` serve de
+  atalho e não é confiado: ele vem do cliente.
+- **AST-013:** 413 e 422 são estados diferentes. 413 é "grande demais" — o
+  conteúdo poderia servir. 422 é "esse conteúdo não serve".
 
 Os cabeçalhos, exatos:
 
@@ -969,6 +1024,8 @@ savepoint.
 5. A suíte de contrato passa idêntica nos dois backends.
 6. Uma conversa criada, renomeada, arquivada, desarquivada e apagada se comporta
    igual nos dois; a listagem pagina por cursor sem repetir nem sumir com item.
+   Inclui o caso que a primeira versão errava: **quatro itens que compartilham o
+   mesmo segundo são todos devolvidos** ao paginar de dois em dois.
 7. Um turno gravado ao fim de um stream de `/api/relay` é lido de volta com a
    nota em `turn.route`, e o limiar retroativo funciona sem nova chamada.
 8. Migrations concorrentes são serializadas pelo advisory lock; migration
