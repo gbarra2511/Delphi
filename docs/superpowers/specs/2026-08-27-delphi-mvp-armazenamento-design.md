@@ -9,7 +9,16 @@
 | I — Fundação (§3–§7) | **feita.** Pool assíncrono, migrations sob advisory lock com checksum, `delphi db status`/`migrate`, bloco `store` em `/api/health`, `compose.yaml`. Verificada contra PostgreSQL 14.20 real. |
 | II — Conversas (§8–§12) | **feita** nos dois backends, com suíte de contrato parametrizada. Rotas HTTP prontas em `store/conversations/api.py`. |
 | III — Ativos (§13–§19) | **feita** nos dois backends. Rotas prontas em `store/assets/api.py`. |
-| IV — Superfície (§20–§22) | **parcial.** `/api/store`, os routers montados em `api.py` e o manifesto estão feitos. Faltam as três telas. |
+| IV — Superfície (§20–§22) | **feita.** `/api/store`, os routers montados, o manifesto, o README e as três telas — roteadas, na navegação e anunciadas na entrada. |
+
+**O critério 15 foi exercido de verdade**, e não por inferência: de um clone
+limpo, sem variável de ambiente nenhuma, clicando apenas na tela de
+Armazenamento, o Delphi sai do modo disco, aplica as duas migrations e chega a
+`ready` — sete tabelas criadas, versão 2/2, URL exibida mascarada.
+
+Rodar a aplicação encontrou um defeito que a suíte não podia encontrar: a
+validação aceitava PNG **só com cabeçalho**, porque as próprias fixtures dos
+testes eram só cabeçalho. Ver `esta_completo` em `assets/imagem.py`.
 
 O que os números escondem e vale dizer: a suíte de contrato **encontrou dois
 defeitos reais** que os dois backends teriam divergido em silêncio — o
