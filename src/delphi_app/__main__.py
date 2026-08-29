@@ -39,6 +39,46 @@ def main() -> int:
     return serve()
 
 
+PORTA_PADRAO = 8000
+
+
+def _porta() -> int:
+    """A porta do servidor, configuravel por `DELPHI_PORT`.
+
+    Era cravada em 8000, e isso passou a doer quando o repositorio ganhou
+    WORKTREES: dois agentes trabalhando em paralelo tem duas copias da arvore, e
+    a segunda a subir morria com `address already in use` — erro de socket, longe
+    de qualquer coisa que explique o que fazer.
+
+    Nao ha descoberta automatica de porta livre de proposito. A URL do Delphi e
+    colada em chat e documentada no README; um servidor que escolhe a porta
+    sozinho produz um endereco diferente a cada subida, e ai o link nao vale.
+    Quem quer duas instancias diz qual porta quer.
+    """
+    import os
+
+    bruto = (os.environ.get("DELPHI_PORT") or "").strip()
+    if not bruto:
+        return PORTA_PADRAO
+    try:
+        porta = int(bruto)
+    except ValueError:
+        print(
+            f"\nDELPHI_PORT must be an integer, got {bruto!r}. "
+            f"Using {PORTA_PADRAO}.\n",
+            file=sys.stderr,
+        )
+        return PORTA_PADRAO
+    if not (1 <= porta <= 65535):
+        print(
+            f"\nDELPHI_PORT must be between 1 and 65535, got {porta}. "
+            f"Using {PORTA_PADRAO}.\n",
+            file=sys.stderr,
+        )
+        return PORTA_PADRAO
+    return porta
+
+
 def _store_runtime():
     """O runtime do armazenamento. SEMPRE um objeto, nunca `None`.
 
@@ -103,9 +143,12 @@ def serve() -> int:
         print(report.summary())
         if not report.ready:
             print(
-                "\nOpen http://localhost:8000/start to fix it in the interface.\n",
+                f"\nOpen http://localhost:{_porta()}/start to fix it in the "
+                "interface.\n",
                 file=sys.stderr,
             )
+
+    porta = _porta()
 
     registry = ToolRegistry.load(ROOT / "tools.json")
 
@@ -129,8 +172,8 @@ def serve() -> int:
         store_runtime=store_runtime,
     )
 
-    print("\nDelphi em http://localhost:8000\n")
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
+    print(f"\nDelphi em http://localhost:{porta}\n")
+    uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")
     return 0
 
 

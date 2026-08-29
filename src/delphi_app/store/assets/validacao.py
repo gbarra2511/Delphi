@@ -8,7 +8,12 @@ uma diferenca que ninguem escolheu.
 
 from __future__ import annotations
 
-from delphi_app.store.assets.imagem import TIPOS_ACEITOS, dimensoes, tipo_de_midia
+from delphi_app.store.assets.imagem import (
+    TIPOS_ACEITOS,
+    dimensoes,
+    esta_completo,
+    tipo_de_midia,
+)
 from delphi_app.store.assets.models import AtivoRejeitado
 
 __all__ = ["inspecionar"]
@@ -44,6 +49,17 @@ def inspecionar(dados: bytes, *, teto: int) -> tuple[str, int, int]:
         raise AtivoRejeitado(
             f"Could not read the dimensions of this {tipo}. The file is likely "
             "truncated."
+        )
+
+    if not esta_completo(dados):
+        # Dimensao legivel NAO prova que ha imagem. Este e o caso do upload
+        # cortado no meio da transferencia: cabecalho valido, `IDAT` ausente. Sem
+        # esta checagem a linha entrava com largura e altura corretas e a tela
+        # desenhava buraco — o mesmo sintoma que o `AST-005` evita quando a
+        # dimensao e ilegivel.
+        raise AtivoRejeitado(
+            f"This {tipo} is incomplete: the end-of-image marker is missing. "
+            "The upload was most likely cut short — try sending it again."
         )
 
     return tipo, medida[0], medida[1]

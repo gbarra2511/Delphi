@@ -17,19 +17,50 @@ import zlib
 from delphi_app.store.assets.imagem import (
     TIPOS_ACEITOS,
     dimensoes,
+    esta_completo,
     tipo_de_midia,
 )
 
 
-def png(largura: int = 4, altura: int = 3) -> bytes:
-    """PNG minimo VALIDO: assinatura + IHDR com CRC correto."""
-    ihdr = struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0)
-    bloco = b"IHDR" + ihdr
+def _chunk(tipo: bytes, dados: bytes) -> bytes:
     return (
-        b"\x89PNG\r\n\x1a\n"
-        + struct.pack(">I", len(ihdr))
-        + bloco
-        + struct.pack(">I", zlib.crc32(bloco))
+        struct.pack(">I", len(dados))
+        + tipo
+        + dados
+        + struct.pack(">I", zlib.crc32(tipo + dados))
+    )
+
+
+def png(largura: int = 4, altura: int = 3, *, completo: bool = True) -> bytes:
+    """PNG COMPLETO: assinatura, IHDR, IDAT e IEND.
+
+    Era so assinatura + IHDR, e isso era um defeito da fixture que escondeu um
+    defeito do codigo. Um PNG so-cabecalho tem dimensao legivel e NAO e imagem —
+    nenhum navegador o desenha. Enquanto a fixture foi assim, a suite nunca pode
+    exercitar a diferenca entre "cabecalho valido" e "arquivo completo", e a
+    validacao aceitava upload cortado no meio da transferencia.
+
+    Descoberto rodando a aplicacao: a miniatura na tela de Ativos vinha quebrada.
+
+    `completo=False` produz de proposito o arquivo ruim, para o teste que afirma
+    a recusa.
+    """
+    cabecalho = b"\x89PNG\r\n\x1a\n" + _chunk(
+        b"IHDR", struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0)
+    )
+    if not completo:
+        return cabecalho
+
+    corpo = bytearray()
+    for y in range(altura):
+        corpo.append(0)  # filtro None, uma vez por linha
+        for x in range(largura):
+            corpo += bytes([(x * 7) % 256, (y * 11) % 256, 140])
+
+    return (
+        cabecalho
+        + _chunk(b"IDAT", zlib.compress(bytes(corpo), 6))
+        + _chunk(b"IEND", b"")
     )
 
 
@@ -159,3 +190,53 @@ def test_um_marcador_dht_na_faixa_do_sof_nao_e_lido_como_sof():
 def test_dimensao_de_algo_que_nao_e_imagem_devolve_none():
     assert dimensoes(b"%PDF-1.7") is None
     assert dimensoes(b"") is None
+
+
+# ── completude: o furo que a fixture escondia ───────────────────────────────
+
+
+def test_um_png_COMPLETO_e_reconhecido_como_completo():
+    assert esta_completo(png(8, 6)) is True
+
+
+def test_um_png_so_com_CABECALHO_nao_esta_completo():
+    """O defeito que rodar a aplicacao encontrou.
+
+    Assinatura valida, `IHDR` legivel, dimensao correta — e nenhum navegador
+    desenha o arquivo, porque nao ha `IDAT`. E o resultado exato de um upload
+    cortado no meio da transferencia.
+
+    A validacao aceitava: a linha entrava no banco com largura e altura certas e
+    a tela desenhava buraco. Ler o cabecalho prova que o cabecalho e PNG, nao que
+    ha imagem.
+    """
+    parcial = png(8, 6, completo=False)
+    assert dimensoes(parcial) == (8, 6), "a dimensao continua legivel — e o ponto"
+    assert esta_completo(parcial) is False
+
+
+def test_um_png_truncado_no_meio_do_IDAT_nao_esta_completo():
+    """O caso realista: a transferencia morreu depois do cabecalho."""
+    assert esta_completo(png(40, 30)[:-40]) is False
+
+
+def test_um_jpeg_com_EOI_esta_completo():
+    assert esta_completo(jpeg(16, 12)) is True
+
+
+def test_um_jpeg_sem_EOI_nao_esta_completo():
+    assert esta_completo(jpeg(16, 12)[:-2]) is False
+
+
+def test_lixo_depois_do_EOI_ainda_conta_como_completo():
+    """Alguns codificadores deixam bytes depois do marcador.
+
+    Exigir que `EOI` sejam os DOIS ultimos bytes recusaria arquivo valido — por
+    isso a busca e numa cauda curta em vez de uma igualdade no fim.
+    """
+    assert esta_completo(jpeg(16, 12) + b"\x00\x00") is True
+
+
+def test_o_que_nao_e_imagem_nunca_esta_completo():
+    assert esta_completo(b"%PDF-1.7") is False
+    assert esta_completo(b"") is False
