@@ -188,7 +188,15 @@ export function EntradaPage() {
                   <span
                     key={p.name}
                     className="flex min-w-0 items-center gap-2"
-                    title={p.seat ? undefined : `${p.name} ${t.semAssento}`}
+                    /*
+                      O TÍTULO É A REGRA, e não uma exceção por provedor.
+
+                      Era `p.seat ? undefined : "${p.name} não pode julgar"` — um
+                      aviso pendurado num provedor específico. A lei é sobre
+                      família e vale para todos igualmente, então a frase é a
+                      mesma em qualquer ponto.
+                    */
+                    title={t.regraDoAssento}
                   >
                     <span
                       className={`h-2 w-2 flex-none rounded-full border-[1.5px] border-[color:var(--text-secondary)] ${

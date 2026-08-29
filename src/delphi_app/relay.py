@@ -4,15 +4,27 @@ Existe porque a curva de deferral responde "quanto se economiza a cada taxa de
 escalacao" e nao responde "o que acontece com ESTA mensagem". As duas perguntas
 sao diferentes, e a segunda e a que se olha antes de confiar na primeira.
 
-## Os tres tempos, e por que nesta ordem
+## DOIS momentos, e a ordem dos passos MUDA entre eles
 
-1. **O local responde.** Sempre. O sinal de confianca E um julgamento da
-   resposta local, entao decidir antes de te-la exigiria um classificador
-   treinado — que nao existe aqui. O que a escalacao economiza e a chamada
-   REMOTA, nao as duas.
-2. **O juiz pontual avalia** essa resposta contra `rubrica-suficiencia.yaml`:
-   basta, nao basta, ou ambiguo. A nota normalizada e a confianca.
-3. **O remoto responde**, se a confianca ficou abaixo do limiar.
+Esta docstring dizia "o local responde, SEMPRE" e listava tres tempos fixos. Era
+falso desde que o modo `antes` passou a existir neste mesmo arquivo — e um
+comentario que afirma o contrario do codigo e pior que nenhum, porque quem le
+para de conferir.
+
+**`antes` — o roteador decide primeiro.** O juiz le a MENSAGEM, preve se o local
+da conta, e so entao UM modelo gera: o escolhido. E o unico modo em que escalar
+economiza tambem a geracao local, e e o que a palavra "roteador" descreve.
+
+**`depois` — o local responde e a resposta e medida.** O sinal de confianca e um
+julgamento da RESPOSTA, entao ele so existe depois dela. Custa sempre uma geracao
+local mais uma chamada de juiz; escalar acrescenta a remota. Em troca, decide
+sobre o que de fato aconteceu em vez de sobre uma previsao — e e exatamente esta
+a regra que `SlmConfidencePolicy` aplica sobre o run congelado, entao e este o
+modo que a curva de deferimento do estudo mede.
+
+Os dois sao legitimos e medem coisas diferentes. A tela precisa dizer qual esta
+ativo, porque "33% de confianca" significa uma previsao num caso e uma medicao no
+outro.
 
 ## O contexto e compartilhado, e ele carrega o ENTREGUE
 
@@ -54,6 +66,16 @@ class Turno:
     #: `depois` mede a resposta; `antes` preve a partir da mensagem. Ver
     #: `routing/live.py:MOMENTOS`.
     momento: str = "depois"
+
+
+def _sem_remoto(base: str, motivo: str | None) -> str:
+    """A mensagem do turno que escalou sem destino, com o MOTIVO junto.
+
+    O motivo pode faltar — quem chama nem sempre o tem —, e a garantia que
+    importa continua a mesma nos dois casos: dizer que a resposta local foi
+    ENTREGUE sem passar no limiar. Silenciar deixaria parecer que ela passou.
+    """
+    return f"{base} {motivo}" if motivo else base
 
 
 def _evento(tipo: str, **campos) -> str:
@@ -228,6 +250,14 @@ async def rodar_turno(
     remoto_label: str,
     system_prompt: str,
     seed: int,
+    #: POR QUE nao ha remoto, quando `remoto is None`.
+    #:
+    #: `_remoto` ja distinguia as duas ausencias — perfil sem `remote` declarado
+    #: contra credencial ausente — e a propria docstring dele diz que colapsa-las
+    #: "manda a pessoa procurar no lugar errado". O motivo era calculado e
+    #: JOGADO FORA, porque nao havia por onde entrar aqui. As duas situacoes
+    #: exigem acoes opostas: editar `profile.yaml` ou exportar uma variavel.
+    motivo_do_remoto: str | None = None,
 ) -> AsyncIterator[str]:
     """Emite os frames SSE do turno inteiro, nos dois momentos.
 
@@ -281,9 +311,10 @@ async def rodar_turno(
             yield _evento(
                 "error",
                 stage="remote",
-                message=(
+                message=_sem_remoto(
                     "This turn escalated, but no remote target is available. The "
-                    "local model answered instead — without having been chosen."
+                    "local model answered instead — without having been chosen.",
+                    motivo_do_remoto,
                 ),
             )
 
@@ -364,9 +395,10 @@ async def rodar_turno(
         yield _evento(
             "error",
             stage="remote",
-            message=(
+            message=_sem_remoto(
                 "This turn escalated, but no remote target is available. The local "
-                "answer was delivered without meeting the threshold."
+                "answer was delivered without meeting the threshold.",
+                motivo_do_remoto,
             ),
         )
         yield _evento("delivered", stage="local")

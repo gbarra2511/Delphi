@@ -22,11 +22,23 @@ Delphi is not a control panel. It is an **artefact reader** with three
 interactive corners.
 
 The distinction is operational, not philosophical. The three pipeline stages —
-`generate`, `judge`, `analyze` — live in the CLI and will stay there. The
-reason is provenance: a run has to record the git SHA, whether the tree was
-dirty, the platform, and the fingerprint of each GGUF. A "Run" button on a web
-page would produce a run whose origin nobody can reconstruct six months later,
-which is exactly when someone asks.
+`generate`, `judge`, `analyze` — live in the CLI, and **the CLI remains their
+only implementation**.
+
+This paragraph used to end differently, and the correction matters. It said the
+stages would stay CLI-only because provenance requires the git SHA, the dirty
+flag, the platform and each GGUF's fingerprint, and that "a Run button on a web
+page would produce a run whose origin nobody can reconstruct".
+
+**Half of that was wrong, and it stayed wrong for a while because a document does
+not compile.** The server *is* the person's machine: `uv run delphi` records the
+same SHA, the same platform, the same fingerprints as `uv run delphi generate`.
+There was never an origin problem — there was a second-implementation problem.
+
+So there is now a Run button (§14), and it is a **launcher**: it builds the
+command from the real profile and spawns the CLI, relaying its output. What the
+architecture still refuses is a *reimplementation* of the pipeline inside the
+server, which would give one artefact two producers and two error paths.
 
 So what the application does:
 
@@ -35,12 +47,15 @@ So what the application does:
 | **Read runs** — manifest, report, provenance | this is where numbers become reading |
 | **Label** — the human gold set, blind | there is no other way for a human to label |
 | **Chat** — arena and relay, live | demonstration, and the routing decision is only legible in motion |
+| **Convene a jury** — live, over one pair | the jury law is abstract until you watch a panel be refused (§12) |
+| **Launch a study** — the CLI, from a button | the command was a guess on screen; now it comes from the real profile (§14) |
 | **Configure** — keys, models, tools, parameters | form editing is screen work |
 | **Read the method** — `/docs`, `/start` | the order between the screens is the one thing you cannot guess |
 
-And what it deliberately does **not** do: trigger generation, trigger judging,
-write into `data/`. The runs API is read-only, and that is tested in
-`tests/test_api_runs.py`.
+And what it deliberately does **not** do: reimplement the pipeline, or write
+into `data/`. The runs API is read-only, and that is tested in
+`tests/test_api_runs.py`. Generation and judging can be *launched* from the
+screen — never reproduced by it.
 
 ### Design consequence
 
@@ -134,7 +149,8 @@ src/
 
   shared/
     ui/                   design system — blind to the domain
-    lib/                  useResource, formatters, http, tema
+    lib/                  useResource, formatters, http, tema, modelos, contrato
+    models/               model PROVENANCE — the picker three screens share
     i18n/                 the dictionary, the provider, the language hook
 
   styles/
@@ -166,6 +182,65 @@ literals — not line by line. A test that looks for `.catch(() => undefined)` o
 one line stops finding anything the day the formatter breaks the expression
 across three, and starts approving everything without anyone noticing, because
 a passing test draws no attention. There is a meta-test for that.
+
+### `shared/models/` is not a feature, and the test is what proved it
+
+**The defect:** the model picker was written as `features/models` — the four
+provenances (installed, local file, Hugging Face, remote API), the hub search,
+the automatic download. It looked like a feature: it had a screen, a client and
+its own types.
+
+Then the second consumer appeared. The setup screen wanted the hub search inside
+its existing pull flow, and `test_a_feature_does_not_import_from_a_sibling_feature`
+went red immediately — `features/setup → features/models`. Arena seats and the
+two Relay legs want the same picker, which would have been the third and fourth
+violation.
+
+Picking a model is not a screen; it is **a gesture that several screens make**.
+So it lives in `shared/models/`, and its API client (`/api/setup/ollama-models`,
+`/inspect`, `/pull`) lives in `shared/lib/modelos.ts`.
+
+Two things came out of `features/setup/api.ts` in the same move, and it still
+re-exports both so the setup screen and the onboarding step kept their imports:
+
+- `shared/lib/modelos.ts` — `ModeloLocal`, `Inspecao`, `PullEvent`, the two read
+  routes, `pullModel` and `tamanho`.
+- `shared/lib/contrato.ts` — `validado(schema, promise)`, the Zod check. Two
+  clients needed it, and copying a validation helper is how one of the copies
+  stops throwing.
+
+**The rule this makes concrete:** the sibling-import test is not bureaucracy —
+it is the thing that tells you your feature was actually a shared capability,
+and it tells you the first time a second screen asks for it.
+
+### One download client, because the errors arrive inside the body
+
+`pullModel` in `shared/lib/modelos.ts` is the only thing in the frontend that
+posts to `/api/setup/pull`, and there is a test that fails if a second one
+appears.
+
+The reason is specific: it is gigabytes over SSE, and **the error does not come
+back as an HTTP status.** The request already answered `200` by the time Ollama
+discovers the repository is gated or the disk is full — the failure arrives as an
+`error` field inside a frame. A second copy of that read is the one that forgets
+to check the field, and the symptom is a progress bar that reaches 100% and
+installs nothing.
+
+The bar itself is `shared/ui/ProgressoDeDownload.tsx`, for the same reason at the
+presentation level: the setup screen had one, the picker needed one, and "another
+similar bar" is how two screens diverge in silence — one treats a missing
+`completed` as 0, the other makes the bar disappear, and the second one blinks
+on every new layer as though it had stalled.
+
+### The screen never builds `hf.co/{repo}:{quant}`
+
+Each quantization arrives from `GET /api/hub/files` with the `pull` field already
+assembled. Interpolating it in the TSX would be one template string, and it would
+put the rule in two languages — with the duplicate being exactly the one no test
+covers. The day the prefix changes, Python stays green and the screen starts
+asking for a repository that does not exist.
+
+There is a test asserting `hf.co/` does not appear in `ProcedenciaHub.tsx`.
 
 ### Where the API types live
 
@@ -515,16 +590,88 @@ impossible by construction rather than by discipline. The file is created
 *already* at `0600` via `os.open` — creating it with the system default and
 fixing the mode afterwards leaves a window in which the key is world-readable.
 
-### The shell wins over the file
+### What you saved in the UI wins over a shell export
 
-On boot, a variable that already exists in the environment is not overwritten,
-and the status reports `source: "shell" | "file" | null`. Whoever exported made
-the more explicit of the two choices, and a study silently run with the wrong
-judge is an error that does not show up in the result.
+**This rule was reversed, and the reversal is the interesting part.**
 
-This is also why deleting from the screen can have no effect: a key that came
-from the shell is not ours to remove, and the button says so instead of
-pretending it deleted something.
+It used to say "the shell wins over the file": on boot, a variable already in the
+environment was not overwritten, because whoever exported made the more explicit
+of the two choices, and a study silently run with the wrong judge is an error
+that does not show up in the result.
+
+The argument mattered. What it missed is the fact at the centre of this platform:
+**it is local and single-user.** "The shell" and "the screen" are the *same
+person*. The old rule came from a world where the environment belongs to whoever
+operates the server and the interface belongs to whoever uses it; here both are
+one person, running their own models.
+
+The effect was the worst kind: paste the key on screen, watch it work, restart,
+and the platform ignores your choice in favour of an `export` you forgot about in
+`.zshrc` — saying nothing.
+
+**What the old rule actually protected was against a SILENT switch, and that
+survives.** When the file wins over a value present in the environment, the
+status reports `shadowing: true` and the screen says there is an active export
+that is *not* in use. Reversing precedence without that would trade one silence
+for another.
+
+Two details worth keeping:
+
+- `shadowing` is about **divergence**, not coincidence. Someone who saved a key
+  and then exported the same one has no conflict, and an alarm about nothing
+  teaches people to ignore alarms.
+- The trace is **recomputed on every load**, not accumulated. A shadow that
+  existed in a previous load must not keep being reported after the variable is
+  gone — same reason.
+
+Deleting from the screen still can have no effect, and the button still says so:
+a key that came only from the shell is not ours to remove.
+
+### The catalogue: where the key is BORN, and who may judge
+
+"Configure your key" without a link is an instruction that does not instruct. The
+Gemini key is born in AI Studio, not in Google Cloud; the wrong path lands on a
+billing page and the person concludes they need a card for something that has a
+free tier. `GET /api/credentials/catalog` returns, per provider: `console`,
+`base_url`, `openai_compatible`, `family`, `free_tier`, `can_be_juror`, plus a
+`checked_at` date — console addresses move, and a screen that does not say when it
+was checked gives you no way to tell whether it aged.
+
+**It deliberately carries no price and no rate limit.** Those age in weeks, and a
+screen asserting "5 million tokens a day" becomes wrong with nobody editing it —
+wrong about money, which is the worst place to be wrong. The interface links to
+the console; authority over the terms stays with whoever has it. There is a test
+for that refusal.
+
+`can_be_juror` exists so the screen does not offer a seat it will lose. An
+aggregator's `family` is `null`, and that is a **refusal, not a blank**: you
+cannot know which provider answered, so two "different jurors" may be the same
+weights, and the agreement the report measures would come out high by
+construction. Leaving the check to the backend would let someone assemble the
+whole jury and get refused at the end.
+
+### The `compat` slot: filling in the base URL from the table
+
+The `openai-compat` backend already spoke to any endpoint implementing
+`chat/completions` — which is every aggregator on the market. What was missing was
+being *configurable*: it required knowing that OpenRouter's base is
+`https://openrouter.ai/api/v1`, a datum that lives three clicks into their
+console, in a place a beginner does not know to look.
+
+So `PUT /api/credentials/compat` takes **provider and model**, and fills
+`JUDGE_BASE_URL` from `delphi/provedores.py`. Asking you to type it would be
+asking you to copy something Delphi already has.
+
+`PUT` and not `POST` because it is **one** slot, replaced whole: the three
+variables are process-wide, so there is no "OpenRouter and Groq at the same
+time". That is a real limitation, and it is stated on screen rather than
+discovered.
+
+**Route order is load-bearing.** `/catalog` and `/compat` are declared *before*
+`/{provider}`. FastAPI matches by declaration order, so with the wildcard first,
+`DELETE /api/credentials/compat` would land in the provider handler and the
+disconnect button would answer "unknown provider: 'compat'" — an error accusing
+the person of choosing something they never chose. There is a test.
 
 ---
 
@@ -554,7 +701,23 @@ failure announces itself, it does not need a test here.
 | a traversing `run_id` is rejected | one of two guards was copied |
 | a 600-char path is not a 500 | `is_dir()` raises instead of returning `False` |
 | no credential in any response | the rule that survived the rule change |
+| the UI-saved key wins, and says when it shadows | "configured it and it did not take", silently |
+| a one-seat jury gets that judge's verdict | the panel quorum made a consistent judge come out inconsistent |
+| a one-juror profile is refused at load | it would produce `inconsistente` for every pair |
+| Foundry shares Anthropic's family | the same weights behind two doors are not two jurors |
 | the credentials file is `0600` | a world-readable window at creation |
+| the catalogue names no price or rate limit | being wrong about money, with nobody editing |
+| an aggregator is not offered a jury seat | opaque provider = correlated jurors, silently |
+| `/compat` is not eaten by `/{provider}` | route order decides matching; the error accuses the user |
+| the hub screen does not build `hf.co/…` | the rule would live in two languages, one untested |
+| exactly one download client | the second copy forgets the in-body `error` field |
+| no `fill-`/`stroke-` with a semantic token | the class emits no CSS; the SVG went black and silent |
+| the jury room does not build its own prompt | it would measure something other than the batch |
+| the unswap rule lives in one language | a flipped sign is a perfect position bias with plausible numbers |
+| the Relay caption depends on the mode | it stated one mode's behaviour as universal, in hardcoded English |
+| no shell path in the study launcher | AST, not substring: the substring version failed on its own docstring |
+| a malicious profile name never becomes `argv` | an HTTP route that spawns a process |
+| every step of the MVP path answers | a route nobody mounts passes every unit test |
 | body text meets WCAG AA | `text-tertiary` shipped at 2.54:1 |
 | the accent is legible in both themes | a hue swap breaks nothing visibly |
 
@@ -619,6 +782,16 @@ can no longer see, with no way out. The `Tab` cycle is hand-written because
 `inert` is not yet reliable in the Safari this project supports, and a focus-trap
 dependency for one drawer would weigh more than the problem.
 
+Those four fixes are now a component: **`shared/ui/Dialogo.tsx`**. It arrived
+when the model picker needed a modal, and writing the second copy by hand would
+have guaranteed one of the two ended up behind the other. The drawer in
+`AppShell` predates it and still carries its own hand-written cycle; that is
+technical debt with a known shape, not a second opinion about how modals work.
+
+`Dialogo` renders `null` when closed, so the content's state is discarded with
+it. That is deliberate for the picker: reopening with the previous search still
+on screen would show results for a question the person has already forgotten.
+
 ---
 
 ## 11. The entry screen
@@ -648,3 +821,221 @@ A scroll container reports `clientHeight` of what is visible, not of what
 scrolls — so the canvas hangs off an inner `relative` div whose height is the
 content's. A canvas pinned `inset-0` to the scroller would cover one screen and
 stop.
+
+---
+
+## 12. The jury room, and the two things that make it honest
+
+The room draws the jurors in an arc around the pair being judged — the mark at
+screen size. It is the flagship screen, and everything below exists so that it
+cannot lie.
+
+### It is a window into the protocol, not a second judge
+
+`POST /api/jury` does not build a prompt, does not decide the swap and does not
+aggregate votes. `JuryProtocol.render()` returns the requests with the orders
+already inverted, and `aggregate()` returns the `Verdict` with
+`position_consistent` and `juror_agreement` — **the same code the batch runs**.
+
+This is not code economy. It is what makes the number on screen relate to the
+number in the report. A prompt of its own here would measure something else, and
+the room would be a pretty demonstration of nothing.
+
+### The unswap rule lives in ONE language
+
+The `ba` order presents the answers swapped, so a judge saying "A" means model B
+won. The translation is `unswap`, in `protocols/pairwise.py`, and the stream
+sends `winner_model` already translated.
+
+It was briefly written in TypeScript too — one line. With the sign flipped in one
+of the two copies, **every consistent juror would look inconsistent and vice
+versa**: no error, no red test, a perfect position bias with plausible numbers.
+`winner` still travels raw so the screen can show what the judge actually said.
+
+### Never refuse, always label
+
+A panel that does not hold judges anyway. Refusing would block the commonest case
+— a single key — and a single judge is a legitimate instrument; it just is not a
+panel. What cannot happen is a verdict that *looks* like a panel, so
+`panel_holds` and `panel_reason` travel with it.
+
+Same division the rest of the platform uses: `compare_slots` warns,
+`delphi generate` refuses.
+
+### Family is declared by whoever knows it
+
+Never inferred by us. The providers table for remote seats; Ollama's
+`details.family` for local ones; `null` when nobody knows — and `null` means
+**"cannot affirm"**, not "let it pass". Two unknown seats might be the same family
+or not, and a panel needs the positive claim of decorrelation.
+
+This extends the decision in `backends.py` rather than overturning it: a
+name-to-family map ages in weeks, and every source here is a declaration.
+
+### Two local jurors do not fight over VRAM
+
+On a laptop two models are not resident at once. Without serialising, six calls
+become six model swaps and each swap costs more than the inference. The symptom
+is not an error — it is a room that takes minutes where it would take seconds,
+and the conclusion is that local juries are useless.
+
+One lock, shared by the local seats. Remote seats do not take it. The test
+demands **grouping** by juror, not just absence of overlap: interleaving also
+avoids overlap and still costs four reloads instead of two.
+
+---
+
+## 13. Drawing: the geometry is a pure module, and the browser is not optional
+
+`shared/ui/conclave.ts` computes seat positions, label anchors and the segment
+clipped at the centre node's rectangle. `scripts/verificar-conclave.ts` executes
+it, asserts, and writes an SVG; `tests/test_conclave.py` runs that script inside
+`pytest`, because a verification nobody runs is worth nothing.
+
+Node strips types natively, so the **same `.ts` file the screen imports** is the
+one the script executes. Two copies of the geometry would diverge, and the one
+that diverged would be the one nobody looks at.
+
+### What the assertions caught, and what only the eye caught
+
+The first version passed **every** numeric assertion and was wrong on screen in
+three ways, all found by rendering the SVG and looking at it:
+
+1. A third of dead space at the bottom — the composition floated at the top.
+2. Connector lines the size of ticks; the top seat's was 20px.
+3. The cause of both: the inset was a **circular radius** on a **rectangular**
+   node. The same radius that touches the top edge stops far from the side.
+
+Then, with the component running in a browser, three more:
+
+4. **No colour at all.** `fill-primary`, `stroke-strong`, `fill-card` emit *no
+   CSS*: the preset extends `textColor`, `backgroundColor` and `borderColor`, not
+   `fill`/`stroke`. The SVG fell back to its own defaults — black fill, no
+   stroke — so in dark mode the centre node was a solid black rectangle with no
+   text and no border, and no connector line appeared. **This is the same failure
+   mode as `bg-surface-inverse`**, documented in §5, repeated in a new file.
+   Colour now comes from `text-*` with `fill="currentColor"`, as `DelphiMark`
+   always did, and a test refuses `fill-`/`stroke-` with a semantic token.
+5. Dead space above the arc in **even** panels: with no seat at the apex, a fixed
+   vertical radius leaves the highest ones below the margin. The assertion only
+   ran with five jurors — the case that already worked.
+6. The verdict pushed below the fold, because `w-full` let the SVG grow to
+   768×502 and the conclusion fell under a scroll nobody knows is there.
+
+**The lesson is the ordering.** Every assertion in that script was written *after*
+the eye found the defect. They cannot find this class of problem; they keep it
+from coming back. A screen without a browser pass is not verified.
+
+And one of those assertions was itself wrong: "the arc surrounds the node",
+requiring the outer seats to sit beyond the node's width. In a shallow arc — the
+mark's — they sit *above* it. Replaced with the true constraint: no seat overlaps
+the node, checked for 1, 2, 3, 5 and 7 jurors.
+
+The script also verifies **the same box the component draws**. It had 480×320
+while the component had 520×340, and nothing flagged the divergence — verifying a
+composition you do not ship is not verifying.
+
+---
+
+## 14. Running the study from the interface
+
+### The premise that fell, and the one that held
+
+The boundary was "`generate/judge/analyze` live in the CLI, because the GGUF
+fingerprint only exists where the command runs". Half of it fell: **the server is
+the person's machine**, so the fingerprint happens in the same place either way.
+
+What did not change: the CLI is the *only* implementation of the pipeline.
+`study_api` is a launcher — it builds the command and relays the output.
+Reimplementing `generate` in the server would give the same artefact two
+producers, with two error paths, and the one that diverged would be the one
+nobody runs.
+
+### The command has one owner, and it used to be a guess
+
+`panorama.ts` hardcoded `delphi generate --profile profiles/delphi --quick`.
+Anyone with `profiles/my-study` was told to run a profile that does not exist on
+their disk, and found out in the terminal after pasting. `GET /api/study/plan`
+derives from the real profile, and each step carries what it costs — GPU minutes,
+money, or nothing. A generic "ok?" would ask permission for three different
+things at once, and the second would show up on the invoice.
+
+### The profile arrives by NAME, matched exactly
+
+This is the platform's most dangerous surface: an HTTP route that spawns a
+process. Running on localhost helps and is not enough — any page open in the
+browser can POST to localhost.
+
+There is no `root / name` anywhere in the module. The name is matched against the
+directories that exist, so traversal is impossible **by construction** rather
+than by validation: validation forgets a case, exact matching has no case to
+forget. `argv` is always a list; `shell=True` would turn any argument into code.
+
+The shell detector reads the **AST**, not the text. The substring version went red
+on the very docstring explaining why `shell=True` is absent — a detector that
+matches the explanation creates an incentive not to explain — and it would have
+approved `shell = True` with spaces. A meta-test with five poisons proves it
+bites.
+
+---
+
+## 15. The router decides BEFORE, and the screen says which mode is on
+
+The Relay has two moments, and they do not measure the same thing:
+
+- **`before`** — the judge reads the message and predicts, then only the chosen
+  model generates. It is the only mode where escalating also saves the local
+  generation, and it is what the word *routing* describes.
+- **`after`** — the local answers and the judge scores *that answer*. A
+  measurement rather than a prediction, and the rule `SlmConfidencePolicy`
+  applies over the frozen run — so it is the mode that matches the study's
+  deferral curve.
+
+**`before` is the default, and the trade-off is stated rather than hidden.** The
+old default was `after`, on the argument that it is the mode that measures. The
+argument still holds, and the default was still wrong: whoever opens a screen
+called Routing expects a router deciding where to send. Seeing the answer arrive
+first and the decision second contradicts the name of the screen, and no caption
+undoes that. The cost — the live screen no longer corresponds to the chart by
+default — is one click away and stated in each mode's hint.
+
+### One line with two defects
+
+The caption under the composer read "The local model answers every turn". True in
+`after`, **false** in `before`. And it was hardcoded in English *inside the
+component*, bypassing the dictionary, so it never translated — English in the
+middle of a Portuguese screen. Both invisible: the sentence is right half the
+time, and the language is only wrong for whoever switches.
+
+### Two absences are not one absence
+
+`_remoto` distinguishes "the profile declares no `remote`" from "it declares one
+and the credential is missing" — and its own docstring says collapsing them
+"sends the person looking in the wrong place". The code collapsed them anyway:
+the reason was computed in `api.py` and thrown away, because `rodar_turno` had no
+parameter to receive it.
+
+Found by running: on this machine the judge works through
+`ANTHROPIC_FOUNDRY_API_KEY` while the profile's remote asks for `anthropic`,
+which needs `ANTHROPIC_API_KEY`. Two credential paths for the same vendor, and
+the screen said only "no remote target is available" — which reads as "the
+profile has no remote". The two need opposite fixes.
+
+---
+
+## 16. The MVP path is a test
+
+`tests/test_caminho_do_mvp.py` builds the real application — the same
+`create_app` that `uv run delphi` uses — and walks every step of the path:
+configure Ollama, pick a model, set a credential, see where the key is born,
+chat, see the router, compose the study command, read the runs, label by hand,
+see the judge.
+
+It exists for a failure the unit tests cannot see: **a route nobody mounts**.
+Each piece passes its own file — the jury router has fifteen tests — and the app
+boots without it because someone dropped an `include_router`, renamed a prefix,
+or changed `create_app`'s signature. The symptom only appears with the server up
+and somebody clicking, which is always in the middle of a demonstration.
+
+Adding a route to that list also inherits the credential sweep, instead of
+depending on someone remembering to write the test.

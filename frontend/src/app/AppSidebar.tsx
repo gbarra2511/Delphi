@@ -4,8 +4,10 @@ import {
   ArenaIcon,
   ChevronRightIcon,
   DocsIcon,
+  FileIcon,
   GaugeIcon,
   LayersIcon,
+  MessageIcon,
   RelayIcon,
   RunsIcon,
   SettingsIcon,
@@ -86,6 +88,14 @@ function grupos(c: ContagensDaNavegacao | null, t: Dicionario): Grupo[] {
          * importam, bancada e benchmark, e diz que o resultado nao sai publicado.
          */
         { to: "/probe", label: t.nav.bench, icon: GaugeIcon },
+        /*
+         * `t.nav.*`, como todo item desta barra — e nao o titulo da propria
+         * tela, que foi a primeira tentativa. A vitrine da pagina inicial
+         * espelha a barra ATRAVES do bloco `nav` (ver `AppPreview`), entao um
+         * item que busca o nome em outro lugar sai da barra e nao chega la.
+         */
+        { to: "/conversations", label: t.nav.conversas, icon: MessageIcon },
+        { to: "/assets", label: t.nav.ativos, icon: FileIcon },
       ],
     },
     /*

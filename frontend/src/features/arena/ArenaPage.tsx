@@ -3,10 +3,15 @@ import { Link } from "react-router-dom";
 import { arenaApi, type Scenario } from "./api";
 import { Arena } from "./components/Arena";
 import { useArena } from "./useArena";
+import { useJuri } from "./useJuri";
+import { Convocacao } from "./components/Convocacao";
+import { SalaDoJuri } from "./components/SalaDoJuri";
 import { platformApi } from "../../shared/lib/platform";
 import { useResource } from "../../shared/lib/useResource";
 import type { Config, ModelInfo } from "../../shared/lib/domain";
 import {
+  ActionButton,
+  BackIcon,
   ArenaSkeleton,
   ChevronRightIcon,
   ErrorState,
@@ -49,6 +54,18 @@ export function ArenaPage() {
   const [input, setInput] = useState("");
 
   const { exchanges, busy, error, send, reset, setError } = useArena();
+  const juri = useJuri();
+
+  /*
+    A SALA SUBSTITUI A TRANSCRIÇÃO, e não abre por cima dela.
+
+    O júri julga UM par — o último —, e o par é o objeto da tela naquele
+    momento. Um modal por cima da conversa deixaria a pergunta e as duas
+    respostas visíveis atrás do overlay, competindo com o desenho; e um segundo
+    lugar para o mesmo par significaria duas fontes para "o que está sendo
+    julgado". A transcrição volta com um clique.
+  */
+  const [naSala, setNaSala] = useState(false);
 
   useEffect(() => {
     arenaApi
@@ -93,6 +110,22 @@ export function ArenaPage() {
   }
 
   const vazio = exchanges.length === 0;
+
+  /*
+    O PAR É O ÚLTIMO EXCHANGE, e o júri julga UM par.
+
+    Julgar a conversa inteira exigiria um protocolo diferente — `group_samples`
+    levanta para aritmética que não é 1 ou 2 —, e um júri sobre "tudo" não é o
+    que o estudo mede. O último par é o que a pessoa acabou de ler.
+  */
+  const ultimo = exchanges[exchanges.length - 1];
+  const respostaA = ultimo?.answers["a"]?.text ?? "";
+  const respostaB = ultimo?.answers["b"]?.text ?? "";
+  const temPar = Boolean(
+    ultimo && respostaA.trim() && respostaB.trim() && !busy
+  );
+  const rotuloA = models.find((m) => m.key === "a")?.label ?? "A";
+  const rotuloB = models.find((m) => m.key === "b")?.label ?? "B";
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
@@ -225,8 +258,89 @@ export function ArenaPage() {
             )}
           </div>
         </div>
+      ) : naSala ? (
+        <div className={`min-h-0 flex-1 overflow-y-auto py-4 ${RAIL}`}>
+          <div className="mx-auto w-full max-w-3xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-primary">
+                {t.juri.tituloDaSala}
+              </h2>
+              <div className="flex items-center gap-2">
+                {juri.deliberando && (
+                  <ActionButton
+                    variant="ghost"
+                    size="sm"
+                    onClick={juri.desistir}
+                  >
+                    {t.juri.desistir}
+                  </ActionButton>
+                )}
+                <ActionButton
+                  variant="outline"
+                  size="sm"
+                  icon={<BackIcon size={14} />}
+                  onClick={() => setNaSala(false)}
+                >
+                  {t.juri.voltar}
+                </ActionButton>
+              </div>
+            </div>
+
+            {/* A pergunta julgada fica visível: sem ela o desenho é abstrato. */}
+            <p className="max-w-[70ch] border-l-2 border-default pl-3 text-sm leading-relaxed text-secondary">
+              {ultimo?.question}
+            </p>
+
+            {juri.erro && <Banner kind="error">{juri.erro}</Banner>}
+
+            <SalaDoJuri
+              assentos={juri.assentos}
+              painel={juri.painel}
+              veredito={juri.veredito}
+              rotuloA={rotuloA}
+              rotuloB={rotuloB}
+              deliberando={juri.deliberando}
+            />
+          </div>
+        </div>
       ) : (
-        <Arena models={activeModels} exchanges={exchanges} busy={busy} />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Arena models={activeModels} exchanges={exchanges} busy={busy} />
+          {/*
+            A convocação vive DEPOIS da transcrição, e só quando há par.
+
+            Antes dela seria um controle pedindo uma decisão sobre algo que
+            ainda não existe; permanente, seria mobília numa tela cujo objeto é
+            a conversa.
+          */}
+          {temPar && (
+            <div className={`flex-none pt-3 ${RAIL}`}>
+              <div className="mx-auto w-full max-w-3xl">
+                <Convocacao
+                  temPar={temPar}
+                  ocupado={juri.deliberando}
+                  candidatos={models.map((m) => ({
+                    label: m.label,
+                    ollama_name: m.ollama_name,
+                  }))}
+                  aoConvocar={(jurados, candidatos) => {
+                    setNaSala(true);
+                    void juri.convocar({
+                      message: ultimo.question,
+                      responses: { a: respostaA, b: respostaB },
+                      jurors: jurados,
+                      // Os candidatos entram na conta da FAMÍLIA: jurado da
+                      // família de um candidato mede afinidade com o próprio
+                      // treino junto com qualidade, e o relatório não tem como
+                      // descontar isso depois.
+                      candidates: candidatos,
+                    });
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Compositor: caixa única de largura contida, com o envio DENTRO dela —

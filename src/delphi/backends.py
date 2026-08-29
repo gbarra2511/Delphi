@@ -103,6 +103,45 @@ class Provider:
         return override or os.environ.get(self.model_env) or self.default_model
 
 
+#: Onde o Ollama atende. UM dono, e a variavel de ambiente lida aqui.
+#:
+#: O endereco estava cravado em tres lugares — a listagem de modelos, o adaptador
+#: de runtime e a tabela de provedores —, e nenhum lia `OLLAMA_HOST`. Quem roda o
+#: Ollama noutra porta ou noutra maquina da rede nao conseguia usar a plataforma,
+#: e a incoerencia era visivel de perto: `OLLAMA_MODELS` era honrado e o host nao.
+#:
+#: Tres copias de um endereco divergem em silencio, e o sintoma e o pior tipo:
+#: metade da tela acha o Ollama e a outra metade nao.
+_OLLAMA_HOST_ENV = "OLLAMA_HOST"
+_OLLAMA_PADRAO = "http://localhost:11434"
+
+
+def ollama_host() -> str:
+    """A raiz do Ollama, com esquema garantido.
+
+    `OLLAMA_HOST=127.0.0.1:11435` sem esquema e a forma que o proprio Ollama
+    documenta, entao aceita-la nao e conveniencia: e ler a variavel como ela e
+    escrita na pratica. Sem isto, `httpx` levantaria "Request URL is missing an
+    'http://'", que nao aponta para a variavel de ambiente.
+    """
+    bruto = (os.environ.get(_OLLAMA_HOST_ENV) or "").strip()
+    if not bruto:
+        return _OLLAMA_PADRAO
+    if "://" not in bruto:
+        bruto = f"http://{bruto}"
+    return bruto.rstrip("/")
+
+
+def ollama_base_url() -> str:
+    """A base do endpoint compativel com OpenAI: `{host}/v1`.
+
+    A barra sobrando no fim do host daria `//v1`, e o 404 resultante sairia do
+    provedor — erro de configuracao aparecendo como falha do juiz tres telas
+    adiante de onde daria para entender.
+    """
+    return f"{ollama_host()}/v1"
+
+
 #: Os provedores conhecidos, em ORDEM DE PRECEDENCIA para a deteccao
 #: automatica.
 #:
@@ -445,6 +484,13 @@ class BackendInfo:
     #: chaves no shell, silenciar a alternativa esconde por que o juiz do run
     #: de hoje nao e o de ontem.
     also_available: tuple[str, ...] = ()
+    #: Preferencia do perfil que NAO pudemos atender, quando houve substituicao.
+    #:
+    #: `None` quando a preferencia foi atendida ou nao havia nenhuma. Existe
+    #: porque escolher em silencio esconderia um fato da medicao: a identidade do
+    #: destino remoto e parte do que o run afirma, e "pedi X, respondeu Y" nao e
+    #: a mesma coisa que "pedi X, respondeu X".
+    substituiu: str | None = None
 
 
 def available_providers() -> tuple[str, ...]:
@@ -481,6 +527,35 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
                 f"Backend 'compat' requested, but these variables are missing: {', '.join(faltando)}."
             )
         return OpenAICompatBackend(base_url=base_url, api_key=chave, model=alvo)
+
+    if provider == "ollama":
+        # O ASSENTO LOCAL DO JURI.
+        #
+        # Nao ha backend novo: o Ollama fala `chat/completions` em `/v1`, e a
+        # validacao do veredito e feita com Pydantic do lado do cliente de
+        # qualquer forma. E o que torna um juri numa maquina so barato — dois
+        # modelos de familias diferentes no disco, sem chave nenhuma.
+        #
+        # `model` e OBRIGATORIO, e nao ha padrao. E a mesma regra que o resto
+        # desta funcao carrega: um assento que pediu Gemini e recebeu Claude
+        # porque era o que estava configurado destroi a independencia que e a
+        # razao de o painel existir. Localmente o risco e igual — cair num
+        # modelo qualquer do disco poria no painel um jurado que ninguem
+        # escolheu, e possivelmente da familia do candidato.
+        if not model:
+            raise JudgeError(
+                "Backend 'ollama' requested with no model. A jury seat has no "
+                "default: name the model, as in `gemma3:4b`."
+            )
+        return OpenAICompatBackend(
+            base_url=ollama_base_url(),
+            # O Ollama ignora a credencial, mas o cabecalho e obrigatorio no
+            # protocolo. String fixa em vez de vazia: vazia viraria
+            # `Authorization: Bearer `, que alguns proxies recusam.
+            api_key="ollama",
+            model=model,
+            label_override="Ollama",
+        )
 
     if provider == "foundry-claude":
         if not os.environ.get(_FOUNDRY_KEY):
@@ -630,4 +705,82 @@ def detect_backend() -> BackendInfo:
             f"  {_FOUNDRY_KEY} + {_FOUNDRY_RESOURCE}\n\n"
             f"With more than one configured, {_PROVIDER_ENV} picks which."
         ),
+    )
+
+
+def resolver_remoto(preferencia: str | None, modelo: str | None) -> BackendInfo:
+    """O destino remoto: o perfil declara PREFERENCIA, a maquina resolve.
+
+    ## Por que preferencia e nao exigencia
+
+    `profile.yaml` cravava `remote.backend: anthropic`. Num projeto local e open
+    source isso e defeito de fabrica: quem escreveu o perfil tinha uma credencial,
+    e quem baixa tem outra. Uma pessoa tem Foundry, a maioria tem a API da
+    Anthropic, outra tem OpenAI — e o MESMO perfil precisa servir aos tres, senao
+    a primeira coisa que a plataforma faz e recusar de trabalhar.
+
+    ## E as duas metades discordavam
+
+    `delphi remote` chamava `detect_backend()` — ja rodava com qualquer credencial,
+    ignorando o `backend` declarado. O Relay chamava
+    `build_backend(perfil.remote.backend)` — exigia o backend exato. Na maquina em
+    que so existe a credencial do Foundry, o lote geraria e a tela diria "sem
+    destino remoto": duas respostas para a mesma pergunta, e a divergencia so
+    aparece para quem usa as duas.
+
+    Agora ha UMA resolucao, e as duas a chamam.
+
+    ## O que ela NAO faz: escolher em silencio
+
+    `substituiu` carrega a preferencia que nao pudemos atender. A identidade do
+    destino remoto e parte da medicao — o run registra quem RESPONDEU, nao quem
+    foi pedido —, e substituir sem dizer transformaria isso em ficcao.
+
+    E o MODELO nao viaja com a substituicao: `claude-sonnet-5` num backend da
+    OpenAI seria um 404 do provedor, tres passos depois de a troca ter acontecido
+    calada. Modelo pertence a provedor.
+    """
+    if preferencia:
+        try:
+            b = build_backend(preferencia, modelo)
+        except JudgeError:
+            pass
+        else:
+            return BackendInfo(
+                backend=b,
+                label=b.label,
+                model=b.model,
+                provider=preferencia,
+                also_available=tuple(
+                    p for p in available_providers() if p != preferencia
+                ),
+            )
+
+    # A preferencia nao deu, ou nao havia. Cai na deteccao — e o modelo declarado
+    # fica de fora dela, por pertencer ao provedor que nao respondeu.
+    info = detect_backend()
+    if info.backend is None:
+        return BackendInfo(
+            backend=None,
+            label=info.label,
+            reason=(
+                (f"O perfil pede o destino remoto '{preferencia}' e "
+                 if preferencia
+                 else "")
+                + "nao ha credencial de nenhum provedor no ambiente. Qualquer uma "
+                "destas serve:\n"
+                + "\n".join(f"  {p.key_envs[0]:<28} {p.label}" for p in PROVIDERS)
+                + f"\n  {_FOUNDRY_KEY:<28} Claude via Microsoft Foundry"
+                + f" (+ {_FOUNDRY_RESOURCE})"
+            ),
+            provider=None,
+        )
+
+    return BackendInfo(
+        backend=info.backend,
+        label=info.label,
+        model=info.model,
+        provider=info.provider,
+        also_available=info.also_available,
+        substituiu=preferencia if preferencia != info.provider else None,
     )

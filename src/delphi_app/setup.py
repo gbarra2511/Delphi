@@ -36,9 +36,12 @@ from typing import AsyncIterator
 import httpx
 import yaml
 
+from delphi.backends import ollama_host
 from delphi.gguf import GGUFError, read_gguf_header
 
-DEFAULT_HOST = "http://localhost:11434"
+#: Mesmo dono de `runtime/ollama.py`: `delphi.backends.ollama_host`, que le
+#: `OLLAMA_HOST`. Ter duas constantes fazia metade da tela achar o Ollama.
+DEFAULT_HOST = ollama_host()
 
 #: Onde o Ollama guarda manifestos e blobs. `OLLAMA_MODELS` sobrescreve, e quem
 #: mexeu nisso tem razoes proprias — ler a variavel e mais barato que explicar
@@ -69,12 +72,20 @@ class Sugestao:
     note: str
 
 
+#: A dica de tamanho fala em RAM/VRAM porque e a restricao que decide de fato: um
+#: modelo que nao cabe roda em CPU e as metricas de tokens/s deixam de significar
+#: o que parecem significar. Nao ha promessa de desempenho — so o piso do que
+#: cabe.
+#:
+#: Em INGLES, e nao metade em portugues: estas notas vao CRUAS para a tela, que
+#: tem dois idiomas. Tres delas estavam em portugues e apareciam no meio de uma
+#: interface em ingles.
 SUGESTOES: tuple[Sugestao, ...] = (
-    Sugestao("qwen3:4b", "Qwen3 4B", "~2,5 GB", "Cabe em 8 GB de RAM. Bom ponto de partida."),
-    Sugestao("qwen3:8b", "Qwen3 8B", "~5 GB", "Melhor qualidade, ainda roda em maquina de mesa."),
+    Sugestao("qwen3:4b", "Qwen3 4B", "~2.5 GB", "Fits in 8 GB of RAM. A good starting point."),
+    Sugestao("qwen3:8b", "Qwen3 8B", "~5 GB", "Better quality, still runs on a desktop."),
     Sugestao("llama3.2:3b", "Llama 3.2 3B", "~2 GB", "The smallest useful one. Fast for poking around."),
-    Sugestao("gemma3:4b", "Gemma 3 4B", "~3 GB", "Outra familia — util como jurado."),
-    Sugestao("phi4-mini", "Phi-4 mini", "~2,5 GB", "Strong at reasoning for its size."),
+    Sugestao("gemma3:4b", "Gemma 3 4B", "~3 GB", "A different family — useful as a juror."),
+    Sugestao("phi4-mini", "Phi-4 mini", "~2.5 GB", "Strong at reasoning for its size."),
 )
 
 
@@ -90,9 +101,27 @@ def resolve_gguf_path(ollama_name: str, raiz: Path | None = None) -> Path | None
     nome, _, tag = ollama_name.partition(":")
     tag = tag or "latest"
 
-    # O registry entra no caminho. Modelo local criado pelo CLI cai em
-    # `registry.ollama.ai/library`, que e o default do Ollama.
-    candidatos = [
+    # O REGISTRY DE ORIGEM ENTRA NO CAMINHO, e o nome e quem o carrega.
+    #
+    # O Ollama indexa manifesto por registry: `qwen3:4b` veio de `ollama.com` e
+    # fica em `manifests/registry.ollama.ai/library/qwen3/4b`, enquanto
+    # `hf.co/bartowski/X:Q4_K_M` fica em `manifests/hf.co/bartowski/X/Q4_K_M`.
+    #
+    # Este bloco procurava so sob `registry.ollama.ai`, e por isso NENHUM modelo
+    # baixado do Hugging Face era encontrado. O defeito era caro e mudo: os
+    # gigabytes estavam no disco, o `gguf_path` voltava `None`, o modelo aparecia
+    # como "sem .gguf resolvido" e nao podia entrar em estudo — sem erro em lugar
+    # nenhum, so um caminho inexistente sendo procurado.
+    #
+    # O primeiro segmento e tratado como HOST quando tem ponto. Isso e o
+    # criterio do proprio Ollama, e enumerar hosts conhecidos faria o proximo
+    # espelho de modelos falhar do mesmo jeito silencioso.
+    candidatos = []
+    primeiro, barra, resto = nome.partition("/")
+    if barra and "." in primeiro:
+        candidatos.append(raiz / "manifests" / primeiro / resto / tag)
+
+    candidatos += [
         raiz / "manifests" / "registry.ollama.ai" / "library" / nome / tag,
         raiz / "manifests" / "registry.ollama.ai" / nome / tag,
     ]
@@ -209,7 +238,7 @@ def _erro_de_pull(name: str, status: int, corpo: str) -> str:
             "Check the name and tag at https://ollama.com/library — the format "
             "is `model:tag`, for example `qwen3:4b`."
         )
-    return f"O Ollama recusou o download de '{name}' (HTTP {status}): {corpo[:200]}"
+    return f"Ollama refused to download '{name}' (HTTP {status}): {corpo[:200]}"
 
 
 @dataclass(frozen=True)

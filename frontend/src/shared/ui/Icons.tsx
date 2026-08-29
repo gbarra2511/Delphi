@@ -87,4 +87,16 @@ export {
    * seguranca que uma chave em `os.environ` nao tem.
    */
   KeyRound as KeyIcon,
+  /*
+   * `ExternalLink` marca o que SAI da plataforma — o console do provedor, a
+   * pagina do repositorio no Hugging Face. Sem o glifo, um link que abre outra
+   * aba e indistinguivel de navegacao interna, e a pessoa perde o lugar.
+   */
+  ExternalLink as ExternalLinkIcon,
+  /*
+   * `Boxes` para o catalogo de pesos: uma pilha de caixas e o que um repositorio
+   * de modelo e. `Package` sugeriria pacote de software, e `Cloud` prometeria
+   * inferencia remota, que nao e o que a busca faz.
+   */
+  Boxes as HubIcon,
 } from "lucide-react";

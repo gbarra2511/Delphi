@@ -26,7 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 #: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
-PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route")
+#: `db` entra aqui porque `delphi db migrate` precisa rodar SEM subir o
+#: servidor — em pipeline de deploy, migrar e passo separado.
+PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route", "db")
 
 
 def main() -> int:
@@ -35,6 +37,79 @@ def main() -> int:
 
         return cli_main(sys.argv[1:])
     return serve()
+
+
+PORTA_PADRAO = 8000
+
+
+def _porta() -> int:
+    """A porta do servidor, configuravel por `DELPHI_PORT`.
+
+    Era cravada em 8000, e isso passou a doer quando o repositorio ganhou
+    WORKTREES: dois agentes trabalhando em paralelo tem duas copias da arvore, e
+    a segunda a subir morria com `address already in use` — erro de socket, longe
+    de qualquer coisa que explique o que fazer.
+
+    Nao ha descoberta automatica de porta livre de proposito. A URL do Delphi e
+    colada em chat e documentada no README; um servidor que escolhe a porta
+    sozinho produz um endereco diferente a cada subida, e ai o link nao vale.
+    Quem quer duas instancias diz qual porta quer.
+    """
+    import os
+
+    bruto = (os.environ.get("DELPHI_PORT") or "").strip()
+    if not bruto:
+        return PORTA_PADRAO
+    try:
+        porta = int(bruto)
+    except ValueError:
+        print(
+            f"\nDELPHI_PORT must be an integer, got {bruto!r}. "
+            f"Using {PORTA_PADRAO}.\n",
+            file=sys.stderr,
+        )
+        return PORTA_PADRAO
+    if not (1 <= porta <= 65535):
+        print(
+            f"\nDELPHI_PORT must be between 1 and 65535, got {porta}. "
+            f"Using {PORTA_PADRAO}.\n",
+            file=sys.stderr,
+        )
+        return PORTA_PADRAO
+    return porta
+
+
+def _store_runtime():
+    """O runtime do armazenamento. SEMPRE um objeto, nunca `None`.
+
+    Configuracao invalida nao impede o servidor de subir — ela e reportada e o
+    Delphi segue no backend em disco. Mas devolver `None` aqui era um defeito, e
+    ele era exatamente a armadilha que o README registra sobre o servidor
+    recusar subir: com `store_runtime=None` nao ha objeto para a tela de
+    Armazenamento consertar, e ela responde "desabilitado" para a pessoa que
+    veio justamente arrumar a URL errada. A ferramenta exigiria o problema
+    resolvido para poder ajudar a resolve-lo.
+
+    Configuracao ruim cai no modo disco, que funciona, e a tela conserta.
+    """
+    import os
+
+    from delphi_app.store import api as store_api
+    from delphi_app.store.runtime import StoreRuntime
+    from delphi_app.store.settings import ConfiguracaoInvalida, StoreSettings
+
+    # A URL que a pessoa salvou pela tela tem de voltar no boot. Isto roda ANTES
+    # de ler o ambiente, e nao depois: `create_app` so chama
+    # `credenciais.carregar_do_disco()` mais tarde, e ai o runtime ja teria sido
+    # construido sem a URL.
+    store_api.carregar_url_do_disco()
+
+    try:
+        return StoreRuntime(StoreSettings.from_env(dict(os.environ)))
+    except ConfiguracaoInvalida as exc:
+        print(f"\n{exc}\n", file=sys.stderr)
+        # Sem a URL invalida, e nao sem armazenamento.
+        return StoreRuntime(StoreSettings())
 
 
 def serve() -> int:
@@ -68,11 +143,21 @@ def serve() -> int:
         print(report.summary())
         if not report.ready:
             print(
-                "\nOpen http://localhost:8000/start to fix it in the interface.\n",
+                f"\nOpen http://localhost:{_porta()}/start to fix it in the "
+                "interface.\n",
                 file=sys.stderr,
             )
 
+    porta = _porta()
+
     registry = ToolRegistry.load(ROOT / "tools.json")
+
+    # `serve()` le o ambiente e injeta; `create_app` nao le ambiente nem abre
+    # conexao na construcao sincrona. O pool abre no `lifespan`, e uma URL
+    # invalida vira estado publicado em vez de impedir o servidor de subir —
+    # pela mesma razao que faltar `models.yaml` deixou de ser saida com erro.
+    store_runtime = _store_runtime()
+
     app = create_app(
         config,
         runtime,
@@ -84,10 +169,11 @@ def serve() -> int:
         ROOT / "runs",
         config_path,
         ROOT / "profiles" / "delphi",
+        store_runtime=store_runtime,
     )
 
-    print("\nDelphi em http://localhost:8000\n")
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
+    print(f"\nDelphi em http://localhost:{porta}\n")
+    uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")
     return 0
 
 

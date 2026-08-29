@@ -565,6 +565,19 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--iterations", type=int, default=10_000)
     a.set_defaults(func=cmd_analyze)
 
+    db = sub.add_parser("db", help="the database, when there is one")
+    db_sub = db.add_subparsers(dest="db_cmd", required=True)
+
+    db_status = db_sub.add_parser("status", help="read-only; never changes anything")
+    db_status.set_defaults(func=cmd_db_status)
+
+    db_migrate = db_sub.add_parser("migrate", help="apply pending migrations")
+    db_migrate.set_defaults(func=cmd_db_migrate)
+
+    # Nao existem `db reset`, `db seed` nem `db drop`. Sao destrutivos ou
+    # dependem de dominio, e um comando que apaga o banco a um `--help` de
+    # distancia do que voce queria rodar e um acidente esperando acontecer.
+
     return p
 
 
@@ -649,12 +662,26 @@ def cmd_remote(args) -> int:
     if store is None:
         return 1
 
-    info = detect_backend()
+    # A MESMA resolucao que o Relay usa. Isto chamava `detect_backend()` direto,
+    # ignorando o `backend` declarado no perfil — entao o lote rodava com
+    # qualquer credencial enquanto a tela exigia a exata. Duas respostas para a
+    # mesma pergunta.
+    from delphi.backends import resolver_remoto
+
+    info = resolver_remoto(profile.remote.backend, profile.remote.model)
     if info.backend is None:
         return _fail(info.reason or "No credential for the remote target.")
 
     sistema = profile.generation.get("system_prompt") or args.system
-    print(f"Gerando remoto ({profile.remote.model}) em {store.root}")
+    if info.substituiu:
+        # Em stderr e antes de gastar: a identidade do destino remoto e parte da
+        # medicao, e descobri-la lendo o artefato depois e descobrir tarde.
+        print(
+            f"  ! O perfil pede '{info.substituiu}' e esta maquina tem "
+            f"{info.label}. E ele que vai responder.",
+            file=sys.stderr,
+        )
+    print(f"Gerando remoto ({info.label} · {info.model}) em {store.root}")
 
     async def rodar() -> None:
         async for evento in generate_remote(
@@ -809,3 +836,106 @@ def _imprimir_curva(resultado: dict, orcamento: float) -> None:
             baixo, alto = p["quality_ci_low"], p["quality_ci_high"]
         faixa = f"[{baixo:.3f}, {alto:.3f}]" if baixo is not None else "—"
         print(f"{nome:<16} {taxa:>8.3f} {q:>10.3f} {faixa:>18} {dinheiro:>9.4f}")
+
+
+# ── db ───────────────────────────────────────────────────────────────────────
+#
+# Dois comandos, e so dois. `status` nunca muda nada; `migrate` aplica o que
+# falta sob o mesmo advisory lock do startup e devolve codigo diferente de zero
+# em qualquer divergencia — porque um pipeline que ignora migracao divergente e
+# um pipeline que implanta contra schema que nao e o esperado.
+
+
+def _rodar(corrotina):
+    """Ponte para o mundo sincrono da CLI.
+
+    A fundacao e assincrona porque as rotas que gravam sao `async def` com
+    `yield`. A CLI nao tem event loop, entao ela abre um so para o comando.
+    """
+    import asyncio
+
+    return asyncio.run(corrotina)
+
+
+def _runtime():
+    import os
+
+    from delphi_app.store.runtime import StoreRuntime
+    from delphi_app.store.settings import StoreSettings
+
+    return StoreRuntime(StoreSettings.from_env(dict(os.environ)))
+
+
+def cmd_db_status(args) -> int:
+    from delphi_app.store.settings import ConfiguracaoInvalida
+
+    try:
+        runtime = _runtime()
+    except ConfiguracaoInvalida as exc:
+        return _fail(str(exc))
+
+    async def ver():
+        try:
+            return await runtime.start()
+        finally:
+            await runtime.stop()
+
+    status = _rodar(ver())
+
+    print(f"state:    {status.state}")
+    if status.state == "filesystem":
+        # Nao e erro, e nao vale codigo de saida diferente de zero: e o modo de
+        # quem ainda nao precisa de banco, e o comando existe para dizer isso.
+        print("backend:  on-disk (DELPHI_DATABASE_URL is not set)")
+        return 0
+
+    print(f"database: {runtime.settings.mascarada}")
+    print(f"version:  {status.current_version} of {status.latest_version}")
+    if status.reason:
+        print(f"reason:   {status.reason}")
+    pendentes = (status.latest_version or 0) - (status.current_version or 0)
+    if pendentes > 0:
+        print(f"pending:  {pendentes} migration(s)")
+
+    # `status` e read-only, entao ele RELATA em vez de julgar: so estado
+    # inequivocamente quebrado sai diferente de zero, para servir de healthcheck.
+    return 0 if status.serve else 1
+
+
+def cmd_db_migrate(args) -> int:
+    from delphi_app.store.settings import ConfiguracaoInvalida
+
+    try:
+        runtime = _runtime()
+    except ConfiguracaoInvalida as exc:
+        return _fail(str(exc))
+
+    if not runtime.settings.enabled:
+        # Migrar sem banco nao e no-op silencioso: quem digitou isto esperava um
+        # banco, e o mais provavel e que a variavel nao esteja no ambiente deste
+        # shell.
+        return _fail(
+            "DELPHI_DATABASE_URL is not set; there is no database to migrate. "
+            "Bring one up with `docker compose up -d db` and export the URL, "
+            "or configure it on the Storage screen."
+        )
+
+    async def migrar():
+        try:
+            # `start()` ja aplica as pendencias sob o lock, e republica o estado
+            # depois de conferir. Um caminho separado aqui divergiria do do boot
+            # no dia em que um dos dois mudasse.
+            return await runtime.start()
+        finally:
+            await runtime.stop()
+
+    status = _rodar(migrar())
+
+    print(f"state:    {status.state}")
+    print(f"version:  {status.current_version} of {status.latest_version}")
+    if status.reason:
+        print(f"reason:   {status.reason}")
+
+    if status.state != "ready":
+        return _fail(f"migration did not complete: {status.state}")
+    return 0

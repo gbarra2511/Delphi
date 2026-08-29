@@ -47,14 +47,24 @@ export function RelayPage() {
   const [input, setInput] = useState("");
   const [limiar, setLimiar] = useState(0.5);
   /*
-   * `depois` é o padrão, e a escolha do padrão é uma afirmação.
+   * `antes` É O PADRÃO, e a escolha do padrão é uma afirmação.
    *
-   * Ele é o modo que MEDE — o juiz vê a resposta de verdade —, e é a regra que
-   * a curva de deferral varre. `antes` é o modo que economiza a geração local,
-   * e em troca é aposta. Nascer no modo que mede evita que o primeiro número
-   * que a pessoa vê seja uma predição sem ela ter pedido.
+   * Era `depois`, com o argumento de que ele é o modo que MEDE — o juiz vê a
+   * resposta de verdade — e é a regra que a curva de deferral varre. O
+   * argumento continua verdadeiro, e mesmo assim o padrão estava errado: no
+   * modo `depois` o local responde SEMPRE, e o juiz decide sobre uma resposta
+   * que já foi gerada. Isso não é rotear, é revisar — e a tela se chama
+   * Routing.
+   *
+   * Quem abre esta tela espera ver um roteador decidindo para onde mandar. Ver
+   * a resposta chegar primeiro e a decisão depois contradiz o nome da tela e a
+   * própria ideia de roteamento, e nenhuma explicação embaixo desfaz isso.
+   *
+   * O CUSTO DA TROCA, dito na cara: `depois` é o modo que a curva de deferimento
+   * do estudo mede, então a tela ao vivo deixa de corresponder ao gráfico por
+   * padrão. É um clique de distância, e o seletor diz qual é qual.
    */
-  const [momento, setMomento] = useState<Momento>("depois");
+  const [momento, setMomento] = useState<Momento>("antes");
   const scroller = useRef<HTMLDivElement>(null);
 
   const pronto = status.status === "ready" ? status.data : null;
@@ -90,16 +100,23 @@ export function RelayPage() {
           ariaLabel={t.relay.quandoDecideAriaLabel}
           value={momento}
           onChange={(v) => setMomento(v as Momento)}
+          /*
+            O PADRÃO VEM PRIMEIRO, e aqui isso não é estética.
+
+            `before` é o que a palavra "roteador" descreve: decidir, e só então
+            gerar uma vez. Pôr `after` na frente fazia o controle sugerir que
+            responder-e-depois-julgar é o caminho normal.
+          */
           options={[
             {
-              value: "depois",
-              label: "after",
-              hint: "The local model answers, and the judge scores that answer. This is a MEASUREMENT, and it is the rule the deferral curve sweeps. Costs one local generation plus one judge call, every turn.",
+              value: "antes",
+              label: t.relay.modoAntes,
+              hint: t.relay.modoAntesDica,
             },
             {
-              value: "antes",
-              label: "before",
-              hint: "The router reads the message and predicts whether the local model can handle it, before generating. Only the chosen model runs — this is the mode where escalating saves the local generation. In exchange it is a PREDICTION: it can be wrong in a way the other mode cannot.",
+              value: "depois",
+              label: t.relay.modoDepois,
+              hint: t.relay.modoDepoisDica,
             },
           ]}
         />
@@ -295,9 +312,16 @@ export function RelayPage() {
               )}
             </button>
           </div>
+          {/*
+            A LINHA DEPENDE DO MODO, e estava cravada em inglês no componente.
+
+            Dois defeitos numa linha só: ela afirmava o comportamento do modo
+            `depois` como se fosse universal — no `antes` o local NÃO responde
+            todo turno —, e por não passar pelo dicionário não traduzia, ficando
+            em inglês no meio de uma tela em português.
+          */}
           <p className="mt-2 text-center text-2xs text-tertiary">
-            The local model answers every turn — the judge then decides whether
-            to escalate.
+            {momento === "antes" ? t.relay.rodapeAntes : t.relay.rodapeDepois}
           </p>
         </div>
       </form>

@@ -29,7 +29,17 @@ def git_state(repo: Path) -> tuple[str, bool]:
     def _git(*args: str) -> str | None:
         try:
             saida = subprocess.run(
-                ["git", *args], cwd=repo, capture_output=True, text=True, check=True
+                ["git", *args],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                # Ver a nota em `study_api._executar`: `text=True` sem `encoding`
+                # usa cp1252 no Windows, e o nome de branch ou a mensagem do git
+                # com acento sairiam mojibake — o manifesto registraria uma
+                # proveniencia que nao casa com o repositorio.
+                encoding="utf-8",
+                errors="replace",
+                check=True,
             )
         except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
             return None
@@ -63,6 +73,18 @@ def sha256_path(path: Path) -> str:
     hash junto com o conteudo. Sem a ordenacao, o hash de um perfil mudaria
     conforme o sistema de arquivos resolvesse listar; sem o caminho, trocar
     dois arquivos de nome passaria despercebido.
+
+    ## O caminho entra em forma POSIX, e isso nao e estilo
+
+    `str(relative_to(...))` devolve o separador NATIVO — `perfil/bateria.json` em
+    POSIX, `perfil\\bateria.json` no Windows. Como o caminho entra no digest, o
+    MESMO perfil produzia `profile_sha256` diferente conforme o sistema
+    operacional: os dois campos do manifesto cuja unica razao de existir e
+    responder "e o mesmo perfil?" deixavam de comparar entre plataformas, e dois
+    runs identicos apareciam como perfis distintos.
+
+    `as_posix()` nao muda nenhum hash existente — em POSIX as duas formas sao
+    iguais —, entao a correcao nao pede migracao. Ela so faz o Windows concordar.
     """
     caminho = Path(path)
     if caminho.is_file():
@@ -70,7 +92,7 @@ def sha256_path(path: Path) -> str:
 
     h = hashlib.sha256()
     for item in sorted(p for p in caminho.rglob("*") if p.is_file()):
-        h.update(str(item.relative_to(caminho)).encode("utf-8"))
+        h.update(item.relative_to(caminho).as_posix().encode("utf-8"))
         h.update(item.read_bytes())
     return h.hexdigest()
 
@@ -138,12 +160,18 @@ def build_manifest(
     repo: Path,
     quick: bool = False,
     ollama_version: str | None = None,
+    assets: list[str] | None = None,
 ) -> RunManifest:
     """Monta o manifesto colhendo git e plataforma na hora.
 
     `contamination` e um `ContaminationReport`, tipado de forma frouxa para que
     este modulo nao dependa de `delphi.contamination` — a dependencia util e a
     inversa.
+
+    `assets` segue o mesmo padrao, e por motivo mais forte: e uma lista de
+    digests ja colhida pelo chamador em `delphi_app`. Este modulo vive no
+    nucleo, que nao pode importar `delphi_app` nem psycopg, entao ele nunca le
+    ativo de store nenhum — recebe dado puro.
 
     Nao chama `validate()`: montar e validar sao passos separados para que o
     chamador possa inspecionar um manifesto incompleto antes de decidir o que
@@ -164,4 +192,7 @@ def build_manifest(
         platform=platform_info(),
         acceleration=acceleration,
         ollama_version=ollama_version,
+        # Ordenado e sem repeticao: a lista responde QUAIS ativos a rodada
+        # podia mostrar, nao quantas vezes cada um apareceu.
+        assets=sorted(set(assets or [])),
     )

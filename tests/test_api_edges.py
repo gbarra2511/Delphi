@@ -429,7 +429,12 @@ def _rotas_do_backend() -> set[tuple[str, str]]:
 
     app_dir = ROOT / "src" / "delphi_app"
     saida: set[tuple[str, str]] = set()
-    for arquivo in app_dir.glob("*.py"):
+    # `rglob` e nao `glob`: routers em SUBPACOTE existem — `store/api.py`,
+    # `store/conversations/api.py`, `store/assets/api.py` —, e com `glob` eles
+    # eram invisiveis. O efeito nao era teste vermelho: era teste VERDE sem ter
+    # olhado, e as rotas de armazenamento ficaram sem checagem de contrato desde
+    # que entraram.
+    for arquivo in app_dir.rglob("*.py"):
         texto = arquivo.read_text(encoding="utf-8")
         # UM arquivo pode declarar VARIOS routers — `setup_api` tem
         # `/api/profiles` e `/api/setup`. Por isso o prefixo e resolvido pelo
@@ -437,9 +442,17 @@ def _rotas_do_backend() -> set[tuple[str, str]]:
         # por arquivo: um prefixo por arquivo casaria `/api/profiles/status`,
         # que nao existe, e deixaria `/api/setup/status` de fora.
         prefixo = ""
+        # Sem o `\)` no fim dos dois padroes. Ele exigia que o parentese fechasse
+        # logo depois da string, e por isso `APIRouter(prefix="/api/store",
+        # tags=[...])` e `@router.post("", status_code=201)` nao casavam — duas
+        # formas idiomaticas do FastAPI, e as duas saiam do teste em silencio.
+        #
+        # `patch` na alternancia porque `PATCH /api/conversations/{id}` existe.
+        # Sem ele a chamada da tela nao achava rota nenhuma e o teste acusava a
+        # TELA por um furo do extrator.
         for m in re.finditer(
-            r'APIRouter\(prefix="([^"]+)"\)'
-            r'|@(?:app|router)\.(get|post|put|delete)\("([^"]*)"\)',
+            r'APIRouter\(prefix="([^"]+)"'
+            r'|@(?:app|router)\.(get|post|put|patch|delete)\("([^"]*)"',
             texto,
         ):
             if m.group(1) is not None:
@@ -519,6 +532,36 @@ def test_the_call_extractor_actually_sees_the_calls():
     assert ("GET", "/api/runs") in caminhos
 
 
+def test_o_extrator_do_BACKEND_tambem_ve_as_rotas():
+    """O meta-teste que faltava, e a ausencia dele custou caro.
+
+    O meta-teste acima guarda o extrator do FRONTEND contra "nao casar nada faz
+    o teste passar sempre". O mesmo modo de falha estava aberto do lado do
+    BACKEND, e passou: o `glob` nao era recursivo, os dois padroes exigiam `)`
+    logo depois da string, e `patch` nao estava na alternancia. Resultado — as
+    rotas de armazenamento entraram e ficaram sem checagem de contrato, com o
+    teste verde.
+
+    Defender um lado e nao o outro e pior que nao defender nenhum: o verde
+    afirma cobertura que nao existe.
+
+    As asserções abaixo sao o piso, e cada uma cobre uma das quatro cegueiras.
+    """
+    rotas = _rotas_do_backend()
+    assert len(rotas) >= 30, f"o extrator viu so {len(rotas)} rotas"
+
+    # Router em SUBPACOTE — o `glob` nao recursivo.
+    assert ("GET", "/api/conversations") in rotas
+    # `APIRouter(prefix=..., tags=[...])` — o `\)` no fim do padrao.
+    assert ("GET", "/api/store") in rotas
+    # `@router.post("", status_code=201)` — o mesmo `\)`, agora no decorador.
+    assert ("POST", "/api/conversations") in rotas
+    # `patch` na alternancia de verbos.
+    assert ("PATCH", "/api/conversations/{conversa_id}") in rotas
+    # Rota sem prefixo de router, declarada em `app` — nao pode ter regredido.
+    assert ("GET", "/api/health") in rotas
+
+
 def test_every_frontend_call_uses_a_method_the_backend_serves():
     """O metodo que a tela manda tem de ser o metodo que a rota aceita.
 
@@ -583,7 +626,18 @@ def credencial(tmp_path, monkeypatch):
 
     monkeypatch.setattr(credenciais, "ARQUIVO", tmp_path / "credentials.json")
 
-    variaveis = {nome for p in PROVIDERS for nome in p.key_envs}
+    # As tres do backend compativel entram na limpeza junto: o slot `compat`
+    # escreve nelas, e uma delas vazando faz `detect_backend` escolher o
+    # provedor errado em qualquer teste que rode depois.
+    variaveis = {nome for p in PROVIDERS for nome in p.key_envs} | {
+        "JUDGE_BASE_URL",
+        "JUDGE_API_KEY",
+        "JUDGE_MODEL",
+        "DELPHI_COMPAT_PROVIDER",
+        "ANTHROPIC_FOUNDRY_API_KEY",
+        "ANTHROPIC_FOUNDRY_RESOURCE",
+        "ANTHROPIC_FOUNDRY_BASE_URL",
+    }
     antes = {nome: os.environ.get(nome) for nome in variaveis}
     for nome in variaveis:
         os.environ.pop(nome, None)
@@ -660,42 +714,93 @@ def test_the_credentials_file_is_not_readable_by_anyone_else(credencial):
     arquivo com a chave e legivel por outro usuario da maquina. A janela e curta
     e existe.
     """
+    import platform
     import stat
 
     cliente, credenciais = credencial
     cliente.post("/api/credentials/openai", json={"key": SEGREDO})
 
+    if platform.system() == "Windows":
+        # PULA, e o motivo e o proprio limite da plataforma.
+        #
+        # `chmod` no Windows so mexe no bit de somente-leitura: nao ha modo POSIX
+        # para conferir, e o arquivo continua legivel por outros usuarios da
+        # maquina. Falhar aqui daria a suite vermelha para todo contribuidor
+        # Windows — e o processo deste repositorio exige `uv run pytest` verde
+        # antes de commitar, entao o teste impediria a contribuicao em vez de
+        # proteger a chave.
+        #
+        # A garantia que SOBREVIVE em toda plataforma e o arquivo estar FORA do
+        # repositorio, e ela tem teste proprio. O limite do Windows esta dito na
+        # tela e no README, e nao escondido num skip.
+        import pytest
+
+        pytest.skip(
+            "chmod no Windows so mexe no bit de somente-leitura; o limite esta "
+            "declarado na tela em vez de verificado aqui"
+        )
+
     modo = stat.S_IMODE(credenciais.ARQUIVO.stat().st_mode)
     assert modo == 0o600, f"permissao {oct(modo)}, esperado 0o600"
 
 
-def test_the_shell_wins_over_the_saved_file(credencial):
-    """Variavel ja exportada nao e sobrescrita pelo que estava salvo.
+def test_what_you_saved_in_the_UI_wins_over_a_shell_export(credencial):
+    """A REGRA VIROU, e este teste guarda a inversao com o motivo.
 
-    Quem exportou no shell fez a escolha mais explicita das duas. Uma sessao de
-    estudo que precisa de uma chave especifica nao pode ser silenciosamente
-    trocada por algo que ficou salvo semanas atras — e o efeito seria um estudo
-    rodado com o juiz errado, que e o tipo de erro que nao aparece no resultado.
+    Ela dizia o contrario — "o shell ganha do arquivo" — com este argumento: quem
+    exportou fez a escolha mais explicita das duas, e uma sessao de estudo que
+    precisa de uma chave especifica nao pode ser trocada em silencio por algo
+    salvo semanas atras.
+
+    O argumento importava, e faltava nele o fato central desta plataforma: **ela
+    e local e de um usuario so.** "O shell" e "a tela" sao a MESMA pessoa. A regra
+    vinha de um mundo em que o ambiente pertence a quem opera o servidor e a
+    interface a quem usa; aqui os dois sao a mesma pessoa, rodando os modelos
+    dela.
+
+    O efeito era o pior possivel: colar a chave na tela, ver funcionar, reiniciar,
+    e a plataforma ignorar a escolha em favor de um `export` esquecido num
+    `.zshrc` — sem dizer nada.
+
+    O que a regra antiga protegia de verdade era contra TROCA SILENCIOSA, e isso
+    continua: `shadowing` diz que ha um export ativo fora de uso.
     """
     import os
 
     cliente, credenciais = credencial
-    cliente.post("/api/credentials/openai", json={"key": "do-arquivo"})
+    cliente.post("/api/credentials/openai", json={"key": "da-tela"})
 
     # `os.environ` direto, e NAO `monkeypatch.setenv`.
     #
     # A ordem de teardown morde aqui: `monkeypatch` e montado antes da fixture
     # `credencial` (ela depende dele), entao e desmontado DEPOIS. Ele gravaria
-    # como "valor original" o `do-arquivo` que a linha acima acabou de escrever,
-    # e no teardown reporia esse valor por cima da restauracao da fixture — a
-    # chave vazava para `test_eval.py` e quebrava quatro testes a dez arquivos
-    # de distancia, nenhum deles sobre credencial.
+    # como "valor original" o `da-tela` que a linha acima acabou de escrever, e no
+    # teardown reporia esse valor por cima da restauracao da fixture — a chave
+    # vazava para `test_eval.py` e quebrava quatro testes a dez arquivos de
+    # distancia, nenhum deles sobre credencial.
     os.environ["OPENAI_API_KEY"] = "do-shell"
     credenciais.carregar_do_disco()
-    assert os.environ["OPENAI_API_KEY"] == "do-shell"
+    assert os.environ["OPENAI_API_KEY"] == "da-tela"
 
     situacao = {s.provider: s for s in credenciais.situacao()}
-    assert situacao["openai"].source == "shell"
+    assert situacao["openai"].source == "file"
+    assert situacao["openai"].shadowing is True, (
+        "a inversao precisa ser visivel: quem exportou tem de ver que a variavel "
+        "dele nao esta em uso"
+    )
+
+
+def test_the_shadowed_value_never_crosses_the_api(credencial):
+    """O valor sombreado e uma credencial como qualquer outra."""
+    import os
+
+    cliente, credenciais = credencial
+    cliente.post("/api/credentials/openai", json={"key": "da-tela"})
+    os.environ["OPENAI_API_KEY"] = SEGREDO
+    credenciais.carregar_do_disco()
+
+    listagem = cliente.get("/api/credentials")
+    assert SEGREDO not in listagem.text, "o valor sombreado vazou na listagem"
 
 
 def test_an_unknown_provider_is_a_404_not_a_500(credencial):
@@ -711,3 +816,176 @@ def test_an_empty_key_is_refused(credencial):
     cliente, _ = credencial
     assert cliente.post("/api/credentials/openai", json={"key": ""}).status_code == 422
     assert cliente.post("/api/credentials/openai", json={"key": "   "}).status_code == 422
+
+
+def test_o_foundry_se_liga_pela_API_com_chave_e_recurso(credencial):
+    """Duas coisas num pedido, e nenhuma delas volta.
+
+    O Foundry ja julgava quando a variavel estava exportada. O que faltava era
+    ligar sem `export` + reiniciar — que e a regra que esta plataforma abandonou.
+    """
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/foundry",
+        json={"key": SEGREDO, "resource": "meu-recurso"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert SEGREDO not in resp.text, "a chave voltou na resposta"
+
+    corpo = resp.json()
+    assert corpo["configured"] is True
+    assert corpo["resource"] == "meu-recurso"
+
+    lido = cliente.get("/api/credentials/foundry")
+    assert lido.status_code == 200
+    assert SEGREDO not in lido.text
+
+
+def test_o_foundry_SEM_recurso_e_422_e_nao_grava_meia_configuracao(credencial):
+    """So a chave e o pior dos dois estados.
+
+    Com ela gravada e o recurso faltando, `detect_backend` passa a ESCOLHER o
+    Foundry — e a falhar em toda chamada. Nao configurar nada e melhor.
+    """
+    import os
+
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/foundry", json={"key": SEGREDO, "resource": ""}
+    )
+    assert resp.status_code == 422
+    assert "recurso" in resp.text.lower() or "resource" in resp.text.lower()
+    assert os.environ.get("ANTHROPIC_FOUNDRY_API_KEY") != SEGREDO
+
+
+def test_a_rota_do_foundry_nao_e_engolida_pelo_curinga(credencial):
+    """`/foundry` e rota, nao nome de provedor. Mesma armadilha de `/compat`."""
+    cliente, _ = credencial
+    cliente.put(
+        "/api/credentials/foundry",
+        json={"key": SEGREDO, "resource": "meu-recurso"},
+    )
+    resp = cliente.delete("/api/credentials/foundry")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["configured"] is False
+
+
+# ── o catalogo: onde a chave NASCE, e quem pode ser jurado ────────────────
+
+
+def test_o_catalogo_diz_onde_a_chave_nasce(credencial):
+    """Cada provedor vem com a URL do console.
+
+    Sem isto, "configure sua chave" e uma instrucao que nao instrui: a pessoa
+    tem de descobrir sozinha que a chave da Gemini nasce no AI Studio e nao no
+    Google Cloud, e o caminho errado leva a uma tela de faturamento. O link e a
+    diferenca entre uma tela que pede e uma tela que leva.
+
+    O catalogo tambem NAO traz preco nem limite de taxa — eles envelhecem em
+    semanas, e estar errado sobre dinheiro e o pior tipo de errado. Ha teste
+    disso em `test_provedores.py`; aqui garante-se que a rota nao os inventou.
+    """
+    cliente, _ = credencial
+    resp = cliente.get("/api/credentials/catalog")
+    assert resp.status_code == 200
+
+    corpo = resp.json()
+    assert corpo["checked_at"], "sem data de conferencia nao se sabe se envelheceu"
+
+    por_nome = {p["provider"]: p for p in corpo["providers"]}
+    assert por_nome["gemini"]["console"] == "https://aistudio.google.com/apikey"
+    assert por_nome["openrouter"]["base_url"] == "https://openrouter.ai/api/v1"
+
+    bruto = resp.text.lower()
+    for proibido in ("price", "preco", "rate_limit", "tokens_per"):
+        assert proibido not in bruto, f"o catalogo passou a afirmar {proibido!r}"
+
+
+def test_agregador_no_catalogo_NAO_pode_ser_jurado(credencial):
+    """`can_be_juror: false` no agregador, e o motivo nao e desconfianca.
+
+    A lei do juri exige familias diferentes entre si e diferentes dos
+    candidatos: erro correlacionado entre jurados faz o painel de tres virar um
+    jurado contado tres vezes, e a concordancia que o relatorio mede sai alta
+    por construcao. Num agregador nao se sabe qual provedor atendeu — dois
+    "jurados diferentes" podem ser o mesmo peso.
+
+    A tela precisa deste campo para nao oferecer o assento. Deixar a checagem
+    para o backend faria a pessoa montar o juri, rodar e receber a recusa
+    depois de escolher tudo.
+    """
+    cliente, _ = credencial
+    por_nome = {
+        p["provider"]: p for p in cliente.get("/api/credentials/catalog").json()["providers"]
+    }
+
+    assert por_nome["openrouter"]["can_be_juror"] is False
+    assert por_nome["openrouter"]["family"] is None
+    assert por_nome["anthropic"]["can_be_juror"] is True
+    # Local pode julgar — a lei e sobre FAMILIA — mas a familia sai do modelo, e
+    # nao do nome do provedor. Ollama serve Llama, Qwen, Mistral e o que baixar.
+    assert por_nome["ollama"]["can_be_juror"] is False
+
+
+def test_conectar_pelo_compat_nao_pede_base_url_e_nao_devolve_a_chave(credencial):
+    """A pessoa escolhe o provedor e cola a chave. A base URL vem da tabela.
+
+    E o ponto inteiro do slot: hoje conectar o OpenRouter exige saber que a base
+    e `https://openrouter.ai/api/v1`, dado que esta no console dele a tres
+    cliques, num lugar que quem esta comecando nao sabe procurar.
+    """
+    import os
+
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/compat",
+        json={"provider": "openrouter", "key": SEGREDO, "model": "llama-3.1-8b:free"},
+    )
+    assert resp.status_code == 200
+    assert SEGREDO not in resp.text, "a chave voltou na resposta do slot compat"
+
+    corpo = resp.json()
+    assert corpo["configured"] is True
+    assert corpo["base_url"] == "https://openrouter.ai/api/v1"
+    assert corpo["label"] == "OpenRouter"
+    assert os.environ["JUDGE_API_KEY"] == SEGREDO
+
+    lido = cliente.get("/api/credentials/compat")
+    assert lido.status_code == 200
+    assert SEGREDO not in lido.text, "a chave voltou na leitura do slot compat"
+
+
+def test_a_rota_compat_nao_e_engolida_pelo_curinga_de_provedor(credencial):
+    """`/compat` e rota, nao nome de provedor.
+
+    `DELETE /api/credentials/{provider}` casaria com `/compat` se fosse
+    declarada antes, e o resultado seria um 404 dizendo "provedor desconhecido:
+    'compat'" no botao de desconectar — um erro que acusa a pessoa de ter
+    escolhido um provedor que ela nunca escolheu.
+    """
+    cliente, _ = credencial
+    cliente.put(
+        "/api/credentials/compat",
+        json={"provider": "groq", "key": SEGREDO, "model": "llama-3.3-70b"},
+    )
+
+    resp = cliente.delete("/api/credentials/compat")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["configured"] is False
+
+
+def test_o_compat_recusa_provedor_de_sdk_proprio_com_422(credencial):
+    """A Anthropic nao tem `chat/completions`: nao ha base URL para preencher.
+
+    422 e nao 500, e com o motivo legivel — aceitar gravaria `JUDGE_BASE_URL`
+    vazio e o erro apareceria na primeira chamada do lote, falando de variavel
+    de ambiente em vez de da escolha feita no formulario.
+    """
+    cliente, _ = credencial
+    resp = cliente.put(
+        "/api/credentials/compat",
+        json={"provider": "anthropic", "key": SEGREDO, "model": "claude-sonnet-5"},
+    )
+    assert resp.status_code == 422
+    assert "SDK" in resp.json()["detail"]
+    assert SEGREDO not in resp.text

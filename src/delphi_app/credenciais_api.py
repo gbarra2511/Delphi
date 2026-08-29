@@ -15,6 +15,8 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from delphi import provedores
+
 from . import credenciais
 
 
@@ -29,6 +31,79 @@ class SituacaoDoProvedor(BaseModel):
     env: str
     configured: bool
     source: str | None = None
+    #: Ha um `export` ativo no shell que o arquivo esta SOMBREANDO.
+    #:
+    #: A precedencia virou — o que a pessoa salvou pela tela ganha no boot —, e
+    #: sem este campo a inversao seria silenciosa. Quem exportou continuaria
+    #: achando que a variavel dele esta em uso.
+    shadowing: bool = False
+
+
+class ProvedorDoCatalogo(BaseModel):
+    """Onde a chave nasce, e se o provedor pode ocupar assento no juri.
+
+    Sem campo de preco nem de limite de taxa, e essa ausencia e deliberada: eles
+    envelhecem em semanas e a tela ficaria errada sobre dinheiro sem que ninguem
+    editasse. A interface LINKA para o console, e a autoridade sobre o termo fica
+    com quem a tem.
+    """
+
+    provider: str
+    label: str
+    #: `None` so no que e local — nao ha console para o Ollama.
+    console: str | None
+    base_url: str | None
+    openai_compatible: bool
+    #: `None` em agregador. Ver `delphi.provedores`.
+    family: str | None
+    free_tier: bool
+    #: A tela usa isto para NAO oferecer o assento. Deixar a checagem so no
+    #: backend faria a pessoa montar o juri inteiro e receber a recusa no fim.
+    can_be_juror: bool
+
+
+class Catalogo(BaseModel):
+    #: Data em que os enderecos foram conferidos. Console muda, e uma tela que
+    #: nao diz quando foi conferida nao da como saber se envelheceu.
+    checked_at: str
+    providers: list[ProvedorDoCatalogo]
+
+
+class SituacaoDoCompat(BaseModel):
+    """O slot compativel. Sem campo de chave — mesma razao do modulo."""
+
+    provider: str | None
+    label: str | None
+    base_url: str | None
+    model: str | None
+    configured: bool
+
+
+class SituacaoDoFoundry(BaseModel):
+    """O slot do Foundry. Sem campo de chave — mesma razao do modulo."""
+
+    configured: bool
+    resource: str | None
+    base_url: str | None
+    source: str | None
+
+
+class EnvioDeFoundry(BaseModel):
+    key: str = Field(min_length=1, description="A chave. Entra e nao volta.")
+    #: O NOME do recurso da Azure AI ou a URL completa do endpoint. Obrigatorio:
+    #: so a chave nao liga nada, e gravar meia configuracao faz
+    #: `detect_backend` ESCOLHER o Foundry e falhar em toda chamada.
+    resource: str = Field(min_length=1)
+    persist: bool = True
+
+
+class EnvioDeCompat(BaseModel):
+    provider: str = Field(min_length=1)
+    key: str = Field(min_length=1, description="A chave. Entra e nao volta.")
+    #: Obrigatorio: o backend compativel nao tem default de modelo, e sem ele a
+    #: falha apareceria na primeira chamada do lote em vez de no formulario.
+    model: str = Field(min_length=1)
+    persist: bool = True
 
 
 class EnvioDeChave(BaseModel):
@@ -41,6 +116,7 @@ class EnvioDeChave(BaseModel):
 
 def create_credentials_router() -> APIRouter:
     router = APIRouter(prefix="/api/credentials")
+    jurados = provedores.podem_ser_jurados()
 
     def _situacoes() -> list[SituacaoDoProvedor]:
         return [
@@ -51,6 +127,89 @@ def create_credentials_router() -> APIRouter:
     def listar() -> list[SituacaoDoProvedor]:
         """Quais provedores tem credencial, e de onde ela veio. Sem valores."""
         return _situacoes()
+
+    # ── `/catalog` e `/compat` ANTES do curinga `/{provider}` ─────────────
+    #
+    # Ordem de declaracao e o que decide o casamento no FastAPI. Se `/{provider}`
+    # viesse antes, `DELETE /api/credentials/compat` cairia no handler de
+    # provedor e o botao de desconectar responderia "provedor desconhecido:
+    # 'compat'" — um erro que acusa a pessoa de ter escolhido algo que ela nunca
+    # escolheu. Ha teste que falha se alguem reordenar.
+
+    @router.get("/catalog")
+    def catalogo() -> Catalogo:
+        """Onde cada chave nasce. Nenhuma credencial envolvida."""
+        return Catalogo(
+            checked_at=provedores.CONFERIDO_EM,
+            providers=[
+                ProvedorDoCatalogo(
+                    provider=p.nome,
+                    label=p.rotulo,
+                    console=p.console,
+                    base_url=p.base_url,
+                    openai_compatible=p.compativel_openai,
+                    family=p.familia,
+                    free_tier=p.tem_camada_gratis,
+                    can_be_juror=p in jurados,
+                )
+                for p in provedores.PROVEDORES
+            ],
+        )
+
+    @router.get("/foundry")
+    def ler_foundry() -> SituacaoDoFoundry:
+        """O que a tela pode saber do Foundry. **Nunca** a chave."""
+        return SituacaoDoFoundry(**vars(credenciais.situacao_do_foundry()))
+
+    @router.put("/foundry")
+    def ligar_foundry(envio: EnvioDeFoundry) -> SituacaoDoFoundry:
+        """Liga o Claude via Microsoft Foundry: chave E recurso.
+
+        `PUT` porque e um slot substituido por inteiro, como o compat: as
+        variaveis sao globais ao processo e nao existe "um segundo Foundry".
+        """
+        try:
+            credenciais.guardar_foundry(
+                envio.key, recurso=envio.resource, persistir=envio.persist
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return SituacaoDoFoundry(**vars(credenciais.situacao_do_foundry()))
+
+    @router.delete("/foundry")
+    def desligar_foundry() -> SituacaoDoFoundry:
+        return SituacaoDoFoundry(**vars(credenciais.apagar_foundry()))
+
+    @router.get("/compat")
+    def ler_compat() -> SituacaoDoCompat:
+        """Qual provedor compativel esta ligado. **Nunca** a chave."""
+        return SituacaoDoCompat(**vars(credenciais.situacao_do_compat()))
+
+    @router.put("/compat")
+    def ligar_compat(envio: EnvioDeCompat) -> SituacaoDoCompat:
+        """Liga um provedor compativel preenchendo a base URL pela tabela.
+
+        `PUT` e nao `POST` porque e UM slot, substituido por inteiro: as tres
+        variaveis (`JUDGE_BASE_URL`, `JUDGE_API_KEY`, `JUDGE_MODEL`) sao globais,
+        entao nao existe "adicionar um segundo".
+        """
+        try:
+            credenciais.guardar_compat(
+                envio.provider,
+                envio.key,
+                modelo=envio.model,
+                persistir=envio.persist,
+            )
+        except KeyError:
+            raise HTTPException(404, f"Provedor desconhecido: {envio.provider!r}")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return SituacaoDoCompat(**vars(credenciais.situacao_do_compat()))
+
+    @router.delete("/compat")
+    def desligar_compat() -> SituacaoDoCompat:
+        """Desliga o slot e limpa o arquivo."""
+        return SituacaoDoCompat(**vars(credenciais.apagar_compat()))
 
     @router.post("/{provider}")
     def salvar(provider: str, envio: EnvioDeChave) -> list[SituacaoDoProvedor]:

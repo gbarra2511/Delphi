@@ -18,6 +18,9 @@ import { JudgePage } from "../features/eval/JudgePage";
 import { ToolsPage } from "../features/tools/ToolsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SetupPage } from "../features/setup/SetupPage";
+import { ConversationsPage } from "../features/conversations/ConversationsPage";
+import { AssetsPage } from "../features/assets/AssetsPage";
+import { StorePage } from "../features/store/StorePage";
 
 /**
  * O mapa de rotas.
@@ -74,6 +77,15 @@ export const router = createBrowserRouter([
       { path: "arena", element: <ArenaPage /> },
       { path: "relay", element: <RelayPage /> },
       { path: "probe", element: <EvalPage /> },
+      /*
+       * As conversas de Arena e Relay, e o acervo de imagens.
+       *
+       * Ficam em "explorar" e nao em "configuracao" porque nao sao ajuste:
+       * sao a exploracao que ANTECEDE o estudo. A rodada continua sendo o
+       * artefato, e nenhuma das duas telas escreve dentro de `runs/`.
+       */
+      { path: "conversations", element: <ConversationsPage /> },
+      { path: "assets", element: <AssetsPage /> },
 
       // ── configuração ────────────────────────────────────────────────
       { path: "config", element: <ConfigPage /> },
@@ -85,6 +97,13 @@ export const router = createBrowserRouter([
       { path: "config/keys", element: <CredentialsPage /> },
       { path: "config/tools", element: <ToolsPage /> },
       { path: "config/params", element: <SettingsPage /> },
+      /*
+       * Armazenamento. Esta tela existe pela mesma licao que fez o servidor
+       * subir com ambiente incompleto: a tela que ensina a configurar so
+       * existe DENTRO do servidor, e exigir a variavel de ambiente antes
+       * repetiria o erro de pedir o problema resolvido para poder ajudar.
+       */
+      { path: "config/storage", element: <StorePage /> },
 
       /*
        * Redirecionamentos dos caminhos antigos.

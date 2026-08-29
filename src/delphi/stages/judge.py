@@ -27,6 +27,14 @@ from delphi.run.store import RunStore
 #: inteira em backoff.
 DEFAULT_CONCURRENCY = 4
 
+#: Quantos pares entram num bloco quando os assentos sao LOCAIS.
+#:
+#: Dentro do bloco o laco e por JURADO, entao cada modelo carrega uma vez por
+#: bloco em vez de uma vez por chamada. Oito e o equilibrio: reduz as trocas por
+#: um fator de oito e mantem a granularidade de retomada em oito pares — uma
+#: queda perde no maximo isso, e nao a bateria.
+LOTE_LOCAL = 8
+
 
 class JudgeBackendLike(Protocol):
     """O que o estagio precisa de um backend. Estrutural, como todo o resto."""
@@ -209,38 +217,98 @@ async def judge(
     limite = asyncio.Semaphore(max(1, concurrency))
     feitos = 0
 
-    for case_id, index, respostas in pendentes:
-        case = casos.get(case_id)
-        if case is None:
+    # O TAMANHO DO BLOCO DEPENDE DE ONDE OS PESOS MORAM.
+    #
+    # Com assento remoto, um par por bloco e o certo: o gargalo e latencia, e
+    # disparar as seis requisicoes juntas paga.
+    #
+    # Com assento LOCAL e o oposto. Dois modelos nao ficam residentes ao mesmo
+    # tempo: o Ollama descarrega um para carregar o outro, e cada troca custa
+    # mais que a inferencia. Intercalando tres jurados, uma bateria de 40 casos
+    # dava 240 chamadas com troca em quase todas — horas onde levaria minutos, e
+    # a conclusao de quem esperou e que juri local nao presta.
+    #
+    # Em bloco, com o laco por JURADO dentro dele, cada modelo carrega uma vez
+    # por bloco. O veredito continua sendo gravado por PAR ao fim do bloco: uma
+    # queda perde no maximo um bloco, e nao a bateria. Inverter o laco por
+    # completo carregaria cada modelo uma unica vez e nao gravaria nada ate o
+    # ultimo jurado terminar — otimizacao paga com resumibilidade.
+    tamanho = LOTE_LOCAL if _todos_locais(backends) else 1
+
+    for inicio in range(0, len(pendentes), tamanho):
+        bloco = [
+            (cid, idx, resp)
+            for cid, idx, resp in pendentes[inicio : inicio + tamanho]
+            if casos.get(cid) is not None
+        ]
+        if not bloco:
             continue
 
-        pedidos = protocol.render(case, respostas)
-        replies = await asyncio.gather(
-            *(_dispatch(p, backends, protocol.name, rubric_sha, cache, limite) for p in pedidos)
-        )
+        # Todas as requisicoes do bloco, com o par de origem preso a cada uma.
+        pedidos: list[tuple[int, JudgeRequest]] = []
+        for i, (cid, _, resp) in enumerate(bloco):
+            for pedido in protocol.render(casos[cid], resp):
+                pedidos.append((i, pedido))
 
-        veredito: Verdict = protocol.aggregate(list(replies))
-        store.append_verdict(
-            VerdictRecord(
-                case_id=case_id,
-                sample_index=index,
-                protocol=protocol.name,
-                verdict=veredito.to_dict(),
+        # AGRUPA POR JURADO. `render` ja emite por jurado dentro de um par; o que
+        # falta e nao intercalar os pares. Ordem estavel para o despacho ser
+        # reproduzivel — e o `sorted` mantem a ordem relativa de cada grupo.
+        pedidos.sort(key=lambda t: str(t[1].meta.get("juror", "")))
+
+        respostas_do_bloco: dict[int, list[JudgeReply]] = {i: [] for i in range(len(bloco))}
+        replies = await asyncio.gather(
+            *(
+                _dispatch(p, backends, protocol.name, rubric_sha, cache, limite)
+                for _, p in pedidos
             )
         )
-        feitos += 1
+        for (i, _), reply in zip(pedidos, replies):
+            respostas_do_bloco[i].append(reply)
 
-        yield {
-            "type": "verdict",
-            "case_id": case_id,
-            "sample_index": index,
-            "winner": veredito.winner,
-            "position_consistent": veredito.position_consistent,
-            "done": feitos,
-            "total": len(pendentes),
-        }
+        for i, (case_id, index, _) in enumerate(bloco):
+            veredito: Verdict = protocol.aggregate(respostas_do_bloco[i])
+            store.append_verdict(
+                VerdictRecord(
+                    case_id=case_id,
+                    sample_index=index,
+                    protocol=protocol.name,
+                    verdict=veredito.to_dict(),
+                )
+            )
+            feitos += 1
+
+            yield {
+                "type": "verdict",
+                "case_id": case_id,
+                "sample_index": index,
+                "winner": veredito.winner,
+                "position_consistent": veredito.position_consistent,
+                "done": feitos,
+                "total": len(pendentes),
+            }
 
     yield {"type": "done", "judged": feitos, "total": len(pares)}
+
+
+def _todos_locais(backends: dict[str, JudgeBackendLike]) -> bool:
+    """Todos os assentos rodam nesta maquina?
+
+    A pergunta e sobre TODOS, e nao sobre algum: com um assento remoto no meio, o
+    bloco nao ajuda — o remoto nao tem custo de troca e passa a esperar o local
+    terminar o grupo dele. Misturar as duas estrategias e trabalho de outro dia; o
+    caso que doi hoje e o juri inteiro local, que e o unico que roda sem cartao.
+
+    A deteccao e pela base URL apontando para o Ollama. Ela vem do dono do
+    endereco, entao `OLLAMA_HOST` e respeitado aqui de graca.
+    """
+    from delphi.backends import ollama_host
+
+    if not backends:
+        return False
+    host = ollama_host()
+    return all(
+        str(getattr(b, "base_url", "") or "").startswith(host) for b in backends.values()
+    )
 
 
 async def _dispatch(

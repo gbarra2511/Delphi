@@ -226,18 +226,51 @@ def create_annotation_router(
 
     @router.get("/{run_id}/progress")
     def progresso(run_id: str) -> dict:
-        """Contagem por anotador. NAO revela quais itens sao reteste."""
+        """Contagem por anotador. NAO revela quais itens sao reteste.
+
+        ## Quem aparece aqui sai do DISCO, e nao da configuracao
+
+        Isto iterava `annotators`, a lista configurada. Quando ninguem configura
+        nada — o caso normal desta plataforma, porque o nome digitado na tela e
+        que define a fila — essa lista e `["*"]`, um curinga de PERMISSAO e nao
+        uma pessoa. Nenhuma anotacao tem `annotator == "*"`, entao:
+
+        - `completed` saia 0 para o curinga, sempre;
+        - `total` saia 0 para qualquer pessoa real, porque a fila era construida
+          para `"*"`;
+        - e o trabalho ja feito ficava INVISIVEL.
+
+        Achado num run de demonstracao com 60 anotacoes de `ana` e `bruno` no
+        disco: a tela dizia "0 de 82".
+
+        Numa ferramenta local a lista configurada nao e a verdade — o disco e.
+        Quem rotulou esta escrito em `annotations.jsonl`. A lista configurada
+        continua entrando, para que alguem convidado e que ainda nao comecou
+        apareca com zero em vez de nao existir.
+        """
         store = _store(run_id)
         anotacoes = store.read_annotations()
-        fila = _fila(run_id)
+
+        # O curinga nao e pessoa: ele diz "qualquer nome serve", e nao "existe
+        # alguem chamado asterisco".
+        configurados = [quem for quem in annotators if quem != "*"]
+        do_disco = sorted({a.annotator for a in anotacoes if a.annotator})
+        pessoas = list(dict.fromkeys(configurados + do_disco))
+
         return {
             "annotators": [
                 {
                     "annotator": quem,
                     "completed": sum(1 for a in anotacoes if a.annotator == quem),
-                    "total": sum(1 for a in fila if a.annotator == quem),
+                    # A fila de CADA pessoa, e nao a do curinga: com `"*"` na
+                    # construcao, todo item saia atribuido ao curinga e o total
+                    # de qualquer pessoa real era 0 — "3 de 0" nao e fracao, e
+                    # sugere que ela fez mais do que existia.
+                    "total": sum(
+                        1 for a in _fila(run_id, [quem]) if a.annotator == quem
+                    ),
                 }
-                for quem in annotators
+                for quem in pessoas
             ]
         }
 

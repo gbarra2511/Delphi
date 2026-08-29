@@ -6,6 +6,7 @@ import { StageRail } from "./components/StageRail";
 import { useResource } from "../../shared/lib/useResource";
 import { contagem, dataHora, shaCurto } from "../../shared/lib/format";
 import {
+  Comando,
   ActionButton,
   ChevronRightIcon,
   CommitIcon,
@@ -21,16 +22,9 @@ import {
   StatusBadge,
 } from "../../shared/ui";
 import { useT } from "../../shared/i18n";
+import { LancarEstudo } from "./LancarEstudo";
 
 /** Um comando copiável — o estado vazio desta plataforma quase sempre é um. */
-export function Comando({ children }: { children: string }) {
-  return (
-    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-secondary">
-      {children}
-    </code>
-  );
-}
-
 /**
  * O identificador de run é `<carimbo>--<rótulo>`. O carimbo ordena e o rótulo
  * é o que se lembra, então o rótulo vem grande e o carimbo como metadado —
@@ -227,6 +221,19 @@ export function RunsPage() {
         eyebrow={t.nav.grupoEstudo}
         title={t.nav.runs}
         description={t.runs.descricao}
+        /*
+          O LANÇADOR FICA AQUI, e não no painel de "próximo passo".
+
+          É a tela dos runs: o objeto que o estudo produz. Pôr o botão onde o
+          resultado aparece é o que fecha o laço — roda, e a lista abaixo ganha
+          uma linha. `aoTerminar` recarrega a lista, senão o run recém-criado
+          ficaria invisível até um F5.
+        */
+        actions={
+          <LancarEstudo
+            aoTerminar={recurso.status === "ready" ? recurso.refresh : () => {}}
+          />
+        }
         meta={
           recurso.status === "ready" && total > 0 ? (
             <>

@@ -58,6 +58,8 @@ const EN = {
     arena: "Arena",
     relay: "Relay",
     bench: "Bench",
+    conversas: "Conversations",
+    ativos: "Assets",
     docs: "Step by step",
     settings: "Settings",
     secoes: "Sections",
@@ -443,8 +445,16 @@ const EN = {
     roteadorIndisponivel: "The router is not available",
     rodandoTurno: "Running the turn",
     enviar: "Send",
-    rodapeExplicacao:
-      "The local model answers every turn — the judge then decides whether to escalate.",
+    rodapeAntes:
+      "The judge reads the message and decides first — then only the chosen model generates.",
+    rodapeDepois:
+      "The local model answers every turn — the judge then scores that answer and decides whether to escalate.",
+    modoAntes: "before",
+    modoAntesDica:
+      "The router reads the message and predicts whether the local model can handle it, BEFORE generating. Only the chosen model runs — this is the mode where escalating also saves the local generation, and it is what the word “routing” describes. In exchange it is a prediction: it can be wrong in a way the other mode cannot.",
+    modoDepois: "after",
+    modoDepoisDica:
+      "The local model answers, and the judge scores THAT answer. It is a measurement rather than a prediction, and it is the rule the deferral curve sweeps — so this is the mode that matches the study's chart. Costs one local generation plus one judge call every turn, and escalating adds the remote one.",
     tituloAbertura: "One conversation, two models, a decision per turn",
     descricaoAbertura:
       "The local model answers. A pointwise judge scores whether that answer is enough. Below the threshold, the turn escalates to the remote model — which receives the same conversation, so nothing is lost in the handoff.",
@@ -520,6 +530,10 @@ const EN = {
     empate: "tie",
     vence: (letra: string) => `${letra} wins`,
     juizIndisponivel: "judge unavailable",
+    juizFalhouEmTudo: (n: number): string =>
+      n === 1
+        ? "No case judged: the judge was on and the single call failed. This is a credential or provider problem, not a switch."
+        : `No case judged: the judge was on and all ${n} calls failed. This is a credential or provider problem, not a switch.`,
     naoJulgado: "not judged",
     doCache: "from cache",
     criterio: "Criterion",
@@ -532,11 +546,6 @@ const EN = {
     porqueMaisDeUmaFamilia: "Why more than one family",
     regraJuriTexto:
       "The jury composition rule is strict: no juror from the same family as the candidates, and the families must differ from each other. With a single provider, a “jury” is one model answering three times — perfectly correlated errors, and inter-juror agreement would come out high by construction rather than by genuine accord. The literature measures roughly two effectively independent votes in a panel of nine similar judges.",
-    assentoPrefixo:
-      "Every seat in the profile declares its own provider, and a missing credential in a seat is an",
-    erroPalavra: "error",
-    assentoSufixo:
-      ", not a silent substitution: a juror that asked for Gemini and got Claude would judge anyway, and lie in the manifest.",
     emUso: "in use",
     emUsoDica:
       "This is the one that runs when the judge is on. JUDGE_PROVIDER switches it.",
@@ -586,11 +595,15 @@ const EN = {
     provedores: "Providers",
     provedoresDescricao:
       "Three distinct families, and that is the point: jurors whose errors correlate are one juror counted three times.",
+    sombreada: "shell export ignored",
+    sombreadaDica:
+      "There is a different value exported in your shell for this provider, and it is NOT in use: what you saved here wins. The platform is local and single-user, so a key you pasted on screen should not be silenced by an export you forgot about — but the override is stated rather than silent. Remove the key here to go back to using the shell one.",
     doShell: "from the shell",
     doShellDica:
       "Exported in the shell before the server started. This screen cannot remove it.",
     salva: "saved",
-    salvaDica: "Saved on this machine, in ~/.delphi/credentials.json (0600).",
+    salvaDica:
+      "Saved on this machine, in ~/.delphi/credentials.json. Mode 0600 on macOS and Linux; on Windows the mode is not enforced.",
     naoConfigurada: "not configured",
     substituir: "Replace the key…",
     colar: "Paste the key…",
@@ -608,9 +621,179 @@ const EN = {
     ondeFicaInicio: "With the checkbox on, it is written to",
     ondeFicaMeio: "with permission",
     ondeFicaFim:
-      "— outside the repository, so no `git add` can ever publish it.",
+      "— outside the repository, so no `git add` can ever publish it. On Windows that permission is not enforced: `chmod` there only toggles the read-only bit, so the file stays readable by other users of the machine. Being outside the repository holds everywhere; the mode does not.",
     shellGanha:
       "A key exported in your shell wins over the saved one, and shows as “from the shell”. A study that needs a specific key must not be silently switched to something saved weeks ago.",
+
+    // ── onde a chave nasce ──
+    console: "Get a key",
+    consoleDica: (label: string): string =>
+      `Opens ${label}'s console in a new tab. This is where the key is created — not in the provider's billing page.`,
+    conferido: (data: string): string =>
+      `Console addresses checked on ${data}. Providers move them; if a link breaks, the fix is in one file.`,
+    camadaGratis: "free tier",
+    camadaGratisDica:
+      "There is a way to try it without a card. The platform does not state limits: they change in weeks, and being wrong about money is the worst kind of wrong.",
+    podeSerJurado: "juror",
+    naoPodeSerJurado: "not for the jury",
+    naoPodeSerJuradoDica:
+      "The jury needs distinct families. Here the answering provider is not knowable, so two “different jurors” may be the same weights — and the agreement the report measures would come out high by construction.",
+
+    // ── o slot compatível ──
+    compatTitulo: "Aggregator or compatible endpoint",
+    compatDescricao:
+      "One address, many models, and a free tier to try the whole thing. Serves as the remote routing target and as an Arena candidate.",
+    compatProvedor: "Provider",
+    compatEscolha: "Choose a provider…",
+    compatModelo: "Model",
+    compatModeloPlaceholder: "e.g. meta-llama/llama-3.3-70b-instruct:free",
+    compatModeloDica:
+      "Exactly as the provider names it — the id is copied from their catalogue. There is no default: a wrong name fails on the first call of the batch, and here it fails in the form.",
+    compatBase: "Base URL",
+    compatBaseDica:
+      "Filled from the platform's table. Asking you to type it would be asking you to copy something Delphi already has.",
+    compatLigar: "Connect",
+    compatDesligar: "Disconnect",
+    compatLigado: (label: string): string => `${label} connected.`,
+    compatDesligadoAviso: "Slot disconnected.",
+    compatUmSo:
+      "One slot only. The three variables the compatible backend reads are process-wide, so there is no “OpenRouter and Groq at the same time”.",
+    compatNaoJurado:
+      "An aggregator cannot hold a jury seat: you cannot know which provider answered.",
+    compatGratisAviso:
+      "A free tier often trains on what you send it. The platform promises your run data never leaves this machine — sending study cases to a free endpoint breaks that promise from the outside.",
+    // ── o Foundry ──
+    familia: "family",
+    foundryTitulo: "Claude via Microsoft Foundry",
+    foundryDescricao:
+      "The same Claude models through an Azure AI deployment. Needs two things: the key and the resource — the key alone connects nothing.",
+    foundryRecurso: "Resource",
+    foundryRecursoPlaceholder:
+      "my-resource  ·  or  https://my.services.ai.azure.com",
+    foundryRecursoDica:
+      "The name of the Azure AI resource, or the endpoint's full URL. Whichever you have — asking for the name from someone holding the URL would make you take an address apart for the platform to put it back together.",
+    foundryFamiliaDica:
+      "Foundry is a DEPLOYMENT of Claude, not a new family. Seated next to the Claude API in a jury it would be the same model counted twice, and the agreement between the two would come out near perfect — a high figure by construction, which is worse than no figure because it convinces.",
+  },
+
+  estudo: {
+    rodar: "Run the study",
+    titulo: "Run the study",
+    descricao: (perfil: string): string =>
+      `Three steps over the profile "${perfil}". The command each one runs is below, verbatim — it is the same line you would type.`,
+    confirmar: "Run all three",
+    rodarDeNovo: "Run again",
+    cancelar: "Cancel",
+    custo: {
+      gpu: "minutes of GPU",
+      money: "costs money",
+      none: "reads only",
+    },
+    falhou: "failed",
+    falhouTexto:
+      "The sequence stopped at the step above. The remaining steps were not run: judging a run that was never generated produces confusion, not an artefact.",
+    pronto: "done",
+    prontoTexto:
+      "The run is on disk with its manifest — GGUF hashes, rubric, jurors, git SHA and platform. It is the artefact, and it is what a claim rests on.",
+    falhouAoIniciar: "The study could not be started.",
+    qualPerfil: "Which study",
+    escolhaPerfil: "Choose a profile…",
+    semPerfilResolvido:
+      "Pick which study to run. There is more than one profile on disk, and choosing for you would be guessing which one you meant — the next step spends GPU minutes.",
+    nenhumPerfil:
+      "There is no study profile on disk yet. A profile is the directory with profile.yaml, the case battery and the rubric — it is what says which models are compared, by which criteria, and by which jurors.",
+  },
+
+  juri: {
+    tituloDaSala: "The jury room",
+    convocar: "Convene the jury",
+    convocarDica:
+      "The jurors judge this pair, live, with the same protocol the batch uses — including the position swap.",
+    deliberando: "Deliberating",
+    desistir: "Give up",
+    voltar: "Back to the transcript",
+    assentos: "Seats",
+    escolherJurados: "Choose the jurors",
+    semJurados: "No juror seated",
+    semJuradosDica:
+      "A jury needs at least two distinct families. Local models count — the law is about family, not about local versus remote.",
+    familiaDesconhecida: "family unknown",
+    painelNaoSeSustenta: "This is not a decorrelated panel",
+    empate: "tie",
+    inconsistente: "inconsistent under swap",
+    absteve: "abstained",
+    veredito: "Verdict",
+    swapDiscordou: "the orders disagreed",
+    swapDica:
+      "The same juror gave opposite verdicts seeing the same content in the other order. That is a failure of the judge on this pair, not a tie.",
+    naoEPainel: "not a panel",
+    abstencoes: (n: number): string =>
+      n === 1 ? "1 abstention" : `${n} abstentions`,
+    concordancia: (pct: number): string =>
+      `${pct}% of the consistent jurors voted for the winner.`,
+    concordanciaSemPainel:
+      "With jurors from the same family this figure comes out high by construction, and says nothing about agreement.",
+    excluidos: (nomes: string): string =>
+      `Excluded from the tally for inconsistency: ${nomes}. Recorded, never silent.`,
+    chamadas: (n: number): string => `${n} judge calls`,
+    rubrica: "rubric",
+    precisaDePar:
+      "Ask something first: the jury judges a pair of answers, and there is none yet.",
+    candidatoSemFamilia:
+      "One of the models being judged is not in the local list, so its family is unknown — the rule that a juror must not share a family with a candidate cannot be checked for it.",
+  },
+
+  procedencia: {
+    titulo: "Add a model",
+    descricao:
+      "Four ways in, and only one of them downloads anything. What the seat needs is a name it can call.",
+    abaInstalado: "On this machine",
+    abaArquivo: "Local file",
+    abaHub: "Hugging Face",
+    abaApi: "Remote API",
+
+    // ── o hub ──
+    placeholderBusca: "Search GGUF — model, family or author…",
+    procurar: "Search",
+    buscarPrimeiro: "Type a name and search",
+    buscarPrimeiroDica:
+      "The catalogue is large and the list is ordered by downloads, which is the cheap proxy for “this repository works”.",
+    nenhumResultado: "Nothing found",
+    nenhumResultadoDica:
+      "Only repositories that publish GGUF appear here — that is the format Ollama runs. A repository with weights in another format will not show up.",
+    precisaAceitar: "license",
+    precisaAceitarDica:
+      "This repository asks you to accept its license on the site first. Without a Hugging Face token the download fails, and the message would come from Ollama three screens away from where it could be understood.",
+    quantizacoes: "Quantization, smallest first",
+    quantizacoesDica:
+      "Choosing a quantization is choosing how much VRAM to spend. Smaller runs on less and answers worse — and how much worse is exactly what the Arena is for.",
+    abrirNoHub: "Open on Hugging Face",
+    baixar: "Download",
+    baixando: "Downloading",
+    baixadoOk: (nome: string): string => `${nome} is ready to use.`,
+    baixarDica:
+      "Delphi hands the name to Ollama, which resolves the repository, downloads, converts and registers it. Gigabytes: leave the screen open.",
+
+    // ── o que já está aqui ──
+    instaladoVazio: "No model installed",
+    instaladoVazioDica:
+      "Nothing has been pulled on this machine yet. The Hugging Face tab downloads the first one.",
+    semGguf: "no .gguf resolved",
+    semGgufDica:
+      "It answers in conversation, but it cannot enter a study: the report records the file's hash, and provenance without a file is a claim with nothing behind it.",
+    usar: "Use",
+
+    // ── arquivo ──
+    arquivoCampo: "Full path to the .gguf",
+    arquivoPlaceholder: "/Users/you/models/model-Q4_K_M.gguf",
+    arquivoConferir: "Check",
+    arquivoDica:
+      "Read before accepting, not after: architecture and quantization that differ between seats invalidate the comparison, and finding that out at configuration time costs one click.",
+
+    // ── api ──
+    apiTexto:
+      "There is nothing to download here — a remote provider runs the weights. What is missing is a key, and the keys screen has the link to each provider's console.",
+    apiBotao: "Open the keys screen",
   },
 
   ferramentas: {
@@ -673,6 +856,11 @@ const EN = {
     continuar: "Continue",
     naoConfigurado: "not configured",
     naoRodando: "not running",
+    // TRES exemplos, um por sistema. Um caminho de macOS na unica tela que pede
+    // caminho digitado a mao deixa quem esta no Windows sem referencia — e ele e
+    // exatamente quem mais precisa, porque a forma do caminho la e outra.
+    caminhoExemplo:
+      "/Users/you/models/m.Q4_K_M.gguf · /home/you/models/… · C:\\models\\…",
     modelosSalvos: "Models saved.",
 
     // Os quatro passos da tese, e o que cada um CUSTA — é o que decide se a
@@ -701,6 +889,11 @@ const EN = {
 
   modelos: {
     naoRodando: "not running",
+    // TRES exemplos, um por sistema. Um caminho de macOS na unica tela que pede
+    // caminho digitado a mao deixa quem esta no Windows sem referencia — e ele e
+    // exatamente quem mais precisa, porque a forma do caminho la e outra.
+    caminhoExemplo:
+      "/Users/you/models/m.Q4_K_M.gguf · /home/you/models/… · C:\\models\\…",
     depoisRecarregue: "Then reload this page.",
     jaNoOllama: "Already in Ollama",
     jaNoOllamaDica: "Pick from the models this Ollama already has.",
@@ -721,6 +914,174 @@ const EN = {
     umBastaParaConversar:
       "One model is enough to chat in the Arena, but not to compare.",
     escreveEm: "Writes to",
+  },
+
+  /**
+   * As três telas do armazenamento: o banco, as conversas e os ativos.
+   *
+   * **Um espaço de nomes, e não três**, porque as três nascem da mesma spec e
+   * dividem vocabulário — "sai de vista", "continua em disco", "digest". Separá-las
+   * faria a mesma frase ser escrita duas vezes, e a segunda cópia é sempre a que
+   * envelhece sozinha.
+   */
+  armazenamento: {
+    comum: {
+      indisponivelDica:
+        "The most likely cause is the configured database not answering. The Storage screen says which mode is on and how to fix it.",
+      irParaArmazenamento: "Open Storage",
+      carregarMais: "Load more",
+    },
+
+    banco: {
+      secao: "Setup",
+      titulo: "Storage",
+      descricao:
+        "Where conversations and assets are kept. The on-disk backend is a supported mode — PostgreSQL is what you connect for massive testing and concurrent annotation.",
+      modo: "Current mode",
+      atende: "serving",
+      naoAtende: "not serving",
+      disco: "On-disk backend",
+      discoDica:
+        "Nothing to install and nothing to configure: `uv run delphi` is enough, and everything is written under the data directory.",
+      postgres: "PostgreSQL",
+      conectando: "Connecting",
+      migrando: "Migrating",
+      indisponivel: "Unavailable",
+      migracaoFalhou: "Migration failed",
+      schemaIncompativel: "Incompatible schema",
+      desligado: "Disabled in this process",
+      conectadoA: "Connected to",
+      senhaMascarada:
+        "The server masks the password, and it never travels back — not even masked into a form field.",
+      origem: "Where the URL came from",
+      origemShell: "shell export",
+      origemShellDica:
+        "It was exported before the server started. Disconnecting drops it for this session, and it comes back on the next boot.",
+      origemArquivo: "saved here",
+      origemArquivoDica:
+        "Kept in `~/.delphi/credentials.json`, mode 0600, outside the repository.",
+      versao: "Schema version",
+      versaoDica: "Applied over available.",
+      migracaoPendente: "Migration pending",
+      migrar: "Apply migrations",
+      migrou: "The schema is up to date.",
+      erroMigrar: "The migration did not go through.",
+      conectarTitulo: "Connect PostgreSQL",
+      conectarDescricao:
+        "Optional. Delphi opens the connection and reads the schema before switching anything — if the database does not answer, the backend that is serving keeps serving.",
+      campoUrl: "Database URL",
+      campoUrlAria: "PostgreSQL connection URL",
+      campoUrlPlaceholder: "postgresql://user:password@host:port/database",
+      campoOculto:
+        "The field is masked because the URL carries the password. Use the example below if you started the bundled database.",
+      usarExemplo: "Use the bundled example",
+      usarExemploDica:
+        "Fills the field with the URL that matches compose.yaml. The credential there is local and fictitious.",
+      guardar: "Keep it for the next boot",
+      conectar: "Connect",
+      conectou: "Connected. Delphi now reads from PostgreSQL.",
+      erroConectar: "The database did not accept the connection.",
+      desconectar: "Disconnect",
+      desconectou: "Back to the on-disk backend.",
+      desconectarDica:
+        "Conversations written to PostgreSQL go out of view, the same way the on-disk ones do when you connect. Nothing is deleted on either side.",
+      dockerTitulo: "No database yet?",
+      dockerDescricao:
+        "compose.yaml brings a PostgreSQL on port 5433 — chosen so it does not collide with one you may already have installed.",
+      dockerNaoExecuta:
+        "This screen does not run Docker. Copy the command and run it in your terminal: a server that runs shell commands on the browser's request is a different class of problem.",
+      avisoTitulo: "Before you connect",
+      avisoConversas: (quantas: string, aoMenos: boolean): string =>
+        `${quantas}${aoMenos ? "+" : ""} conversation(s) stored on disk will go out of view.`,
+      avisoIntactas:
+        "They stay on disk, untouched. What changes is where Delphi reads from — there is no import yet.",
+      sombraTitulo: "There is an export that is not in use",
+      sombraTexto:
+        "DELPHI_DATABASE_URL is set in the environment, and the URL saved here replaced it. Changing that variable will not change anything until you disconnect.",
+      erroLer: "Could not read the storage state",
+      desligadoDica:
+        "Storage is disabled in this process. Set DELPHI_DATABASE_URL and restart the server, or start it without disabling storage.",
+    },
+
+    conversas: {
+      secao: "Explore",
+      titulo: "Conversations",
+      descricao:
+        "Every Arena and Relay session that was recorded, most recently touched first.",
+      filtroAria: "Filter by kind",
+      todas: "All",
+      arena: "Arena",
+      relay: "Relay",
+      arquivadasAria: "Archived conversations",
+      soAtivas: "Active",
+      comArquivadas: "With archived",
+      arquivada: "archived",
+      turnos: (n: number): string => `${n} ${n === 1 ? "turn" : "turns"}`,
+      semNome: (tipo: string, n: number): string =>
+        `${tipo} · ${n} ${n === 1 ? "turn" : "turns"}`,
+      semNomeDica:
+        "Nobody has named this one. The turn count is what identifies it until someone does.",
+      renomear: "Rename",
+      campoTitulo: "Conversation title",
+      salvarTitulo: "Save the title",
+      limparTitulo: "Leaving it empty clears the title.",
+      renomeou: "Title saved.",
+      arquivar: "Archive",
+      desarquivar: "Unarchive",
+      apagar: "Delete this conversation",
+      apagarTitulo: "Delete this conversation?",
+      apagarDescricao: "This one does not come back.",
+      apagarAlternativa:
+        "Archiving hides it and keeps it. Deleting removes the turns too, and a conversation that became a battery case cannot be recovered from anywhere.",
+      apagarConfirmar: "Delete for good",
+      apagou: "Conversation deleted.",
+      verTurnos: "View turns",
+      turnosTitulo: "Turns",
+      turnosVazio: "No turn was recorded in this conversation yet.",
+      turnoOrdinal: (n: number): string => `Turn ${n}`,
+      entreguePor: "delivered by",
+      erroNaResposta: "generation stopped midway",
+      erroTurnos: "Could not read the turns",
+      vazioTitulo: "No conversation recorded",
+      vazioDescricao:
+        "The Arena and the Relay write here as you talk. Open one of them and ask something.",
+      vazioFiltroTitulo: "Nothing under this filter",
+      vazioFiltroDescricao:
+        "No conversation of this kind was recorded. Try all of them, including the archived ones.",
+      erroListar: "Could not list the conversations",
+    },
+
+    ativos: {
+      secao: "Explore",
+      titulo: "Assets",
+      descricao:
+        "The images the platform can show, addressed by digest — the same bytes get the same name on any machine, which is what lets a run claim it showed the same image as another.",
+      soltar: "Drop the images here",
+      soltarDica:
+        "JPEG and PNG. The type is decided by the content, not by the file name or by what the browser declares.",
+      escolher: "Choose files",
+      escolherAria: "Choose image files to upload",
+      enviando: "Uploading…",
+      enviado: (nome: string): string => `${nome} added.`,
+      jaExistia: (nome: string): string =>
+        `${nome} was already in the collection — same bytes, same digest.`,
+      erroGrande: (nome: string): string => `${nome} is too large.`,
+      erroConteudo: (nome: string): string =>
+        `${nome} is not something we can store: only JPEG and PNG, decided by the content.`,
+      erroEnvio: (nome: string): string => `${nome} was not stored.`,
+      dimensoes: (largura: number, altura: number): string =>
+        `${largura} × ${altura}`,
+      digest: "SHA-256",
+      copiar: "Copy the full digest",
+      copiou: "Digest copied.",
+      naoCopiou: "The browser refused access to the clipboard.",
+      miniaturaAlt: (nome: string): string => `Asset ${nome}`,
+      noAcervo: (quantos: string): string => `${quantos} in the collection`,
+      vazioTitulo: "No asset yet",
+      vazioDescricao:
+        "Drop a JPEG or a PNG above, or pick the files from disk. Nothing else on the platform needs to change.",
+      erroListar: "Could not list the assets",
+    },
   },
 } satisfies Record<string, Record<string, unknown>>;
 
@@ -753,6 +1114,8 @@ const PT: Dicionario = {
     arena: "Arena",
     relay: "Revezamento",
     bench: "Bancada",
+    conversas: "Conversas",
+    ativos: "Ativos",
     docs: "Passo a passo",
     settings: "Configuração",
     secoes: "Seções",
@@ -1144,8 +1507,16 @@ const PT: Dicionario = {
     roteadorIndisponivel: "O roteador não está disponível",
     rodandoTurno: "Rodando o turno",
     enviar: "Enviar",
-    rodapeExplicacao:
-      "O modelo local responde todo turno — o juiz então decide se escala.",
+    rodapeAntes:
+      "O juiz lê a mensagem e decide primeiro — só então o modelo escolhido gera.",
+    rodapeDepois:
+      "O modelo local responde todo turno — o juiz então pontua essa resposta e decide se escala.",
+    modoAntes: "antes",
+    modoAntesDica:
+      "O roteador lê a mensagem e prevê se o local dá conta, ANTES de gerar. Só o modelo escolhido roda — é o modo em que escalar economiza também a geração local, e é o que a palavra “roteamento” descreve. Em troca é previsão: pode errar de um jeito que o outro modo não pode.",
+    modoDepois: "depois",
+    modoDepoisDica:
+      "O local responde, e o juiz pontua ESSA resposta. É medição em vez de previsão, e é a regra que a curva de deferimento varre — então é este o modo que corresponde ao gráfico do estudo. Custa uma geração local mais uma chamada de juiz todo turno, e escalar acrescenta a remota.",
     tituloAbertura: "Uma conversa, dois modelos, uma decisão por turno",
     descricaoAbertura:
       "O modelo local responde. Um juiz pontual avalia se essa resposta basta. Abaixo do limiar, o turno escala para o modelo remoto — que recebe a mesma conversa, então nada se perde na passagem.",
@@ -1223,6 +1594,10 @@ const PT: Dicionario = {
     empate: "empate",
     vence: (letra: string) => `${letra} vence`,
     juizIndisponivel: "juiz indisponível",
+    juizFalhouEmTudo: (n: number): string =>
+      n === 1
+        ? "Nenhum caso julgado: o juiz estava ligado e a única chamada falhou. É problema de credencial ou de provedor, não de interruptor."
+        : `Nenhum caso julgado: o juiz estava ligado e todas as ${n} chamadas falharam. É problema de credencial ou de provedor, não de interruptor.`,
     naoJulgado: "não julgado",
     doCache: "do cache",
     criterio: "Critério",
@@ -1235,11 +1610,6 @@ const PT: Dicionario = {
     porqueMaisDeUmaFamilia: "Por que mais de uma família",
     regraJuriTexto:
       "A regra de composição do júri é estrita: nenhum jurado da mesma família dos candidatos, e as famílias precisam diferir entre si. Com um único provedor, um “júri” é um modelo respondendo três vezes — erros perfeitamente correlacionados, e a concordância entre jurados sairia alta por construção, não por acordo genuíno. A literatura mede cerca de dois votos efetivamente independentes num painel de nove juízes parecidos.",
-    assentoPrefixo:
-      "Cada assento do perfil declara o próprio provedor, e uma credencial faltando num assento é um",
-    erroPalavra: "erro",
-    assentoSufixo:
-      ", não uma substituição silenciosa: um jurado que pediu Gemini e recebeu Claude julgaria assim mesmo, e mentiria no manifesto.",
     emUso: "em uso",
     emUsoDica:
       "É este que roda quando o juiz está ligado. JUDGE_PROVIDER troca qual é.",
@@ -1288,11 +1658,15 @@ const PT: Dicionario = {
     provedores: "Provedores",
     provedoresDescricao:
       "Três famílias distintas, e é justamente o ponto: jurados cujos erros se correlacionam são um jurado contado três vezes.",
+    sombreada: "export do shell ignorado",
+    sombreadaDica:
+      "Há um valor diferente exportado no seu shell para este provedor, e ele NÃO está em uso: o que você salvou aqui ganha. A plataforma é local e de um usuário só, então uma chave que você colou na tela não deve ser calada por um export que você esqueceu — mas a troca é dita, e não silenciosa. Remova a chave daqui para voltar a usar a do shell.",
     doShell: "do shell",
     doShellDica:
       "Exportada no shell antes de o servidor subir. Esta tela não consegue removê-la.",
     salva: "salva",
-    salvaDica: "Salva nesta máquina, em ~/.delphi/credentials.json (0600).",
+    salvaDica:
+      "Salva nesta máquina, em ~/.delphi/credentials.json. Modo 0600 no macOS e no Linux; no Windows o modo não vale.",
     naoConfigurada: "não configurada",
     substituir: "Trocar a chave…",
     colar: "Cole a chave…",
@@ -1310,9 +1684,179 @@ const PT: Dicionario = {
     ondeFicaInicio: "Com a caixa marcada, ela é gravada em",
     ondeFicaMeio: "com permissão",
     ondeFicaFim:
-      "— fora do repositório, então nenhum `git add` consegue publicá-la.",
+      "— fora do repositório, então nenhum `git add` consegue publicá-la. No Windows essa permissão não vale: `chmod` lá só mexe no bit de somente-leitura, e o arquivo continua legível por outros usuários da máquina. Estar fora do repositório vale em toda plataforma; o modo não.",
     shellGanha:
       "Uma chave exportada no seu shell ganha da salva, e aparece como “do shell”. Um estudo que precisa de uma chave específica não pode ser trocado em silêncio por algo salvo semanas atrás.",
+
+    // ── onde a chave nasce ──
+    console: "Pegar uma chave",
+    consoleDica: (label: string): string =>
+      `Abre o console do ${label} em outra aba. É lá que a chave é criada — e não na página de faturamento do provedor.`,
+    conferido: (data: string): string =>
+      `Endereços de console conferidos em ${data}. Provedor muda de endereço; quando um quebrar, o conserto é num arquivo só.`,
+    camadaGratis: "camada gratuita",
+    camadaGratisDica:
+      "Há como testar sem cartão. A plataforma não afirma limites: eles mudam em semanas, e estar errado sobre dinheiro é o pior tipo de errado.",
+    podeSerJurado: "jurado",
+    naoPodeSerJurado: "não serve para o júri",
+    naoPodeSerJuradoDica:
+      "O júri precisa de famílias distintas. Aqui não se sabe qual provedor atendeu, então dois “jurados diferentes” podem ser o mesmo peso — e a concordância que o relatório mede sairia alta por construção.",
+
+    // ── o slot compatível ──
+    compatTitulo: "Agregador ou endpoint compatível",
+    compatDescricao:
+      "Um endereço, muitos modelos, e camada gratuita para testar tudo. Serve como alvo remoto do roteamento e como candidato na Arena.",
+    compatProvedor: "Provedor",
+    compatEscolha: "Escolha um provedor…",
+    compatModelo: "Modelo",
+    compatModeloPlaceholder: "ex.: meta-llama/llama-3.3-70b-instruct:free",
+    compatModeloDica:
+      "Exatamente como o provedor o nomeia — o id se copia do catálogo dele. Não há padrão: nome errado falha na primeira chamada do lote, e aqui falha no formulário.",
+    compatBase: "Base URL",
+    compatBaseDica:
+      "Preenchida pela tabela da plataforma. Pedir para digitar seria pedir para copiar um dado que o Delphi já possui.",
+    compatLigar: "Conectar",
+    compatDesligar: "Desconectar",
+    compatLigado: (label: string): string => `${label} conectado.`,
+    compatDesligadoAviso: "Slot desconectado.",
+    compatUmSo:
+      "Um slot só. As três variáveis que o backend compatível lê valem para o processo inteiro, então não existe “OpenRouter e Groq ao mesmo tempo”.",
+    compatNaoJurado:
+      "Agregador não pode ocupar assento no júri: não se sabe qual provedor atendeu a chamada.",
+    compatGratisAviso:
+      "Camada gratuita costuma treinar com o que você manda. A plataforma promete que os dados da rodada nunca saem desta máquina — mandar caso de estudo para um endpoint gratuito quebra essa promessa por fora.",
+    // ── o Foundry ──
+    familia: "família",
+    foundryTitulo: "Claude via Microsoft Foundry",
+    foundryDescricao:
+      "Os mesmos modelos Claude através de um deployment da Azure AI. Precisa de duas coisas: a chave e o recurso — só a chave não liga nada.",
+    foundryRecurso: "Recurso",
+    foundryRecursoPlaceholder:
+      "meu-recurso  ·  ou  https://meu.services.ai.azure.com",
+    foundryRecursoDica:
+      "O nome do recurso da Azure AI, ou a URL completa do endpoint. O que você tiver — exigir o nome de quem tem a URL faria você desmontar um endereço para a plataforma remontar.",
+    foundryFamiliaDica:
+      "O Foundry é um DEPLOYMENT de Claude, e não uma família nova. Sentado ao lado da Claude API num júri seria o mesmo modelo contado duas vezes, e a concordância entre os dois sairia quase perfeita — um número alto por construção, que é pior que número nenhum porque convence.",
+  },
+
+  estudo: {
+    rodar: "Rodar o estudo",
+    titulo: "Rodar o estudo",
+    descricao: (perfil: string): string =>
+      `Três passos sobre o perfil "${perfil}". O comando de cada um está abaixo, por extenso — é a mesma linha que você digitaria.`,
+    confirmar: "Rodar os três",
+    rodarDeNovo: "Rodar de novo",
+    cancelar: "Cancelar",
+    custo: {
+      gpu: "minutos de GPU",
+      money: "custa dinheiro",
+      none: "só lê",
+    },
+    falhou: "falhou",
+    falhouTexto:
+      "A sequência parou no passo acima. Os seguintes não rodaram: julgar um run que nunca foi gerado produz confusão, não artefato.",
+    pronto: "pronto",
+    prontoTexto:
+      "O run está no disco com o manifesto — hashes dos GGUF, rubrica, jurados, SHA do git e plataforma. É o artefato, e é nele que uma afirmação se apoia.",
+    falhouAoIniciar: "O estudo não pôde ser iniciado.",
+    qualPerfil: "Qual estudo",
+    escolhaPerfil: "Escolha um perfil…",
+    semPerfilResolvido:
+      "Escolha qual estudo rodar. Há mais de um perfil no disco, e escolher por você seria adivinhar qual — e o próximo passo gasta minutos de GPU.",
+    nenhumPerfil:
+      "Ainda não há perfil de estudo no disco. Um perfil é o diretório com profile.yaml, a bateria de casos e a rubrica — é o que diz quais modelos são comparados, por quais critérios e por quais jurados.",
+  },
+
+  juri: {
+    tituloDaSala: "A sala do júri",
+    convocar: "Convocar o júri",
+    convocarDica:
+      "Os jurados julgam este par, ao vivo, com o mesmo protocolo que o lote usa — inclusive a troca de posição.",
+    deliberando: "Deliberando",
+    desistir: "Desistir",
+    voltar: "Voltar à conversa",
+    assentos: "Assentos",
+    escolherJurados: "Escolher os jurados",
+    semJurados: "Nenhum jurado sentado",
+    semJuradosDica:
+      "Um júri precisa de pelo menos duas famílias distintas. Modelo local conta — a lei é sobre família, e não sobre local versus remoto.",
+    familiaDesconhecida: "família desconhecida",
+    painelNaoSeSustenta: "Isto não é um painel decorrelacionado",
+    empate: "empate",
+    inconsistente: "inconsistente sob troca",
+    absteve: "absteve-se",
+    veredito: "Veredito",
+    swapDiscordou: "as ordens discordaram",
+    swapDica:
+      "O mesmo jurado deu vereditos opostos vendo o mesmo conteúdo na outra ordem. Isso é falha do juiz neste par, e não empate.",
+    naoEPainel: "não é painel",
+    abstencoes: (n: number): string =>
+      n === 1 ? "1 abstenção" : `${n} abstenções`,
+    concordancia: (pct: number): string =>
+      `${pct}% dos jurados consistentes votaram no vencedor.`,
+    concordanciaSemPainel:
+      "Com jurados da mesma família este número sai alto por construção, e não diz nada sobre acordo.",
+    excluidos: (nomes: string): string =>
+      `Excluídos da contagem por inconsistência: ${nomes}. Registrado, nunca em silêncio.`,
+    chamadas: (n: number): string => `${n} chamadas ao juiz`,
+    rubrica: "rubrica",
+    precisaDePar:
+      "Pergunte algo primeiro: o júri julga um par de respostas, e ainda não há nenhum.",
+    candidatoSemFamilia:
+      "Um dos modelos julgados não está na lista local, então a família dele é desconhecida — a regra de que jurado não pode ser da família de um candidato não pode ser verificada para ele.",
+  },
+
+  procedencia: {
+    titulo: "Adicionar um modelo",
+    descricao:
+      "Quatro caminhos de entrada, e só um deles baixa algo. O que o assento precisa é de um nome que ele consiga chamar.",
+    abaInstalado: "Nesta máquina",
+    abaArquivo: "Arquivo local",
+    abaHub: "Hugging Face",
+    abaApi: "API remota",
+
+    // ── o hub ──
+    placeholderBusca: "Buscar GGUF — modelo, família ou autor…",
+    procurar: "Buscar",
+    buscarPrimeiro: "Digite um nome e busque",
+    buscarPrimeiroDica:
+      "O catálogo é grande, e a lista vem ordenada por download — a proxy barata de “este repositório funciona”.",
+    nenhumResultado: "Nada encontrado",
+    nenhumResultadoDica:
+      "Aqui aparecem só repositórios que publicam GGUF — o formato que o Ollama roda. Repositório com pesos em outro formato não aparece.",
+    precisaAceitar: "licença",
+    precisaAceitarDica:
+      "Este repositório pede que você aceite a licença no site antes. Sem token do Hugging Face o download falha, e a mensagem viria do Ollama três telas depois do lugar onde daria para entender.",
+    quantizacoes: "Quantização, da menor para a maior",
+    quantizacoesDica:
+      "Escolher quantização é escolher quanto de VRAM gastar. Menor roda em menos e responde pior — e o quanto pior é exatamente o que a Arena serve para medir.",
+    abrirNoHub: "Abrir no Hugging Face",
+    baixar: "Baixar",
+    baixando: "Baixando",
+    baixadoOk: (nome: string): string => `${nome} está pronto para usar.`,
+    baixarDica:
+      "O Delphi entrega o nome ao Ollama, que resolve o repositório, baixa, converte e registra. São gigabytes: deixe a tela aberta.",
+
+    // ── o que já está aqui ──
+    instaladoVazio: "Nenhum modelo instalado",
+    instaladoVazioDica:
+      "Nada foi baixado nesta máquina ainda. A aba do Hugging Face baixa o primeiro.",
+    semGguf: "sem .gguf resolvido",
+    semGgufDica:
+      "Responde em conversa, mas não entra em estudo: o relatório registra o hash do arquivo, e procedência sem arquivo é afirmação sem nada atrás.",
+    usar: "Usar",
+
+    // ── arquivo ──
+    arquivoCampo: "Caminho completo do .gguf",
+    arquivoPlaceholder: "/Users/voce/models/modelo-Q4_K_M.gguf",
+    arquivoConferir: "Conferir",
+    arquivoDica:
+      "Ler antes de aceitar, e não depois: arquitetura e quantização divergentes entre os assentos invalidam a comparação, e descobrir isso na configuração custa um clique.",
+
+    // ── api ──
+    apiTexto:
+      "Aqui não há o que baixar — um provedor remoto roda os pesos. O que falta é a chave, e a tela de chaves tem o link para o console de cada provedor.",
+    apiBotao: "Abrir a tela de chaves",
   },
 
   ferramentas: {
@@ -1376,6 +1920,8 @@ const PT: Dicionario = {
     continuar: "Continuar",
     naoConfigurado: "não configurado",
     naoRodando: "não está rodando",
+    caminhoExemplo:
+      "/Users/voce/models/m.Q4_K_M.gguf · /home/voce/models/… · C:\\models\\…",
     modelosSalvos: "Modelos salvos.",
 
     teseGerar: "os dois modelos respondem a mesma bateria de casos",
@@ -1401,6 +1947,8 @@ const PT: Dicionario = {
 
   modelos: {
     naoRodando: "não está rodando",
+    caminhoExemplo:
+      "/Users/voce/models/m.Q4_K_M.gguf · /home/voce/models/… · C:\\models\\…",
     depoisRecarregue: "Depois recarregue esta página.",
     jaNoOllama: "Já no Ollama",
     jaNoOllamaDica: "Escolha entre os modelos que este Ollama já tem.",
@@ -1421,6 +1969,166 @@ const PT: Dicionario = {
     umBastaParaConversar:
       "Um modelo basta para conversar na Arena, mas não para comparar.",
     escreveEm: "Escreve em",
+  },
+
+  armazenamento: {
+    comum: {
+      indisponivelDica:
+        "A causa mais provável é o banco configurado não estar respondendo. A tela de Armazenamento diz qual modo está no ar e como resolver.",
+      irParaArmazenamento: "Abrir Armazenamento",
+      carregarMais: "Carregar mais",
+    },
+
+    banco: {
+      secao: "Preparo",
+      titulo: "Armazenamento",
+      descricao:
+        "Onde as conversas e os ativos ficam guardados. O backend em disco é modo suportado — o PostgreSQL é o que se liga para teste massivo e anotação concorrente.",
+      modo: "Modo atual",
+      atende: "atendendo",
+      naoAtende: "não atende",
+      disco: "Backend em disco",
+      discoDica:
+        "Nada a instalar e nada a configurar: `uv run delphi` basta, e tudo é gravado no diretório de dados.",
+      postgres: "PostgreSQL",
+      conectando: "Conectando",
+      migrando: "Migrando",
+      indisponivel: "Indisponível",
+      migracaoFalhou: "A migration falhou",
+      schemaIncompativel: "Schema incompatível",
+      desligado: "Desligado neste processo",
+      conectadoA: "Conectado a",
+      senhaMascarada:
+        "O servidor mascara a senha, e ela nunca volta — nem mascarada dentro de um campo de formulário.",
+      origem: "De onde veio a URL",
+      origemShell: "export no shell",
+      origemShellDica:
+        "Ela foi exportada antes de o servidor subir. Desconectar vale para esta sessão, e ela volta no próximo boot.",
+      origemArquivo: "salva aqui",
+      origemArquivoDica:
+        "Guardada em `~/.delphi/credentials.json`, a 0600, fora do repositório.",
+      versao: "Versão do schema",
+      versaoDica: "Aplicada sobre disponível.",
+      migracaoPendente: "Migration pendente",
+      migrar: "Aplicar as migrations",
+      migrou: "O schema está em dia.",
+      erroMigrar: "A migration não passou.",
+      conectarTitulo: "Conectar o PostgreSQL",
+      conectarDescricao:
+        "Opcional. O Delphi abre a conexão e lê o schema antes de trocar qualquer coisa — se o banco não responder, o backend que está atendendo continua atendendo.",
+      campoUrl: "URL do banco",
+      campoUrlAria: "URL de conexão do PostgreSQL",
+      campoUrlPlaceholder: "postgresql://usuario:senha@host:porta/banco",
+      campoOculto:
+        "O campo é oculto porque a URL carrega a senha. Use o exemplo abaixo se você subiu o banco que vem junto.",
+      usarExemplo: "Usar o exemplo que vem junto",
+      usarExemploDica:
+        "Preenche o campo com a URL que casa com o compose.yaml. A credencial de lá é local e fictícia.",
+      guardar: "Guardar para o próximo boot",
+      conectar: "Conectar",
+      conectou: "Conectado. O Delphi passa a ler do PostgreSQL.",
+      erroConectar: "O banco não aceitou a conexão.",
+      desconectar: "Desconectar",
+      desconectou: "De volta ao backend em disco.",
+      desconectarDica:
+        "As conversas gravadas no PostgreSQL saem de vista, do mesmo jeito que as de disco saem quando você conecta. Nada é apagado de nenhum dos dois lados.",
+      dockerTitulo: "Ainda não tem banco?",
+      dockerDescricao:
+        "O compose.yaml traz um PostgreSQL na porta 5433 — escolhida para não colidir com um que você já tenha instalado.",
+      dockerNaoExecuta:
+        "Esta tela não executa Docker. Copie o comando e rode no seu terminal: um servidor que roda comando de shell a pedido do navegador é outra classe de problema.",
+      avisoTitulo: "Antes de conectar",
+      avisoConversas: (quantas: string, aoMenos: boolean): string =>
+        `${quantas}${aoMenos ? "+" : ""} conversa(s) gravada(s) em disco vão sair de vista.`,
+      avisoIntactas:
+        "Elas continuam em disco, intactas. O que muda é de onde o Delphi lê — ainda não há importação.",
+      sombraTitulo: "Existe um export que não está em uso",
+      sombraTexto:
+        "DELPHI_DATABASE_URL está definida no ambiente, e a URL salva aqui a substituiu. Mudar aquela variável não muda nada enquanto você não desconectar.",
+      erroLer: "Não foi possível ler o estado do armazenamento",
+      desligadoDica:
+        "O armazenamento está desligado neste processo. Defina DELPHI_DATABASE_URL e reinicie o servidor, ou suba-o sem desligar o armazenamento.",
+    },
+
+    conversas: {
+      secao: "Explorar",
+      titulo: "Conversas",
+      descricao:
+        "Todas as sessões de Arena e de Relay que foram gravadas, da mexida mais recente para a mais antiga.",
+      filtroAria: "Filtrar por tipo",
+      todas: "Todas",
+      arena: "Arena",
+      relay: "Relay",
+      arquivadasAria: "Conversas arquivadas",
+      soAtivas: "Ativas",
+      comArquivadas: "Com arquivadas",
+      arquivada: "arquivada",
+      turnos: (n: number): string => `${n} ${n === 1 ? "turno" : "turnos"}`,
+      semNome: (tipo: string, n: number): string =>
+        `${tipo} · ${n} ${n === 1 ? "turno" : "turnos"}`,
+      semNomeDica:
+        "Ninguém nomeou esta conversa. A contagem de turnos é o que a identifica até que alguém o faça.",
+      renomear: "Renomear",
+      campoTitulo: "Título da conversa",
+      salvarTitulo: "Salvar o título",
+      limparTitulo: "Deixar em branco limpa o título.",
+      renomeou: "Título salvo.",
+      arquivar: "Arquivar",
+      desarquivar: "Desarquivar",
+      apagar: "Apagar esta conversa",
+      apagarTitulo: "Apagar esta conversa?",
+      apagarDescricao: "Esta não volta.",
+      apagarAlternativa:
+        "Arquivar esconde e mantém. Apagar leva os turnos junto, e uma conversa que virou caso de bateria não é recuperável de lugar nenhum.",
+      apagarConfirmar: "Apagar de vez",
+      apagou: "Conversa apagada.",
+      verTurnos: "Ver os turnos",
+      turnosTitulo: "Turnos",
+      turnosVazio: "Nenhum turno foi gravado nesta conversa ainda.",
+      turnoOrdinal: (n: number): string => `Turno ${n}`,
+      entreguePor: "entregue por",
+      erroNaResposta: "geração interrompida no meio",
+      erroTurnos: "Não foi possível ler os turnos",
+      vazioTitulo: "Nenhuma conversa gravada",
+      vazioDescricao:
+        "A Arena e o Relay gravam aqui conforme você conversa. Abra uma das duas e pergunte alguma coisa.",
+      vazioFiltroTitulo: "Nada sob este filtro",
+      vazioFiltroDescricao:
+        "Nenhuma conversa deste tipo foi gravada. Experimente ver todas, inclusive as arquivadas.",
+      erroListar: "Não foi possível listar as conversas",
+    },
+
+    ativos: {
+      secao: "Explorar",
+      titulo: "Ativos",
+      descricao:
+        "As imagens que a plataforma pode mostrar, endereçadas por digest — os mesmos bytes recebem o mesmo nome em qualquer máquina, e é isso que permite a uma rodada afirmar que mostrou a mesma imagem que outra.",
+      soltar: "Solte as imagens aqui",
+      soltarDica:
+        "JPEG e PNG. O tipo é decidido pelo conteúdo, não pelo nome do arquivo nem pelo que o navegador declara.",
+      escolher: "Escolher arquivos",
+      escolherAria: "Escolher arquivos de imagem para enviar",
+      enviando: "Enviando…",
+      enviado: (nome: string): string => `${nome} entrou no acervo.`,
+      jaExistia: (nome: string): string =>
+        `${nome} já estava no acervo — mesmos bytes, mesmo digest.`,
+      erroGrande: (nome: string): string => `${nome} é grande demais.`,
+      erroConteudo: (nome: string): string =>
+        `${nome} não é conteúdo que sirva: só JPEG e PNG, decididos pelo conteúdo.`,
+      erroEnvio: (nome: string): string => `${nome} não foi guardado.`,
+      dimensoes: (largura: number, altura: number): string =>
+        `${largura} × ${altura}`,
+      digest: "SHA-256",
+      copiar: "Copiar o digest inteiro",
+      copiou: "Digest copiado.",
+      naoCopiou: "O navegador recusou o acesso à área de transferência.",
+      miniaturaAlt: (nome: string): string => `Ativo ${nome}`,
+      noAcervo: (quantos: string): string => `${quantos} no acervo`,
+      vazioTitulo: "Nenhum ativo ainda",
+      vazioDescricao:
+        "Solte um JPEG ou um PNG acima, ou escolha os arquivos no disco. Nada mais na plataforma precisa mudar.",
+      erroListar: "Não foi possível listar os ativos",
+    },
   },
 };
 

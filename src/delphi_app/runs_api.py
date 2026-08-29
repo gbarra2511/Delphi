@@ -149,8 +149,11 @@ def create_runs_router(runs_dir: Path) -> APIRouter:
         if not caminho.exists():
             raise HTTPException(
                 404,
-                f"O run '{run_id}' nao tem curva de deferral. "
-                f"Rode `delphi route --run runs/{run_id} --profile <perfil>`.",
+                # Em INGLES, como o resto das mensagens que a tela mostra crua.
+                # Esta aparecia em portugues numa tela em ingles — o mesmo
+                # defeito que os avisos de aceleracao tinham.
+                f"Run '{run_id}' has no deferral curve yet. Produce it with "
+                f"`delphi route --run runs/{run_id} --profile <profile>`.",
             )
         try:
             return json.loads(caminho.read_text(encoding="utf-8"))

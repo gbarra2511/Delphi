@@ -61,7 +61,13 @@ class RemoteTarget:
     """
 
     key: str
-    backend: str
+    #: PREFERENCIA de provedor, nao exigencia. `None` deixa a maquina decidir.
+    #:
+    #: Era exigencia, e isso tornava o perfil de referencia inutilizavel para quem
+    #: nao tem exatamente a credencial de quem o escreveu — numa ferramenta local
+    #: e open source, isso e a maioria das pessoas. `resolver_remoto` atende a
+    #: preferencia quando da e cai no que existe quando nao, dizendo qual foi.
+    backend: str | None
     model: str
     price: PriceTable
 
@@ -256,7 +262,12 @@ def _parse_remote(bruto) -> RemoteTarget | None:
 
     return RemoteTarget(
         key=bruto.get("key", "remoto"),
-        backend=bruto.get("backend", "anthropic"),
+        # SEM padrao: `anthropic` cravado aqui fazia todo perfil que omite o
+        # campo declarar uma preferencia que o autor nunca escreveu — e ela seria
+        # atendida ou substituida como se fosse escolha dele.
+        #
+        # `None` diz o que e verdade: o perfil nao opinou, a maquina decide.
+        backend=bruto.get("backend") or None,
         model=bruto.get("model", ""),
         price=tabela,
     )
@@ -265,11 +276,45 @@ def _parse_remote(bruto) -> RemoteTarget | None:
 def _validate_jurors(jurados: list[Juror]) -> None:
     """Chave repetida quebraria o roteamento das respostas por jurado.
 
+    Também recusamos o júri de UM assento, porque ele só pode produzir
+    `inconsistente` — ver a nota no corpo.
+
     Não validamos a REGRA de composição da §6.2 aqui — família diferente dos
-    candidatos e diferente entre si — porque ela depende de saber a família de
-    cada modelo, e um mapa hardcoded de modelo para família envelheceria em
-    semanas. A regra fica na spec e na revisão humana do perfil.
+    candidatos e diferente entre si. A razão registrada era que isso exigiria um
+    mapa de modelo para família, que envelheceria em semanas; ela ficou pela
+    metade desde que `delphi.familias` passou a existir. Lá a família é
+    DECLARADA por quem sabe — a tabela de provedores para o remoto, o Ollama para
+    o local — e é isso que a sala do júri ao vivo já aplica.
+    O que falta aqui é ligar as duas coisas, e é trabalho de outro dia: o perfil
+    declara jurados por `backend`, e traduzir isso para assento exige decidir o
+    que fazer quando o backend é um agregador.
     """
+    # UM JURADO SO PRODUZ NADA, e o lote nao avisa.
+    #
+    # `JuryProtocol.aggregate` exige `QUORUM_MINIMO = 2` consistentes; com um
+    # assento `len(consistentes)` nunca chega a dois, e o veredito e sempre
+    # `inconsistente` — inclusive quando aquele juiz concordou consigo mesmo nas
+    # duas ordens. O estudo inteiro sai nulo, sem nada indicando por que.
+    #
+    # A constante esta certa: ela existe para que um painel que PERDEU assentos
+    # nao seja decidido por um voto solitario. O que faltava era recusar a
+    # configuracao que so pode produzir nada.
+    #
+    # Recusar AQUI, e nao no meio do lote: `delphi generate` gasta minutos de GPU
+    # antes de chegar no julgamento, e descobrir la que nenhum par vai valer e
+    # descobrir depois de pagar.
+    #
+    # Lista VAZIA continua valendo: perfil so de geracao existe, e `generate` nao
+    # precisa de juri.
+    if len(jurados) == 1:
+        raise ProfileError(
+            "Um jurado so nao forma painel: o veredito sai `inconsistente` em "
+            "TODO par, porque o quorum do juri exige dois assentos consistentes "
+            "para haver maioria. Declare pelo menos dois jurados, de familias "
+            "diferentes entre si e diferentes dos candidatos — ou nenhum, se este "
+            "perfil e so de geracao."
+        )
+
     chaves = [j.key for j in jurados]
     repetidas = {k for k in chaves if chaves.count(k) > 1}
     if repetidas:

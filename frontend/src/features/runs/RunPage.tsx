@@ -3,7 +3,6 @@ import { runsApi, ressalvas, type RunDetail, type RunReport } from "./api";
 import { IntervalBar } from "./components/IntervalBar";
 import { OrderTable } from "./components/OrderTable";
 import { StageRail } from "./components/StageRail";
-import { Comando } from "./RunsPage";
 import { useResource } from "../../shared/lib/useResource";
 import {
   AUSENTE,
@@ -17,6 +16,7 @@ import {
   valorP,
 } from "../../shared/lib/format";
 import {
+  Comando,
   Secao,
   EmptyState,
   ErrorState,

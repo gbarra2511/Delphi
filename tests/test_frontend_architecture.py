@@ -809,3 +809,256 @@ def test_no_screen_keeps_its_own_copy_of_a_preference_key():
             if chave in texto:
                 intrusos.append(f"{rel}: {chave}")
     assert intrusos == [], f"copia de chave de preferencia em: {intrusos}"
+
+
+def test_a_tela_do_hub_NAO_monta_o_nome_do_download():
+    """`hf.co/{repo}:{quant}` sai do backend pronto, no campo `pull`.
+
+    Montar no frontend pareceria mais simples — e uma interpolacao de uma linha.
+    Mas poria a regra em duas linguagens, e a copia duplicada seria justamente a
+    que nenhum teste cobre: no dia em que o Ollama mudar o prefixo, o Python
+    continua verde e a tela passa a pedir um repositorio que nao existe.
+
+    Por isso `GET /api/hub/files` devolve cada quantizacao com o `pull` embutido,
+    e a tela so repassa.
+    """
+    fonte = (SRC / "shared/models/ProcedenciaHub.tsx").read_text(encoding="utf-8")
+    limpo = _sem_comentario(fonte)
+
+    assert "hf.co/" not in limpo, (
+        "a tela voltou a montar o nome do download; ele vem no campo `pull` da "
+        "rota `/api/hub/files`"
+    )
+    assert "q.pull" in limpo, "a tela deixou de repassar o `pull` que a rota entrega"
+
+
+def test_existe_UM_cliente_de_download_de_modelo():
+    """Quem baixa e `pullModel`, em `shared/lib/modelos.ts`. So ele.
+
+    Sao gigabytes por stream de SSE, com erro que chega DENTRO do corpo em vez
+    de como status HTTP — a requisicao ja respondeu 200 quando o Ollama descobre
+    que o repositorio e gated ou que faltou disco. Uma segunda copia dessa
+    leitura seria a que esquece de olhar `evento.error`, e o sintoma e uma barra
+    que chega a 100% e nao instala nada.
+
+    Duas telas baixam (a configuracao e o seletor de procedencia) e ambas chamam
+    a mesma funcao. Este teste falha se aparecer um segundo `fetch` para a rota
+    de pull.
+    """
+    dono = "shared/lib/modelos.ts"
+    intrusos = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        rel = str(arquivo.relative_to(SRC))
+        if rel == dono:
+            continue
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        if "/api/setup/pull" in limpo:
+            intrusos.append(rel)
+
+    assert intrusos == [], (
+        "segundo cliente de download em: "
+        + ", ".join(intrusos)
+        + f" — use `pullModel` de `{dono}`"
+    )
+
+
+def test_nenhum_SVG_pinta_por_classe_fill_ou_stroke():
+    """No SVG a cor vem de `text-*` + `currentColor`. `fill-x` nao existe.
+
+    O preset do Tailwind estende `textColor`, `backgroundColor` e `borderColor` —
+    e NAO `fill` nem `stroke`. Entao `fill-primary` nao emite CSS nenhum, e o SVG
+    cai no padrao dele: preenchimento preto e traco nenhum.
+
+    E o mesmo modo de falha de `bg-surface-inverse`, que ja aconteceu no
+    compositor da Arena: a classe existe no JSX, nada erra, nada fica vermelho, e
+    o estilo simplesmente some. Aconteceu de novo na sala do juri — no tema
+    escuro o no central virou um retangulo preto solido, sem texto e sem borda, e
+    as linhas de conexao nao apareceram. So o navegador contou.
+
+    `DelphiMark` sempre fez o certo: `fill="currentColor"` com a cor vindo de
+    `text-*`. Este teste torna aquilo a regra.
+
+    `fill-none`, `fill-current` e `stroke-current` sao do proprio Tailwind e
+    passam.
+    """
+    permitidos = {"fill-none", "fill-current", "fill-inherit", "fill-transparent",
+                  "stroke-none", "stroke-current", "stroke-inherit"}
+    padrao = re.compile(r'\b(fill|stroke)-([a-z][a-z0-9-]*)\b')
+
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for prefixo, resto in padrao.findall(limpo):
+            classe = f"{prefixo}-{resto}"
+            if classe in permitidos:
+                continue
+            # `stroke-width`/`stroke-linecap` sao atributos SVG, nao classes.
+            if resto in ("width", "linecap", "linejoin", "dasharray", "opacity"):
+                continue
+            ofensores.append(f"{arquivo.relative_to(SRC)}: {classe}")
+
+    assert ofensores == [], (
+        "classe de cor que o Tailwind nao gera:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nNo SVG a cor vem de `text-*` no elemento e `fill=\"currentColor\"` "
+        "na forma, como em `DelphiMark`."
+    )
+
+
+def test_a_tela_do_relay_nao_afirma_um_modo_como_se_fosse_O_comportamento():
+    """O roteador tem DOIS momentos, e a ordem dos passos muda entre eles.
+
+    A linha embaixo do compositor dizia "the local model answers every turn" —
+    verdade no modo `depois` e FALSA no `antes`, onde o juiz decide primeiro e so
+    o modelo escolhido gera. E ela estava cravada em ingles dentro do componente,
+    fora do dicionario, entao tambem nao traduzia: ficava em ingles no meio de
+    uma tela em portugues.
+
+    Dois defeitos numa linha, e os dois invisiveis — a frase esta certa metade do
+    tempo, e o idioma so aparece errado para quem troca.
+    """
+    fonte = (SRC / "features/relay/RelayPage.tsx").read_text(encoding="utf-8")
+    limpo = _sem_comentario(fonte)
+
+    assert "answers every turn" not in limpo, (
+        "a frase de um dos modos voltou cravada no componente; ela depende do "
+        "momento e mora no dicionario (`rodapeAntes` / `rodapeDepois`)"
+    )
+    assert "t.relay.rodapeAntes" in limpo and "t.relay.rodapeDepois" in limpo, (
+        "a tela deixou de escolher a explicacao pelo modo ativo"
+    )
+
+
+def test_shared_ui_nao_crava_STRING_DO_DICIONARIO_PT():
+    """Componente do design system nao decide o idioma da aplicacao.
+
+    ## O defeito
+
+    `ErrorState` tinha "Tentar de novo" CRAVADO no JSX — com `useT()` ja chamado
+    duas linhas acima e a chave `comum.tentarDeNovo` existindo nos dois idiomas.
+    Como ele aparece em nove telas, TODO estado de erro da aplicacao mostrava um
+    botao em portugues no modo ingles.
+
+    ## A primeira versao deste teste era VACUA, e vale registrar
+
+    Ela procurava letra acentuada no texto do JSX. "Tentar de novo" nao tem
+    acento nenhum: reintroduzi o defeito exato e o teste passou verde. Detector
+    que nao pega o caso que o motivou nao vale nada, e verde nao chama atencao.
+
+    A versao que ficou compara com o DICIONARIO: qualquer literal de JSX que seja
+    igual a um valor do lado PT e portugues cravado, com ou sem acento. Strings
+    iguais nos dois idiomas ficam de fora — "Pull" e ".gguf file" nao se traduzem,
+    e acusa-las seria alarme sobre nada.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    corte_pt = fonte.index("const PT: Dicionario = {")
+    literal = re.compile(r'"((?:[^"\\]|\\.){3,})"')
+
+    do_en = set(literal.findall(fonte[:corte_pt]))
+    do_pt = set(literal.findall(fonte[corte_pt:]))
+    so_em_pt = {v for v in do_pt - do_en if len(v) >= 4 and " " in v}
+
+    ofensores = []
+    for arquivo in _fontes("shared/ui") + _fontes("shared/models"):
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for frase in so_em_pt:
+            if frase in limpo:
+                ofensores.append(f"{arquivo.relative_to(SRC)}: {frase[:45]!r}")
+
+    assert ofensores == [], (
+        "string do dicionario PT cravada no design system:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nUse a chave: `shared/ui` nao decide o idioma da aplicacao."
+    )
+
+
+def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
+    """Chave que existe nos dois idiomas e nao e usada por ninguem.
+
+    ## O defeito
+
+    A tela `/probe` (Bench) tinha 51 chaves em `bench`, escritas em INGLES e
+    PORTUGUES — alguem fez o trabalho inteiro — e o componente cravava os
+    literais em ingles no JSX. Com o idioma em portugues, a tela continuava em
+    ingles inteira.
+
+    Nao e "falta traduzir": e traducao pronta, no arquivo, sem consumidor. E o
+    detector barato para isso nao e procurar ingles cravado — e conferir se as
+    chaves de um namespace tem uso.
+
+    ## O limiar comecou frouxo, e vale registrar
+
+    A primeira versao exigia 60% das chaves usadas. Reintroduzi NOVE literais
+    cravados no `bench` e o teste passou verde: com 51 chaves, nove sem uso ainda
+    deixam 82%. Um limiar que aceita nove regressoes nao guarda nada.
+
+    Ficou em 90%, que ainda tolera a chave escrita para um estado raro — apagar
+    aquela seria pior — mas nao tolera uma tela voltando a cravar texto. Conferido
+    reintroduzindo os mesmos nove.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    corte = fonte.index("const PT: Dicionario = {")
+    en = fonte[:corte]
+
+    tsx = "\n".join(
+        _sem_comentario(a.read_text(encoding="utf-8"))
+        for a in _fontes("features") + _fontes("app") + _fontes("shared")
+    )
+
+    ruins = []
+    for namespace in ("bench", "juri", "procedencia", "estudo", "chaves", "routing"):
+        inicio = en.index(f"  {namespace}: {{")
+        fim = en.index("\n  },", inicio)
+        chaves = re.findall(r"^\s{4}(\w+):", en[inicio:fim], re.M)
+        if len(chaves) < 5:
+            continue
+        usadas = [k for k in chaves if f".{k}" in tsx]
+        fracao = len(usadas) / len(chaves)
+        if fracao < 0.9:
+            nao_usadas = sorted(set(chaves) - set(usadas))
+            ruins.append(
+                f"{namespace}: {len(usadas)}/{len(chaves)} usadas — sem uso: "
+                + ", ".join(nao_usadas[:8])
+            )
+
+    assert ruins == [], (
+        "namespace com traducao pronta e sem consumidor:\n  "
+        + "\n  ".join(ruins)
+        + "\n\nA tela provavelmente crava o texto em vez de ler a chave."
+    )
+
+
+def test_a_entrada_nao_afirma_que_LOCAL_nao_pode_julgar():
+    """A legenda simplificava ate errar, e a tela de entrada e a primeira frase.
+
+    Ela desenhava o Ollama com `seat: false` e dizia "roda os candidatos, entao
+    nao pode julgar". Verdadeiro para o caso DESENHADO — candidatos Qwen, jurado
+    Qwen — e falso como REGRA: a lei do painel e sobre FAMILIA, nao sobre local
+    versus remoto. Um Llama local julgando candidatos Qwen a satisfaz por inteiro.
+
+    Isto deixou de ser opiniao e virou contradicao: `delphi/familias.py` codifica
+    a lei pela familia, `build_backend("ollama", model=...)` monta o assento
+    local, e ha teste chamado `test_um_juri_LOCAL_de_familias_distintas_se_sustenta`.
+    A plataforma faz o que a propria tela de abertura diz ser impossivel.
+
+    E a legenda errada custa na pior direcao: desencoraja o UNICO caminho que
+    permite um estudo completo sem cartao de credito — o que importa mais numa
+    ferramenta local e de codigo aberto, onde a maioria de quem baixa nao tem
+    credencial de provedor nenhum.
+    """
+    textos = _sem_comentario(
+        (SRC / "app/entrada/textos.ts").read_text(encoding="utf-8")
+    )
+    dados = _sem_comentario((SRC / "app/entrada/dados.ts").read_text(encoding="utf-8"))
+
+    assert "cannot judge" not in textos and "não pode julgar" not in textos, (
+        "a entrada voltou a afirmar que modelo local nao pode julgar; a lei e "
+        "sobre familia, e `familias.painel_se_sustenta` e quem a aplica"
+    )
+    assert '"Ollama",seat:false' not in dados.replace(" ", ""), (
+        "o Ollama voltou a aparecer sem assento na tela de entrada"
+    )
+    assert "regraDoAssento" in textos, (
+        "a legenda deixou de dizer a regra (familias distintas) e voltou a "
+        "pendurar um aviso num provedor especifico"
+    )

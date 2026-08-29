@@ -14,6 +14,7 @@ import {
 import { useResource } from "../../shared/lib/useResource";
 import { useT, type Dicionario } from "../../shared/i18n";
 import {
+  Comando,
   ActionButton,
   AlertTriangleIcon,
   CheckCircleIcon,
@@ -22,12 +23,13 @@ import {
   ErrorState,
   PageContainer,
   PageHeader,
+  ProgressoDeDownload,
   Secao,
   SegmentedControl,
   Skeleton,
-  SpinnerIcon,
   StatusBadge,
 } from "../../shared/ui";
+import { ProcedenciaHub } from "../../shared/models";
 
 /**
  * O passo zero: colocar um modelo para rodar.
@@ -126,14 +128,6 @@ function OllamaParado({ status }: { status: SetupStatus }) {
       <Comando>ollama serve</Comando>
       <p className="text-xs text-tertiary">{t.modelos.depoisRecarregue}</p>
     </DataCard>
-  );
-}
-
-export function Comando({ children }: { children: string }) {
-  return (
-    <code className="inline-block select-all rounded-md border border-default bg-sunken px-2.5 py-1.5 font-mono text-xs text-secondary">
-      {children}
-    </code>
   );
 }
 
@@ -320,11 +314,6 @@ function Baixar({
     }
   }
 
-  const pct =
-    progresso?.total && progresso.total > 0
-      ? Math.round(((progresso.completed ?? 0) / progresso.total) * 100)
-      : null;
-
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -353,6 +342,29 @@ function Baixar({
             <span className="mt-1 block text-xs text-secondary">{s.note}</span>
           </button>
         ))}
+      </div>
+
+      {/*
+        A BUSCA NO HUGGING FACE, e por que ela cabe aqui sem código de download.
+
+        O Ollama aceita `hf.co/{repo}:{quant}` como nome de modelo — ele resolve
+        o repositório, baixa, converte e registra. Então o catálogo público entra
+        nesta tela como uma BUSCA que preenche o mesmo campo de nome que já
+        existia, e o download continua sendo o de cima: um caminho só, com uma
+        barra só, e o `.gguf` resolvido pelo mesmo evento `resolved`.
+
+        As sugestões acima continuam existindo porque elas respondem a outra
+        pergunta: "não sei o que escolher". A busca responde "sei exatamente".
+      */}
+      <div className="space-y-2">
+        <p className={LABEL}>{t.procedencia.abaHub}</p>
+        <ProcedenciaHub
+          ocupado={baixando}
+          aoEscolher={(pull) => {
+            setNome(pull);
+            void baixar(pull);
+          }}
+        />
       </div>
 
       <div className="space-y-2">
@@ -393,30 +405,10 @@ function Baixar({
         </p>
       </div>
 
+      {/* A barra mora em `shared/ui`: o seletor de procedência mostra a mesma,
+          e duas barras parecidas divergem em silêncio. */}
       {baixando && progresso && (
-        <div className="space-y-2 rounded-lg border border-default bg-sunken p-3">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-2 text-secondary">
-              <SpinnerIcon size={13} className="animate-spin" />
-              {progresso.status}
-            </span>
-            {pct !== null && (
-              <span className="font-mono tabular-nums text-secondary">
-                {pct}% · {tamanho(progresso.completed)} de{" "}
-                {tamanho(progresso.total)}
-              </span>
-            )}
-          </div>
-          {/* `completed` chega ausente nos primeiros eventos de cada camada. A
-              barra trata isso como 0 em vez de sumir — senão ela pisca a cada
-              camada nova e parece que travou. */}
-          <div className="h-1.5 overflow-hidden rounded-full bg-pressed">
-            <div
-              className="h-full bg-action transition-[width] duration-300"
-              style={{ width: `${pct ?? 0}%` }}
-            />
-          </div>
-        </div>
+        <ProgressoDeDownload evento={progresso} nome={nome || undefined} />
       )}
     </div>
   );
@@ -433,6 +425,7 @@ function ApontarArquivo({
 }: {
   onPronto: (nomeSugerido: string, ggufPath: string) => void;
 }) {
+  const t = useT();
   const [caminho, setCaminho] = useState("");
   const [insp, setInsp] = useState<Inspecao | null>(null);
   const [checando, setChecando] = useState(false);
@@ -477,7 +470,7 @@ function ApontarArquivo({
             onKeyDown={(e) => {
               if (e.key === "Enter") void checar();
             }}
-            placeholder="/Users/you/Downloads/model.Q4_K_M.gguf"
+            placeholder={t.modelos.caminhoExemplo}
             autoComplete="off"
             spellCheck={false}
             className={`${CAMPO} min-w-0 flex-1 font-mono`}

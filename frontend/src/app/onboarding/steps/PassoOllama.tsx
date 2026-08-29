@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Panorama } from "../../home/panorama";
-import { Comando } from "../../../features/setup/SetupPage";
+import { Comando } from "../../../shared/ui";
 import { useT } from "../../../shared/i18n";
 import {
   ActionButton,

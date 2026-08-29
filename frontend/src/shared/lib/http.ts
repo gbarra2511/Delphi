@@ -20,10 +20,45 @@ export async function json<T>(url: string, init?: RequestInit): Promise<T> {
 
   if (!resp.ok) {
     const corpo = await resp.json().catch(() => ({}));
-    throw new Error(corpo.detail ?? semDetalhe(resp, url, init));
+    throw new Error(mensagemDoDetalhe(corpo.detail, resp, url, init));
   }
 
+  // 204 não tem corpo, e `Response.json()` num corpo vazio REJEITA com
+  // `SyntaxError`. Sem esta linha, `DELETE /api/conversations/{id}` — que
+  // devolve 204 — apagava no servidor e reportava falha na tela; a pessoa
+  // tentava de novo, recebia 404, e o 404 parecia confirmar que não apagou.
+  if (resp.status === 204) return undefined as T;
+
   return resp.json() as Promise<T>;
+}
+
+/**
+ * O `detail` do FastAPI, que nem sempre é string.
+ *
+ * `throw new Error(corpo.detail)` com detail de dicionário produzia
+ * `[object Object]` na tela. As rotas de armazenamento devolvem dicionário
+ * justamente nos caminhos que mais importam — o 400 de URL que o banco recusou,
+ * os 409 de migração, o 503 de armazenamento indisponível —, e `reason` e `hint`
+ * já chegam sanitizados e acionáveis. Perdê-los deixava a tela com o pior texto
+ * possível num momento em que existia o melhor.
+ */
+function mensagemDoDetalhe(
+  detail: unknown,
+  resp: Response,
+  url: string,
+  init?: RequestInit
+): string {
+  if (typeof detail === "string" && detail) return detail;
+
+  if (detail && typeof detail === "object") {
+    const d = detail as { reason?: string; hint?: string };
+    // `reason` diz o que aconteceu, `hint` diz o que fazer. Os dois, quando há
+    // os dois: sozinho, `reason` deixa a pessoa sem próximo passo.
+    const partes = [d.reason, d.hint].filter(Boolean);
+    if (partes.length) return partes.join(" ");
+  }
+
+  return semDetalhe(resp, url, init);
 }
 
 /**
@@ -72,7 +107,10 @@ function semDetalhe(resp: Response, url: string, init?: RequestInit): string {
   errado, e um `asPost` chamando rota de PUT é visível na linha da chamada.
 */
 
-const comCorpo = (metodo: "POST" | "PUT", body: unknown): RequestInit => ({
+const comCorpo = (
+  metodo: "POST" | "PUT" | "PATCH",
+  body: unknown
+): RequestInit => ({
   method: metodo,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
@@ -80,3 +118,8 @@ const comCorpo = (metodo: "POST" | "PUT", body: unknown): RequestInit => ({
 
 export const asPost = (body: unknown): RequestInit => comCorpo("POST", body);
 export const asPut = (body: unknown): RequestInit => comCorpo("PUT", body);
+//: `PATCH` é edição PARCIAL, e é o método certo para renomear uma conversa —
+//: o corpo manda `title` e mais nada. Existe pela mesma razão que os dois
+//: acima: o método no NOME. Um `asJson` genérico foi o que fixou `PUT` num
+//: envio de anotação e devolveu 405 embaixo de um par já julgado.
+export const asPatch = (body: unknown): RequestInit => comCorpo("PATCH", body);

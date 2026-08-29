@@ -56,7 +56,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
                 : "ANTHROPIC_FOUNDRY_API_KEY"}
             </span>
           </span>
-          <StatusBadge status="dado">in use</StatusBadge>
+          <StatusBadge status="dado">{t.bench.emUso}</StatusBadge>
         </div>
       )}
 
@@ -70,15 +70,13 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
           outra coisa — e é a que decide se dá para formar júri.
         */}
         <p className="text-xs tabular-nums text-secondary">
-          {configurados} of {judge.providers.length} families with a key
+          {t.bench.familiasComChave(configurados, judge.providers.length)}
         </p>
       </div>
 
       {foraDaLista && (
         <p className="max-w-[62ch] text-xs leading-relaxed text-secondary">
-          The provider above does not count here: it is a deployment of Claude,
-          not a new family. Treating it as one would let the jury rule approve a
-          panel of correlated errors.
+          {t.bench.provedorNaoConta}
         </p>
       )}
 
@@ -105,7 +103,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
               >
                 {p.label}
                 <span className="ml-2 text-xs font-normal text-tertiary">
-                  {p.family} family
+                  {t.bench.familiaRotulo(p.family)}
                 </span>
               </span>
               <span className="block font-mono text-xs text-secondary">
@@ -113,8 +111,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
                   <>
                     {p.default_model}
                     <span className="text-tertiary">
-                      {" "}
-                      · switch with {p.model_env}
+                      {t.bench.trocaCom(p.model_env)}
                     </span>
                   </>
                 ) : (
@@ -125,7 +122,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
 
             {p.selected && (
               <StatusBadge status="dado" title={t.bench.emUsoDica}>
-                in use
+                {t.bench.emUso}
               </StatusBadge>
             )}
           </li>
@@ -134,20 +131,15 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
 
       {configurados > 1 && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-secondary">
-          With more than one configured, precedence decides — and{" "}
-          <code className="font-mono">JUDGE_PROVIDER</code> has the final word.
-          For the jury the seat rules: every juror in the profile declares its
-          own provider, and a missing credential in a seat is an error, not a
-          silent substitution.
+          {t.bench.precedenciaPrefixo}{" "}
+          <code className="font-mono">JUDGE_PROVIDER</code>{" "}
+          {t.bench.precedenciaSufixo}
         </p>
       )}
 
       {configurados <= 1 && !foraDaLista && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-degraded-fg">
-          Only one family available. Enough to judge, but not to form a jury:
-          three seats from the same provider have correlated error, and
-          inter-juror agreement would come out high by construction rather than
-          by genuine accord.
+          {t.bench.apenasUmaFamilia}
         </p>
       )}
     </div>

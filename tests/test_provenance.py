@@ -3,7 +3,9 @@
 import struct
 import subprocess
 
+from delphi.contamination import ContaminationReport
 from delphi.run.provenance import (
+    build_manifest,
     check_model_compatibility,
     fingerprint_model,
     git_state,
@@ -11,7 +13,7 @@ from delphi.run.provenance import (
     sha256_path,
     sha256_text,
 )
-from delphi.run.schema import ModelFingerprint
+from delphi.run.schema import ModelFingerprint, RunManifest
 
 
 def _gguf_bytes(arch: str, file_type: int, template: str) -> bytes:
@@ -56,6 +58,21 @@ def _fp(key: str, **overrides) -> ModelFingerprint:
     )
     base.update(overrides)
     return ModelFingerprint(**base)
+
+
+def _manifest(repo, **overrides) -> RunManifest:
+    base = dict(
+        run_id="r1",
+        models=[_fp("a")],
+        generation={"seed": 1, "n_samples": 2},
+        battery_sha256="b1",
+        profile_sha256="p1",
+        contamination=ContaminationReport(kept=1),
+        acceleration={"using_gpu": True, "warning": None},
+        repo=repo,
+    )
+    base.update(overrides)
+    return build_manifest(**base)
 
 
 def test_git_state_on_a_clean_tree(tmp_path):
@@ -156,3 +173,158 @@ def test_divergent_chat_template_is_reported():
 def test_divergent_architecture_is_reported():
     problemas = check_model_compatibility([_fp("a"), _fp("b", architecture="llama")])
     assert any("arquitetura" in p for p in problemas)
+
+
+def test_assets_are_ordered_and_deduplicated(tmp_path):
+    """A lista responde QUAIS ativos a rodada podia mostrar (spec §21).
+
+    Sem ordenar, dois runs com os mesmos ativos teriam manifestos diferentes
+    conforme a ordem em que o chamador colheu; sem deduplicar, um ativo
+    mostrado em tres casos apareceria tres vezes e a lista viraria contagem.
+    """
+    manifesto = _manifest(_git_repo(tmp_path), assets=["ddd", "aaa", "ddd", "ccc"])
+    assert manifesto.assets == ["aaa", "ccc", "ddd"]
+
+
+def test_a_run_without_assets_is_a_complete_manifest(tmp_path):
+    """`assets` fora dos REQUIRED_*: rodada sem imagem e o caso comum.
+
+    `_require` reprova `[]` como vazio. Se `assets` entrasse na lista de
+    obrigatorios, todo run que nao mostra imagem — a maioria — seria recusado
+    como manifesto incompleto.
+    """
+    manifesto = _manifest(_git_repo(tmp_path))
+    assert manifesto.assets == []
+    manifesto.validate()  # nao levanta
+    manifesto.rubric_sha256 = "r1"
+    manifesto.protocol = {"kind": "pairwise"}
+    manifesto.jurors = [{"key": "j1"}]
+    manifesto.validate_for_judge()  # nao levanta
+
+
+def test_a_manifest_written_before_assets_existed_stays_readable(tmp_path):
+    """Manifesto ja gravado em disco nao precisa de migracao de formato.
+
+    `from_dict` usa `d.get`, entao a chave ausente vira lista vazia em vez de
+    KeyError — os runs de `runs/*/manifest.json` continuam sendo relidos.
+    """
+    antigo = _manifest(_git_repo(tmp_path)).to_dict()
+    del antigo["assets"]
+
+    voltou = RunManifest.from_dict(antigo)
+    assert voltou.assets == []
+    voltou.validate()
+
+
+def test_assets_survive_the_round_trip(tmp_path):
+    """Digest perdido na ida e volta e uma imagem que o relatorio nao pode citar."""
+    original = _manifest(_git_repo(tmp_path), assets=["aaa", "bbb"])
+    assert RunManifest.from_dict(original.to_dict()) == original
+
+
+def test_o_hash_de_diretorio_usa_SEMPRE_barra_normal():
+    """O separador de caminho nao pode entrar no hash.
+
+    ## O defeito
+
+    `str(item.relative_to(raiz))` devolve o separador NATIVO: `perfil/bateria.json`
+    em POSIX e `perfil\\bateria.json` no Windows. Como o caminho relativo entra no
+    hash junto com o conteudo — de proposito, para que trocar dois arquivos de
+    nome nao passe despercebido —, o MESMO perfil produzia `profile_sha256`
+    diferente conforme o sistema operacional.
+
+    Consequencia: os dois campos do manifesto cuja unica razao de existir e
+    responder "e o mesmo perfil?" deixavam de comparar entre plataformas. Dois
+    runs identicos, um em Mac e um em Windows, apareciam como perfis distintos — e
+    a proveniencia, que e o produto desta plataforma, dizia o contrario da
+    verdade.
+
+    ## Por que este teste passa em POSIX antes e depois
+
+    Em POSIX `str()` e `as_posix()` devolvem a mesma coisa, entao a correcao nao
+    muda nenhum hash existente — nao ha migracao. O teste calcula o digest
+    ESPERADO com barra normal explicita: em POSIX ele confirma o invariante, e no
+    Windows ele fica vermelho antes da correcao.
+    """
+    import hashlib
+    import tempfile
+    from pathlib import Path
+
+    from delphi.run.provenance import sha256_path
+
+    raiz = Path(tempfile.mkdtemp())
+    (raiz / "sub").mkdir()
+    (raiz / "sub" / "dentro.txt").write_bytes(b"conteudo")
+    (raiz / "topo.txt").write_bytes(b"outro")
+
+    esperado = hashlib.sha256()
+    for relativo, dados in (("sub/dentro.txt", b"conteudo"), ("topo.txt", b"outro")):
+        esperado.update(relativo.encode("utf-8"))
+        esperado.update(dados)
+
+    assert sha256_path(raiz) == esperado.hexdigest(), (
+        "o hash nao corresponde ao caminho em forma POSIX: o separador nativo "
+        "entrou no digest, e o mesmo perfil hasheia diferente por sistema"
+    )
+
+
+def test_a_ORDEM_dos_arquivos_no_hash_e_estavel_e_por_caminho_posix():
+    """Ordenar por `Path` ordena por partes; o digest exige ordem declarada.
+
+    Ela ja era ordenada — o comentario da funcao diz por que —, e este teste fixa
+    que a ordem e a do caminho POSIX, que e a mesma em toda plataforma.
+    """
+    import hashlib
+    import tempfile
+    from pathlib import Path
+
+    from delphi.run.provenance import sha256_path
+
+    raiz = Path(tempfile.mkdtemp())
+    for nome in ("b.txt", "a.txt", "c/d.txt"):
+        alvo = raiz / nome
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(nome.encode())
+
+    esperado = hashlib.sha256()
+    for relativo in sorted(("b.txt", "a.txt", "c/d.txt")):
+        esperado.update(relativo.encode("utf-8"))
+        esperado.update(relativo.encode())
+
+    assert sha256_path(raiz) == esperado.hexdigest()
+
+
+def test_o_hash_NUNCA_usa_str_num_caminho_relativo():
+    """Guarda de FONTE, porque o teste de comportamento nao morde em POSIX.
+
+    Em POSIX `str(Path("a/b"))` e `Path("a/b").as_posix()` devolvem a mesma
+    coisa. O teste que verifica o digest documenta o invariante e fica verde nas
+    duas versoes do codigo aqui — ele so ficaria vermelho no Windows, onde
+    ninguem esta rodando isto agora.
+
+    Um teste que so morde na plataforma que ninguem usa e um teste que nao
+    protege nada. Esta guarda le a arvore e recusa `str(...)` aplicado a um
+    `relative_to`, que e a forma exata do defeito.
+    """
+    import ast
+    from pathlib import Path
+
+    fonte = (
+        Path(__file__).resolve().parent.parent
+        / "src" / "delphi" / "run" / "provenance.py"
+    ).read_text(encoding="utf-8")
+
+    ofensores = []
+    for no in ast.walk(ast.parse(fonte)):
+        if not isinstance(no, ast.Call):
+            continue
+        if ast.unparse(no.func) != "str" or not no.args:
+            continue
+        if "relative_to" in ast.unparse(no.args[0]):
+            ofensores.append(f"linha {no.lineno}: {ast.unparse(no)[:60]}")
+
+    assert ofensores == [], (
+        "caminho relativo virando string com o separador NATIVO: "
+        + ", ".join(ofensores)
+        + " — use `.as_posix()`, senao o mesmo perfil hasheia diferente por SO"
+    )

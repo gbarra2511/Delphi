@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import AsyncIterator
@@ -31,9 +32,16 @@ from delphi_app.eval.runner import DEFAULT_SEED, run_battery
 from delphi_app.sessions import SessionStore
 from delphi_app import credenciais
 from delphi_app.credenciais_api import create_credentials_router
+from delphi.profile import RUBRIC_FILE
+from delphi_app.hub_api import create_hub_router
+from delphi_app.jury_api import create_jury_router
+from delphi_app.study_api import create_study_router
 from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
+from delphi_app.store.api import create_store_router
+from delphi_app.store.assets.api import create_assets_router
+from delphi_app.store.conversations.api import create_conversations_router
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -169,8 +177,24 @@ def create_app(
     models_yaml: Path = Path("models.yaml"),
     profile_path: Path = Path("profiles/delphi"),
     annotators: list[str] | None = None,
+    store_runtime=None,
 ) -> FastAPI:
-    app = FastAPI(title="Delphi")
+    # `store_runtime=None` significa runtime explicitamente desabilitado, e nao
+    # "leia o ambiente e descubra". `create_app` e sincrona e nao le ambiente
+    # nem abre conexao: quem injeta e `serve()`, e e o `lifespan` que abre o
+    # pool. Sem isso, os testes que constroem o app teriam de ter um Postgres.
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if store_runtime is not None:
+            await store_runtime.start()
+        try:
+            yield
+        finally:
+            if store_runtime is not None:
+                await store_runtime.stop()
+
+    app = FastAPI(title="Delphi", lifespan=lifespan)
+    app.state.store_runtime = store_runtime
     state = {"config": config}
     store = SessionStore(sessions_dir)
 
@@ -209,6 +233,36 @@ def create_app(
     # sobrescrita: quem exportou no shell fez a escolha mais explicita das duas.
     credenciais.carregar_do_disco()
     app.include_router(create_credentials_router())
+
+    # Busca no Hugging Face. SOMENTE LEITURA: quem baixa e
+    # `POST /api/setup/pull`, que ja existia e ja transmite progresso — o hub
+    # so descobre o nome que aquela rota vai receber. Uma rota que fizesse os
+    # dois duplicaria o streaming, a retomada e o tratamento de erro do Ollama.
+    app.include_router(create_hub_router())
+
+    # O JURI AO VIVO. Um par, N jurados, os vereditos chegando um a um.
+    #
+    # Nao e um segundo juiz: a rota delega prompt, swap e agregacao para
+    # `delphi.protocols` — o MESMO codigo do lote. Um prompt proprio ali mediria
+    # outra coisa, e o numero da sala deixaria de ter relacao com o do relatorio.
+    app.include_router(create_jury_router(profile_path / RUBRIC_FILE))
+
+    # O LANCADOR do estudo. Nao e um segundo pipeline: ele monta o comando a
+    # partir do perfil REAL e repassa a saida do CLI, que continua sendo a unica
+    # implementacao. O perfil vem por NOME e e resolvido contra o disco — ver a
+    # nota de `study_api`, porque esta e a rota que dispara processo.
+    app.include_router(create_study_router(_ROOT / "profiles"))
+
+    # Armazenamento: conversas, ativos e a superficie do operador. Os tres
+    # recebem o `StoreRuntime` e nunca o pool — e o que faz cada rota nao saber
+    # qual backend a atende (`DB-BACK-003`).
+    #
+    # Montados mesmo com `store_runtime=None`: nesse caso eles respondem o estado
+    # `disabled` de forma explicita. Nao montar deixaria a tela levando 404, que
+    # e indistinguivel de "esta versao nao tem essa tela".
+    app.include_router(create_conversations_router(store_runtime))
+    app.include_router(create_assets_router(store_runtime))
+    app.include_router(create_store_router(store_runtime))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)
@@ -250,7 +304,24 @@ def create_app(
     @app.get("/api/health")
     async def health() -> dict:
         report = await runtime.detect_acceleration()
-        return {"using_gpu": report.using_gpu, "warning": report.warning}
+        # O bloco `store` traz estado e versoes, e NUNCA host, usuario, senha ou
+        # nome do banco — nem a URL mascarada. `/api/health` e diagnostico de
+        # leitura ampla; quem precisa saber QUAL banco esta ligado e o operador,
+        # e a superficie dele e a tela de Armazenamento.
+        if store_runtime is not None:
+            store_bloco = store_runtime.status.para_health()
+        else:
+            store_bloco = {
+                "state": "filesystem",
+                "reason": None,
+                "current_version": None,
+                "latest_version": None,
+            }
+        return {
+            "using_gpu": report.using_gpu,
+            "warning": report.warning,
+            "store": store_bloco,
+        }
 
     @app.post("/api/chat")
     async def chat(req: ChatRequest) -> StreamingResponse:
@@ -344,37 +415,81 @@ def create_app(
             raise HTTPException(503, str(exc)) from exc
 
     def _remoto(perfil):
-        """O backend do destino remoto, ou por que ele nao existe.
+        """O destino remoto: PREFERENCIA do perfil, resolvida pela maquina.
 
-        DUAS ausencias diferentes, e a tela precisa distinguir: o perfil nao
-        declara `remote` (falta configurar o estudo) ou declara e a credencial
-        nao esta no ambiente (falta exportar uma chave). Colapsar as duas em
-        "sem remoto" manda a pessoa procurar no lugar errado.
+        Isto exigia o backend exato — `build_backend(perfil.remote.backend)` — e o
+        lote (`delphi remote`) chamava `detect_backend()`, que roda com qualquer
+        credencial. Duas respostas para a mesma pergunta: na maquina onde so
+        existe a credencial do Foundry, o lote geraria e a tela diria "sem destino
+        remoto". Agora as duas chamam `resolver_remoto`.
 
-        `build_backend` LEVANTA quando falta credencial, e aqui isso nao pode
-        derrubar o turno: o roteador ainda mede a suficiencia, e um turno que
-        escalou sem ter para onde e informacao — dizer nada deixaria parecer
-        que a resposta local passou no limiar.
+        A mudanca e de produto, e nao de conveniencia: um perfil que crava
+        `backend: anthropic` so funciona na maquina de quem o escreveu. Numa
+        ferramenta local e open source, quem baixa tem outra credencial — uma
+        pessoa tem Foundry, a maioria tem a API da Anthropic, outra tem OpenAI — e
+        o mesmo perfil precisa servir aos tres.
+
+        Substituicao nao e silenciosa: `info.substituiu` diz qual preferencia nao
+        foi atendida, e a tela mostra. A identidade do destino remoto e parte da
+        medicao.
         """
-        from delphi.backends import JudgeError, build_backend
+        from delphi.backends import resolver_remoto
 
         if perfil.remote is None:
             return None, "the profile declares no `remote` target"
-        try:
-            # `build_backend` DEVOLVE o backend; `detect_backend` devolve um
-            # informe com `.backend` dentro. O `.backend` que estava aqui era o
-            # idioma da segunda aplicado na primeira, e levantava
-            # `AttributeError: 'ClaudeBackend' object has no attribute 'backend'`.
-            #
-            # Ficou meses invisivel porque so dispara com credencial PRESENTE: o
-            # perfil de referencia declara `backend: anthropic` e o ambiente
-            # daqui tem `ANTHROPIC_FOUNDRY_API_KEY`, entao `build_backend`
-            # levantava `JudgeError` antes de chegar na linha. O caminho de erro
-            # escondia o caminho de sucesso — configurar a variavel certa
-            # quebraria as duas rotas do relay de uma vez.
-            return build_backend(perfil.remote.backend, perfil.remote.model), None
-        except JudgeError as exc:
-            return None, str(exc)
+
+        info = resolver_remoto(perfil.remote.backend, perfil.remote.model)
+        if info.backend is None:
+            return None, info.reason
+        if info.substituiu:
+            # Nao e erro, e e fato: o turno segue e a tela conta a troca.
+            return info.backend, (
+                f"The profile asks for '{info.substituiu}' and this machine has "
+                f"{info.label} — that is what answered."
+            )
+        return info.backend, None
+
+    def _remoto_para_tela(perfil) -> dict | None:
+        """O destino remoto como ele E, e nao como o perfil o pediu.
+
+        Inclui `price_matches_answerer`: a tabela de preco vem do perfil e
+        descreve o modelo DECLARADO. Quando a maquina resolve para outra FAMILIA,
+        ela deixa de descrever quem respondeu — e `deferral.py` calcularia a
+        economia com numeros de um provedor que nao atendeu. Entre deployments do
+        mesmo modelo (Claude API e Foundry) o modelo e o mesmo e a tabela ainda
+        significa algo; entre fornecedores, nao ha relacao.
+        """
+        from delphi.backends import FAMILY_OF, resolver_remoto
+        from delphi.provedores import PROVEDORES
+
+        if perfil.remote is None:
+            return None
+
+        info = resolver_remoto(perfil.remote.backend, perfil.remote.model)
+        declarado = perfil.remote.to_dict()
+
+        familias = {p.nome: p.familia for p in PROVEDORES} | FAMILY_OF
+        familia_de = lambda nome: familias.get(  # noqa: E731
+            (nome or "").removesuffix("-claude"), familias.get(nome)
+        )
+
+        mesma_familia = (
+            info.substituiu is None
+            or familia_de(info.provider) == familia_de(info.substituiu)
+        )
+
+        return {
+            **declarado,
+            #: O que o perfil PEDIU. `None` quando ele nao opinou.
+            "requested_backend": perfil.remote.backend,
+            #: Quem VAI responder.
+            "backend": info.provider,
+            "label": info.label,
+            "model": info.model,
+            "substituted": info.substituiu,
+            "available": info.backend is not None,
+            "price_matches_answerer": mesma_familia,
+        }
 
     @app.get("/api/relay/status")
     def relay_status() -> dict:
@@ -421,7 +536,12 @@ def create_app(
                       "model": info.model},
             # O remoto e opcional: sem ele o roteador ainda MEDE a suficiencia,
             # e a tela mostra o turno que teria escalado sem ter para onde.
-            "remote": perfil.remote.to_dict() if perfil.remote else None,
+            #
+            # E ele reporta QUEM VAI RESPONDER, nao quem o perfil pediu. Isto
+            # devolvia `perfil.remote.to_dict()` cru: com a preferencia
+            # substituida, a tela afirmava `backend: anthropic` enquanto o Foundry
+            # e que atendia. A identidade do destino remoto e parte da medicao.
+            "remote": _remoto_para_tela(perfil),
             "remote_reason": _remoto(perfil)[1],
             "moments": list(MOMENTOS),
             "profile": str(profile_path),
@@ -449,7 +569,7 @@ def create_app(
         if local is None:
             raise HTTPException(503, "No local model configured.")
 
-        remoto, _ = _remoto(perfil)
+        remoto, motivo_do_remoto = _remoto(perfil)
 
         seed = (
             req.seed
@@ -487,6 +607,9 @@ def create_app(
                 rubric=perfil.sufficiency_rubric,
                 remoto=remoto,
                 remoto_label=perfil.remote.model if perfil.remote else "",
+                # O motivo era calculado e descartado aqui. Ver a nota do
+                # parametro em `rodar_turno`.
+                motivo_do_remoto=motivo_do_remoto,
                 system_prompt=state["config"].params.system_prompt,
                 seed=seed,
             ),
