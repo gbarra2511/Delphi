@@ -249,6 +249,13 @@ class RunManifest:
     rubric_sha256: str | None = None
     protocol: dict = field(default_factory=dict)
     jurors: list[dict] = field(default_factory=list)
+    #: Quais pares ESCOLHERAM o juiz, e quais REPORTAM o kappa — nunca os
+    #: mesmos. Ver `delphi/selecao_de_juiz.py`.
+    #:
+    #: Fica FORA de REQUIRED_* e nasce `{}` de proposito: rodada sem gold set e
+    #: o caso comum, e exigi-lo invalidaria todo run ja gravado no disco de quem
+    #: usava a plataforma antes deste campo existir.
+    judge_selection: dict = field(default_factory=dict)
 
     def validate(self) -> None:
         """Levanta se algum campo obrigatorio estiver vazio.
@@ -290,6 +297,7 @@ class RunManifest:
             "rubric_sha256": self.rubric_sha256,
             "protocol": self.protocol,
             "jurors": self.jurors,
+            "judge_selection": self.judge_selection,
         }
 
     @classmethod
@@ -314,4 +322,5 @@ class RunManifest:
             rubric_sha256=d.get("rubric_sha256"),
             protocol=d.get("protocol", {}),
             jurors=d.get("jurors", []),
+            judge_selection=d.get("judge_selection", {}),
         )
