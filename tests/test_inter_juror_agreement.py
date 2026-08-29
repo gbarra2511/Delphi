@@ -128,8 +128,70 @@ def test_um_jurado_so_nao_tem_com_quem_concordar():
 def test_bateria_sem_juri_devolve_estrutura_vazia_e_nao_estoura():
     """Protocolo pairwise nao grava `juror_votes`, e o relatorio e o mesmo."""
     r = inter_juror_agreement([{"case_id": "c1", "sample_index": 0, "verdict": {}}])
-    assert r == {"pairs": {}, "mean": None, "jurors": [], "unanimity": None, "units": 0}
+    assert r == {
+        "pairs": {},
+        "mean": None,
+        "jurors": [],
+        "unanimity": None,
+        "units": 0,
+        "discard_rate": {},
+    }
 
 
 def test_lista_vazia_nao_estoura():
     assert inter_juror_agreement([])["jurors"] == []
+
+
+# ── descarte por assento ────────────────────────────────────────────────────
+
+
+def test_o_descarte_aparece_POR_JURADO_e_nao_como_soma():
+    """`abstentions` no veredito e um agregado, e agregado esconde o assento.
+
+    Um jurado que falha em metade da bateria vira um numero maior dentro de uma
+    soma, e o relatorio mostra um painel de tres que na pratica julgou com dois
+    em metade dos pares. A decisao que este numero informa e trocar o modelo
+    DAQUELE assento — e ninguem troca o que nao ve.
+    """
+    r = inter_juror_agreement(
+        [
+            veredito("c1", 0, {"j1": "a", "j2": "a", "j3": "a"}),
+            {
+                "case_id": "c2",
+                "sample_index": 0,
+                "verdict": {"juror_votes": {"j1": "b", "j2": "b"}, "excluded_jurors": ["j3"]},
+            },
+            {
+                "case_id": "c3",
+                "sample_index": 0,
+                "verdict": {"juror_votes": {"j1": "a", "j2": "b"}, "excluded_jurors": ["j3"]},
+            },
+            veredito("c4", 0, {"j1": "a", "j2": "a", "j3": "a"}),
+        ]
+    )
+    assert r["discard_rate"]["j3"] == 0.5
+    assert r["discard_rate"]["j1"] == 0.0
+
+
+def test_um_par_em_que_o_painel_INTEIRO_se_perdeu_entra_na_conta():
+    """E o par que mais nao pode sumir da estatistica.
+
+    Sem voto nenhum ele nao contribui para kappa nem para unanimidade; se
+    tambem saisse do denominador do descarte, um painel que falha muito
+    pareceria ter falhado pouco.
+    """
+    r = inter_juror_agreement(
+        [
+            veredito("c1", 0, {"j1": "a", "j2": "a"}),
+            {
+                "case_id": "c2",
+                "sample_index": 0,
+                "verdict": {"juror_votes": {}, "excluded_jurors": ["j1", "j2"]},
+            },
+        ]
+    )
+    assert r["discard_rate"] == {"j1": 0.5, "j2": 0.5}
+
+
+def test_sem_juri_o_descarte_e_um_dicionario_vazio():
+    assert inter_juror_agreement([])["discard_rate"] == {}

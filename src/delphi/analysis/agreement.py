@@ -204,9 +204,18 @@ def inter_juror_agreement(verdicts: list[dict]) -> dict:
     e NAO entra na media — a regra do modulo.
     """
     votos: dict[str, dict[tuple, str]] = {}
+    excluido: Counter[str] = Counter()
+    julgados = 0
+
     for registro in verdicts:
         veredito = registro.get("verdict") or {}
         por_jurado = veredito.get("juror_votes") or {}
+        # Excluidos sao contados MESMO quando ninguem votou: um par em que o
+        # painel inteiro se perdeu e justamente o que nao pode sumir da conta.
+        for chave in veredito.get("excluded_jurors") or []:
+            excluido[chave] += 1
+        if veredito.get("excluded_jurors") or por_jurado:
+            julgados += 1
         if not por_jurado:
             continue
         # A unidade e o PAR julgado, igual ao resto da analise: parear por
@@ -219,6 +228,8 @@ def inter_juror_agreement(verdicts: list[dict]) -> dict:
     jurados = sorted(votos)
     unidades = sorted({u for por_unidade in votos.values() for u in por_unidade})
 
+    descartes = _taxa_de_descarte(excluido, julgados, set(jurados) | set(excluido))
+
     if len(jurados) < 2:
         # Um jurado nao tem com quem concordar. `None` e nao `0.0`, pela regra
         # do modulo: zero afirmaria discordancia que nao foi medida.
@@ -228,6 +239,7 @@ def inter_juror_agreement(verdicts: list[dict]) -> dict:
             "jurors": jurados,
             "unanimity": None,
             "units": len(unidades),
+            "discard_rate": descartes,
         }
 
     pares: dict[str, float | None] = {}
@@ -266,4 +278,24 @@ def inter_juror_agreement(verdicts: list[dict]) -> dict:
         "jurors": jurados,
         "unanimity": (unanimes / len(com_painel)) if com_painel else None,
         "units": len(com_painel),
+        "discard_rate": descartes,
     }
+
+
+def _taxa_de_descarte(
+    excluido: Counter, julgados: int, todos: set[str]
+) -> dict[str, float]:
+    """Com que frequencia CADA jurado foi descartado por inconsistencia.
+
+    `abstentions` no veredito e uma soma: um jurado que falha em 30% da bateria
+    desaparece dentro dela, e o relatorio mostra um painel de tres que na pratica
+    julgou com dois em boa parte dos pares.
+
+    Voto malformado ja nao virava nota — `_voto` devolve `None` para abstencao e
+    para vencedor fora do vocabulario, e o jurado sai do quorum. O que faltava
+    era isso ficar VISIVEL por assento, porque a decisao que ele informa e trocar
+    o modelo daquele assento, e ninguem troca o que nao ve.
+    """
+    if julgados <= 0:
+        return {}
+    return {chave: excluido.get(chave, 0) / julgados for chave in sorted(todos)}
