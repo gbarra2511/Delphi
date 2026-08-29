@@ -111,11 +111,35 @@ def test_o_plano_do_estudo_sai_do_perfil_que_EXISTE_no_repositorio(app):
 
     `panorama.ts` cravava `--profile profiles/delphi`, e quem tivesse outro
     perfil recebia instrucao para rodar algo que nao existe no disco dele.
+
+    O perfil vai EXPLICITO no pedido. Antes nao ia, e o teste passava por um
+    motivo que ninguem escreveu: o repositorio versionava UM perfil so, e
+    `_resolver` escolhe sozinho quando ha um. Com dois ele devolve `None` de
+    proposito — escolher em ordem alfabetica gastaria GPU no estudo errado.
+
+    Quem quebrou foi a suposicao do teste, nao a rota. Um teste que depende de
+    quantos perfis o repositorio versiona nao esta testando o que diz testar.
     """
-    plano = app.get("/api/study/plan").json()
-    assert plano["profile"] in plano["available"]
+    plano = app.get("/api/study/plan?profile=delphi").json()
+    assert plano["profile"] == "delphi"
     assert (RAIZ / "profiles" / plano["profile"]).is_dir()
     assert [p["name"] for p in plano["steps"]] == ["generate", "judge", "analyze"]
+
+
+def test_com_varios_perfis_a_leitura_nao_adivinha_qual(app):
+    """O caminho ambiguo, que o teste de cima deixou de cobrir.
+
+    Ele existe porque a correcao acima passou a mandar o perfil explicito. Sem
+    este, ninguem mais exercitaria o caso de varios perfis — e ele e o caso
+    normal a partir de `profiles/morada/`.
+
+    `steps` vazio e deliberado: comando incompleto na tela convida a copiar e
+    colar algo que nao roda.
+    """
+    plano = app.get("/api/study/plan").json()
+    assert sorted(plano["available"]) == ["delphi", "morada"]
+    assert plano["profile"] is None
+    assert plano["steps"] == []
 
 
 def test_o_juri_recusa_provedor_desconhecido_ANTES_de_gastar(app):
