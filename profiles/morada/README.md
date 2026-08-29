@@ -1,7 +1,11 @@
 # Perfil da POC — Morada (imóvel fictício: Bosque das Palmeiras, apto 704)
 
-Este diretório **não é versionado** — só existe na sua máquina (regra do
-`.gitignore`: tudo em `profiles/` fica de fora, exceto `profiles/delphi/`).
+Este diretório **é versionado**, e é exceção à regra do `.gitignore` que
+mantém `profiles/` fora do git. A exceção vale porque o imóvel é fictício de
+ponta a ponta: não há nenhum dado real de cliente aqui. Ele fica no repositório
+de propósito, para rodar em outra máquina — quem monta a bateria nem sempre é
+quem tem o modelo local para gerar e julgar.
+
 Foi criado a partir das perguntas em `perguntas.txt`, depois de validadas.
 
 ## Os arquivos

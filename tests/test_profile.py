@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from delphi.battery import load_battery
 from delphi.profile import Juror, ProfileError, load_profile
 
 EXEMPLO = Path(__file__).resolve().parent.parent / "profiles" / "delphi"
@@ -29,6 +30,45 @@ def test_the_shipped_reference_profile_loads():
     assert p.swap is True
     assert p.n_samples >= 2
     assert p.jurors and p.jurors[0].key == "j1"
+
+
+def _perfis_versionados() -> list[Path]:
+    """Todo perfil que o repositorio versiona — nao uma lista escrita a mao.
+
+    Sai do disco de proposito: uma lista literal esquece o proximo perfil, e o
+    esquecimento nao falha nenhum teste. O `.gitignore` ja decide quais entram
+    (so os ficticios de ponta a ponta), e `test_repo_hygiene` guarda essa regra.
+    """
+    raiz = Path(__file__).resolve().parent.parent / "profiles"
+    return sorted(p for p in raiz.iterdir() if (p / "profile.yaml").is_file())
+
+
+@pytest.mark.parametrize(
+    "raiz", _perfis_versionados(), ids=lambda p: p.name
+)
+def test_every_shipped_profile_loads_with_its_battery(raiz: Path):
+    """Perfil versionado carrega, e a bateria dele tambem.
+
+    `profiles/delphi/` ja tinha esta cobertura por um teste proprio;
+    `profiles/morada/` entrou com 117 casos e 1066 linhas de JSON sem nenhuma —
+    e bateria quebrada so aparece na hora de gerar, que e depois de escolher os
+    modelos e comecar a gastar.
+
+    Parametrizado sobre o DISCO, e nao sobre dois nomes: o terceiro perfil
+    versionado herda a checagem em vez de depender de alguem lembrar dela.
+    """
+    p = load_profile(raiz)
+    assert p.name == raiz.name
+    assert p.model_keys and p.jurors, "sem modelo ou sem jurado nao ha estudo"
+    assert p.rubric.sha256, "a rubrica entra no hash do run"
+
+    casos = load_battery(p.battery_path)
+    assert casos, "bateria vazia geraria run sem nenhuma unidade"
+    ids = [c.id for c in casos]
+    # Id repetido nao levanta ao carregar: ele colide depois, agrupando amostras
+    # de casos diferentes na mesma unidade — e o run sai com menos casos do que
+    # o arquivo tem, sem erro nenhum.
+    assert len(ids) == len(set(ids)), "id de caso repetido na bateria"
 
 
 def test_the_reference_rubric_has_ordered_criteria():
