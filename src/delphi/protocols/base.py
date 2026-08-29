@@ -93,7 +93,24 @@ class Verdict:
     scores: dict = field(default_factory=dict)
     position_consistent: bool = True
     #: Fracao dos jurados consistentes que votou no vencedor. `None` fora do juri.
+    #:
+    #: **Este numero sozinho nao diz se os jurados sao independentes**, e por isso
+    #: `juror_votes` existe ao lado. Tres jurados que sempre concordam dao `1.0`
+    #: aqui — exatamente o mesmo valor de tres jurados independentes que
+    #: concordaram neste par. As duas situacoes sao indistinguiveis por par, e
+    #: separa-las exige olhar a BATERIA inteira.
     juror_agreement: float | None = None
+    #: O voto de CADA jurado consistente, `{chave: vencedor}`. `{}` fora do juri.
+    #:
+    #: Sem isto a correlacao entre jurados e incalculavel depois do fato, e a
+    #: literatura e direta a respeito: quando jurados erram de forma
+    #: correlacionada, a acuracia do painel fica muito abaixo do que votacao
+    #: independente daria — somar jurado deixa de somar sinal. Medir isso exige os
+    #: votos individuais ao longo da bateria, nao a fracao agregada por par.
+    #:
+    #: Jurado excluido por inconsistencia NAO entra: ele nao votou, e um voto
+    #: inventado para ele contaminaria a matriz de concordancia.
+    juror_votes: dict[str, str] = field(default_factory=dict)
     abstentions: int = 0
     #: Jurados excluidos do voto por inconsistencia. Registrado, nunca silencioso.
     excluded_jurors: list[str] = field(default_factory=list)
@@ -105,6 +122,7 @@ class Verdict:
             "scores": self.scores,
             "position_consistent": self.position_consistent,
             "juror_agreement": self.juror_agreement,
+            "juror_votes": dict(self.juror_votes),
             "abstentions": self.abstentions,
             "excluded_jurors": list(self.excluded_jurors),
             "replies": [r.to_dict() for r in self.replies],

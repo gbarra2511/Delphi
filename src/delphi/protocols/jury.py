@@ -123,6 +123,10 @@ class JuryProtocol:
             #: empatado, e o tamanho do maior bloco — o que informa quao
             #: dividido o painel estava, em vez de zero.
             juror_agreement=maior / len(consistentes),
+            # So os CONSISTENTES. Um jurado excluido nao votou, e registrar um
+            # voto para ele contaminaria a matriz de concordancia com um
+            # julgamento que a plataforma acabou de recusar.
+            juror_votes={chave: v.winner for chave, v in consistentes},
             abstentions=abstencoes,
             excluded_jurors=excluidos,
             replies=list(replies),

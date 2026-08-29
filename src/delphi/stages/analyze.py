@@ -25,6 +25,7 @@ from __future__ import annotations
 from delphi.analysis.agreement import (
     adjudicate,
     cohen_kappa,
+    inter_juror_agreement,
     intra_annotator_reliability,
     krippendorff_alpha,
 )
@@ -222,6 +223,14 @@ def analyze(
                 "n_ba": tabela.n_ba, "n_ee": tabela.n_ee, "n_mixed": tabela.n_mixed,
             },
         },
+        # A concordancia entre JURADOS, que e outra pergunta que a
+        # `human_calibration`. La se mede o quanto o juiz erra contra o humano;
+        # aqui, se os jurados sao INDEPENDENTES entre si. Um painel correlacionado
+        # produz kappa humano bom e informacao muito menor do que o tamanho dele
+        # sugere — e nada no relatorio dizia isso.
+        "jury_independence": inter_juror_agreement(
+            [v.to_dict() for v in store.read_verdicts()]
+        ),
         "human_calibration": _human_agreement(store),
         "gold_set": {
             "n": len(gold),

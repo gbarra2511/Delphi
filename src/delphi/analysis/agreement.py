@@ -21,7 +21,7 @@ concordancia" onde o correto e "nao calculavel".
 from __future__ import annotations
 
 from collections import Counter
-from itertools import permutations
+from itertools import combinations, permutations
 
 #: Uma unidade precisa de ao menos dois julgamentos para informar concordancia.
 MIN_RATINGS_PER_UNIT = 2
@@ -166,3 +166,104 @@ def disagreements(annotations: list) -> list[tuple[str, int]]:
             continue
         por_unidade.setdefault((a.case_id, a.sample_index), set()).add(a.winner)
     return sorted(k for k, v in por_unidade.items() if len(v) > 1)
+
+
+def inter_juror_agreement(verdicts: list[dict]) -> dict:
+    """Kappa PAR A PAR entre jurados, ao longo da bateria.
+
+    Responde a pergunta que `juror_agreement` nao responde. Aquele numero e a
+    fracao que votou com a maioria em UM par, e tres jurados que sempre
+    concordam produzem `1.0` nele — exatamente o mesmo valor de tres jurados
+    independentes que concordaram naquele par. Por par, as duas situacoes sao
+    indistinguiveis.
+
+    A distincao so aparece na BATERIA, e ela decide como ler o resto do
+    relatorio: quando jurados erram de forma correlacionada, a acuracia do painel
+    fica bem abaixo do que votacao independente daria — somar jurado deixa de
+    somar sinal. Um painel de tres com kappa mutuo de 0,95 e, para efeito de
+    informacao, perto de um jurado com a conta tripla.
+
+    A diversidade de FAMILIA e o ingrediente ativo de um painel, e ate aqui ela
+    era presumida pela escolha dos assentos. Com esta matriz ela passa a ser
+    verificada.
+
+    ## `unanimity` existe porque kappa cala justamente no pior caso
+
+    Kappa e indefinido quando nao ha variacao esperada, e jurados que SEMPRE
+    votam igual caem exatamente ali: todos os pares saem `None`. Lido sozinho,
+    isso parece "sem dado" — quando na verdade e o sinal mais forte de
+    correlacao que existe, o painel inteiro se comportando como um jurado so.
+    Devolver so kappa transformaria o pior caso no mais silencioso.
+
+    `unanimity` e a fracao dos pares julgados em que todos os jurados que
+    votaram votaram igual. Ela nao substitui kappa — nao corrige acaso —, mas ela
+    FALA onde kappa cala.
+
+    Devolve `{"pairs": {"a|b": kappa}, "mean": float | None, "jurors": [...],
+    "unanimity": float | None, "units": int}`. Kappa degenerado permanece `None`
+    e NAO entra na media — a regra do modulo.
+    """
+    votos: dict[str, dict[tuple, str]] = {}
+    for registro in verdicts:
+        veredito = registro.get("verdict") or {}
+        por_jurado = veredito.get("juror_votes") or {}
+        if not por_jurado:
+            continue
+        # A unidade e o PAR julgado, igual ao resto da analise: parear por
+        # indice diferente misturaria variancia de geracao com diferenca entre
+        # modelos.
+        unidade = (registro.get("case_id"), registro.get("sample_index"))
+        for chave, voto in por_jurado.items():
+            votos.setdefault(chave, {})[unidade] = voto
+
+    jurados = sorted(votos)
+    unidades = sorted({u for por_unidade in votos.values() for u in por_unidade})
+
+    if len(jurados) < 2:
+        # Um jurado nao tem com quem concordar. `None` e nao `0.0`, pela regra
+        # do modulo: zero afirmaria discordancia que nao foi medida.
+        return {
+            "pairs": {},
+            "mean": None,
+            "jurors": jurados,
+            "unanimity": None,
+            "units": len(unidades),
+        }
+
+    pares: dict[str, float | None] = {}
+    for primeiro, segundo in combinations(jurados, 2):
+        # SO as unidades que os dois julgaram. Um jurado excluido num par nao
+        # votou ali, e completar o buraco com qualquer coisa inventaria
+        # concordancia ou discordancia.
+        comuns = sorted(set(votos[primeiro]) & set(votos[segundo]))
+        pares[f"{primeiro}|{segundo}"] = (
+            cohen_kappa(
+                [votos[primeiro][u] for u in comuns],
+                [votos[segundo][u] for u in comuns],
+            )
+            if len(comuns) >= MIN_RATINGS_PER_UNIT
+            else None
+        )
+
+    # Unanime = todos os que votaram naquela unidade votaram igual. So conta
+    # unidade com dois ou mais votos: com um voto so nao ha unanimidade a
+    # observar, e inclui-la inflaria o numero com nao-evidencia.
+    com_painel = [
+        u
+        for u in unidades
+        if sum(1 for j in jurados if u in votos[j]) >= MIN_RATINGS_PER_UNIT
+    ]
+    unanimes = sum(
+        1
+        for u in com_painel
+        if len({votos[j][u] for j in jurados if u in votos[j]}) == 1
+    )
+
+    calculaveis = [k for k in pares.values() if k is not None]
+    return {
+        "pairs": pares,
+        "mean": sum(calculaveis) / len(calculaveis) if calculaveis else None,
+        "jurors": jurados,
+        "unanimity": (unanimes / len(com_painel)) if com_painel else None,
+        "units": len(com_painel),
+    }
