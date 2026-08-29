@@ -58,14 +58,16 @@ def test_no_run_artifact_is_tracked():
     assert [f for f in _tracked_files() if f.startswith("runs/")] == []
 
 
-def test_only_the_reference_profile_is_tracked():
+def test_only_ficticious_profiles_are_tracked():
     """Perfil de estudo carrega caso derivado de dataset real.
 
-    So o de REFERENCIA e versionado, e ele e ficticio de ponta a ponta — a
-    Aurora Fibra nao existe.
+    So perfil FICTICIO de ponta a ponta e versionado — a Aurora Fibra nao
+    existe, e o imovel de profiles/morada/ tambem nao. Nenhum dos dois deriva
+    de dado real de cliente.
     """
+    permitidos = ("profiles/delphi/", "profiles/morada/")
     perfis = [f for f in _tracked_files() if f.startswith("profiles/")]
-    assert all(f.startswith("profiles/delphi/") for f in perfis), perfis
+    assert all(f.startswith(permitidos) for f in perfis), perfis
 
 
 def test_no_real_client_api_surface_in_the_tree():
