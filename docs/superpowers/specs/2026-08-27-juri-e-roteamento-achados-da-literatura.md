@@ -2,6 +2,27 @@
 
 **Status:** insumo para os planos de júri e de roteamento · **Data:** 2026-08-27
 
+## Estado
+
+| Achado | Estado |
+|---|---|
+| §3 Calibração da nota | **aberto** — é o que sustenta a curva de deferral inteira |
+| §2 Roteador como baseline | **aberto** — decisão tomada, falta a instrumentação de custo total |
+| §4 Correlação entre jurados | **feito.** `inter_juror_agreement`, com κ par a par, unanimidade e descarte por assento |
+| §5 Veredito malformado | **feito**, e metade já estava: voto fora do vocabulário nunca virou nota. O que faltava era o descarte ficar visível por assento |
+| §6 Controle contaminado | **aberto** — para o artigo, não para o MVP |
+
+Sobre o §4, uma coisa que só apareceu ao implementar: `juror_agreement` não
+servia. Ele é a fração que votou com a maioria em **um par**, e três jurados que
+sempre concordam produzem `1.0` nele — o mesmo valor de três independentes que
+concordaram naquele par. Por par as duas situações são indistinguíveis, e a
+bateria não guardava os votos individuais. Foi preciso persistir `juror_votes`
+antes de poder medir qualquer coisa.
+
+E κ cala no pior caso: sem variação ele é indefinido, então um painel que vota
+igual em tudo sai como "não calculável", que se lê como "sem dado" quando é o
+sinal mais forte de correlação que existe. Por isso `unanimity` existe ao lado.
+
 Não é spec. É o resultado de uma revisão da literatura contra as decisões já
 tomadas no Delphi, separando o que confirma, o que contradiz e o que falta
 medir. Cada achado traz a fonte, o que o Delphi faz hoje, e a mudança proposta.
