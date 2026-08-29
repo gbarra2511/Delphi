@@ -4520,7 +4520,30 @@ comparar"**, com o link para `/annotate`. É o único lugar da plataforma onde
 faltar trabalho humano é apresentado como o próximo passo, e não como uma
 lacuna.
 
-### Task 21: O piso — pares degenerados e viés de posição
+### Task 21: O piso — pares degenerados e viés de posição — ✅ FEITA (2026-08-29)
+
+> **Divergiu do plano em dois pontos, e cada um tem teste que morde.**
+>
+> **O rótulo cru é POSICIONAL.** `annotation.py:116` (`unswap_winner`) decide a
+> convenção da plataforma: `"a"` é sempre o primeiro apresentado, e o unswap é
+> que traduz para o espaço dos modelos. O código abaixo escrevia
+> `primeiro_apresentado = "b" if trocado else "a"` junto com um esperado que
+> inverte — as duas coisas não podem valer ao mesmo tempo. Com a convenção do
+> plano, o juiz que responde `"a"` em **toda** apresentação sai com viés `0,0`:
+> o mais enviesado possível, aprovado como imparcial.
+>
+> **O empate estava no denominador do viés.** `abs(2·p/total − 1)` com empates
+> dentro dá viés `1,0` para quem empatou tudo sem escolher lado nenhum. O
+> denominador agora são só as decisões que escolheram um lado.
+>
+> E `test_um_juiz_que_acerta_tudo_nas_duas_ordens_passa` como estava escrito não
+> passa em implementação nenhuma: `(melhor, melhor)` acerta a direta e erra a
+> trocada. Virou dois testes — o do juiz perfeito (com o rótulo invertido na
+> segunda) e o do meio-acerto, que é a assinatura de quem decide por posição.
+>
+> `src/delphi/data/piso.jsonl` **não foi criado**: a implementação embarca os
+> pares como tupla Python, e um JSONL ao lado seriam duas fontes de verdade para
+> o mesmo gabarito.
 
 **Files:**
 - Create: `src/delphi/piso_de_juiz.py`
@@ -4851,7 +4874,19 @@ selo verde lido como qualificacao e pior que nenhum selo. Quem responde
 
 ---
 
-### Task 22: Seleção e calibração são conjuntos disjuntos
+### Task 22: Seleção e calibração são conjuntos disjuntos — ✅ FEITA (2026-08-29)
+
+> **Acréscimos ao plano.** A recusa de fila curta diz **quanto falta** — quem
+> acabou de rotular à mão não deve ter de adivinhar quanto trabalho resta.
+> `n_selecao=0` também recusa, e não é tratado como "pule a seleção": devolver a
+> fila inteira como calibração pareceria funcionar e produziria um juiz escolhido
+> por nada.
+>
+> O campo do manifesto é `judge_selection`, com as **duas listas** e não só a
+> contagem — a calibração seria derivável da fila mais o `n`, mas só para quem
+> tiver a fila em mãos, e um manifesto que depende de outro arquivo para ser lido
+> não é proveniência, é pista. Chaves em inglês como todo o resto do manifesto,
+> com teste para isso.
 
 **Files:**
 - Create: `src/delphi/selecao_de_juiz.py`
@@ -5115,7 +5150,21 @@ A correção é estratificar, e ela sai da própria divisão da Parte G:
 Duas perguntas, duas amostras. E o manifesto grava qual par veio de qual — do
 mesmo jeito que grava seleção contra calibração.
 
-### Task 23: A leitura da rubrica, e o que fazer com ela
+### Task 23: A leitura da rubrica, e o que fazer com ela — ✅ FEITA (2026-08-29)
+
+> **Dois testes do plano não podem valer juntos.** `(0,80, 0,44)` esperando
+> `tarefa-sem-teto` e `(0,86, 0,48)` esperando âncora estão no **mesmo
+> quadrante** — α alto, reteste baixo — e nenhum limiar separa 0,80 de 0,86 sem
+> ser arbitrário.
+>
+> A própria Parte H resolve: a tabela da §H.1 escreve a linha do reteste baixo
+> com o α como "—", e a §H.2 recorta explicitamente o caso do α alto como âncora.
+> Então é o **α que decide qual leitura vale quando o reteste cai**. O teste da
+> fronteira fixa isso — sem ele, uma implementação que devolvesse
+> `tarefa-sem-teto` para todo reteste baixo passaria nos outros testes e perderia
+> a única leitura em que número bom é aviso.
+>
+> O código do plano já estava certo; eram os testes dele que se contradiziam.
 
 **Files:**
 - Create: `src/delphi/diagnostico_da_rubrica.py`
