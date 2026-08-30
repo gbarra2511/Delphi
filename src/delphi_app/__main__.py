@@ -28,7 +28,19 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 #: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
 #: `db` entra aqui porque `delphi db migrate` precisa rodar SEM subir o
 #: servidor — em pipeline de deploy, migrar e passo separado.
-PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route", "db")
+#: `doctor` entra aqui pelo mesmo motivo que `db`: ele responde "o que acontece
+#: se eu rodar isto agora", e subir um servidor para responder inverteria a
+#: ordem — a pergunta e feita ANTES de a pessoa ter o ambiente de pe.
+PIPELINE = (
+    "generate",
+    "judge",
+    "analyze",
+    "label",
+    "remote",
+    "route",
+    "db",
+    "doctor",
+)
 
 
 def main() -> int:

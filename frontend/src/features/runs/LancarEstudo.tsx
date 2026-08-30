@@ -9,6 +9,7 @@ import {
   StatusBadge,
 } from "../../shared/ui";
 import { useT } from "../../shared/i18n";
+import { Prontidao } from "./Prontidao";
 
 /**
  * Rodar o estudo daqui, com o comando exato à vista antes de rodar.
@@ -251,6 +252,16 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
               {t.estudo.nenhumPerfil}
             </p>
           )}
+
+          {/*
+            O QUE ACONTECE SE EU RODAR AGORA — antes dos passos, não depois.
+
+            Fica acima da lista de comandos de propósito: a ordem da leitura é a
+            ordem da decisão, e saber que `judge` está sem credencial muda se
+            vale a pena começar. Embaixo, seria a nota de rodapé de algo que a
+            pessoa já decidiu fazer.
+          */}
+          {!rodando && <Prontidao perfil={dados?.profile ?? null} />}
 
           <ol className="space-y-2">
             {(dados?.steps ?? []).map((p) => (

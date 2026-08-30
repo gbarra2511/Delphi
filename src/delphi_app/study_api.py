@@ -298,6 +298,106 @@ def create_study_router(
     guarda = UmPorVez()
     router.guarda = guarda  # type: ignore[attr-defined]  # o teste a segura
 
+    @router.get("/preflight")
+    async def preflight(
+        profile: str | None = Query(default=None, max_length=120),
+        models: str = Query(default="models.yaml", max_length=200),
+    ) -> dict:
+        """O que acontece se eu rodar este estudo agora.
+
+        A MESMA resposta do `delphi doctor`, pela mesma funcao pura — a tela e o
+        terminal nao podem discordar sobre se da para rodar. Duas implementacoes
+        da mesma pergunta divergem, e a divergencia aparece no pior momento.
+
+        Nunca levanta por ambiente ruim: 200 com a lista de problemas e a
+        resposta certa, porque o primeiro uso desta rota e justamente com tudo
+        por configurar. Levantar 503 deixaria a tela sem o que desenhar
+        exatamente para quem mais precisa dela.
+        """
+        from delphi.battery import load_battery
+        from delphi.profile import ProfileError, load_profile
+        from delphi_app.config import load_config
+        from delphi_app.prontidao import (
+            avaliar,
+            coletar_modelos_do_ollama,
+            credenciais_configuradas,
+        )
+
+        nome, caminho = _resolver(Path(profiles_dir), profile, exigir=False)
+        if caminho is None:
+            return {"profile": None, "checks": [], "budget": None, "stages": {}}
+
+        try:
+            perfil = load_profile(caminho)
+            casos = load_battery(perfil.battery_path)
+        # Captura AMPLA de proposito, e este e o unico lugar do modulo onde ela
+        # se justifica. Um perfil malformado atravessa `load_profile` como
+        # `TypeError` cru — `jurors: [anthropic]` em vez de uma lista de mapas ja
+        # produziu exatamente isso. Um diagnostico que responde 500 quando o
+        # ambiente esta ruim e pior que inutil: ele falha justamente no caso que
+        # existe para explicar, e a tela volta a nao ter o que desenhar.
+        except Exception as exc:  # noqa: BLE001 — vira linha do relatorio
+            return {
+                "profile": nome,
+                "checks": [
+                    {
+                        "code": "perfil-ilegivel",
+                        "severity": "impede",
+                        "title": f"O perfil nao carregou: {exc}",
+                        "action": "Confira profile.yaml, rubrica.yaml e bateria.json",
+                        "stage": "generate",
+                    }
+                ],
+                "budget": None,
+                "stages": {},
+            }
+
+        try:
+            config = load_config(Path(models))
+            modelos = config.models
+        except (FileNotFoundError, ValueError):
+            # `models.yaml` ausente e o estado inicial de quem acabou de clonar,
+            # e nao um erro: sem ele nao ha o que checar sobre modelo, e o resto
+            # do relatorio continua util.
+            modelos = []
+
+        p = avaliar(
+            perfil=perfil,
+            casos=len(casos),
+            modelos=modelos,
+            modelos_no_ollama=await coletar_modelos_do_ollama(),
+            credenciais=credenciais_configuradas(),
+            tem_training_ids=False,
+            tem_preregistro=False,
+        )
+
+        return {
+            "profile": nome,
+            "checks": [
+                {
+                    "code": c.codigo,
+                    "severity": c.gravidade,
+                    "title": c.titulo,
+                    "action": c.acao,
+                    "stage": c.etapa,
+                }
+                for c in p.checagens
+            ],
+            "budget": {
+                "cases": p.orcamento.casos,
+                "generations": p.orcamento.geracoes,
+                "judge_calls": p.orcamento.chamadas_de_juiz,
+                "pairs_to_label": p.orcamento.pares_para_anotar,
+            },
+            "stages": {
+                etapa: {
+                    "ready": p.pode_rodar(etapa),
+                    "decisions": [c.codigo for c in p.decisoes_de(etapa)],
+                }
+                for etapa in ("generate", "judge", "analyze")
+            },
+        }
+
     @router.get("/plan")
     def plano(profile: str | None = Query(default=None, max_length=120)) -> dict:
         """O comando exato que rodaria, e o que cada passo custa."""

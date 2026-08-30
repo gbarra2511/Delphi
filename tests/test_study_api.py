@@ -44,6 +44,45 @@ def perfis(tmp_path):
     return tmp_path
 
 
+@pytest.fixture
+def perfil_valido(tmp_path):
+    """Um perfil que `load_profile` CARREGA de verdade.
+
+    O fixture `perfis` acima declara `jurors: [anthropic]` — uma lista de
+    strings. Isso basta para `/plan`, que so monta comandos e nunca abre o
+    perfil, e nao basta para o preflight, que abre. Reusar aquele aqui testaria
+    o caminho de erro achando que testa o caminho feliz.
+    """
+    raiz = tmp_path / "estudo"
+    raiz.mkdir()
+    (raiz / "profile.yaml").write_text(
+        "name: estudo\n"
+        "models: [a, b]\n"
+        "n_samples: 3\n"
+        "swap: true\n"
+        "gold_fraction: 0.25\n"
+        "jurors:\n"
+        "  - key: j1\n"
+        "    backend: anthropic\n"
+        "  - key: j2\n"
+        "    backend: openai\n",
+        encoding="utf-8",
+    )
+    (raiz / "rubrica.yaml").write_text(
+        "id: r\nversion: '1'\ninstructions: compare\ncriteria: [clareza]\n",
+        encoding="utf-8",
+    )
+    # `title` e obrigatorio: `load_battery` levanta `KeyError('title')` sem ele.
+    # O fixture `perfis` omite e passa, porque `/plan` nunca abre a bateria.
+    (raiz / "bateria.json").write_text(
+        json.dumps(
+            [{"id": f"c{i}", "title": f"caso {i}", "message": "oi"} for i in range(10)]
+        ),
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
 def _app(perfis, executor=None):
     from delphi_app.study_api import create_study_router
 
@@ -465,3 +504,82 @@ def test_nenhuma_credencial_atravessa_o_stream_do_estudo(perfis, monkeypatch):
     resp = cliente.post("/api/study/run", json={"profile": "meu-estudo"})
     assert SEGREDO not in resp.text, "a chave vazou no log do estudo"
     assert "[redigido]" in resp.text or "[redacted]" in resp.text
+
+
+# ── PREFLIGHT: tudo que impede, de uma vez, antes de gastar ────────────────
+
+
+def test_o_preflight_responde_200_com_o_ambiente_QUEBRADO(perfil_valido, monkeypatch):
+    """O primeiro uso desta rota e justamente com tudo por configurar.
+
+    Levantar 503 quando o Ollama esta fora deixaria a tela sem nada a desenhar
+    exatamente para quem mais precisa dela — e devolveria, de novo, a experiencia
+    de descobrir um problema por vez.
+    """
+    import delphi_app.prontidao as prontidao
+
+    async def sem_ollama():
+        return None
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", sem_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    resp = _app(perfil_valido).get("/api/study/preflight?profile=estudo")
+    assert resp.status_code == 200
+
+    corpo = resp.json()
+    codigos = {c["code"] for c in corpo["checks"]}
+    assert "ollama-parado" in codigos
+    assert "jurado-sem-credencial" in codigos
+
+
+def test_o_preflight_orca_mesmo_sem_poder_rodar(perfil_valido, monkeypatch):
+    """Saber o tamanho do estudo NAO depende de ele poder comecar agora.
+
+    E com tudo por configurar que a pessoa decide se vale a pena; negar o numero
+    ate o ambiente estar pronto inverteria a ordem da decisao.
+    """
+    import delphi_app.prontidao as prontidao
+
+    async def sem_ollama():
+        return None
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", sem_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    corpo = _app(perfil_valido).get("/api/study/preflight?profile=estudo").json()
+    assert corpo["budget"]["cases"] == 10
+    assert corpo["budget"]["judge_calls"] > 0
+
+
+def test_o_preflight_separa_o_que_TRAVA_do_que_se_DECIDE(perfil_valido, monkeypatch):
+    """A distincao que faz a tela nao mentir.
+
+    Sem credencial de jurado, `judge` esta quebrado — nao ha o que escolher. Sem
+    pre-registro, `analyze` esta apenas esperando uma decisao que ja esta na mao
+    de quem le. Achatar os dois em "bloqueado" manda a pessoa procurar defeito
+    onde nao ha.
+    """
+    import delphi_app.prontidao as prontidao
+
+    async def com_ollama():
+        return {}
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", com_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    etapas = _app(perfil_valido).get("/api/study/preflight?profile=estudo").json()["stages"]
+    assert etapas["judge"]["ready"] is False
+    assert etapas["analyze"]["ready"] is True
+    assert etapas["analyze"]["decisions"] == ["preregistro-ausente"]
+
+
+def test_o_preflight_sem_perfil_resolvido_nao_inventa_relatorio(perfis):
+    """Mesma regra do `/plan`: com varios perfis, ler nao adivinha qual."""
+    (perfis / "outro").mkdir()
+    (perfis / "outro" / "profile.yaml").write_text("name: outro\n", encoding="utf-8")
+
+    corpo = _app(perfis).get("/api/study/preflight").json()
+    assert corpo["profile"] is None
+    assert corpo["checks"] == []
+    assert corpo["budget"] is None

@@ -498,6 +498,98 @@ def _print_progress(evento: dict) -> None:
 # ── parser ───────────────────────────────────────────────────────────────
 
 
+# ── doctor ───────────────────────────────────────────────────────────────
+
+
+#: O simbolo de cada gravidade. ASCII de proposito: esta saida vai para print de
+#: terminal, log de CI e captura de tela colada em chat, e emoji quebra em pelo
+#: menos um dos tres.
+_SIMBOLO = {"impede": "x", "decida": "?", "avisa": "!", "ok": "."}
+
+#: `impede` e ambiente quebrado; `decida` e bifurcacao. O verbo muda porque a
+#: acao muda: "trava" manda procurar o que consertar, e nao ha nada quebrado
+#: quando a unica pendencia e escolher entre run publicavel e exploratorio.
+_VERBO = {"impede": "blocks", "decida": "decide before"}
+
+
+def cmd_doctor(args) -> int:
+    """Tudo que impede, dito de uma vez, antes de gastar.
+
+    Existe porque os portoes do Delphi eram descobertos EM SERIE: rode, leve a
+    recusa da contaminacao, resolva, rode de novo, leve a recusa do pre-registro.
+    Cada parede custava uma ida ao terminal para aprender uma regra que a
+    plataforma ja sabia desde o comeco.
+
+    **Nunca falha por estar tudo errado.** O codigo de saida e 0 mesmo com
+    impedimento, porque isto e um relatorio e nao um portao — o primeiro uso e
+    justamente com tudo por configurar. Sai diferente de zero so quando nao deu
+    para PRODUZIR o relatorio (perfil ilegivel, bateria ausente).
+    """
+    from delphi_app.config import load_config
+    from delphi_app.prontidao import (
+        avaliar,
+        coletar_modelos_do_ollama,
+        credenciais_configuradas,
+    )
+
+    try:
+        profile = load_profile(Path(args.profile))
+    except ProfileError as exc:
+        return _fail(str(exc))
+
+    try:
+        config = load_config(Path(args.models))
+    except (FileNotFoundError, ValueError) as exc:
+        return _fail(str(exc))
+
+    casos = load_battery(profile.battery_path)
+    if not casos:
+        return _fail(f"Bateria vazia ou ausente: {profile.battery_path}")
+
+    prontidao = avaliar(
+        perfil=profile,
+        casos=len(casos),
+        modelos=config.models,
+        modelos_no_ollama=asyncio.run(coletar_modelos_do_ollama()),
+        credenciais=credenciais_configuradas(),
+        tem_training_ids=bool(args.training_ids),
+        tem_preregistro=bool(args.preregistration),
+    )
+
+    print(f"\nStudy: {profile.name}  ({len(casos)} cases)\n")
+
+    for c in prontidao.checagens:
+        verbo = _VERBO.get(c.gravidade)
+        onde = f"  [{verbo} {c.etapa}]" if c.etapa and verbo else ""
+        print(f"  {_SIMBOLO.get(c.gravidade, '?')} {c.titulo}{onde}")
+        if c.acao:
+            print(f"      -> {c.acao}")
+
+    if not prontidao.checagens:
+        print("  . all clear")
+
+    o = prontidao.orcamento
+    print("\n  Size of the study")
+    print(f"    {o.geracoes:>6} local generations     GPU, which is time")
+    print(f"    {o.chamadas_de_juiz:>6} judge calls           usually costs money")
+    print(f"    {o.pares_para_anotar:>6} pairs to label        your own work")
+
+    # A ordem e a do PIPELINE, nao a alfabetica: a pergunta e "ate onde da para
+    # ir hoje", e isso e uma sequencia.
+    print("\n  Right now:")
+    for etapa in ("generate", "judge", "analyze"):
+        if not prontidao.pode_rodar(etapa):
+            print(f"    {etapa:<10} blocked")
+            continue
+        pendentes = prontidao.decisoes_de(etapa)
+        if pendentes:
+            print(f"    {etapa:<10} ready, once you decide: {pendentes[0].codigo}")
+        else:
+            print(f"    {etapa:<10} ready")
+    print()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="delphi",
@@ -564,6 +656,15 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--seed", type=int, default=20260821)
     a.add_argument("--iterations", type=int, default=10_000)
     a.set_defaults(func=cmd_analyze)
+
+    dr = sub.add_parser(
+        "doctor", help="what happens if I run this study now (costs nothing)"
+    )
+    dr.add_argument("--profile", required=True, help="profile directory")
+    dr.add_argument("--models", default="models.yaml")
+    dr.add_argument("--training-ids", default=None)
+    dr.add_argument("--preregistration", default=None)
+    dr.set_defaults(func=cmd_doctor)
 
     db = sub.add_parser("db", help="the database, when there is one")
     db_sub = db.add_subparsers(dest="db_cmd", required=True)
