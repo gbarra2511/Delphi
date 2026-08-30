@@ -15,14 +15,43 @@ marcado `[ÓRFÃO]`.
 
 ---
 
-## 0. A tese, em uma frase
+## 0. A tese
 
-> O Delphi compara dois modelos de linguagem e devolve **uma taxa de vitória com
-> barra de erro, corrigida pelo erro do próprio juiz**.
+> O Delphi é uma **plataforma de oráculo de LLM**. Ela testa modelos gerais —
+> locais ou remotos —, e serve para **avaliar, comparar, testar e aprimorar**
+> esses modelos de forma dinâmica.
 
-Tudo abaixo existe para sustentar essa frase. A pergunta que separa o Delphi de
-uma ferramenta de teste é: *quanto o instrumento erra?* — e essa pergunta é
-respondida antes de a medida ser reportada.
+**LLM-as-a-judge é o pontapé, não o produto.** Saber a taxa de vitória com barra
+de erro é a primeira pergunta respondida, não a última.
+
+### O ciclo, e não o pipeline
+
+```
+    testar ──► avaliar ──► decidir ──► aprimorar ──┐
+      ▲                                            │
+      └────────────────────────────────────────────┘
+```
+
+A distinção governa o resto deste documento. Um **instrumento** tem um fim
+natural: a medida. Um **ciclo** não — o relatório existe para produzir uma
+decisão, e a decisão alimenta a volta seguinte.
+
+O que separa o Delphi de uma ferramenta de teste continua sendo *quanto o
+instrumento erra*, respondido antes de a medida ser reportada. O que ele
+acrescenta é que a medida **volta** para o modelo.
+
+### As duas metades, e o estado de cada uma
+
+| Metade | Do que se trata | Estado |
+|---|---|---|
+| **Avaliar** | Bateria, júri, anotação, correção, intervalo | construída |
+| **Aprimorar** | Exportar preferência para treino; rotear para melhorar o sistema | **roteamento sim; exportação não existe** |
+
+> ⚠️ A plataforma já produz **dois** conjuntos de dados de preferência —
+> `Annotation` (humano) e `Verdict` (sintético) — **com o erro do juiz medido
+> entre eles**. Hoje os dois viram uma porcentagem e morrem em
+> `runs/<id>/data/*.jsonl`. Ver a entidade `Dataset` **[NÃO IMPLEMENTADO]**
+> em §2.10.
 
 ---
 
@@ -193,6 +222,24 @@ Carimba tudo que torna o número interpretável seis meses depois: `run_id`,
 `acceleration`, `rubric_sha256`, `jurors`, `judge_selection`.
 
 `quick: true` marca um run que **não sustenta tabela de artigo**.
+
+### 2.10 `Dataset` — a preferência exportada **[NÃO IMPLEMENTADO]**
+
+A entidade que fecha a metade "aprimorar" da tese, e a única deste capítulo que
+ainda não existe.
+
+`Annotation` já tem a forma exata de um par de preferência: mensagem, duas
+respostas, vencedor, notas, confiança. `Verdict` tem a mesma forma, sintética e
+barata. **E o Delphi sabe o quanto o segundo discorda do primeiro** — é o
+`judge_kappa` / a matriz de confusão do gold set.
+
+Um `Dataset` seria: par de preferência + origem (`humano` | `juri`) + **peso
+derivado do erro medido do juiz**. Pares contraditórios no swap ficam de fora, e
+a contagem dos excluídos vai junto.
+
+Verificado: não há nada em `run/store.py` que exporte — nem `export`, nem
+`dataset`, nem equivalente. O dado mais caro da plataforma é usado como
+estatística e descartado como dado.
 
 ---
 
@@ -468,6 +515,17 @@ termina — cabeçalho válido não prova que há imagem.
 > persiste. Nada liga os dois. O critério de MVP da spec — *"uma conversa de
 > Arena ou Relay sobrevive a um F5"* — **não está cumprido**.
 
+> ⚠️ **[ÓRFÃO] O produtor de ativo é a TOOL CALL, e ele não existe.** Os dois
+> backends já **leem** `RespostaGravada.assets`; nada escreve. O contrato de
+> ferramenta é `execute(...) -> dict | str` — **não há como uma ferramenta
+> devolver imagem**. Por isso a tela de Assets parece galeria sem propósito: o
+> upload manual existe só porque foi o único jeito de vê-la de pé.
+>
+> Com o circuito fechado — ferramenta devolve mídia → ingestão por conteúdo →
+> `RespostaGravada.assets` —, o endereçamento por sha256 passa a servir ao que a
+> spec prometeu: **provar que duas rodadas mostraram a mesma imagem**. Hoje é uma
+> propriedade elegante sem consumidor.
+
 ---
 
 ## 8. Prontidão
@@ -599,14 +657,20 @@ protocolos pareado e júri · famílias disjuntas.
 `diagnostico_da_rubrica` · `objective` · `provenance`/GGUF fingerprint ·
 `prontidao`.
 
-### Segunda tese — coerente, e separável
+### Roteamento — a metade "aprimorar" que já existe
 
 Todo o `routing/` · `stages/remote.py` · rubrica de suficiência ·
 `RemoteTarget` · telas Relay e Routing.
 
-**É a candidata natural a corte** se a PoC for sobre qualidade e não sobre custo:
-tem entidades próprias, telas próprias e nenhuma dependência do caminho principal
-a não ser o `Sample`.
+> **Correção registrada (2026-08-30).** A primeira versão deste documento
+> classificava o roteamento como "a candidata natural a corte", sob a tese antiga
+> de que o Delphi mede e para. **Estava errado.** Roteamento é aprimoramento do
+> *sistema* sem retreinar modelo — é a única metade "aprimorar" que já está
+> construída, e portanto é núcleo.
+
+Débito de forma, não de escopo: Relay e Routing são a **mesma decisão em dois
+tempos** (o próprio `routing/live.py` diz que "a regra é a mesma, e isso é um
+requisito") e estão em duas telas. Ver o plano de reorganização.
 
 ### Infraestrutura de escala — vale pelo uso, não pela tese
 
@@ -647,6 +711,11 @@ Store de conversas escrito pela Arena/Relay · `jury_independence` no relatório
 | `load_battery` levanta `KeyError('title')` cru | `battery.py` |
 | Subcomando inexistente sobe o servidor | `__main__.py` |
 | ECE / diagrama de confiabilidade não existem | achado §3 da literatura |
+| Relatório publica 30+ medições e **nenhuma decisão** | `stages/analyze.py` |
+| Sem recorte por categoria — não diz *o que* aprimorar | `report.json` |
+| Não existe exportação de preferência (`Dataset`) | `run/store.py` |
+| Relay e Routing: a mesma decisão em duas telas | `routing/` |
+| "Deferral" é jargão e aparece na interface | `RoutingPage.tsx` |
 
 ---
 
