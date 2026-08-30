@@ -58,6 +58,10 @@ secundário têm de estar claramente separados.
 
 ## 2. A navegação nova
 
+**Decidido (2026-08-30):** os rótulos da barra continuam em inglês nos dois
+dicionários, como já são hoje. **Relay vira Routing.** A exportação mora em
+**Label**.
+
 Uma pessoa que chega a uma plataforma de oráculo de LLM quer três coisas, nesta
 ordem:
 
@@ -65,93 +69,89 @@ ordem:
 2. *"Como eles se saem?"*
 3. *"Qual é melhor, e o que eu faço com isso?"*
 
-Três perguntas. Não oito substantivos.
-
 ```
-┌─────────────────────────────────────────────────────┐
-│  MODELOS      o que eu tenho, e serve para quê      │
-│  CONVERSAR    experimentar — lado a lado ou roteado │
-│  AVALIAR      rodar a bateria e ver o resultado     │
-│  ROTULAR      dar minha opinião (é o que calibra)   │
-├─────────────────────────────────────────────────────┤
-│  Ajustes      chaves · ferramentas · dados · banco  │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│  Models      o que eu tenho, e serve para quê        │
+│  Arena       dois modelos lado a lado                │
+│  Routing     um modelo, com o roteador decidindo     │
+│  Study       rodar a bateria e ver o resultado       │
+│  Label       dar minha opinião — e exportar          │
+├──────────────────────────────────────────────────────┤
+│  Settings    chaves · ferramentas · dados · banco    │
+└──────────────────────────────────────────────────────┘
 ```
 
-**Oito viram quatro.** Cada um é um verbo, e cada um responde uma pergunta que a
-pessoa realmente tem.
+**Oito viram seis**, e nenhum deles precisa de explicação.
 
 ### Para onde vai cada tela de hoje
 
 | Hoje | Vai para | Por quê |
 |---|---|---|
-| Arena | **Conversar** › lado a lado | Já funciona e o nome é bom |
-| Relay | **Conversar** › com roteador | É conversar, com outra política |
-| Routing | **Conversar** › dentro do modo roteador | É a mesma decisão, medida |
-| Runs | **Avaliar** | O resultado mora onde se produz o resultado |
-| Label | **Rotular** | Sobe: é o dado mais valioso e estava escondido |
-| Bench | **Modelos** › aptidão | "este modelo serve para quê" é sobre o modelo |
-| Conversations | **Conversar** › histórico | É o histórico do que se faz ali |
-| Assets | **Conversar** › dentro da conversa | Imagem aparece **na conversa**, não numa galeria |
+| Arena | **Arena** | Fica. O nome é bom e a metáfora funciona |
+| Relay | **Routing** | Renomeado — é o esqueleto que fica |
+| Routing (a curva) | **dentro de Routing** | É a mesma decisão, medida em vez de vivida |
+| Runs | **Study** | Ver abaixo |
+| Label | **Label** | Sobe de posição, e ganha a exportação |
+| Bench | **Models** › aptidão | "serve para quê" é pergunta sobre o modelo |
+| Conversations | **dentro de Arena e Routing** | É o histórico do que se faz ali |
+| Assets | **dentro da conversa** | Imagem aparece na bolha, não numa galeria |
 
 **Nada é apagado.** Tudo continua alcançável por URL — `deep-linking` é regra, e
 o app já faz isso bem. O que muda é o que ocupa a barra.
 
-### Por que Rotular sobe e Runs desce
+### Sugestão para o primeiro item: **Models**
 
-Você disse que Runs como primeira aba é maluco, e o motivo é a régua: **Runs é
-resultado, e resultado não é ponto de partida.** Quem chega vê uma lista vazia,
-ou pior, cheia de demos que não são dele.
+Você pediu uma sugestão, e a minha é ficar com o óbvio.
 
-Rotular sobe pelo motivo oposto: é a coisa **mais valiosa** que a plataforma
-pede da pessoa, e hoje está no meio de um grupo chamado "Estudo" sem explicar
-que é o rótulo humano que faz o resto valer.
+"Models" é passivo, e isso é uma virtude aqui: **a barra lateral nomeia lugares,
+não comandos.** Os outros cinco itens também são substantivos — Arena, Routing,
+Study, Label, Settings. Um verbo no meio de cinco substantivos chamaria atenção
+para o item errado.
+
+Além disso é o nome que o app **já usa** (`/config/models`), o que evita ensinar
+uma palavra nova para uma tela que a pessoa já vai encontrar sozinha: quando não
+há modelo configurado, a aplicação leva para lá por conta própria.
+
+Descartei três alternativas, e vale registrar por quê:
+
+| Alternativa | Por que não |
+|---|---|
+| **Start** | Já existe `/start` (o passo a passo). Duas coisas com o mesmo nome |
+| **Setup** | Sugere "faça uma vez e esqueça". A tela é usada sempre que se troca de modelo |
+| **Bench** | É a palavra que você disse ser estranha. Reciclá-la carregaria a confusão |
+
+### Runs vira Study
+
+Não estava na sua lista, mas falha na mesma pergunta: **"Runs" não diz o que é.**
+"Corridas" não significa nada para quem chega, e o item vinha em primeiro lugar
+justamente por ser o nome do artefato — que é a lógica do sistema, não da pessoa.
+
+**Study** é a palavra que o próprio produto já usa em toda parte: `/api/study/plan`,
+o botão "Run the study", o componente `LancarEstudo`. A barra passa a falar a
+mesma língua da tela.
+
+`run` continua sendo o nome do **artefato** — na URL, no manifesto, no CLI. Um
+estudo produz runs. A distinção fica correta e some da barra.
+
+### Por que Label sobe e Study desce
+
+Você disse que Runs como primeira aba é maluco, e o motivo é a régua: **resultado
+não é ponto de partida.** Quem chega vê uma lista vazia — ou pior, cheia de demos
+que não são dele.
+
+Label sobe pelo motivo oposto: é a coisa **mais valiosa** que a plataforma pede
+da pessoa, e hoje está escondida no meio de um grupo chamado "Estudo" que não
+explica que é o rótulo humano que faz o resto valer.
 
 ---
 
-## 3. Conversar: Arena e Relay juntos
+## 3. Routing: o esqueleto do Relay, com a conta dentro
 
-Você disse: *a Arena pode continuar ali desde que assets e tool calls cheguem
-com tranquilidade, a conexão deve ser fácil.* E: *gosto do esqueleto do Relay; se
-der para colocar o deferral lá, tudo bem, mas não polua as informações.*
+Você disse: *gosto do esqueleto do Relay; se der para colocar o deferral lá, tudo
+bem, mas não polua as informações.*
 
-### 3.1 Um lugar, dois modos
-
-```
-CONVERSAR
-  ┌──────────────┬──────────────┐
-  │ Lado a lado  │ Com roteador │      ← Arena          ← Relay
-  └──────────────┴──────────────┘
-```
-
-Mesma caixa de mensagem, mesma exibição de resposta, mesmo histórico. Muda **quem
-responde**: dois modelos em paralelo, ou um com o roteador decidindo.
-
-### 3.2 Tool call e imagem chegam na conversa
-
-Hoje: o contrato de ferramenta é `execute(...) -> dict | str` — **não há como uma
-ferramenta devolver imagem**. Os dois backends já *leem* `RespostaGravada.assets`;
-nada escreve.
-
-Depois:
-
-```
-modelo pede a ferramenta  ──►  ferramenta devolve texto + fotos
-                                        │
-                                        ▼
-                        as fotos aparecem NA BOLHA da resposta
-                                        │
-                                        ▼
-                    guardadas por conteúdo (sha256), ligadas ao turno
-```
-
-**A galeria de Assets deixa de ser tela de primeiro nível.** Ela vira uma aba
-dentro de Conversar — "as imagens que apareceram" — e passa a ter utilidade:
-clicar numa foto mostra em quais conversas ela apareceu.
-
-### 3.3 O escalonamento entra sem poluir
-
-Isto é `progressive-disclosure`: revelar complexidade em camadas, não de uma vez.
+O esqueleto fica inteiro. O que entra é a informação da outra tela — e entra em
+camadas, não de uma vez. Isto é `progressive-disclosure`.
 
 **Sempre visível, uma linha, embaixo da conversa:**
 
@@ -168,15 +168,46 @@ Uma frase. Sem gráfico, sem eixo, sem a palavra "deferral".
 ```
 
 Mover o controle **re-etiqueta a conversa que já está na tela** — as mensagens
-mudam de lado ao vivo, sem gastar nada. É o efeito mais convincente da
-plataforma inteira e hoje está enterrado noutra aba.
+mudam de lado ao vivo, sem gastar nada, porque a nota já está gravada em
+`turn.route`. É o efeito mais convincente da plataforma inteira, e hoje está
+enterrado noutra aba.
 
-**A curva, só se pedir** — um link "ver a conta". Aí sim aparece qualidade ×
-orçamento, o que já existe como `deferral_curve`.
+**A curva, só se pedir** — um link "ver a conta" abre qualidade × orçamento, que
+já existe como `deferral_curve`.
 
-> **A palavra "deferral" some da interface.** Ela é jargão. O termo continua no
-> código, porque é o nome na literatura; na tela é **escalonamento**, e a
-> pergunta é *"quanto isso economiza, e quanto custa em qualidade?"*.
+> **"Deferral" some da interface.** É jargão. O termo continua no código, porque
+> é o nome na literatura; na tela a pergunta é *"quanto isso economiza, e quanto
+> custa em qualidade?"*.
+
+---
+
+## 3b. Arena: fica, com a conexão que faltava
+
+A Arena continua sendo o lugar de ver dois modelos lado a lado. O que muda é o
+que chega até ela.
+
+Hoje o contrato de ferramenta é `execute(...) -> dict | str` — **não há como uma
+ferramenta devolver imagem**. Os dois backends já *leem* `RespostaGravada.assets`;
+nada escreve. Por isso a conexão que deveria ser fácil simplesmente não existe.
+
+Depois:
+
+```
+modelo pede a ferramenta  ──►  ferramenta devolve texto + fotos
+                                        │
+                                        ▼
+                        as fotos aparecem NA BOLHA da resposta
+                                        │
+                                        ▼
+                    guardadas por conteúdo (sha256), ligadas ao turno
+```
+
+Vale para Arena e Routing igualmente — é o mesmo componente de conversa.
+
+**A galeria de Assets sai da barra.** Vira "as imagens que apareceram", dentro do
+histórico, e ganha utilidade: clicar numa foto mostra em quais conversas ela
+apareceu. É aí que o endereçamento por conteúdo passa a servir ao que a spec
+prometeu — provar que duas rodadas mostraram a mesma imagem.
 
 ---
 
@@ -285,18 +316,29 @@ assim que o estudo deixa de depender de bateria escrita à mão.
 
 ---
 
-## 7. Rotular: o dado que sai da plataforma
+## 7. Label: o dado que sai da plataforma
+
+**Decidido:** a exportação mora em **Label**, e não junto do relatório.
+
+O motivo é a régua. Quem está em Label acabou de produzir o dado; a exportação
+ali é o passo seguinte natural — *"eu julguei 29 pares, e agora?"*. Junto do
+relatório ela seria um botão sobre um dado que a pessoa não vê naquela tela, e
+"exportar" viraria uma palavra sem referente.
 
 `Annotation` já tem a forma exata de um par de preferência: mensagem, duas
 respostas, vencedor, notas, confiança. Verificado: **não existe exportação** —
-nada em `run/store.py`.
+não há nada em `run/store.py`.
 
-E há uma coisa aqui que quase ninguém tem: o Delphi produz preferência **humana**
-*e* **sintética**, e sabe o quanto a segunda erra em relação à primeira.
+E há algo aqui que quase ninguém tem: o Delphi produz preferência **humana** *e*
+**sintética**, e sabe o quanto a segunda erra em relação à primeira.
 
-**Proposta.** Um botão em Rotular: **"Exportar para treino"**. Sai um arquivo de
+**Proposta.** Um botão em Label: **"Export for training"**. Sai um arquivo de
 pares de preferência, com peso por origem. É a metade *aprimorar* da tese, e o
 material já está no disco.
+
+A tela ganha, de quebra, o que hoje não mostra: **quantos pares você já julgou, e
+quantos faltam** para a calibração se sustentar. Hoje a pessoa rotula sem saber
+se está perto do fim.
 
 ---
 
@@ -308,33 +350,33 @@ Ordenadas por **utilidade entregue por hora gasta**.
 
 Só reorganização. Nenhuma feature nova.
 
-1. Barra de 8 → 4 itens (§2).
+1. Barra de 8 → 6 itens (§2): Models · Arena · Routing · Study · Label · Settings.
 2. Relatório: uma frase no topo, o resto recolhido (§5, sem o bloco de
    categorias ainda).
-3. "Deferral" some da interface; a linha de uma frase entra no Relay.
+3. `Relay` vira `Routing`; a antiga tela de Routing vira uma aba dentro dela.
+4. "Deferral" some da interface; entra a linha de uma frase.
 
 **Critério:** alguém que nunca viu a plataforma sabe dizer o que cada item da
 barra faz, sem abrir.
 
 ### Fase 2 — Ligar o que está solto (2–3 dias)
 
-1. Arena e Relay gravam no store de conversas; `sessions.py` sai.
+1. Arena e Routing gravam no store de conversas; `sessions.py` sai.
 2. Tool call passa a devolver mídia; as imagens aparecem na bolha.
-3. Assets vira aba dentro de Conversar.
+3. Assets sai da barra e vira aba do histórico da conversa.
 
 **Critério:** uma conversa com foto sobrevive a um F5, e a foto tem procedência.
 
-### Fase 3 — Juntar o que é a mesma coisa (3–4 dias)
+### Fase 3 — Fazer o roteamento se explicar sozinho (3–4 dias)
 
-1. Conversar com dois modos.
-2. O limiar de escalonamento re-etiqueta a conversa ao vivo; a curva atrás de
-   "ver a conta".
-3. Bench vira aptidão dentro de Modelos; `delphi_app/eval/` é removido.
+1. O controle de limiar re-etiqueta a conversa ao vivo.
+2. A curva atrás de "ver a conta".
+3. Bench vira aptidão dentro de **Models**; `delphi_app/eval/` é removido.
 
 ### Fase 4 — O que torna a plataforma útil de verdade (3–5 dias)
 
 1. **Onde ganha / onde perde** no relatório (§5, bloco 2).
-2. **Exportar para treino** (§7).
+2. **Export for training**, em Label (§7).
 
 ### Fase 5 — Documentos (1 dia, no fim)
 
@@ -353,8 +395,8 @@ documentar o que vai mudar.
 
 ## 9. O que este plano NÃO faz
 
-- **Não apaga tela nenhuma.** Assets, Routing e Bench continuam alcançáveis; saem
-  da barra.
+- **Não apaga tela nenhuma.** Assets, a curva e o Bench continuam alcançáveis por
+  URL; saem da barra.
 - **Não corta o Postgres.** A fase 4 lhe dá a primeira justificativa de domínio
   (rótulo acumulado entre runs).
 - **Não implementa o classificador de roteamento.** Cabe no `Protocol` que já
@@ -364,12 +406,25 @@ documentar o que vai mudar.
 
 ---
 
-## 10. Aberto
+## 10. Decidido, e o que sobra
 
-1. **O nome do primeiro item.** "Modelos" é claro mas passivo. "Começar"? A tela
-   já é o destino de quem chega sem modelo configurado.
-2. **Onde a exportação mora** — em Rotular (onde o dado nasce) ou junto do
-   relatório (onde a decisão nasce)?
-3. **Idioma dos rótulos da barra.** Hoje são em inglês nos dois dicionários
-   ("Runs", "Label"). "Rotular" e "Avaliar" traduzem; "Arena" e "Relay" não
-   traduziam. Vale decidir de uma vez.
+**Decidido em 2026-08-30:**
+
+| Questão | Decisão |
+|---|---|
+| Nome do primeiro item | **Models** — a barra nomeia lugares, e o app já usa a palavra |
+| Onde a exportação mora | **Label** — onde o dado nasce |
+| Idioma dos rótulos | Fica como está: inglês nos dois dicionários |
+| Relay | Vira **Routing**, e absorve a tela da curva |
+
+**Sugestão adicional, sua para aceitar ou recusar:** `Runs` vira `Study` na
+barra. Não estava na sua lista, mas falha na mesma pergunta que os outros, e o
+produto já usa a palavra em toda parte.
+
+**Ainda aberto:**
+
+1. **Gold set acumulado entre runs.** Rótulo é caro demais para morrer com o run,
+   mas rótulo de outro run foi feito sobre outros modelos — reusá-lo exige dizer
+   sobre quais. Vale a pena e não é de graça.
+2. **Formato da exportação.** JSONL de pares é o mínimo. Formato de preferência
+   pronto para treino é mais útil e amarra a plataforma a uma convenção.
