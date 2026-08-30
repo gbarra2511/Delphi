@@ -362,7 +362,7 @@ export function Annotate({
                   rows={2}
                   value={a.note}
                   onChange={(e) => a.setNote(e.target.value)}
-                  placeholder="{t.label.notaPlaceholder}"
+                  placeholder={t.label.notaPlaceholder}
                   className="mt-2 w-full resize-none rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 placeholder:text-tertiary focus:border-accent"
                 />
               </div>

@@ -71,6 +71,10 @@ function Contrato({
   parameters: unknown;
   mock: unknown;
 }) {
+  // `useT` faltava neste componente, e por isso os dois textos abaixo estavam
+  // cravados: "Contrato" em portugues dentro de uma interface que sai em ingles
+  // por padrao, e a interpolacao do `semParametro` escrita dentro das aspas.
+  const t = useT();
   return (
     <details className="group overflow-hidden rounded-md bg-sunken">
       <summary className="trace-summary flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-sunken">
@@ -78,11 +82,11 @@ function Contrato({
           size={14}
           className="flex-none transition-transform duration-200 group-open:rotate-90"
         />
-        Contrato
+        {t.ferramentas.contrato}
         <code className="ml-auto truncate font-mono text-tertiary">
           {Object.keys(
             (parameters as Record<string, unknown>)?.properties ?? {}
-          ).join(", ") || "{t.ferramentas.semParametro}"}
+          ).join(", ") || t.ferramentas.semParametro}
         </code>
       </summary>
 

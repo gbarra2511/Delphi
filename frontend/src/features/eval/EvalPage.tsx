@@ -320,7 +320,19 @@ export function EvalPage() {
         subtítulo a seed que o cabeçalho já dizia.
       */}
       <PageHeader
+        /*
+          O `eyebrow` continua sendo "Explore", e o "Back" leva a Models.
+
+          Não é contradição: são duas informações diferentes. `Explore` é a
+          CATEGORIA de trabalho — o que se olha sem publicar, por oposição ao que
+          vira número com intervalo —, e isso não mudou. O "Back" é o CAMINHO: a
+          bancada saiu da barra lateral, e quem chega aqui chegou por Models,
+          porque "este modelo serve para quê?" é pergunta sobre o modelo. Sem o
+          caminho de volta, uma tela sem item de menu vira um beco.
+        */
         eyebrow={t.nav.grupoExplorar}
+        backTo="/models"
+        backLabel={t.nav.models}
         title={t.bench.titulo}
         subtitle={
           battery

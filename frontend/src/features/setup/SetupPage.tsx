@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   pullModel,
@@ -21,6 +22,7 @@ import {
   DataCard,
   DownloadIcon,
   ErrorState,
+  GaugeIcon,
   PageContainer,
   PageHeader,
   ProgressoDeDownload,
@@ -669,6 +671,7 @@ export function Assento({
 
 export function SetupPage() {
   const t = useT();
+  const navegar = useNavigate();
   const status = useResource(() => setupApi.status(), []);
   const [instalados, setInstalados] = useState<ModeloLocal[]>([]);
   const [sugestoes, setSugestoes] = useState<Sugestao[]>([]);
@@ -768,18 +771,44 @@ export function SetupPage() {
         fazer. O que sobra do parágrafo é o único fato não óbvio: o `.gguf` não
         é capricho, é de onde sai a impressão digital.
       */}
+      {/*
+        O `eyebrow` DIZIA "Settings", e parou de ser verdade.
+
+        Esta tela morava em `/config/models` e agora é `/models`, um dos cinco
+        destinos da barra. Manter a etiqueta antiga a devolveria para dentro de
+        Configuração no único lugar que a pessoa lê para saber onde está — e a
+        mudança inteira existe porque escolher o modelo não é ajuste de
+        preferência, é o primeiro trabalho da plataforma. Sem etiqueta, então:
+        a tela é raiz, e raiz não tem sobrenome.
+
+        O título e a descrição passaram a vir do dicionário. Estavam cravados em
+        inglês, e o único motivo era a idade do arquivo.
+      */}
       <PageHeader
-        eyebrow="Settings"
-        title="Models"
-        description={
-          <>
-            The two models that go into the comparison. Each one needs a{" "}
-            <code className="mono text-primary">.gguf</code> file on disk — that
-            is where the fingerprint comes from, and the fingerprint is what
-            makes the result reproducible.
-          </>
-        }
+        title={t.nav.models}
+        description={t.modelos.descricao}
         meta={s.ollama.available ? <OllamaNoAr /> : undefined}
+        /*
+          A BANCADA ENTRA POR AQUI.
+
+          `/probe` saiu da barra porque "Bench" numa linha de menu não diz o que
+          entrega. A pergunta que a tela responde — "este modelo serve para
+          quê?" — é sobre o modelo, então ela pertence ao lado dos modelos, onde
+          já tem contexto. `outline` e não preto: a ação preta desta tela é
+          gravar os assentos, e duas coisas pretas fariam as duas parecerem
+          opcionais.
+        */
+        actions={
+          <ActionButton
+            variant="outline"
+            size="sm"
+            title={t.modelos.abrirBenchDica}
+            icon={<GaugeIcon size={14} />}
+            onClick={() => navegar("/probe")}
+          >
+            {t.modelos.abrirBench}
+          </ActionButton>
+        }
       />
 
       {s.ollama.available && (

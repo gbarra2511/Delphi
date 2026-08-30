@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { relayApi, type Momento, type RelayStatus } from "./api";
 import { useRelay, type Chamada, type Turno } from "./useRelay";
 import { RouteCard } from "./components/RouteCard";
@@ -10,6 +11,7 @@ import {
   ErrorState,
   IconButton,
   LayersIcon,
+  MessageIcon,
   RAIL,
   SegmentedControl,
   SendIcon,
@@ -24,9 +26,12 @@ import { useT, type Dicionario } from "../../shared/i18n";
 /**
  * Roteamento ao vivo: uma conversa, e o roteador decidindo à vista.
  *
- * A tela de Routing responde "quanto se economiza a cada taxa de escalação".
- * Esta responde a outra pergunta, e é a que se olha antes de acreditar na
- * primeira: **o que acontece com ESTA mensagem?**
+ * **Esta é a tela que `/routing` abre**, e antes era `/relay`. A ordem inverteu
+ * de propósito: a curva de deferral responde "quanto se economiza a cada taxa de
+ * escalação", e esta responde a pergunta que se faz ANTES de acreditar naquela —
+ * **o que acontece com ESTA mensagem?**. Quem clica em "Routing" na barra quer
+ * ver o roteador decidir; a curva é a medição daquilo, e mora em
+ * `/routing/curve`, alcançável pela linha de controle acima.
  *
  * Três coisas ficam explícitas porque escondê-las seria vender o mecanismo
  * como algo que ele não é:
@@ -166,6 +171,37 @@ export function RelayPage() {
         )}
 
         <span className="ml-auto flex items-center gap-3">
+          {/*
+            OS DOIS VIZINHOS DESTA TELA, na linha de controle e em voz baixa.
+
+            `Routing` virou um item só na barra, e ele abre AQUI. As duas telas
+            que antes tinham linha própria — a lista de curvas e as conversas
+            gravadas — entram por este canto, que é onde elas são procuradas:
+            uma responde "e sobre uma rodada inteira, quanto isso rende?", a
+            outra "o que eu perguntei da última vez?". Nenhuma das duas é um
+            terceiro modo desta tela, então nenhuma merece uma aba.
+
+            São `Link` e não `ActionButton` porque esta tela não tem cabeçalho:
+            ela é uma coluna de altura fixa com o compositor colado embaixo, e
+            um botão de ação nesta faixa competiria com o seletor de modo, que é
+            o controle que a tela realmente tem.
+          */}
+          <Link
+            to="/routing/curve"
+            title={t.routing.descricao}
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+          >
+            <LayersIcon size={13} className="flex-none" />
+            {t.routing.todasAsCurvas}
+          </Link>
+          <Link
+            to="/conversations"
+            title={t.armazenamento.conversas.historicoDica}
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+          >
+            <MessageIcon size={13} className="flex-none" />
+            {t.armazenamento.conversas.historico}
+          </Link>
           {pronto?.judge.available && (
             <span
               className="mono hidden text-2xs text-tertiary sm:inline"
@@ -329,8 +365,19 @@ export function RelayPage() {
   );
 }
 
-/** O estado vazio explica o mecanismo, porque é o que a tela existe para mostrar. */
+/**
+ * O estado vazio explica o mecanismo, porque é o que a tela existe para mostrar.
+ *
+ * Tudo aqui passa pelo dicionário, e isso teve de ser consertado: o título e o
+ * parágrafo estavam cravados em inglês, e as três notas dos papéis estavam
+ * escritas como `t.relay.notaLocal` — a interpolação DENTRO das aspas.
+ * Renderizavam com as chaves à mostra.
+ *
+ * Era a primeira coisa que alguém via nesta tela, e ela é a que a barra passou a
+ * chamar de Routing.
+ */
 function Abertura({ pronto }: { pronto: RelayStatus | null }) {
+  const t = useT();
   return (
     <div className="mx-auto flex min-h-full w-full max-w-xl flex-col items-center justify-center gap-6 py-12 text-center">
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-tertiary">
@@ -338,26 +385,23 @@ function Abertura({ pronto }: { pronto: RelayStatus | null }) {
       </span>
       <div className="space-y-2">
         <h2 className="text-xl font-semibold tracking-tight text-primary">
-          One conversation, two models, a decision per turn
+          {t.relay.aberturaTitulo}
         </h2>
         <p className="mx-auto max-w-[52ch] text-sm leading-relaxed text-secondary">
-          The local model answers. A pointwise judge scores whether that answer
-          is enough. Below the threshold, the turn escalates to the remote model
-          — which receives the same conversation, so nothing is lost in the
-          handoff.
+          {t.relay.aberturaTexto}
         </p>
       </div>
 
       {pronto?.ready && (
         <ol className="w-full space-y-1.5 text-left">
           {[
-            ["local", pronto.local_label ?? "—", "{t.relay.notaLocal}"],
-            ["judge", pronto.judge.model ?? "—", "{t.relay.notaJuiz}"],
+            ["local", pronto.local_label ?? "—", t.relay.notaLocal],
+            ["judge", pronto.judge.model ?? "—", t.relay.notaJuiz],
             [
               "remote",
               pronto.remote?.model ?? "unavailable",
               pronto.remote
-                ? "{t.relay.notaRemoto}"
+                ? t.relay.notaRemoto
                 : (pronto.remote_reason ?? ""),
             ],
           ].map(([papel, nome, nota]) => (

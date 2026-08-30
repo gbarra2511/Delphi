@@ -16,11 +16,19 @@ import {
 import { useT, type Dicionario } from "../../shared/i18n";
 
 /**
- * Roteamento — a lista.
+ * As curvas de deferral — a lista, agora em `/routing/curve`.
  *
  * A feature existia no backend (`delphi label`, `remote`, `route`) e nunca
  * teve tela. Quem rodava os três comandos ficava com um `deferral.json` no
  * disco e nenhum lugar para lê-lo.
+ *
+ * **Ela desceu um nível na navegação e não perdeu nada.** Era um item de barra
+ * chamado "Routing" ao lado de outro chamado "Relay", e os dois liam como o
+ * mesmo lugar. Roteamento é um assunto só: `/routing` abre o roteador ao vivo,
+ * que é a pergunta que se traz primeiro, e a curva é a MEDIÇÃO daquilo sobre uma
+ * rodada congelada. Por isso o título aqui é "All curves" e não "Routing" —
+ * repetir o nome da seção num filho dela não informa, e faz a pessoa achar que
+ * voltou para onde já estava.
  */
 function Comando({ children }: { children: string }) {
   return (
@@ -67,8 +75,11 @@ export function RoutingPage() {
 
   const cabecalho = (
     <PageHeader
-      eyebrow={t.nav.grupoEstudo}
-      title={t.nav.routing}
+      // O `eyebrow` é a SEÇÃO, e o "Back" da tela de uma rodada usa o mesmo
+      // rótulo do título daqui. Os dois juntos fecham o caminho de volta sem
+      // migalha de pão nenhuma: Routing › All curves › <runId>.
+      eyebrow={t.nav.routing}
+      title={t.routing.todasAsCurvas}
       description={t.routing.descricao}
     />
   );
@@ -108,15 +119,15 @@ export function RoutingPage() {
         */
         <Secao
           titulo={t.routing.semCurvaTitulo}
-          descricao={t.routing.semCurvaDescricao(t.nav.relay)}
+          descricao={t.routing.semCurvaDescricao}
           acao={
             <ActionButton
               variant="outline"
               size="sm"
               iconAfter={<ChevronRightIcon size={14} />}
-              onClick={() => navegar("/relay")}
+              onClick={() => navegar("/routing")}
             >
-              {t.routing.abrirRelay(t.nav.relay)}
+              {t.routing.abrirAoVivo}
             </ActionButton>
           }
         >
@@ -125,9 +136,9 @@ export function RoutingPage() {
             queixa: esta tela abria com três linhas de terminal, e a pessoa que
             só queria ver o roteamento funcionando não tinha para onde clicar.
 
-            Relay não substitui os comandos — ele responde outra pergunta. Aqui
-            se mede a curva inteira sobre um run congelado; lá se vê a decisão
-            de UMA mensagem. Quem vai publicar precisa das duas.
+            O roteador ao vivo não substitui os comandos — ele responde outra
+            pergunta. Aqui se mede a curva inteira sobre um run congelado; lá se
+            vê a decisão de UMA mensagem. Quem vai publicar precisa das duas.
           */}
           <ol className="space-y-3">
             {PASSOS.map((p, i) => (

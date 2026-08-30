@@ -16,6 +16,7 @@ import {
   ChevronRightIcon,
   ErrorState,
   IconButton,
+  MessageIcon,
   RAIL,
   SegmentedControl,
   SendIcon,
@@ -183,7 +184,26 @@ export function ArenaPage() {
           </Link>
         )}
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
+          {/*
+            O HISTÓRICO ENTRA POR AQUI, e não mais por uma linha na barra.
+
+            "Conversations" numa coluna de 224px não diz de quais conversas se
+            trata, e a resposta é: destas. Quem acabou de conversar e quer a
+            anterior procura no canto da tela em que está — não num item de menu
+            que parece anunciar uma feature separada.
+
+            `Link` e não botão: é navegação, e um botão aqui competiria com o
+            seletor de modelo, que é o controle que a faixa existe para carregar.
+          */}
+          <Link
+            to="/conversations"
+            title={t.armazenamento.conversas.historicoDica}
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+          >
+            <MessageIcon size={13} className="flex-none" />
+            {t.armazenamento.conversas.historico}
+          </Link>
           <IconButton
             icon={<TrashIcon size={15} />}
             size="sm"

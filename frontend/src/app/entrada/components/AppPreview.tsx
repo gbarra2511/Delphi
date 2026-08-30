@@ -1,12 +1,7 @@
 import { DelphiMark, ModelSeal, StatusBadge } from "../../../shared/ui";
 import { IntervalBar } from "../../../features/runs/components/IntervalBar";
-import {
-  DESFECHO,
-  NAV_DO_APP,
-  RANKING,
-  type ItemDaNav,
-  type Tela,
-} from "../dados";
+import { DESFECHO, NAV_DO_APP, RANKING, TITULO_DA_TELA } from "../dados";
+import type { ItemDaNav } from "../dados";
 import { percentual } from "../../../shared/lib/format";
 import { useT, type Dicionario } from "../../../shared/i18n";
 
@@ -38,25 +33,8 @@ import { useT, type Dicionario } from "../../../shared/i18n";
  * um degrau sobre a coluna recuada, e o olho lê "você está aqui" sem comparar
  * tons. É o que a barra real faz.
  */
-/**
- * Da chave da tela para a chave do dicionário.
- *
- * As duas existem porque são coisas diferentes: `Tela` é identificador — ele
- * casa com a rota e com o teste que une a barra à vitrine — e `nav.*` é texto,
- * que muda de idioma. Um mapa explícito de sete linhas é mais barato que
- * qualquer normalização automática, e falha na compilação se uma tela nova
- * aparecer sem rótulo.
- */
-const CHAVE_DA_NAV: Record<Tela, keyof Dicionario["nav"]> = {
-  Runs: "runs",
-  Label: "label",
-  Routing: "routing",
-  Arena: "arena",
-  Relay: "relay",
-  Bench: "bench",
-  Conversations: "conversas",
-  Assets: "ativos",
-};
+/* `TITULO_DA_TELA` mora em `dados.ts`: os cards de `Features` usam o mesmo mapa
+   para intitular cada tela com o nome que o aplicativo dá a ela. */
 
 function Item({ item, t }: { item: ItemDaNav; t: Dicionario }) {
   return (
@@ -72,7 +50,7 @@ function Item({ item, t }: { item: ItemDaNav; t: Dicionario }) {
             : "font-medium text-secondary"
         }`}
       >
-        {t.nav[CHAVE_DA_NAV[item.label]]}
+        {TITULO_DA_TELA[item.label](t)}
       </span>
     </div>
   );
@@ -109,18 +87,23 @@ export function AppPreview() {
             Delphi
           </span>
         </div>
-        {NAV_DO_APP.map((g, i) => (
-          <div key={g.grupo} className={i > 0 ? "pt-3" : undefined}>
-            <p className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-              {g.grupo === "Study" ? t.nav.grupoEstudo : t.nav.grupoExplorar}
-            </p>
-            <div className="grid gap-1">
-              {g.itens.map((item) => (
-                <Item key={item.label} item={item} t={t} />
-              ))}
-            </div>
-          </div>
-        ))}
+        {/*
+          UMA LISTA, e antes eram dois grupos com cabeçalho.
+
+          O código aqui decidia o título do grupo com
+          `g.grupo === "Study" ? t.nav.grupoEstudo : t.nav.grupoExplorar` — uma
+          comparação com uma string crua de `dados.ts`, que casava com a barra
+          real só por coincidência de escrita. Com a barra plana ela não tem o
+          que comparar, e o pior desfecho seria o silencioso: a vitrine
+          continuaria desenhando dois cabeçalhos que a barra não tem mais, e
+          voltaria a prometer uma interface que não existe — o defeito que esta
+          miniatura foi construída para não ter.
+        */}
+        <div className="grid gap-1">
+          {NAV_DO_APP.map((item) => (
+            <Item key={item.label} item={item} t={t} />
+          ))}
+        </div>
 
         {/*
           Configuração no PÉ e em preto, como na barra real: é o único destino

@@ -1113,3 +1113,27 @@ def test_o_bloco_de_prontidao_existe_nos_DOIS_idiomas():
 
     assert "prontidao: {" in fonte[:corte], "falta o bloco `prontidao` em EN"
     assert "prontidao: {" in fonte[corte:], "falta o bloco `prontidao` em PT"
+
+
+def test_nenhuma_tela_escreve_a_INTERPOLACAO_dentro_das_aspas():
+    """`"{t.relay.notaLocal}"` renderiza as chaves na tela.
+
+    Alguem escreveu a interpolacao DENTRO da string, e o resultado apareceu para
+    o usuario com chave e caminho a mostra — no estado vazio do Relay, que e a
+    primeira coisa que se ve naquela tela.
+
+    Os outros testes deste arquivo comparam literal do JSX com o dicionario, e
+    este caso escapava dos dois: a string NAO esta no dicionario (entao nao
+    parece portugues cravado) e NAO e ingles cravado (entao nao parece texto
+    esquecido). Parece codigo, e por isso ninguem leu duas vezes.
+    """
+    ofensores = []
+    for caminho in SRC.rglob("*.tsx"):
+        limpo = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        for achado in re.finditer(r'"\{\s*t\.[\w.]+\s*\}"', limpo):
+            ofensores.append(f"{caminho.relative_to(SRC)}: {achado.group(0)}")
+
+    assert ofensores == [], (
+        "interpolacao escrita dentro das aspas — isto vai para a tela com as "
+        "chaves visiveis:\n  " + "\n  ".join(ofensores)
+    )

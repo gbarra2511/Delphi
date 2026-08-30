@@ -1,5 +1,6 @@
-import { TELAS } from "../dados";
+import { TELAS, TITULO_DA_TELA } from "../dados";
 import type { TEXTOS } from "../textos";
+import { useT } from "../../../shared/i18n";
 
 /**
  * Os cards das features, e eles carregam o MÉTODO — não o rótulo outra vez.
@@ -19,6 +20,19 @@ import type { TEXTOS } from "../textos";
  * o card continua sendo um card.
  */
 export function Features({ t }: { t: (typeof TEXTOS)[keyof typeof TEXTOS] }) {
+  /*
+    DOIS dicionários nesta função, e a duplicidade é intencional.
+
+    `t` é o texto da PÁGINA DE ENTRADA — a tese, a legenda da cúpula, o corpo de
+    cada card — e vive em `textos.ts` porque é conteúdo de vitrine, escrito para
+    quem ainda não entrou. `d` é o texto do APLICATIVO. O título de cada card tem
+    de vir de lá: ele nomeia uma tela, e o nome de uma tela é o que o aplicativo
+    diz que ela é. Imprimir a chave (`Runs`, `Relay`) era só uma inconsistência
+    de idioma enquanto os nomes coincidiam; virou contradição quando a barra
+    passou a dizer "Study" e "Routing".
+  */
+  const d = useT();
+
   return (
     <div className="grid gap-fluid-sm">
       <h2 className="text-center font-heading text-[0.95rem] font-semibold text-secondary">
@@ -34,7 +48,7 @@ export function Features({ t }: { t: (typeof TEXTOS)[keyof typeof TEXTOS] }) {
               className="grid content-start gap-2 rounded-lg border border-subtle p-4 transition-colors duration-200 hover:border-default"
             >
               <h3 className="font-heading text-[0.95rem] font-semibold text-primary">
-                {tela}
+                {TITULO_DA_TELA[tela](d)}
               </h3>
               <p className="text-[0.82rem] leading-relaxed text-secondary">
                 {f.diz}

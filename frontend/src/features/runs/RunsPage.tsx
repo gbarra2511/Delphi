@@ -217,8 +217,16 @@ export function RunsPage() {
 
   return (
     <PageContainer maxWidth="wide">
+      {/*
+        SEM `eyebrow`, e a remoção é consequência direta do rótulo novo.
+
+        Ele era `t.nav.grupoEstudo` — "Study" — e o título passou a ser
+        `t.nav.runs`, que agora também diz "Study". O cabeçalho imprimiria a
+        mesma palavra duas vezes, em dois pesos, uma em cima da outra. O
+        `eyebrow` nomeia a seção de onde a página vem, e esta página não vem de
+        seção nenhuma: ela É um dos cinco destinos da barra.
+      */}
       <PageHeader
-        eyebrow={t.nav.grupoEstudo}
         title={t.nav.runs}
         description={t.runs.descricao}
         /*

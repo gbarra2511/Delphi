@@ -32,11 +32,15 @@ import { StorePage } from "../features/store/StorePage";
  *    ainda não sabe o que nenhum deles faz é devolver a pergunta em forma de
  *    menu.
  *
- * 2. **Estudo** — `/runs`, `/annotate`, `/routing`. Produzem artefato
- *    publicável.
+ * 2. **Os cinco da barra** — `/models`, `/arena`, `/routing`, `/runs`,
+ *    `/annotate`. São as cinco intenções que a plataforma atende.
  *
- * 3. **Explorar** e **Configuração** — o resto. `/arena` e `/probe` não viram
- *    resultado; `/config/*` é preparo.
+ * 3. **O que se alcança de dentro de um dos cinco** — `/probe` por Models,
+ *    `/conversations` por Arena e por Routing, `/assets` por Conversations,
+ *    `/routing/curve` por Routing. Continuam sendo rotas de primeira classe:
+ *    o que mudou é de onde se chega, não o que existe.
+ *
+ * 4. **Configuração** — `/config/*`, o preparo que não é trabalho.
  *
  * **Os caminhos ficam em inglês, e os rótulos também.** Caminho é
  * identificador, e `/runs/<id>` está documentado no README como a URL que se
@@ -61,35 +65,65 @@ export const router = createBrowserRouter([
     path: "/",
     element: <AppShell />,
     children: [
-      // ── estudo ──────────────────────────────────────────────────────
       // O passo a passo. Ele existia no `README.md` e nao era alcancavel: o
       // servidor serve a interface e a API, e nenhum `.md` do repositorio.
       { path: "docs", element: <DocsPage /> },
 
+      // ── os cinco da barra ───────────────────────────────────────────
+      /*
+       * Models na RAIZ, e nao mais em `/config/models`.
+       *
+       * O endereco antigo afirmava que escolher o modelo e ajuste de
+       * preferencia. E o primeiro trabalho da plataforma: sem os dois assentos
+       * de pe, todas as outras telas sao decorativas.
+       */
+      { path: "models", element: <SetupPage /> },
+      { path: "arena", element: <ArenaPage /> },
+      /*
+       * `/routing` abre o ROTEADOR AO VIVO — o que antes era `/relay`.
+       *
+       * A troca segue a pergunta que a pessoa traz: quem clica em "Routing"
+       * quer ver o roteador decidir, nao a lista de curvas ja medidas. A curva
+       * e a MEDICAO daquilo, e desceu um nivel.
+       */
+      { path: "routing", element: <RelayPage /> },
+      /*
+       * O segmento estatico vem ANTES do dinamico.
+       *
+       * O React Router v6 pontua estatico acima de dinamico e acertaria mesmo
+       * na ordem inversa, mas a ordem no arquivo e o que um leitor humano usa
+       * para decidir se `/routing/curve` cai na lista ou vira um `runId`
+       * chamado "curve" — e essa duvida custa mais que a linha.
+       */
+      { path: "routing/curve", element: <RoutingPage /> },
+      /*
+       * INALTERADA de proposito: `/routing/<runId>` e a URL que ja foi
+       * compartilhada apontando para a curva de uma rodada, e ela continua
+       * apontando para exatamente a mesma tela.
+       */
+      { path: "routing/:runId", element: <RoutingRunPage /> },
       { path: "runs", element: <RunsPage /> },
       { path: "runs/:runId", element: <RunPage /> },
       { path: "annotate", element: <AnnotatePage /> },
       { path: "annotate/:runId", element: <AnnotatePage /> },
-      { path: "routing", element: <RoutingPage /> },
-      { path: "routing/:runId", element: <RoutingRunPage /> },
 
-      // ── explorar ────────────────────────────────────────────────────
-      { path: "arena", element: <ArenaPage /> },
-      { path: "relay", element: <RelayPage /> },
+      // ── alcancaveis de dentro de um dos cinco ────────────────────────
+      // A bancada, por Models: "este modelo serve para que?" e pergunta sobre
+      // o modelo.
       { path: "probe", element: <EvalPage /> },
       /*
-       * As conversas de Arena e Relay, e o acervo de imagens.
+       * As conversas de Arena e de Routing, e o acervo de imagens.
        *
-       * Ficam em "explorar" e nao em "configuracao" porque nao sao ajuste:
-       * sao a exploracao que ANTECEDE o estudo. A rodada continua sendo o
-       * artefato, e nenhuma das duas telas escreve dentro de `runs/`.
+       * Sairam da barra e nao do produto. A entrada de Conversations fica na
+       * Arena e no Routing — e o historico do que se faz la —, e a de Assets
+       * fica dentro de Conversations, porque as imagens do acervo sao as que
+       * apareceram nas conversas. Nenhuma das duas escreve dentro de `runs/`.
        */
       { path: "conversations", element: <ConversationsPage /> },
       { path: "assets", element: <AssetsPage /> },
 
       // ── configuração ────────────────────────────────────────────────
       { path: "config", element: <ConfigPage /> },
-      { path: "config/models", element: <SetupPage /> },
       { path: "config/judge", element: <JudgePage /> },
       // As chaves de API. Sem uma, quatro das sete telas ficam decorativas:
       // `judge` nao roda, `analyze` nao tem veredito para cortar, a curva de
@@ -111,8 +145,16 @@ export const router = createBrowserRouter([
        * Não são cortesia: a interface já esteve no ar com estes endereços, e
        * um link colado num chat que passa a dar 404 é a forma mais barata de
        * fazer alguém desconfiar da ferramenta inteira.
+       *
+       * **Cada um aponta para o destino FINAL, nunca para outro redirecionamento.**
+       * `/setup` apontava para `/config/models`, que agora é ele próprio um
+       * desvio: a cadeia passaria a ser `/setup → /config/models → /models`,
+       * dois saltos de história do navegador para um endereço só. Quem chegasse
+       * por `/setup` e apertasse "voltar" ficaria preso num pingue-pongue.
        */
-      { path: "setup", element: <Navigate to="/config/models" replace /> },
+      { path: "setup", element: <Navigate to="/models" replace /> },
+      { path: "config/models", element: <Navigate to="/models" replace /> },
+      { path: "relay", element: <Navigate to="/routing" replace /> },
       { path: "tools", element: <Navigate to="/config/tools" replace /> },
       { path: "settings", element: <Navigate to="/config/params" replace /> },
       { path: "eval", element: <Navigate to="/probe" replace /> },

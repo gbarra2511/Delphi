@@ -57,6 +57,16 @@ export const TEXTOS = {
      * informação dita duas vezes, e a barra real não tem dica nenhuma.
      */
     features: {
+      /*
+       * Models ganhou card porque ganhou lugar na barra: ela morava em
+       * `/config/models`, onde o endereço afirmava que escolher o modelo é
+       * ajuste de preferência. É o primeiro trabalho da plataforma, e a vitrine
+       * que não o anuncia deixa a primeira visita começar procurando.
+       */
+      Models: {
+        diz: "The two seats of the comparison. Each model needs a .gguf on disk, because the fingerprint of that file is what lets someone else re-run the same study and get the same numbers.",
+        saida: "models.yaml · sha256 per seat",
+      },
       Runs: {
         diz: "Every number ships with its interval. The bootstrap resamples cases and judges, so the bar counts both sources of error instead of one.",
         saida: "report.md · decision.json",
@@ -82,7 +92,7 @@ export const TEXTOS = {
         saida: "not publishable",
       },
       Conversations: {
-        diz: "Every Arena and Relay conversation, kept. Reopen one, read the turns, and see the score that decided each handoff — which is what makes moving the threshold cost nothing.",
+        diz: "Every Arena and Routing conversation, kept. Reopen one, read the turns, and see the score that decided each handoff — which is what makes moving the threshold cost nothing.",
         saida: "survives a refresh",
       },
       Assets: {
@@ -108,6 +118,10 @@ export const TEXTOS = {
       "qualquer um deles pode ocupar assento — o que o júri recusa é dois jurados da mesma família, ou um jurado da família de um candidato",
     telas: "Para que serve cada tela",
     features: {
+      Models: {
+        diz: "Os dois assentos da comparação. Cada modelo precisa de um .gguf no disco, porque é a impressão digital desse arquivo que permite a outra pessoa refazer o mesmo estudo e chegar aos mesmos números.",
+        saida: "models.yaml · sha256 por assento",
+      },
       Runs: {
         diz: "Todo número sai com o intervalo dele. O bootstrap reamostra casos e juízes, então a barra conta as duas fontes de erro em vez de uma.",
         saida: "report.md · decision.json",
@@ -133,7 +147,7 @@ export const TEXTOS = {
         saida: "não publicável",
       },
       Conversations: {
-        diz: "Toda conversa de Arena e Relay, guardada. Reabra uma, leia os turnos, e veja a nota que decidiu cada passagem — é ela que faz mover o limiar não custar nada.",
+        diz: "Toda conversa de Arena e de Roteamento, guardada. Reabra uma, leia os turnos, e veja a nota que decidiu cada passagem — é ela que faz mover o limiar não custar nada.",
         saida: "sobrevive ao F5",
       },
       Assets: {

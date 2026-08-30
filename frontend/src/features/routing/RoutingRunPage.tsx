@@ -40,7 +40,11 @@ export function RoutingRunPage() {
     <PageHeader
       eyebrow={t.nav.routing}
       title={runId}
-      backTo="/routing"
+      // `/routing` passou a ser o roteador ao vivo, e a lista de curvas desceu
+      // para `/routing/curve`. O "Back" tem de seguir a lista — voltar para o
+      // chat ao vivo a partir da curva de uma rodada não é voltar, é ir para
+      // outro lugar.
+      backTo="/routing/curve"
       backLabel={t.routing.todasAsCurvas}
     />
   );
@@ -82,10 +86,10 @@ export function RoutingRunPage() {
 
               Ele ja explicava que a curva sai de tres comandos, cada um lendo o
               que o anterior escreveu, e que quem quer VER o roteador decidir tem
-              o Relay. Escrever uma segunda explicacao aqui daria duas versoes da
-              mesma coisa para divergirem.
+              o roteador ao vivo. Escrever uma segunda explicacao aqui daria duas
+              versoes da mesma coisa para divergirem.
             */
-            description={t.routing.semCurvaDescricao(t.nav.relay)}
+            description={t.routing.semCurvaDescricao}
           >
             <Comando>{`delphi route --run runs/${runId} --profile profiles/<profile>`}</Comando>
           </EmptyState>

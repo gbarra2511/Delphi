@@ -112,7 +112,9 @@ export function proximoPasso(p: Panorama): Passo {
       titulo: "Pick the two models",
       porque:
         "Delphi compares two. Each needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
-      para: "/config/models",
+      // `/models`, e nao mais `/config/models`: o passo bloqueante tem de levar
+      // ao destino final, nao a um redirecionamento.
+      para: "/models",
       bloqueio: true,
     };
   }

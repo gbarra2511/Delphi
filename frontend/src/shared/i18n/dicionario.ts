@@ -49,14 +49,34 @@ const EN = {
     seguraGpu: "Holds the GPU.",
   },
 
+  /*
+   * A barra ficou PLANA e com cinco destinos, e três chaves aqui mudaram de
+   * VALOR sem mudar de nome.
+   *
+   * `runs` diz "Study" e `relay` diz "Routing" porque a barra passou a nomear o
+   * que a pessoa QUER FAZER, e não o artefato que o sistema guarda. A chave
+   * continua sendo `runs`/`relay` de propósito: ela é referenciada em sete
+   * lugares, e trocar o valor propaga o nome novo para todos de graça enquanto
+   * trocar a chave exigiria mexer em sete arquivos sem ganho nenhum.
+   *
+   * `routing` e `relay` passam a dizer a MESMA palavra, e isso é o resultado
+   * pretendido, não um descuido: havia dois itens de navegação que pareciam o
+   * mesmo lugar, e agora há um. `relay` rotula o DESTINO (o roteador ao vivo,
+   * que é o que `/routing` abre) e `routing` rotula a SEÇÃO (o sobrenome que a
+   * curva de deferral carrega no `eyebrow`). Duas funções, uma palavra.
+   *
+   * `grupoEstudo` e `grupoExplorar` sobrevivem à barra plana porque nunca foram
+   * só dela: várias telas os usam como `eyebrow`.
+   */
   nav: {
     grupoEstudo: "Study",
     grupoExplorar: "Explore",
-    runs: "Runs",
+    models: "Models",
+    runs: "Study",
     label: "Label",
     routing: "Routing",
     arena: "Arena",
-    relay: "Relay",
+    relay: "Routing",
     bench: "Bench",
     conversas: "Conversations",
     ativos: "Assets",
@@ -339,9 +359,19 @@ const EN = {
     descricao:
       "Is it worth sending only the messages that need it to the remote model? And — more interesting for a study — does data augmentation change how routable the model is? A better model escalates less, and that turns into money.",
     semCurvaTitulo: "No curve yet",
-    semCurvaDescricao: (relay: string) =>
-      `The curve is a measurement over a frozen run, and it comes out of three commands — each reads what the previous one wrote. If what you want is to SEE the router decide, that happens in ${relay}, turn by turn.`,
-    abrirRelay: (relay: string) => `Open ${relay}`,
+    /*
+     * A frase NÃO recebe mais o nome da tela vizinha, e a mudança é obrigatória.
+     *
+     * Ela era `(relay) => "…that happens in ${relay}, turn by turn"` e recebia
+     * `t.nav.relay`. Com a barra renomeada isso passaria a ler "that happens in
+     * Routing" — dito de dentro do próprio Routing, apontando para a tela ao
+     * lado. Uma frase que manda a pessoa ir para onde ela já está não é
+     * ambígua: é errada. O que distingue as duas telas não é o nome, é o
+     * recorte, então a frase passou a nomear o recorte.
+     */
+    semCurvaDescricao:
+      "The curve is a measurement over a frozen run, and it comes out of three commands — each reads what the previous one wrote. If what you want is to SEE the router decide, that happens in the live router, turn by turn.",
+    abrirAoVivo: "Open the live router",
     passoLabel:
       "Labels, message by message, whether the local model already handles it alone.",
     passoRemote:
@@ -415,6 +445,9 @@ const EN = {
   },
 
   relay: {
+    aberturaTitulo: "One conversation, two models, a decision per turn",
+    aberturaTexto:
+      "The local model answers. A pointwise judge scores whether that answer is enough. Below the threshold, the turn escalates to the remote model — which receives the same conversation, so nothing is lost in the handoff.",
     quandoDecideAriaLabel: "When the routing decision is taken",
     rotuloDepois: "after",
     dicaDepois:
@@ -839,6 +872,7 @@ const EN = {
     descricao:
       "With no active tool, the models answer from what they know — and the comparison stops measuring what you wanted to measure.",
     semParametro: "no parameters",
+    contrato: "Contract",
     deNome: "Give it a name.",
     adicionada: "Tool added.",
     nenhumaTitulo: "No tool registered",
@@ -952,6 +986,19 @@ const EN = {
     umBastaParaConversar:
       "One model is enough to chat in the Arena, but not to compare.",
     escreveEm: "Writes to",
+    descricao:
+      "The two models that go into the comparison. Each one needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
+    /*
+     * A BANCADA ENTRA POR AQUI, e não pela barra lateral.
+     *
+     * `/probe` saiu da navegação porque ninguém adivinha o que "Bench" é a
+     * partir de uma linha numa coluna de 224px. A pergunta que a tela responde
+     * — "este modelo serve para quê?" — é uma pergunta SOBRE O MODELO, então o
+     * lugar dela é ao lado dos modelos, onde ela já tem contexto.
+     */
+    abrirBench: "Try it on the bench",
+    abrirBenchDica:
+      "A quick batch over a set of cases: no jury, no position swap, no bootstrap. Nothing from there leaves as a finding.",
   },
 
   /**
@@ -1045,11 +1092,34 @@ const EN = {
       secao: "Explore",
       titulo: "Conversations",
       descricao:
-        "Every Arena and Relay session that was recorded, most recently touched first.",
+        "Every Arena and Routing session that was recorded, most recently touched first.",
+      /*
+       * O ATALHO QUE TRAZ PARA CÁ, escrito uma vez e usado em duas telas.
+       *
+       * Conversations saiu da barra lateral: quem quer o histórico do que
+       * acabou de fazer o procura DENTRO da Arena e do Routing, que é de onde
+       * essas conversas saem. O rótulo é "History" e não "Conversations" de
+       * propósito — o nome da tela responde "o que é isto?", e quem está no meio
+       * de uma conversa pergunta outra coisa: "onde estão as anteriores?".
+       */
+      historico: "History",
+      historicoDica:
+        "The Arena and Routing conversations recorded so far. Reopen one and read the turns.",
+      /*
+       * E o caminho para os ativos sai daqui, porque as imagens do acervo são
+       * exatamente as que apareceram nestas conversas. Fora deste contexto,
+       * "Assets" é uma palavra que não diz de que acervo se trata.
+       */
+      ativosDica: "The images that showed up in these conversations.",
       filtroAria: "Filter by kind",
       todas: "All",
       arena: "Arena",
-      relay: "Relay",
+      /*
+       * O rótulo do filtro seguiu o nome da tela; o VALOR não pode seguir. O
+       * `kind` gravado no banco é `relay`, e traduzir identificador quebraria o
+       * filtro em silêncio — ele deixaria de casar com o que está em disco.
+       */
+      relay: "Routing",
       arquivadasAria: "Archived conversations",
       soAtivas: "Active",
       comArquivadas: "With archived",
@@ -1082,7 +1152,7 @@ const EN = {
       erroTurnos: "Could not read the turns",
       vazioTitulo: "No conversation recorded",
       vazioDescricao:
-        "The Arena and the Relay write here as you talk. Open one of them and ask something.",
+        "The Arena and Routing write here as you talk. Open one of them and ask something.",
       vazioFiltroTitulo: "Nothing under this filter",
       vazioFiltroDescricao:
         "No conversation of this kind was recorded. Try all of them, including the archived ones.",
@@ -1146,11 +1216,12 @@ const PT: Dicionario = {
   nav: {
     grupoEstudo: "Estudo",
     grupoExplorar: "Explorar",
-    runs: "Rodadas",
+    models: "Modelos",
+    runs: "Estudo",
     label: "Rotular",
     routing: "Roteamento",
     arena: "Arena",
-    relay: "Revezamento",
+    relay: "Roteamento",
     bench: "Bancada",
     conversas: "Conversas",
     ativos: "Ativos",
@@ -1443,9 +1514,9 @@ const PT: Dicionario = {
     descricao:
       "Vale enviar ao modelo remoto só as mensagens que precisam dele? E — mais interessante para um estudo — a aumentação de dados muda o quanto o modelo é roteável? Um modelo melhor escala menos, e isso vira dinheiro.",
     semCurvaTitulo: "Ainda não há curva",
-    semCurvaDescricao: (relay: string) =>
-      `A curva é uma medição sobre uma rodada congelada, e ela sai de três comandos — cada um lê o que o anterior escreveu. Se o que você quer é VER o roteador decidir, isso acontece no ${relay}, turno por turno.`,
-    abrirRelay: (relay: string) => `Abrir ${relay}`,
+    semCurvaDescricao:
+      "A curva é uma medição sobre uma rodada congelada, e ela sai de três comandos — cada um lê o que o anterior escreveu. Se o que você quer é VER o roteador decidir, isso acontece no roteador ao vivo, turno por turno.",
+    abrirAoVivo: "Abrir o roteador ao vivo",
     passoLabel:
       "Rotula, mensagem por mensagem, se o modelo local já resolve sozinho.",
     passoRemote:
@@ -1520,6 +1591,9 @@ const PT: Dicionario = {
   },
 
   relay: {
+    aberturaTitulo: "Uma conversa, dois modelos, uma decisão por turno",
+    aberturaTexto:
+      "O modelo local responde. Um juiz pontual avalia se aquela resposta basta. Abaixo do limiar, o turno escala para o modelo remoto — que recebe a mesma conversa, então nada se perde na passagem.",
     quandoDecideAriaLabel: "Quando a decisão de roteamento é tomada",
     rotuloDepois: "depois",
     dicaDepois:
@@ -1940,6 +2014,7 @@ const PT: Dicionario = {
     descricao:
       "Sem nenhuma ferramenta ativa, os modelos respondem do que já sabem — e a comparação deixa de medir o que você queria medir.",
     semParametro: "sem parâmetros",
+    contrato: "Contrato",
     deNome: "Dê um nome a ela.",
     adicionada: "Ferramenta adicionada.",
     nenhumaTitulo: "Nenhuma ferramenta registrada",
@@ -2045,6 +2120,11 @@ const PT: Dicionario = {
     umBastaParaConversar:
       "Um modelo basta para conversar na Arena, mas não para comparar.",
     escreveEm: "Escreve em",
+    descricao:
+      "Os dois modelos que entram na comparação. Cada um precisa de um arquivo .gguf no disco — é de lá que sai a impressão digital, e é ela que torna o resultado reprodutível.",
+    abrirBench: "Testar na bancada",
+    abrirBenchDica:
+      "Um lote rápido sobre um conjunto de casos: sem júri, sem troca de posição, sem bootstrap. Nada de lá sai como achado.",
   },
 
   armazenamento: {
@@ -2130,11 +2210,15 @@ const PT: Dicionario = {
       secao: "Explorar",
       titulo: "Conversas",
       descricao:
-        "Todas as sessões de Arena e de Relay que foram gravadas, da mexida mais recente para a mais antiga.",
+        "Todas as sessões de Arena e de Roteamento que foram gravadas, da mexida mais recente para a mais antiga.",
+      historico: "Histórico",
+      historicoDica:
+        "As conversas de Arena e de Roteamento gravadas até aqui. Reabra uma e leia os turnos.",
+      ativosDica: "As imagens que apareceram nestas conversas.",
       filtroAria: "Filtrar por tipo",
       todas: "Todas",
       arena: "Arena",
-      relay: "Relay",
+      relay: "Roteamento",
       arquivadasAria: "Conversas arquivadas",
       soAtivas: "Ativas",
       comArquivadas: "Com arquivadas",
@@ -2167,7 +2251,7 @@ const PT: Dicionario = {
       erroTurnos: "Não foi possível ler os turnos",
       vazioTitulo: "Nenhuma conversa gravada",
       vazioDescricao:
-        "A Arena e o Relay gravam aqui conforme você conversa. Abra uma das duas e pergunte alguma coisa.",
+        "A Arena e o Roteamento gravam aqui conforme você conversa. Abra uma das duas e pergunte alguma coisa.",
       vazioFiltroTitulo: "Nada sob este filtro",
       vazioFiltroDescricao:
         "Nenhuma conversa deste tipo foi gravada. Experimente ver todas, inclusive as arquivadas.",
