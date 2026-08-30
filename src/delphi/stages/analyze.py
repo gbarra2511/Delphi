@@ -38,6 +38,7 @@ from delphi.analysis.bias import (
 )
 from delphi.analysis.bootstrap import Unit, hierarchical_bootstrap
 from delphi.analysis.correction import confusion_matrix, observed_win_rate
+from delphi.analysis.decisao import decidir
 from delphi.analysis.por_categoria import win_rate_by_category
 from delphi.analysis.preregistration import Preregistration
 from delphi.protocols.base import PAIR_PROTOCOLS
@@ -222,12 +223,35 @@ def analyze(
     aceleracao = (manifesto.acceleration or {}).get("using_gpu")
     usando_gpu = aceleracao is True
 
+    # Icado para fora do dicionario: `decision` precisa do kappa, e chamar
+    # `_human_agreement` duas vezes releria as anotacoes e a adjudicacao inteiras
+    # so para pegar um numero que ja estava calculado.
+    calibracao = _human_agreement(store)
+
     return {
         "run_id": manifesto.run_id,
         "manifest_git_sha": manifesto.git_sha,
         "manifest_git_dirty": manifesto.git_dirty,
         "rubric_sha256": manifesto.rubric_sha256,
         "preregistration_sha256": preregistration.sha256,
+        # A RESPOSTA, em uma frase — e o unico bloco que quem foi decidir precisa
+        # ler. O resto do relatorio continua inteiro e vira auditoria, que e para
+        # quem foi conferir.
+        #
+        # Nao recalcula nada: le o intervalo que o bootstrap ja produziu e a
+        # saude do juiz que os diagnosticos ja produziram. Uma segunda conta
+        # divergiria da primeira algum dia, e a divergencia apareceria como a
+        # tela afirmando o contrario do relatorio.
+        "decision": decidir(
+            bootstrap=primario,
+            positive_model=positive,
+            other_model=next(
+                (m.key for m in manifesto.models if m.key != positive), None
+            ),
+            quick=manifesto.quick,
+            positional_bias=positional_bias(tabela),
+            judge_kappa=calibracao.get("judge_kappa"),
+        ).to_dict(),
         "primary_endpoint": {
             "definition": preregistration.primary_endpoint,
             "positive_model": positive,
@@ -264,7 +288,7 @@ def analyze(
         "jury_independence": inter_juror_agreement(
             [v.to_dict() for v in store.read_verdicts()]
         ),
-        "human_calibration": _human_agreement(store),
+        "human_calibration": calibracao,
         "gold_set": {
             "n": len(gold),
             "confusion_matrix": (
