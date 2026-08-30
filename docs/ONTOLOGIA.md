@@ -45,13 +45,13 @@ acrescenta é que a medida **volta** para o modelo.
 | Metade | Do que se trata | Estado |
 |---|---|---|
 | **Avaliar** | Bateria, júri, anotação, correção, intervalo | construída |
-| **Aprimorar** | Exportar preferência para treino; rotear para melhorar o sistema | **roteamento sim; exportação não existe** |
+| **Aprimorar** | Exportar preferência para treino; rotear para melhorar o sistema | construída |
 
-> ⚠️ A plataforma já produz **dois** conjuntos de dados de preferência —
+> A plataforma produz **dois** conjuntos de dados de preferência —
 > `Annotation` (humano) e `Verdict` (sintético) — **com o erro do juiz medido
-> entre eles**. Hoje os dois viram uma porcentagem e morrem em
-> `runs/<id>/data/*.jsonl`. Ver a entidade `Dataset` **[NÃO IMPLEMENTADO]**
-> em §2.10.
+> entre eles**. É o que a entidade `Dataset` (§2.10) exporta, e é a coisa que
+> só esta plataforma tem a oferecer: um par sintético que carrega o quanto o
+> gerador dele erra.
 
 ---
 
@@ -223,10 +223,11 @@ Carimba tudo que torna o número interpretável seis meses depois: `run_id`,
 
 `quick: true` marca um run que **não sustenta tabela de artigo**.
 
-### 2.10 `Dataset` — a preferência exportada **[NÃO IMPLEMENTADO]**
+### 2.10 `Dataset` — a preferência exportada
 
-A entidade que fecha a metade "aprimorar" da tese, e a única deste capítulo que
-ainda não existe.
+A entidade que fecha a metade "aprimorar" da tese.
+
+`src/delphi/export.py` · `delphi export --run <caminho> --as preference|sft|kto`
 
 `Annotation` já tem a forma exata de um par de preferência: mensagem, duas
 respostas, vencedor, notas, confiança. `Verdict` tem a mesma forma, sintética e
@@ -237,9 +238,25 @@ Um `Dataset` seria: par de preferência + origem (`humano` | `juri`) + **peso
 derivado do erro medido do juiz**. Pares contraditórios no swap ficam de fora, e
 a contagem dos excluídos vai junto.
 
-Verificado: não há nada em `run/store.py` que exporte — nem `export`, nem
-`dataset`, nem equivalente. O dado mais caro da plataforma é usado como
-estatística e descartado como dado.
+Três formatos, que são o padrão de fato da biblioteca TRL: `preference`
+(`prompt`/`chosen`/`rejected`), `sft` (`messages`) e `kto` (`prompt`/
+`completion`/`label`, para rótulo sem par). Mais um campo próprio: **`weight`**.
+
+Peso humano é `1.0`. Peso do júri é o **κ de Cohen do juiz contra o consenso
+humano adjudicado** — o mesmo `judge_kappa` do relatório, de propósito: dois
+números para a mesma pergunta divergiriam algum dia, e a divergência apareceria
+como peso errado dentro de um dataset. Sem gold set o peso sai `null` e **nunca**
+um default — `0.5` gravado vira indistinguível de medida, e `None` falha alto no
+consumidor em vez de passar calado por um filtro.
+
+**Exclusão é contada, nunca silenciosa:** empate, reteste, desacordo entre
+anotadores e veredito inconsistente no swap saem, cada um com contagem e motivo.
+Quem exporta 200 pares e recebe 40 sem saber por quê treina achando que tem 200.
+
+> O volume não vem do Label. A Morada tem 29 pares anotados, muito abaixo do
+> limiar de DPO. Vem do **roteamento**: cada escalada deixa a mensagem, a
+> resposta local, a remota e o julgamento que reprovou a local — destilação
+> **on-policy**, de graça. Ver o plano de reorganização §7.
 
 ---
 
@@ -599,20 +616,37 @@ na tela.
 
 ## 10. Superfícies da interface
 
-| Rota | Nome | Lê / escreve |
-|---|---|---|
-| `/runs` | **Runs** | Os artefatos e seus relatórios |
-| `/runs/:id` | **Relatório** | Endpoint primário, saúde do juiz, auditoria de swap |
-| `/annotate` | **Label** | Anotação cega — produz `annotations.jsonl` |
-| `/routing` | **Routing** | A curva de deferral |
-| `/arena` | **Arena** | Conversa lado a lado com os dois modelos |
-| `/relay` | **Relay** | Conversa com o roteador decidindo ao vivo |
-| `/probe` | **Bench** | O modelo consegue ser jurado? Produz o schema? |
-| `/conversations` | **Conversations** | O store de conversas ⚠️ **[ÓRFÃO]** |
-| `/assets` | **Assets** | O catálogo de mídias |
-| `/config/*` | **Ajustes** | Modelos, juiz, chaves, ferramentas, parâmetros, armazenamento |
+A barra tem **cinco itens**, e cada um é um verbo do ciclo. Eram oito, agrupados
+pelo que o sistema tem — e cinco dos oito falhavam na pergunta mais básica: a
+pessoa não entende o que aquilo é.
 
----
+| Barra | Rota | Responde a |
+|---|---|---|
+| **Models** | `/models` | *o que eu tenho, e serve para quê* |
+| **Arena** | `/arena` | *como os dois se saem, lado a lado* |
+| **Routing** | `/routing` | *quanto pode ficar no modelo local* |
+| **Study** | `/runs` | *rodar a bateria, e o resultado* |
+| **Label** | `/annotate` | *minha opinião — e o dado que sai daqui* |
+| Settings | `/config/*` | chaves · ferramentas · parâmetros · armazenamento |
+
+**Nada foi apagado.** Quatro telas saíram da barra e ganharam entrada no lugar
+natural — `deep-linking` continua valendo, e toda rota antiga redireciona:
+
+| Fora da barra | Rota | Chega-se por |
+|---|---|---|
+| Bench / aptidão | `/probe` | Models |
+| Histórico de conversas | `/conversations` | Arena e Routing ⚠️ **[ÓRFÃO]** |
+| Mídias | `/assets` | Conversations ⚠️ **[ÓRFÃO]** |
+| A curva de escalonamento | `/routing/curve` | Routing |
+
+O relatório de um run (`/runs/:id`) abre com **duas coisas**: a decisão em uma
+frase e o recorte por categoria. As trinta medições ficam atrás de *"como isso
+foi medido"*, recolhido — auditoria é para quem foi conferir, não para quem foi
+decidir.
+
+> **"Deferral" não aparece na interface.** É jargão de literatura; o termo
+> continua no código (`deferral_curve`), e na tela a pergunta é *quanto isso
+> economiza e quanto custa em qualidade*.
 
 ## 11. Invariantes — as leis que não se negociam
 
@@ -703,19 +737,39 @@ Store de conversas escrito pela Arena/Relay · `jury_independence` no relatório
 
 | Débito | Onde |
 |---|---|
+### Pagos em 2026-08-30
+
+| Era | Como estava |
+|---|---|
+| ~~Relatório publica 30+ medições e nenhuma decisão~~ | `decision` no relatório; a tela abre com uma frase |
+| ~~Sem recorte por categoria~~ | `by_category`, com `category` **declarada** na bateria |
+| ~~Não existe exportação de preferência~~ | `delphi export`, três formatos, com `weight` |
+| ~~Relay e Routing em duas telas~~ | uma superfície; a curva em `/routing/curve` |
+| ~~"Deferral" na interface~~ | **escalonamento** na tela; o termo fica no código |
+| ~~Barra de oito itens~~ | cinco, pelo que a pessoa faz |
+
+**E três defeitos que ninguém tinha visto**, achados no caminho:
+
+| Defeito | Efeito |
+|---|---|
+| `cluster_id` não chegava ao bootstrap | **o intervalo publicado era mais estreito do que o dado sustenta** — 117 clusters onde havia 53 |
+| Veredito pontual se passando por vencedor de par | κ do juiz colapsava em run que rodou `judge` **e** `label`, e o relatório dizia que o juiz é péssimo |
+| `["a","b"]` cravado em três níveis | gold set humano inalcançável fora das chaves `a`/`b`; com fila vazia a tela dizia **"você terminou"** |
+
+### Abertos
+
+| Débito | Onde |
+|---|---|
 | Arena grava no `SessionStore`, tela lê o store novo | `api.py:379` |
 | Relay não persiste conversa | — |
-| `jury_independence` no `report.json` sem tela | `stages/analyze.py:231` |
-| `--run <run-id>` na tela é na verdade um **caminho** | `study_api.py:196` |
+| Assets sem produtor — tool call não devolve mídia | `tools/registry.py` |
+| `jury_independence` no `report.json` sem tela | `stages/analyze.py` |
+| `--run <run-id>` na tela é na verdade um **caminho** | `study_api.py` |
 | "Rodar os três" habilitado com `judge` bloqueado | `LancarEstudo.tsx` |
 | `load_battery` levanta `KeyError('title')` cru | `battery.py` |
 | Subcomando inexistente sobe o servidor | `__main__.py` |
 | ECE / diagrama de confiabilidade não existem | achado §3 da literatura |
-| Relatório publica 30+ medições e **nenhuma decisão** | `stages/analyze.py` |
-| Sem recorte por categoria — não diz *o que* aprimorar | `report.json` |
-| Não existe exportação de preferência (`Dataset`) | `run/store.py` |
-| Relay e Routing: a mesma decisão em duas telas | `routing/` |
-| "Deferral" é jargão e aparece na interface | `RoutingPage.tsx` |
+| `delphi_app/eval/` é um segundo pipeline | Bench |
 
 ---
 
