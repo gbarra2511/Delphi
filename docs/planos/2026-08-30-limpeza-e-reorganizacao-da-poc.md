@@ -1,410 +1,375 @@
 # Limpeza e reorganização da PoC
 
-**Estado:** proposta · **Data:** 2026-08-30
-
-Este plano parte de uma **correção de tese** e usa oito problemas concretos
-levantados sobre a plataforma. Ele não é uma lista de melhorias: é uma
-reorganização, e por isso começa pelo que mudou de premissa.
+**Estado:** proposta · **Data:** 2026-08-30 · **Revisão 2**
 
 ---
 
-## 1. A tese, corrigida
+## 0. A régua deste plano
 
-**Antes (o que os documentos dizem hoje):**
+> **De pouco importa mil técnicas se o usuário não entende o que é, não sabe
+> usar, e não tem utilidade para ele.**
 
-> O Delphi compara dois modelos e devolve uma taxa de vitória com barra de erro,
-> corrigida pelo erro do juiz.
+Toda decisão abaixo passa por três perguntas, nesta ordem:
 
-**Agora:**
+1. **A pessoa entende o que isso é?**
+2. **Ela sabe o que fazer com isso?**
+3. **Isso serve para alguma coisa que ela quer?**
 
-> O Delphi é uma **plataforma de oráculo de LLM**. Ela testa modelos gerais —
-> locais ou remotos —, e serve para **avaliar, comparar, testar e aprimorar**
-> esses modelos de forma dinâmica.
->
-> LLM-as-a-judge é o **pontapé**, não o produto.
+Rigor estatístico, reprodutibilidade e publicação **não são a régua**. Eles são
+como o Delphi entrega utilidade — não o motivo de ele existir. Onde os dois
+brigarem, ganha o propósito, e o rigor vira detalhe escondido atrás de "ver
+detalhes".
 
-### O que essa troca muda, e não é cosmético
+### A tese
 
-A tese antiga descreve um **instrumento**: você aponta, ele mede, você anota o
-número. Um instrumento tem um fim natural — a medida.
+> O Delphi é uma **plataforma de oráculo de LLM**: testa modelos gerais, locais
+> ou remotos, para **avaliar, comparar, testar e aprimorar**.
 
-A tese nova descreve um **ciclo**:
+LLM-as-a-judge é o **pontapé**, não o produto.
 
-```
-    testar ──► avaliar ──► decidir ──► aprimorar ──┐
-      ▲                                            │
-      └────────────────────────────────────────────┘
-```
+---
 
-Cinco consequências diretas:
+## 1. O diagnóstico, na régua
 
-1. **O relatório deixa de ser o fim e vira o meio.** Ele existe para produzir uma
-   decisão, e a decisão alimenta a volta seguinte.
-2. **A anotação humana deixa de ser só calibração.** Ela é o dado mais caro que a
-   plataforma produz, e hoje é usada como estatística e descartada como dado.
-3. **O roteamento deixa de ser periférico.** Ele é uma forma de *aprimorar o
-   sistema* sem retreinar modelo, e portanto está no núcleo da tese nova.
-4. **"Comparar dois modelos" vira um caso, não o escopo.** Testar um modelo
-   sozinho, medir um modelo remoto, checar se um modelo serve de jurado — tudo
-   isso passa a caber.
-5. **A plataforma precisa de saída, não só de tela.** Se o intuito é aprimorar,
-   os dados têm que sair num formato que alimente treino.
+Passei as oito telas de hoje pelas três perguntas:
 
-### A oportunidade que ninguém mais tem
-
-O Delphi já produz **dois** conjuntos de dados de preferência:
-
-| Origem | O que é | Volume | Ruído |
+| Tela | Entende o que é? | Sabe usar? | Serve para quê? |
 |---|---|---|---|
-| `Annotation` | Preferência **humana**: mensagem, duas respostas, vencedor, notas, confiança, nota livre | caro, ~29 pares na PoC da Morada | baixo |
-| `Verdict` | Preferência **sintética** do júri | barato, 2.106 chamadas na mesma bateria | **medido** |
+| **Runs** | não — "corridas"? | não sabe criar uma | sim, mas **depois** de fazer algo |
+| **Label** | não — rótulo de quê? | não | **muito**, e é invisível |
+| **Routing** | não | não | sim |
+| **Arena** | sim (metáfora boa) | sim | sim |
+| **Relay** | não | não | sim |
+| **Bench** | não | não | duvidosa |
+| **Conversations** | sim | sim | **quebrada** (órfã) |
+| **Assets** | não | não | **nenhuma hoje** |
 
-O segundo é comum. O primeiro é comum. **O que não é comum é ter os dois com o
-erro do juiz medido entre eles** — a plataforma sabe o quanto o `Verdict`
-discorda do humano, então sabe o quanto pesar cada par sintético.
+**Cinco de oito falham na primeira pergunta.** E a causa é uma só:
 
-Hoje os dois morrem dentro de `runs/<id>/data/*.jsonl` e viram uma porcentagem.
+> A barra está organizada pelo que o **sistema tem** — uma tela por subsistema —
+> e não pelo que a **pessoa quer fazer**.
 
----
-
-## 2. Os oito pontos, um a um
-
-### 2.1 Label é riquíssimo, e o rótulo tem que servir para aprimorar
-
-**Diagnóstico.** `Annotation` já tem exatamente a forma de um par de
-preferência: `{case_id, sample_index, annotator, winner, scores, confidence,
-presented_order, is_retest, note}`. Verificado: **não existe nenhuma exportação**
-— `run/store.py` não tem `export`, `dataset` nem nada equivalente.
-
-O `Assignment` (o que a pessoa vê na tela) esconde de propósito qual resposta é
-de qual modelo. Isso é correto para não contaminar o rótulo, **e** significa que
-o servidor guarda o mapeamento — então desinverter para o espaço dos modelos é
-trivial e já é feito na análise.
-
-**Proposta.** Uma entidade nova: **`Dataset`** — a exportação de preferência.
-
-- `delphi export --run <caminho> --format dpo|jsonl|hf`
-- Cada par carrega: mensagem, resposta escolhida, resposta rejeitada, origem
-  (`humano` | `juri`), e **peso** derivado do erro medido do juiz.
-- Pares humanos entram com peso 1. Pares do júri entram com peso proporcional à
-  concordância medida com o humano naquele run.
-- Pares **contraditórios no swap** ficam de fora, e o export diz quantos foram.
-
-Isso fecha a metade "aprimorar" da tese com o que já existe no disco.
-
-**Segunda peça:** a anotação hoje vive dentro de um run. Rótulo é caro demais
-para morrer com o run — precisa **acumular entre runs**. É a primeira
-justificativa de domínio para o Postgres (as anteriores eram de escala).
+Oito itens em dois grupos cujos nomes ("Estudo", "Explorar") também não dizem o
+que a pessoa vai fazer ali. O anti-padrão tem nome na literatura de UX:
+**overloaded nav**. E a regra que ele quebra é `nav-hierarchy` — primário e
+secundário têm de estar claramente separados.
 
 ---
 
-### 2.2 Routing e Relay são a mesma coisa em dois tempos
+## 2. A navegação nova
 
-**Diagnóstico.** Isto está afirmado no próprio código.
-`src/delphi/routing/live.py` abre dizendo:
+Uma pessoa que chega a uma plataforma de oráculo de LLM quer três coisas, nesta
+ordem:
 
-> "A diferença para `policy.py` é o **tempo**, não a regra. (…) **A REGRA É A
-> MESMA, e isso é um requisito.**"
+1. *"Meus modelos funcionam?"*
+2. *"Como eles se saem?"*
+3. *"Qual é melhor, e o que eu faço com isso?"*
 
-`SlmConfidencePolicy` compara a confiança do modelo local com um limiar; o módulo
-ao vivo faz o mesmo cálculo sobre o mesmo sinal. São duas telas para uma decisão
-só — a separação é acidente de construção, não desenho.
+Três perguntas. Não oito substantivos.
 
-**Proposta.** Uma superfície, dois modos:
+```
+┌─────────────────────────────────────────────────────┐
+│  MODELOS      o que eu tenho, e serve para quê      │
+│  CONVERSAR    experimentar — lado a lado ou roteado │
+│  AVALIAR      rodar a bateria e ver o resultado     │
+│  ROTULAR      dar minha opinião (é o que calibra)   │
+├─────────────────────────────────────────────────────┤
+│  Ajustes      chaves · ferramentas · dados · banco  │
+└─────────────────────────────────────────────────────┘
+```
 
-| Modo | Pergunta | Vem de |
+**Oito viram quatro.** Cada um é um verbo, e cada um responde uma pergunta que a
+pessoa realmente tem.
+
+### Para onde vai cada tela de hoje
+
+| Hoje | Vai para | Por quê |
 |---|---|---|
-| **Experimentar** | "o que acontece nesta conversa?" | Relay |
-| **Medir** | "o que acontece na bateria inteira, para cada orçamento?" | Routing |
+| Arena | **Conversar** › lado a lado | Já funciona e o nome é bom |
+| Relay | **Conversar** › com roteador | É conversar, com outra política |
+| Routing | **Conversar** › dentro do modo roteador | É a mesma decisão, medida |
+| Runs | **Avaliar** | O resultado mora onde se produz o resultado |
+| Label | **Rotular** | Sobe: é o dado mais valioso e estava escondido |
+| Bench | **Modelos** › aptidão | "este modelo serve para quê" é sobre o modelo |
+| Conversations | **Conversar** › histórico | É o histórico do que se faz ali |
+| Assets | **Conversar** › dentro da conversa | Imagem aparece **na conversa**, não numa galeria |
 
-O limiar é o **mesmo controle** nos dois modos. Mexer nele ao vivo e mexer nele
-na curva passam a ser visivelmente a mesma coisa.
+**Nada é apagado.** Tudo continua alcançável por URL — `deep-linking` é regra, e
+o app já faz isso bem. O que muda é o que ocupa a barra.
 
-**Sobre "deferral": a palavra sai.** Ela é jargão de literatura e não diz nada a
-quem opera. O que a curva mostra é:
+### Por que Rotular sobe e Runs desce
 
-> **Se eu deixar escalar X% das mensagens para o modelo grande, quanta qualidade
-> eu ganho e quanto custa?**
+Você disse que Runs como primeira aba é maluco, e o motivo é a régua: **Runs é
+resultado, e resultado não é ponto de partida.** Quem chega vê uma lista vazia,
+ou pior, cheia de demos que não são dele.
 
-Nome proposto: **Escalonamento** (PT) / **Escalation** (EN). A curva vira
-"qualidade por orçamento de escalada". `deferral_curve` continua com o nome
-técnico **dentro do código** — é o termo da literatura e o artigo vai usá-lo —,
-mas ele nunca aparece na tela.
-
-**Nota:** você levantou usar um **modelo classificador** para decidir. Isso cabe
-sem quebrar nada: `RoutingPolicy` é um `Protocol`, e uma política nova entra ao
-lado de `SlmConfidencePolicy`. Vale registrar o custo honesto que o código já
-documenta — hoje **a resposta local é sempre gerada**, porque o sinal de
-confiança *é* um julgamento dela. Um classificador de verdade decide *antes*, e
-é a única forma de economizar as duas chamadas. É uma mudança de mecanismo, não
-de tela.
+Rotular sobe pelo motivo oposto: é a coisa **mais valiosa** que a plataforma
+pede da pessoa, e hoje está no meio de um grupo chamado "Estudo" sem explicar
+que é o rótulo humano que faz o resto valer.
 
 ---
 
-### 2.3 Probe/Bench é estranho — e é uma segunda implementação
+## 3. Conversar: Arena e Relay juntos
 
-**Diagnóstico.** O Bench não é uma tela ruim: é um **pipeline paralelo**.
+Você disse: *a Arena pode continuar ali desde que assets e tool calls cheguem
+com tranquilidade, a conexão deve ser fácil.* E: *gosto do esqueleto do Relay; se
+der para colocar o deferral lá, tudo bem, mas não polua as informações.*
 
-| | Pipeline | Bench |
-|---|---|---|
-| Código | `src/delphi/stages/` | `src/delphi_app/eval/` |
-| Swap, júri, bootstrap | sim | **não** |
-| Produz `Run` | **sim** | **não** |
-| Publicável | sim | explicitamente não |
-
-São duas implementações de "rodar a bateria". Quando a bateria ou a rubrica
-mudarem, elas divergem — e a que ninguém roda é a que quebra em silêncio.
-
-**Proposta: separar em duas coisas honestas, e nenhuma delas é um pipeline.**
-
-1. **Aptidão** — *este modelo serve para o quê?* Ele produz o schema de veredito
-   (então pode ser jurado)? Cabe no contexto? Faz tool call? Recusa quando deve?
-   Isto é a Task 18 do plano antigo (`sonda_de_juiz`), **nunca construída**, e é
-   o que a tese nova pede: "testar modelos".
-2. **Ensaio rápido** — deixa de ser código próprio e vira `--quick` no pipeline
-   de verdade, com a tela mostrando o mesmo run marcado como não-publicável.
-
-Resultado: some uma implementação inteira, e entra a checagem que faltava.
-
----
-
-### 2.4 Conversations está órfão, e não deveria
-
-**Diagnóstico.** Confirmado no código: a Arena escreve em `SessionStore`
-(`sessions/*.json`, o sistema antigo, `api.py:379`), o Relay **não persiste**, e
-a tela lê o store novo. Nada liga os dois.
-
-A própria spec de armazenamento define o critério de MVP como *"uma conversa de
-Arena ou Relay sobrevive a um F5"* — e descreve o backend novo como
-*"`sessions.py` reescrito, 37 linhas com um único call site"*. O destino foi
-construído inteiro; **o call site nunca foi trocado**.
-
-**Proposta.** Trocar o call site e aposentar `sessions.py`. É a menor mudança
-deste plano e a que fecha o buraco mais visível.
-
-Sob a tese nova ela ganha peso: conversa gravada é matéria-prima de avaliação —
-dá para promover uma conversa real a caso de bateria, que é como o estudo deixa
-de depender de bateria escrita à mão.
-
----
-
-### 2.5 Assets: o produtor é a tool call
-
-**Diagnóstico.** Você matou a charada. Verifiquei:
-
-- Os **dois** backends já **leem** `assets` por resposta
-  (`RespostaGravada.assets`).
-- **Nada escreve.** Não há produtor.
-- O contrato de ferramenta é `execute(...) -> dict | str`. **Não há como uma
-  ferramenta devolver imagem.**
-
-Por isso a tela parece funcionar e não fazer sentido: é uma galeria sem produtor.
-O upload manual existe só porque foi o único jeito de ver a tela de pé.
-
-**Proposta.** Fechar o circuito no lugar certo:
+### 3.1 Um lugar, dois modos
 
 ```
-tool call  ──►  devolve mídia  ──►  ingestão por conteúdo (sha256)
-                                          │
-                                          ▼
-                             RespostaGravada.assets  ──► já é lido
+CONVERSAR
+  ┌──────────────┬──────────────┐
+  │ Lado a lado  │ Com roteador │      ← Arena          ← Relay
+  └──────────────┴──────────────┘
 ```
 
-- O resultado de ferramenta passa a poder carregar mídia.
-- O orquestrador ingere no armazém de bytes (que já existe, endereçado por
-  conteúdo) e liga ao turno.
-- A tela de Assets deixa de ser galeria e vira **evidência**: "esta foto foi
-  mostrada nestas conversas, nestes runs".
+Mesma caixa de mensagem, mesma exibição de resposta, mesmo histórico. Muda **quem
+responde**: dois modelos em paralelo, ou um com o roteador decidindo.
 
-E aí o endereçamento por conteúdo passa a servir ao que a spec prometeu: **provar
-que duas rodadas mostraram a mesma imagem**. Hoje ele é uma propriedade elegante
-sem consumidor.
+### 3.2 Tool call e imagem chegam na conversa
+
+Hoje: o contrato de ferramenta é `execute(...) -> dict | str` — **não há como uma
+ferramenta devolver imagem**. Os dois backends já *leem* `RespostaGravada.assets`;
+nada escreve.
+
+Depois:
+
+```
+modelo pede a ferramenta  ──►  ferramenta devolve texto + fotos
+                                        │
+                                        ▼
+                        as fotos aparecem NA BOLHA da resposta
+                                        │
+                                        ▼
+                    guardadas por conteúdo (sha256), ligadas ao turno
+```
+
+**A galeria de Assets deixa de ser tela de primeiro nível.** Ela vira uma aba
+dentro de Conversar — "as imagens que apareceram" — e passa a ter utilidade:
+clicar numa foto mostra em quais conversas ela apareceu.
+
+### 3.3 O escalonamento entra sem poluir
+
+Isto é `progressive-disclosure`: revelar complexidade em camadas, não de uma vez.
+
+**Sempre visível, uma linha, embaixo da conversa:**
+
+```
+  9 de 12 mensagens o local resolveu · 3 foram para o Claude
+```
+
+Uma frase. Sem gráfico, sem eixo, sem a palavra "deferral".
+
+**Um controle, quando a pessoa quiser mexer:**
+
+```
+  Quando escalar     ├────────●──────────┤     mais barato ↔ melhor
+```
+
+Mover o controle **re-etiqueta a conversa que já está na tela** — as mensagens
+mudam de lado ao vivo, sem gastar nada. É o efeito mais convincente da
+plataforma inteira e hoje está enterrado noutra aba.
+
+**A curva, só se pedir** — um link "ver a conta". Aí sim aparece qualidade ×
+orçamento, o que já existe como `deferral_curve`.
+
+> **A palavra "deferral" some da interface.** Ela é jargão. O termo continua no
+> código, porque é o nome na literatura; na tela é **escalonamento**, e a
+> pergunta é *"quanto isso economiza, e quanto custa em qualidade?"*.
 
 ---
 
-### 2.6 Runs como primeira aba é maluco
+## 4. Modelos: onde o Bench faz sentido
 
-**Diagnóstico.** Você cai em resultados antes de ter feito qualquer coisa. Para
-quem chega, a primeira tela é uma lista vazia — ou pior, cheia de demos.
+**Diagnóstico.** O Bench não é uma tela ruim — é um **pipeline paralelo**:
+`src/delphi_app/eval/` roda a bateria sem swap, sem júri, sem bootstrap e **sem
+gravar artefato**. Duas implementações de "rodar a bateria"; quando a bateria
+mudar, a que ninguém roda quebra em silêncio.
 
-A ordem da barra hoje não é a ordem de nada: `Runs · Label · Routing` em
-"Estudo", `Arena · Relay · Bench · Conversations · Assets` em "Explorar".
+E na régua ele falha nas três perguntas: ninguém sabe o que "Bench" é, nem quando
+usar, nem o que fazer com o resultado.
 
-**Proposta.** A navegação segue **o ciclo da tese**:
+**Proposta.** Vira **"este modelo serve para quê?"**, dentro de Modelos:
 
 ```
-  MODELOS       o passo zero — instalar, escolher, checar aptidão
-  CONVERSAR     Arena e Relay unificados: comparar lado a lado ou rotear
-  ESTUDO        rodar a bateria, acompanhar, e o resultado
-  ROTULAR       anotação cega — o dado caro
-  DECIDIR       o relatório acionável + escalonamento + exportar
-  DADOS         conversas e mídias (o substrato)
-  AJUSTES       chaves, ferramentas, parâmetros, armazenamento
+  qwen3-4b-morada                                     ✓ instalado
+    ✓ responde                       ✓ faz tool call
+    ✓ pode ser candidato             ✗ não serve de jurado
+                                       (não produz o formato de veredito)
 ```
 
-Cada bloco é um verbo do ciclo. **"Estudo" antes de "Decidir"**, e nenhum dos
-dois primeiro.
+Isso é útil de imediato: responde *antes* de você montar um estudo com um jurado
+que não vai funcionar. É a sonda que o plano antigo chamava de Task 18 e **nunca
+foi construída**.
+
+O "rodar rápido para ver" vira `--quick` no pipeline de verdade. **Some uma
+implementação inteira.**
 
 ---
 
-### 2.7 O relatório é confuso e não indica decisão
+## 5. O relatório: simplificar
 
-**Este é o ponto mais importante do plano.**
+Você disse: *é extremamente confuso e não indica nada de ação ou decisão.*
 
-**Diagnóstico.** Contei as chaves do `report.json`: são mais de trinta, e **todas
-são medição**. `observed`, `bootstrap`, `confusion_matrix`, `positional_bias`,
+**Diagnóstico.** Contei: o `report.json` tem **mais de trinta chaves, e todas são
+medição**. `observed`, `bootstrap`, `confusion_matrix`, `positional_bias`,
 `verbosity`, `alpha`, `judge_kappa`, `order_table`, `n_ab`, `n_ba`…
 
-Não existe: uma decisão, uma recomendação, um próximo passo, ou um recorte por
-categoria. O relatório publica um instrumento; ele não responde a pergunta que
-fez alguém abrir a tela.
+A tela mostra quase tudo isso de uma vez. Não é que falte informação — **é que
+não há hierarquia**, e sem hierarquia o olho não sabe onde pousar.
 
-Sob a tese antiga isso quase se defendia — instrumento reporta medida. Sob a tese
-nova é uma falha central: **um oráculo responde**.
+### A correção é tirar, não acrescentar
 
-**Proposta. Quatro blocos, nesta ordem:**
+Minha proposta anterior tinha quatro blocos novos. Estava errada: acrescentar
+estrutura a uma tela confusa deixa a tela mais confusa. **Duas coisas visíveis, e
+o resto recolhido.**
 
-**1. A decisão — uma frase, no topo**
+```
+┌──────────────────────────────────────────────────────────┐
+│                                                          │
+│   B é melhor.                                            │
+│   Vence em 3 de cada 4 conversas.                        │
+│                                                          │
+│   ────────────────────────────────────────────────       │
+│                                                          │
+│   Onde ganha            Onde perde                       │
+│   agendamento  +18      recusa      −6                   │
+│   objeções     +11      preço       −2                   │
+│                                                          │
+│   ────────────────────────────────────────────────       │
+│   ▸ Como isso foi medido                                 │
+└──────────────────────────────────────────────────────────┘
+```
 
-Um de três estados, e nada mais:
+**Bloco 1 — a resposta.** Uma frase. Um de três estados:
 
-| Estado | Quando | O que diz |
-|---|---|---|
-| **Adote B** | o intervalo exclui o nulo **e** o instrumento está saudável | "B vence. A diferença é de X pontos." |
-| **Inconclusivo** | o intervalo cruza o nulo | "Não dá para afirmar. Faltam ~N casos para decidir." |
-| **Não confie neste run** | modo rápido, viés significativo, κ baixo, manifesto incompleto | "O instrumento está degradado: <motivo>." |
+| Estado | Frase |
+|---|---|
+| decisivo | "B é melhor. Vence em 3 de cada 4 conversas." |
+| inconclusivo | "Não dá para dizer ainda. Faltam ~40 casos." |
+| não confiável | "Este resultado não vale: o juiz está viesado." |
 
-O terceiro estado é o que hoje está espalhado em cinco números e não é lido.
+Sem porcentagem com três casas, sem colchete de intervalo no topo. O intervalo
+está **dentro** da frase — "3 de cada 4" já carrega a incerteza de forma que a
+pessoa entende.
 
-**2. Por quê** — as evidências que sustentam a frase, e **só** elas.
+**Bloco 2 — onde ganha e onde perde.** É o único bloco que serve ao *aprimorar*:
+77,7% agregado não conta que o modelo melhorou em agendamento e piorou em recusa.
+**Não existe hoje**, e é o que diz o que consertar.
 
-**3. Onde B ganha e onde perde** — por categoria e por eixo. **Não existe hoje**,
-e é o bloco que a tese nova exige: é o que diz *o que aprimorar*. Uma taxa
-agregada de 77,7% não diz se o modelo melhorou em agendamento e piorou em
-recusa.
+**Recolhido — "como isso foi medido".** Tudo o que hoje está na tela: intervalo,
+correção, viés de posição, κ, matriz, auditoria de swap. Continua completo,
+continua exportável, e **não abre a tela**.
 
-**4. O próximo passo** — concreto e acionável:
-- "rotule mais N pares — o gold set atual não sustenta a correção"
-- "o jurado `j3` descarta 30% dos pares; troque-o"
-- "o viés de posição é significativo; aumente as amostras"
-- "exporte os N pares de preferência para treino"
-
-O resto — matriz de confusão, tabela de ordens, α — continua existindo, **abaixo
-e recolhido**. É auditoria, e auditoria não abre a tela.
-
----
-
-### 2.8 O roteamento está coerente
-
-Registrado, e **muda o mapa de escopo**: a ontologia que escrevi ontem
-classificava `routing/` como "a candidata natural a corte". **Isso estava errado
-sob a tese nova** — roteamento é aprimoramento do sistema sem retreino, e
-portanto é núcleo. Vou corrigir a §12 da ontologia.
-
----
-
-## 3. As fases
-
-Ordenadas por **coerência entregue por hora gasta**, não por tamanho.
-
-### Fase 0 — A tese, nos documentos (meio dia)
-
-Sem isto, todo o resto é reescrito duas vezes.
-
-- `docs/ONTOLOGIA.md` — §0 (tese), §12 (mapa de escopo: roteamento sai do corte),
-  entidade `Dataset`, Bench reclassificado.
-- `README.md` — hoje abre com "You have two language models and want to know
-  which one is better". Passa a abrir pela plataforma de oráculo.
-- `AGENTS.md` — uma linha de tese.
-
-### Fase 1 — Fechar os órfãos (1–2 dias)
-
-O que já foi construído e não está ligado. Custo baixo, visibilidade alta.
-
-1. **Conversations ganha escritor.** Arena e Relay passam a gravar no store novo;
-   `sessions.py` sai. *Critério: uma conversa sobrevive a um F5.*
-2. **Assets ganha produtor.** O resultado de ferramenta passa a carregar mídia; o
-   orquestrador ingere e liga ao turno. *Critério: uma foto devolvida por
-   ferramenta aparece na conversa e no catálogo, com o mesmo sha256.*
-3. **`jury_independence` ganha tela.** Está no `report.json` desde ontem e nenhum
-   lugar mostra.
-
-### Fase 2 — O relatório que decide (2–3 dias)
-
-O maior ganho isolado deste plano.
-
-1. `analyze` passa a emitir `decision` (`adote_b` | `inconclusivo` |
-   `nao_confie`), com o motivo.
-2. **Recorte por categoria e eixo** no relatório. Entidade nova no `report.json`.
-3. `next_steps`: lista de ações concretas derivadas dos números.
-4. A tela de run reordenada: decisão → por quê → onde ganha/perde → próximo
-   passo → auditoria (recolhida).
-
-### Fase 3 — A navegação e a fusão (3–4 dias)
-
-1. Barra reorganizada pelo ciclo (§2.6).
-2. **Routing + Relay** viram uma superfície com dois modos e um limiar
-   compartilhado.
-3. "Deferral" some da interface; entra **Escalonamento**.
-4. **Bench** se divide: `Aptidão` (novo, a sonda) e `--quick` no pipeline real.
-   `src/delphi_app/eval/` é removido.
-
-### Fase 4 — A metade "aprimorar" (3–5 dias)
-
-O que a tese nova acrescenta e hoje não existe.
-
-1. `delphi export` — a entidade `Dataset`, com peso por origem.
-2. Tela de exportação dentro de **Decidir**.
-3. **Anotação acumulada entre runs** (a justificativa de domínio para o Postgres).
-
-### Fase 5 — Arquitetura escrita (1 dia)
-
-`docs/ARQUITETURA.md` — **não existe hoje**. A ontologia cobre *entidades*; falta
-o *fluxo*: quem chama quem, onde o SSE entra, como o run é montado. Fica por
-último de propósito: documentar antes das fases 1–4 seria documentar o que vai
-mudar.
+> Nada é removido do `report.json`. O que muda é a **hierarquia visual** —
+> auditoria é para quem foi conferir, não para quem foi decidir.
 
 ---
 
-## 4. Os documentos, depois
+## 6. Conversations não pode ficar órfão
 
-| Arquivo | Papel | Estado |
-|---|---|---|
-| `README.md` | O que é, e como começar | reescrever a abertura |
-| `AGENTS.md` | Regras duras para quem constrói | uma linha de tese |
-| `docs/ONTOLOGIA.md` | **Terminologia e entidades** — a primeira leitura | corrigir tese e escopo |
-| `docs/ARQUITETURA.md` | O fluxo de execução do backend | **criar (fase 5)** |
-| `frontend/ARCHITECTURE.md` | Estrutura do frontend | atualizar com as telas novas |
-| `docs/decisoes/` | Requisitos numerados (`DB-*`, `CONV-*`, `AST-*`) | mover de `superpowers/specs/` |
-| `docs/planos/` | Planos ativos | arquivar os concluídos |
+**Diagnóstico.** A Arena grava em `sessions/*.json` (sistema antigo,
+`api.py:379`), o Relay não persiste, e a tela lê o store novo. Nada liga os dois.
 
-Regra que fica escrita: **o código ganha de qualquer documento**, e a ontologia
-ganha dos planos.
+A spec de armazenamento define o MVP como *"uma conversa de Arena ou Relay
+sobrevive a um F5"* e descreve o backend novo como *"`sessions.py` reescrito, 37
+linhas com um único call site"*. O destino foi construído inteiro; **o call site
+nunca foi trocado.**
 
----
+**Proposta.** Trocar o call site, aposentar `sessions.py`, e o histórico passa a
+viver dentro de **Conversar**.
 
-## 5. O que este plano NÃO faz
-
-Dito explicitamente, para não virar escopo por omissão:
-
-- **Não corta o Postgres.** Ele está verde, e a fase 4 lhe dá a primeira
-  justificativa de domínio.
-- **Não corta a Arena.** Ela é metade da superfície "Conversar".
-- **Não implementa o classificador de roteamento.** Cabe no `Protocol` existente,
-  mas é mudança de mecanismo e merece decisão própria.
-- **Não mexe em ECE / calibração** (achado §3 da literatura). Continua aberto, e
-  continua sendo a perna acadêmica.
-- **Não renomeia `deferral` no código.** Só na interface.
+Ganha propósito novo: uma conversa boa vira caso de bateria com um clique — é
+assim que o estudo deixa de depender de bateria escrita à mão.
 
 ---
 
-## 6. Aberto, e é decisão sua
+## 7. Rotular: o dado que sai da plataforma
 
-1. **A Arena entra na fusão?** Você citou Routing+Relay. Arena (dois modelos lado
-   a lado) e Relay (um, com roteador) também são "conversar com modelos" — a
-   fusão dos três num só lugar com modos é possível, e é mais churn.
-2. **O gold set acumulado entre runs muda o significado da calibração.** Rótulo
-   de outro run foi feito sobre outros modelos; reusá-lo exige dizer sobre quais.
-   Vale a pena, e não é de graça.
-3. **A ordem das fases 2 e 3.** O relatório entrega mais; a navegação é mais
-   visível. Recomendo relatório primeiro.
+`Annotation` já tem a forma exata de um par de preferência: mensagem, duas
+respostas, vencedor, notas, confiança. Verificado: **não existe exportação** —
+nada em `run/store.py`.
+
+E há uma coisa aqui que quase ninguém tem: o Delphi produz preferência **humana**
+*e* **sintética**, e sabe o quanto a segunda erra em relação à primeira.
+
+**Proposta.** Um botão em Rotular: **"Exportar para treino"**. Sai um arquivo de
+pares de preferência, com peso por origem. É a metade *aprimorar* da tese, e o
+material já está no disco.
+
+---
+
+## 8. As fases
+
+Ordenadas por **utilidade entregue por hora gasta**.
+
+### Fase 1 — Tirar o que confunde (2–3 dias)
+
+Só reorganização. Nenhuma feature nova.
+
+1. Barra de 8 → 4 itens (§2).
+2. Relatório: uma frase no topo, o resto recolhido (§5, sem o bloco de
+   categorias ainda).
+3. "Deferral" some da interface; a linha de uma frase entra no Relay.
+
+**Critério:** alguém que nunca viu a plataforma sabe dizer o que cada item da
+barra faz, sem abrir.
+
+### Fase 2 — Ligar o que está solto (2–3 dias)
+
+1. Arena e Relay gravam no store de conversas; `sessions.py` sai.
+2. Tool call passa a devolver mídia; as imagens aparecem na bolha.
+3. Assets vira aba dentro de Conversar.
+
+**Critério:** uma conversa com foto sobrevive a um F5, e a foto tem procedência.
+
+### Fase 3 — Juntar o que é a mesma coisa (3–4 dias)
+
+1. Conversar com dois modos.
+2. O limiar de escalonamento re-etiqueta a conversa ao vivo; a curva atrás de
+   "ver a conta".
+3. Bench vira aptidão dentro de Modelos; `delphi_app/eval/` é removido.
+
+### Fase 4 — O que torna a plataforma útil de verdade (3–5 dias)
+
+1. **Onde ganha / onde perde** no relatório (§5, bloco 2).
+2. **Exportar para treino** (§7).
+
+### Fase 5 — Documentos (1 dia, no fim)
+
+`docs/ARQUITETURA.md` não existe. Fica por último: escrever antes seria
+documentar o que vai mudar.
+
+| Arquivo | Papel |
+|---|---|
+| `README.md` | O que é e como começar — reescrever a abertura |
+| `docs/ONTOLOGIA.md` | Termos e entidades — a primeira leitura |
+| `docs/ARQUITETURA.md` | O fluxo do backend — **criar** |
+| `frontend/ARCHITECTURE.md` | Estrutura do frontend — atualizar |
+| `docs/decisoes/` | Requisitos numerados — mover de `superpowers/specs/` |
+
+---
+
+## 9. O que este plano NÃO faz
+
+- **Não apaga tela nenhuma.** Assets, Routing e Bench continuam alcançáveis; saem
+  da barra.
+- **Não corta o Postgres.** A fase 4 lhe dá a primeira justificativa de domínio
+  (rótulo acumulado entre runs).
+- **Não implementa o classificador de roteamento.** Cabe no `Protocol` que já
+  existe, e merece decisão própria.
+- **Não mexe em ECE / calibração.** Continua aberto.
+- **Não renomeia `deferral` no código** — só na interface.
+
+---
+
+## 10. Aberto
+
+1. **O nome do primeiro item.** "Modelos" é claro mas passivo. "Começar"? A tela
+   já é o destino de quem chega sem modelo configurado.
+2. **Onde a exportação mora** — em Rotular (onde o dado nasce) ou junto do
+   relatório (onde a decisão nasce)?
+3. **Idioma dos rótulos da barra.** Hoje são em inglês nos dois dicionários
+   ("Runs", "Label"). "Rotular" e "Avaliar" traduzem; "Arena" e "Relay" não
+   traduziam. Vale decidir de uma vez.
