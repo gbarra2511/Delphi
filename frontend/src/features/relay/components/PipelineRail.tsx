@@ -51,7 +51,9 @@ export function PipelineRail({
             {i > 0 && (
               <span
                 className={`mr-1 h-px w-4 flex-none ${
-                  estado === "esperando" ? "bg-default" : "bg-strong"
+                  estado === "esperando"
+                    ? "bg-[color:var(--border-default)]"
+                    : "bg-[color:var(--border-strong)]"
                 }`}
                 aria-hidden="true"
               />

@@ -115,7 +115,7 @@ export function RouteCard({
             />
             {/* O limiar, como linha — o "nulo" desta tela. */}
             <div
-              className="absolute -inset-y-1 w-px bg-primary"
+              className="absolute -inset-y-1 w-px bg-[color:var(--text-primary)]"
               style={{ left: `${rota.threshold * 100}%` }}
               aria-hidden="true"
             />

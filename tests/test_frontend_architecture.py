@@ -1137,3 +1137,144 @@ def test_nenhuma_tela_escreve_a_INTERPOLACAO_dentro_das_aspas():
         "interpolacao escrita dentro das aspas — isto vai para a tela com as "
         "chaves visiveis:\n  " + "\n  ".join(ofensores)
     )
+
+
+#: Comentario de bloco e de linha. NAO come template literal, ao contrario de
+#: `_COMENTARIO`: o dicionario escreve boa parte das frases dentro de crases —
+#: `${formatado} run with no curve.` — e um detector de jargao que apagasse as
+#: crases ficaria cego justamente onde a frase e montada.
+_SO_COMENTARIO = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+#: O jargao nos dois idiomas. `deferimento` e a traducao que a tela chegou a
+#: usar, e ela nao e melhor que o original — e o mesmo conceito pedindo a mesma
+#: nota de rodape.
+_JARGAO = re.compile(r"deferral|deferimento", re.I)
+
+
+def test_a_palavra_DEFERRAL_nao_chega_na_INTERFACE():
+    """Jargao da literatura nao e nome de coisa na tela.
+
+    ## O defeito
+
+    A tela dizia "Deferral curve" / "Curva de deferral", e a resposta de quem a
+    usou foi literal: *"eu nem sei o que e deferral"*. A palavra nomeia, na
+    literatura, a curva de qualidade contra fracao escalada — e na interface ela
+    e um pedagio: quem le precisa traduzir antes de olhar, e quem nao consegue
+    traduzir desiste do numero inteiro.
+
+    A pergunta que a tela responde e "quanto isso economiza, e quanto custa em
+    qualidade?". "Escalar" ja e o verbo do eixo, do limiar e do selo do turno,
+    entao a curva passou a se chamar pelo mesmo verbo.
+
+    ## O que este teste NAO proibe
+
+    `deferral_curve` e o nome na literatura e continua no codigo: `deferral.py`,
+    `deferral.json`, a rota `/api/runs/{id}/deferral`, o componente
+    `DeferralChart`, o campo `has_deferral`. Trocar identificador nao ajuda
+    ninguem a ler a tela, e faria o codigo divergir do artigo que ele
+    implementa.
+
+    O que se protege e o que a PESSOA le: valor do dicionario, texto de JSX e
+    string de atributo. A fronteira e essa, e ela e verificavel.
+    """
+    ofensores = []
+
+    # 1. O dicionario: nem chave nem valor. As chaves entram porque `t.routing.
+    # curvaDeDeferral` com o valor "Escalation curve" e uma armadilha montada
+    # para o proximo a mexer aqui.
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    for linha in _SO_COMENTARIO.sub("", fonte).splitlines():
+        if _JARGAO.search(linha):
+            ofensores.append(f"shared/i18n/dicionario.ts: {linha.strip()[:70]!r}")
+
+    # 2. As telas: texto entre tags e string de atributo. `import ... from
+    # "./components/DeferralChart"` fica de fora — caminho de modulo nao e
+    # texto de interface.
+    texto_de_jsx = re.compile(r">([^<>{}]+)<")
+    atributo = re.compile(r'=\s*"([^"]*)"')
+    for caminho in sorted(SRC.rglob("*.tsx")):
+        limpo = _SO_COMENTARIO.sub("", caminho.read_text(encoding="utf-8"))
+        visivel = [
+            m.group(1)
+            for linha in limpo.splitlines()
+            if not linha.lstrip().startswith("import")
+            for m in list(texto_de_jsx.finditer(linha)) + list(atributo.finditer(linha))
+        ]
+        for trecho in visivel:
+            if _JARGAO.search(trecho):
+                ofensores.append(f"{caminho.relative_to(SRC)}: {trecho.strip()[:70]!r}")
+
+    assert ofensores == [], (
+        "jargao na interface — 'deferral' nao diz nada para quem abre a tela:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nEm portugues, 'escalonamento'/'escalar'; em ingles, 'escalation'. "
+        "O nome da literatura continua valendo no codigo e nos arquivos."
+    )
+
+
+def test_o_detector_de_jargao_pega_a_frase_que_o_motivou():
+    """Meta-teste: um detector que nao pega o caso de origem nao vale nada.
+
+    A primeira versao deste arquivo tem um registro do mesmo erro — um teste de
+    portugues cravado que procurava acento, e "Tentar de novo" nao tem acento
+    nenhum. Verde nao chama atencao, entao o detector se verifica aqui.
+    """
+    assert _JARGAO.search('curvaDeDeferral: "Deferral curve"')
+    assert _JARGAO.search("a curva de deferimento varre")
+    assert _JARGAO.search('<h2 className="x">Deferral curve</h2>')
+    # E nao pode acusar o que ele nao proibe:
+    assert not _JARGAO.search("Curva de escalonamento")
+    assert not _JARGAO.search("fraction escalated to the remote model")
+
+
+#: As classes de FUNDO que o preset semantico deliberadamente NAO gera.
+#:
+#: `design-preset.js` separa os eixos — texto, superficie, borda — e explica por
+#: que: "uma chave `primary` em `colors` geraria `bg-primary` valendo a cor de
+#: TEXTO primaria. Utilitario que existe e nao quer dizer nada e pior que
+#: utilitario que falta — alguem vai usa-lo."
+_BG_FANTASMA = ("primary", "secondary", "tertiary", "muted", "default", "strong")
+
+
+def test_nenhuma_tela_pinta_FUNDO_com_classe_que_o_preset_nao_gera():
+    """Classe de cor inexistente nao quebra nada — ela some.
+
+    ## O defeito, e ele estava embarcado
+
+    O `RoutingTape` marcava a troca de destino com `bg-primary`, o `RouteCard`
+    desenhava a LINHA DO LIMIAR — o "nulo" daquele grafico — com `bg-primary`, o
+    `PipelineRail` ligava os estagios com `bg-default`/`bg-strong`, e o
+    `RelayPage` desenhava os filetes da passagem de bastao com `bg-default`.
+    Nenhuma dessas classes existe: `backgroundColor` no preset so tem `page`,
+    `card`, `sunken`, `raised`, `pressed`, `inverse`.
+
+    O Tailwind nao emite as regras, o navegador nao aplica nada, e o elemento
+    fica de 1px transparente. **A linha de referencia do grafico de decisao do
+    roteador estava invisivel**, e ninguem viu — porque o modo de falha de uma
+    classe que nao existe e a ausencia, nao o erro.
+
+    O preset previu exatamente isso por escrito e escolheu nao gerar os
+    utilitarios. Este teste e a outra metade da decisao: previsao sem
+    verificacao e so um comentario.
+
+    A cor de texto como FUNDO existe legitimamente — um filete da cor da tinta
+    principal. A forma correta e `bg-[color:var(--text-primary)]`, que e a mesma
+    ja usada por `border-[color:var(--text-primary)]` na fita.
+    """
+    ofensores = []
+    for caminho in sorted(SRC.rglob("*.tsx")):
+        limpo = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        for nome in _BG_FANTASMA:
+            # Fronteira a esquerda para nao pegar `hover:bg-...` inexistente
+            # como se fosse outra coisa, e a direita para nao pegar
+            # `bg-default-something` de um preset futuro.
+            if re.search(rf"(?<![\w-])bg-{nome}(?![\w-])", limpo):
+                ofensores.append(f"{caminho.relative_to(SRC)}: bg-{nome}")
+
+    assert ofensores == [], (
+        "classe de FUNDO que o Tailwind nao gera — o elemento fica invisivel:\n  "
+        + "\n  ".join(sorted(set(ofensores)))
+        + "\n\n`backgroundColor` no preset tem page/card/sunken/raised/pressed/"
+        "inverse. Para pintar com uma cor de texto ou de borda, use a forma "
+        "explicita: `bg-[color:var(--text-primary)]`."
+    )

@@ -178,7 +178,7 @@ export function RoutingPage() {
                   <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary">
                     <span>{dataHora(r.created_at)}</span>
                     <span className="tabular">
-                      {contagem(r.counts.decisions)} decisions on disk
+                      {t.routing.decisoesEmDisco(contagem(r.counts.decisions))}
                     </span>
                   </p>
                 </div>

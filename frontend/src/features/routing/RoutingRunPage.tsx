@@ -117,27 +117,34 @@ export function RoutingRunPage() {
     <PageContainer maxWidth="wide">
       {cabecalho}
 
+      {/*
+        Os três rótulos desta faixa estavam CRAVADOS, e dois deles em português
+        no meio de uma tela que também roda em inglês — "remoto", "conversas ·
+        mensagens". As chaves existiam nos dois idiomas e não tinham consumidor.
+      */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-secondary">
         <span className="inline-flex items-center gap-1.5">
-          <span className="text-tertiary">local</span>
+          <span className="text-tertiary">{t.routing.local}</span>
           <ModelSeal modelKey={d.local} size={14} />
           <span className="mono text-primary">{d.local}</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="text-tertiary">remoto</span>
+          <span className="text-tertiary">{t.routing.remoto}</span>
           <span className="mono text-primary">{d.remote}</span>
         </span>
         {disponiveis[0] && (
           <span className="tabular">
-            {contagem(disponiveis[0].curva.clusters)} conversas ·{" "}
-            {contagem(disponiveis[0].curva.n)} mensagens
+            {t.routing.conversasEMensagens(
+              contagem(disponiveis[0].curva.clusters),
+              contagem(disponiveis[0].curva.n)
+            )}
           </span>
         )}
       </div>
 
       <DataCard padding="lg" className="space-y-5">
         <DataCardHeader
-          title={t.routing.curvaDeDeferral}
+          title={t.routing.curvaDeEscalonamento}
           subtitle={t.routing.curvaSubtitulo}
           action={
             <SegmentedControl
@@ -145,7 +152,7 @@ export function RoutingRunPage() {
               value={destaque}
               onChange={setDestaque}
               options={[
-                { value: "todas", label: "All" },
+                { value: "todas", label: t.routing.todas },
                 ...disponiveis.map((p) => ({ value: p.id, label: p.rotulo })),
               ]}
             />
@@ -199,7 +206,7 @@ export function RoutingRunPage() {
                     size="sm"
                     title={t.routing.naoSuperaDica}
                   >
-                    does not beat
+                    {t.routing.naoSupera}
                   </StatusBadge>
                 ) : undefined
               }

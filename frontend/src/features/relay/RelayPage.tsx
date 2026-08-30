@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { relayApi, type Momento, type RelayStatus } from "./api";
 import { useRelay, type Chamada, type Turno } from "./useRelay";
+import { contarNoLimiar } from "./redecidir";
 import { RouteCard } from "./components/RouteCard";
 import { PipelineRail } from "./components/PipelineRail";
 import { RoutingTape } from "./components/RoutingTape";
 import { useResource } from "../../shared/lib/useResource";
-import { duracaoMs, taxa } from "../../shared/lib/format";
+import { AUSENTE, duracaoMs } from "../../shared/lib/format";
 import {
+  Badge,
+  ChevronRightIcon,
   ErrorState,
   IconButton,
   LayersIcon,
@@ -27,7 +30,8 @@ import { useT, type Dicionario } from "../../shared/i18n";
  * Roteamento ao vivo: uma conversa, e o roteador decidindo à vista.
  *
  * **Esta é a tela que `/routing` abre**, e antes era `/relay`. A ordem inverteu
- * de propósito: a curva de deferral responde "quanto se economiza a cada taxa de
+ * de propósito: a curva de escalonamento — `deferral_curve` na literatura, e o
+ * nome que o código guarda — responde "quanto se economiza a cada taxa de
  * escalação", e esta responde a pergunta que se faz ANTES de acreditar naquela —
  * **o que acontece com ESTA mensagem?**. Quem clica em "Routing" na barra quer
  * ver o roteador decidir; a curva é a medição daquilo, e mora em
@@ -44,6 +48,18 @@ import { useT, type Dicionario } from "../../shared/i18n";
  * 3. **O contexto é um só.** O histórico que os dois modelos recebem carrega a
  *    resposta ENTREGUE de cada turno, então trocar de modelo no meio da
  *    conversa não perde o fio.
+ *
+ * ## A CONTA, em três camadas
+ *
+ * A pergunta que sobra depois de ver o roteador decidir é "quanto isso economiza,
+ * e quanto custa em qualidade?". Ela entra em camadas, e não de uma vez:
+ *
+ * 1. **Uma frase**, sempre visível embaixo da conversa: quantas mensagens o local
+ *    resolveu e quantas foram para o remoto. Ver `Resumo`.
+ * 2. **O limiar reclassifica a conversa ao vivo**, sem gastar nada — a frase e a
+ *    fita respondem ao controle, e um selo diz que aquilo é simulação.
+ * 3. **A curva**, atrás de um link, para quem quiser a conta de uma rodada
+ *    inteira. Ela não é desenhada aqui.
  */
 export function RelayPage() {
   const t = useT();
@@ -55,7 +71,7 @@ export function RelayPage() {
    * `antes` É O PADRÃO, e a escolha do padrão é uma afirmação.
    *
    * Era `depois`, com o argumento de que ele é o modo que MEDE — o juiz vê a
-   * resposta de verdade — e é a regra que a curva de deferral varre. O
+   * resposta de verdade — e é a regra que a curva de escalonamento varre. O
    * argumento continua verdadeiro, e mesmo assim o padrão estava errado: no
    * modo `depois` o local responde SEMPRE, e o juiz decide sobre uma resposta
    * que já foi gerada. Isso não é rotear, é revisar — e a tela se chama
@@ -65,9 +81,9 @@ export function RelayPage() {
    * a resposta chegar primeiro e a decisão depois contradiz o nome da tela e a
    * própria ideia de roteamento, e nenhuma explicação embaixo desfaz isso.
    *
-   * O CUSTO DA TROCA, dito na cara: `depois` é o modo que a curva de deferimento
-   * do estudo mede, então a tela ao vivo deixa de corresponder ao gráfico por
-   * padrão. É um clique de distância, e o seletor diz qual é qual.
+   * O CUSTO DA TROCA, dito na cara: `depois` é o modo que a curva de
+   * escalonamento do estudo mede, então a tela ao vivo deixa de corresponder ao
+   * gráfico por padrão. É um clique de distância, e o seletor diz qual é qual.
    */
   const [momento, setMomento] = useState<Momento>("antes");
   const scroller = useRef<HTMLDivElement>(null);
@@ -91,9 +107,8 @@ export function RelayPage() {
     );
   }
 
-  const escaladas = turnos.filter((t) => t.rota?.escalate).length;
-  const decididos = turnos.filter((t) => t.rota !== null).length;
   const remotoLabel = pronto?.remote?.model ?? null;
+  const resumo = contarNoLimiar(turnos, limiar);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
@@ -157,19 +172,17 @@ export function RelayPage() {
         </label>
 
         {/*
-          A taxa de escalação é a MESMA grandeza do eixo da curva de deferral.
-          Mostrá-la aqui é o que liga as duas telas: você move o limiar, vê a
-          taxa mudar num punhado de turnos, e então mede a curva inteira.
-        */}
-        {decididos > 0 && (
-          <span className="text-xs text-secondary">
-            <span className="tabular-nums font-medium text-primary">
-              {taxa(escaladas, decididos)}
-            </span>{" "}
-            escalated · {decididos} {decididos === 1 ? "turn" : "turns"}
-          </span>
-        )}
+          A CONTAGEM SAIU DAQUI, e sair foi o conserto.
 
+          Esta faixa tinha "43% escalated · 7 turns" ao lado do controle, a fita
+          repetia a mesma taxa no topo da conversa, e nenhum dos dois números
+          respondia ao limiar depois que ele era movido. Três lugares dizendo a
+          mesma coisa, dois deles desatualizados assim que alguém mexe no
+          controle — e a frase estava cravada em inglês, de quebra.
+
+          A conta agora existe uma vez só, embaixo da conversa, onde ela é uma
+          frase em vez de uma sigla. Ver `Resumo`.
+        */}
         <span className="ml-auto flex items-center gap-3">
           {/*
             OS DOIS VIZINHOS DESTA TELA, na linha de controle e em voz baixa.
@@ -207,7 +220,7 @@ export function RelayPage() {
               className="mono hidden text-2xs text-tertiary sm:inline"
               title={t.relay.juizCustaTooltip}
             >
-              judge {pronto.judge.model}
+              {t.relay.papelJuiz} {pronto.judge.model}
             </span>
           )}
           <IconButton
@@ -229,14 +242,20 @@ export function RelayPage() {
       {/* ── avisos que impedem, ou encarecem ─────────────────────────────── */}
       {(pronto && !pronto.ready) || error || (pronto && !pronto.remote) ? (
         <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
+          {/*
+            OS DOIS AVISOS ESTAVAM CRAVADOS EM INGLÊS, com as chaves já escritas
+            nos dois idiomas ao lado. São os textos que aparecem exatamente
+            quando a tela não funciona — o pior momento para ler num idioma que
+            não é o seu.
+          */}
           {pronto && !pronto.ready && (
-            <Banner kind="error">The router cannot run: {pronto.reason}</Banner>
+            <Banner kind="error">
+              {t.relay.roteadorNaoRoda(pronto.reason ?? "")}
+            </Banner>
           )}
           {pronto?.ready && !pronto.remote && (
             <Banner kind="warning">
-              No remote target available — {pronto.remote_reason}. The router
-              still measures sufficiency, and a turn that escalates will say it
-              had nowhere to go.
+              {t.relay.semDestinoRemoto(pronto.remote_reason ?? "")}
             </Banner>
           )}
           {error && <Banner kind="error">{error}</Banner>}
@@ -268,6 +287,7 @@ export function RelayPage() {
               <RoutingTape
                 t={t}
                 turnos={turnos}
+                limiar={limiar}
                 aoEscolher={(id) =>
                   document
                     .getElementById(`turno-${id}`)
@@ -292,13 +312,16 @@ export function RelayPage() {
                 turno={turno}
                 anterior={turnos[i - 1] ?? null}
                 limiarAtual={limiar}
-                localLabel={pronto?.local_label ?? "local"}
+                localLabel={pronto?.local_label ?? t.relay.papelLocal}
                 remotoLabel={remotoLabel}
               />
             ))}
           </div>
         )}
       </div>
+
+      {/* ── a conta, uma linha ───────────────────────────────────────────── */}
+      <Resumo t={t} resumo={resumo} limiar={limiar} remotoLabel={remotoLabel} />
 
       {/* ── compositor ───────────────────────────────────────────────────── */}
       <form
@@ -314,7 +337,7 @@ export function RelayPage() {
         <div className="mx-auto w-full min-w-0 max-w-3xl">
           <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
             <label htmlFor="relay-input" className="sr-only">
-              Message
+              {t.relay.mensagem}
             </label>
             <textarea
               id="relay-input"
@@ -366,6 +389,118 @@ export function RelayPage() {
 }
 
 /**
+ * A CONTA DA CONVERSA: uma frase, e nada além dela.
+ *
+ * ## Por que uma frase e não um gráfico
+ *
+ * A pergunta que esta tela tem de responder é "quanto isso economiza, e quanto
+ * custa em qualidade?" — e a resposta sobre ESTA conversa cabe numa oração:
+ * quantas mensagens o local resolveu e quantas foram para o remoto. Um eixo, um
+ * percentual ou uma curva aqui responderiam a mesma pergunta com um instrumento
+ * que precisa ser aprendido antes de ser lido, dentro de uma tela que já pede
+ * atenção para a conversa. A curva existe, mede a rodada inteira, e fica a um
+ * clique — no link ao fim desta linha.
+ *
+ * ## Por que ela responde ao limiar
+ *
+ * Cada turno já tem a nota do juiz gravada em `route`. Mover o limiar reconta
+ * essas notas com a regra de `routing/live.py:redecidir` e **não chama nada** —
+ * é aritmética sobre o que já foi pago. É a peça de maior valor da tela: ver a
+ * conta mudar enquanto o controle se move é o que ensina o que o limiar é.
+ *
+ * ## Por que ela diz que é simulação
+ *
+ * Números que mudam quando se arrasta um controle parecem números que custaram
+ * uma rodada nova. Três sinais dizem que não, em ordem de custo de leitura: o
+ * TEMPO VERBAL muda para o condicional, o limiar aparece por escrito na frase, e
+ * um selo `simulação` carrega a explicação inteira na dica. Nenhum deles
+ * acrescenta uma segunda linha.
+ *
+ * ## Conversa vazia
+ *
+ * A linha inteira some — não diz "0 de 0". Zero de zero não é uma taxa: é uma
+ * afirmação sobre mensagens que não existem, a mesma distinção que
+ * `format.ts:taxa` e `live.py:taxa_de_escalacao` fazem devolvendo ausência. E o
+ * lugar já está ocupado: com a conversa vazia quem manda na tela é a `Abertura`,
+ * que explica o mecanismo inteiro. Uma linha de contagem embaixo dela seria
+ * ruído sobre uma tela que ainda não tem o que contar.
+ */
+function Resumo({
+  resumo,
+  limiar,
+  remotoLabel,
+  t,
+}: {
+  resumo: { total: number; local: number; remoto: number; simulado: boolean };
+  limiar: number;
+  remotoLabel: string | null;
+  t: Dicionario;
+}) {
+  if (resumo.total === 0) return null;
+
+  // O nome do modelo quando ele existe, o papel quando não: "3 foram para o
+  // claude-sonnet-4" é a frase que se quer, e "3 foram para o remoto" é a que
+  // sobra numa máquina sem credencial — sem a segunda, a linha ficaria com um
+  // buraco no lugar do destino.
+  const alvo = remotoLabel ?? t.relay.papelRemoto;
+  const pct = `${Math.round(limiar * 100)}%`;
+
+  return (
+    <div className={`flex-none pt-1 ${RAIL}`}>
+      <p className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-relaxed text-secondary">
+        <span>
+          {resumo.simulado
+            ? t.relay.resumoDoQueAconteceria(
+                resumo.local,
+                resumo.total,
+                resumo.remoto,
+                alvo,
+                pct
+              )
+            : t.relay.resumoDoQueAconteceu(
+                resumo.local,
+                resumo.total,
+                resumo.remoto,
+                alvo
+              )}
+        </span>
+
+        {resumo.simulado && (
+          /*
+            `Badge` e não `StatusBadge`: simulação não é estado epistêmico.
+            O âmbar do `StatusBadge` está reservado para "o instrumento
+            falhou" — a abstenção do juiz —, e gastá-lo aqui faria mover um
+            controle ler como um defeito.
+          */
+          <Badge size="sm" title={t.relay.simulacaoTooltip}>
+            {t.relay.simulacao}
+          </Badge>
+        )}
+
+        {/*
+          CAMADA 3, e ela é um link e não um gráfico.
+
+          O destino repete o "Todas as curvas" da faixa de controle, e a
+          repetição é deliberada: lá é NAVEGAÇÃO — o inventário do que existe
+          nesta seção, alcançável com a conversa ainda vazia —, aqui é a
+          continuação de uma frase que acabou de levantar uma pergunta. Um
+          link contextual que só aparece depois que há o que perguntar não
+          substitui a navegação, e a navegação não responde à pergunta.
+        */}
+        <Link
+          to="/routing/curve"
+          title={t.relay.verAContaDica}
+          className="inline-flex items-center gap-0.5 rounded text-tertiary underline decoration-dotted decoration-from-font underline-offset-2 transition-colors duration-200 hover:text-secondary"
+        >
+          {t.relay.verAConta}
+          <ChevronRightIcon size={12} className="flex-none" />
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/**
  * O estado vazio explica o mecanismo, porque é o que a tela existe para mostrar.
  *
  * Tudo aqui passa pelo dicionário, e isso teve de ser consertado: o título e o
@@ -394,19 +529,38 @@ function Abertura({ pronto }: { pronto: RelayStatus | null }) {
 
       {pronto?.ready && (
         <ol className="w-full space-y-1.5 text-left">
+          {/*
+            A CHAVE DE REACT E O RÓTULO NA TELA SÃO CAMPOS DIFERENTES.
+
+            Eram a mesma string — `"local"`, `"judge"`, `"remote"` —, o que
+            deixava três rótulos e o `"unavailable"` do remoto ausente cravados
+            em inglês. Separá-los é o que permite traduzir o que se lê sem que a
+            identidade da linha dependa do idioma ativo.
+          */}
           {[
-            ["local", pronto.local_label ?? "—", t.relay.notaLocal],
-            ["judge", pronto.judge.model ?? "—", t.relay.notaJuiz],
-            [
-              "remote",
-              pronto.remote?.model ?? "unavailable",
-              pronto.remote
+            {
+              chave: "local",
+              papel: t.relay.papelLocal,
+              nome: pronto.local_label ?? AUSENTE,
+              nota: t.relay.notaLocal,
+            },
+            {
+              chave: "judge",
+              papel: t.relay.papelJuiz,
+              nome: pronto.judge.model ?? AUSENTE,
+              nota: t.relay.notaJuiz,
+            },
+            {
+              chave: "remote",
+              papel: t.relay.papelRemoto,
+              nome: pronto.remote?.model ?? t.relay.indisponivel,
+              nota: pronto.remote
                 ? t.relay.notaRemoto
                 : (pronto.remote_reason ?? ""),
-            ],
-          ].map(([papel, nome, nota]) => (
+            },
+          ].map(({ chave, papel, nome, nota }) => (
             <li
-              key={papel}
+              key={chave}
               className="flex flex-wrap items-baseline gap-x-3 rounded-lg bg-card px-3.5 py-2.5 shadow-sm ring-1 ring-black/[0.04]"
             >
               <span className="mono w-14 flex-none text-2xs uppercase tracking-wider text-tertiary">
@@ -462,11 +616,17 @@ function TurnoView({
     <article id={`turno-${turno.id}`} className="scroll-mt-20 space-y-3">
       {virou && (
         <p className="flex items-center gap-2 text-2xs font-medium uppercase tracking-wider text-tertiary">
-          <span className="h-px flex-1 bg-default" aria-hidden="true" />
+          <span
+            className="h-px flex-1 bg-[color:var(--border-default)]"
+            aria-hidden="true"
+          />
           {aqui === "remote"
             ? t.relay.passouParaRemoto
             : t.relay.voltouParaLocal}
-          <span className="h-px flex-1 bg-default" aria-hidden="true" />
+          <span
+            className="h-px flex-1 bg-[color:var(--border-default)]"
+            aria-hidden="true"
+          />
         </p>
       )}
       {/* A pergunta como balão à direita: a posição substitui o rótulo. */}
@@ -502,6 +662,7 @@ function TurnoView({
 
       {turno.estagios.local !== "pulado" && (
         <Resposta
+          t={t}
           papel="local"
           nome={localLabel}
           resposta={turno.local}
@@ -520,8 +681,9 @@ function TurnoView({
 
       {turno.remote && (
         <Resposta
+          t={t}
           papel="remote"
-          nome={turno.remote.model ?? remotoLabel ?? "remote"}
+          nome={turno.remote.model ?? remotoLabel ?? t.relay.papelRemoto}
           resposta={turno.remote}
           entregue={turno.entregue === "remote"}
         />
@@ -544,7 +706,13 @@ function Resposta({
   nome,
   resposta,
   entregue,
+  t,
 }: {
+  /**
+   * O papel é DADO, não texto: ele escolhe a coluna A/B do trilho de cor. O que
+   * se lê vem do dicionário — `papel` era impresso direto, e isso deixava
+   * "local" e "remote" em inglês numa tela em português.
+   */
   papel: "local" | "remote";
   nome: string;
   resposta: {
@@ -555,6 +723,7 @@ function Resposta({
     ms?: number;
   };
   entregue: boolean;
+  t: Dicionario;
 }) {
   return (
     <div
@@ -565,14 +734,14 @@ function Resposta({
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="mono text-2xs uppercase tracking-wider text-tertiary">
-          {papel}
+          {papel === "local" ? t.relay.papelLocal : t.relay.papelRemoto}
         </span>
         <span className="mono min-w-0 truncate text-xs text-secondary">
           {nome}
         </span>
         {entregue && (
           <StatusBadge status="dado" size="sm">
-            delivered
+            {t.relay.entregue}
           </StatusBadge>
         )}
         {resposta.ms !== undefined && (

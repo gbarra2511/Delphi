@@ -63,7 +63,7 @@ const EN = {
    * pretendido, não um descuido: havia dois itens de navegação que pareciam o
    * mesmo lugar, e agora há um. `relay` rotula o DESTINO (o roteador ao vivo,
    * que é o que `/routing` abre) e `routing` rotula a SEÇÃO (o sobrenome que a
-   * curva de deferral carrega no `eyebrow`). Duas funções, uma palavra.
+   * curva de escalonamento carrega no `eyebrow`). Duas funções, uma palavra.
    *
    * `grupoEstudo` e `grupoExplorar` sobrevivem à barra plana porque nunca foram
    * só dela: várias telas os usam como `eyebrow`.
@@ -250,8 +250,7 @@ const EN = {
         "the run came out of quick mode — one order, no jury — and does not support a claim",
       "position-bias":
         "the judge changes its mind when the answers swap places",
-      "judge-at-chance":
-        "the judge agrees with the human barely above chance",
+      "judge-at-chance": "the judge agrees with the human barely above chance",
     },
 
     /* ── ONDE ganha e onde perde ─────────────────────────────────────────────
@@ -464,11 +463,25 @@ const EN = {
 
     todasAsCurvas: "All curves",
     semCurvaErro: "This run has no curve",
+    decisoesEmDisco: (n: string) => `${n} decisions on disk`,
     local: "local",
     remoto: "remote",
     conversasEMensagens: (conversas: string, mensagens: string) =>
       `${conversas} conversations · ${mensagens} messages`,
-    curvaDeDeferral: "Deferral curve",
+    /*
+     * "Escalation curve", e NÃO "deferral curve".
+     *
+     * `deferral_curve` é o nome da coisa na literatura, e ele continua no
+     * código e nos arquivos — `deferral.json`, `analysis/deferral.py`. Na
+     * INTERFACE ele é jargão puro: quem abre esta tela quer saber quanto isso
+     * economiza e quanto custa em qualidade, e uma palavra que exige tradução
+     * mental antes da primeira leitura cobra esse pedágio de todo mundo.
+     *
+     * "Escalar" já é o verbo que o resto da tela usa — o eixo, o limiar, o selo
+     * do turno —, então nomear a curva pelo mesmo verbo faz as peças lerem como
+     * uma coisa só.
+     */
+    curvaDeEscalonamento: "Escalation curve",
     curvaSubtitulo:
       "Quality against the fraction of messages sent to the remote model",
     destacarPolitica: "Highlight a policy",
@@ -487,7 +500,7 @@ const EN = {
       "if this is not positive, the policy only discovered that escalating helps",
 
     graficoAriaLabel:
-      "Deferral curve: quality against the fraction of messages escalated to the remote model.",
+      "Escalation curve: quality against the fraction of messages escalated to the remote model.",
     eixoEscalacao: "fraction escalated to the remote model",
     legendaEixos:
       "vertical axis: quality · both axes fixed to 0–100%, so a mediocre curve cannot look good on a squeezed scale",
@@ -529,22 +542,70 @@ const EN = {
     quandoDecideAriaLabel: "When the routing decision is taken",
     rotuloDepois: "after",
     dicaDepois:
-      "The local model answers, and the judge scores that answer. This is a MEASUREMENT, and it is the rule the deferral curve sweeps. Costs one local generation plus one judge call, every turn.",
+      "The local model answers, and the judge scores that answer. This is a MEASUREMENT, and it is the rule the escalation curve sweeps. Costs one local generation plus one judge call, every turn.",
     rotuloAntes: "before",
     dicaAntes:
       "The router reads the message and predicts whether the local model can handle it, before generating. Only the chosen model runs — this is the mode where escalating saves the local generation. In exchange it is a PREDICTION: it can be wrong in a way the other mode cannot.",
     limiarRotulo: "Threshold",
     limiarTooltip:
-      "The threshold compares against the judge's SCORE, not its label. They can disagree: the label is the judge's own bar, the threshold is yours. Above it the turn stays local; below it, it escalates. The score is what the deferral curve sweeps, which is why the threshold — and not the label — is the knob.",
+      "The threshold compares against the judge's SCORE, not its label. They can disagree: the label is the judge's own bar, the threshold is yours. Above it the turn stays local; below it, it escalates. The score is what the escalation curve sweeps, which is why the threshold — and not the label — is the knob.",
     limiarAriaLabel: "Escalation threshold",
-    taxaEscalada: "escalated",
-    // `: string` no retorno, e nao inferido.
-    //
-    // Sem a anotacao, `typeof EN` infere `(n: number) => "turn" | "turns"` —
-    // o literal, nao `string` — e o portugues fica impossivel de escrever:
-    // `"turno"` nao e assinavel a `"turn" | "turns"`. Toda funcao daqui que
-    // devolve literal precisa disto.
-    turno: (n: number): string => (n === 1 ? "turn" : "turns"),
+
+    /*
+     * CAMADA 1: a conta da conversa, em UMA frase.
+     *
+     * `: string` no retorno, e nao inferido. Sem a anotacao, `typeof EN` infere
+     * o literal — `(n: number) => "turn" | "turns"` — e o portugues fica
+     * impossivel de escrever: `"turno"` nao e assinavel a `"turn" | "turns"`.
+     * Toda funcao daqui que devolve literal precisa disto.
+     */
+    resumoDoQueAconteceu: (
+      local: number,
+      total: number,
+      remoto: number,
+      alvo: string
+    ): string => {
+      const msgs = `${total} ${total === 1 ? "message" : "messages"}`;
+      if (remoto === 0)
+        return `the local model handled ${msgs} unaided — none needed ${alvo}`;
+      return `${local} of ${msgs} the local model handled · ${remoto} went to ${alvo}`;
+    },
+    /*
+     * CAMADA 2: a MESMA frase no condicional, porque nada disto aconteceu.
+     *
+     * O tempo verbal e o primeiro sinal de que a tela esta recontando em vez de
+     * relatando, e ele chega antes do selo e antes da dica — quem le "would
+     * handle" ja sabe que esta olhando uma hipotese. O limiar entra por escrito
+     * para que a frase continue verdadeira depois de copiada para fora da tela.
+     */
+    resumoDoQueAconteceria: (
+      local: number,
+      total: number,
+      remoto: number,
+      alvo: string,
+      pct: string
+    ): string => {
+      const msgs = `${total} ${total === 1 ? "message" : "messages"}`;
+      if (remoto === 0)
+        return `threshold ${pct}: ${msgs} would stay local — none would go to ${alvo}`;
+      return `threshold ${pct}: ${local} of ${msgs} would stay local · ${remoto} would go to ${alvo}`;
+    },
+    simulacao: "simulation",
+    simulacaoTooltip:
+      "Nothing ran again. Each turn already has the judge's score recorded, so moving the threshold only recounts those scores with the same rule that decided live — no model was called and nothing was charged. The answers above are still the ones that were delivered.",
+    /*
+     * CAMADA 3: o link para a curva, e o rotulo foi escolhido.
+     *
+     * Nao e "escalation curve" nem "deferral curve": nomear o instrumento pede
+     * que a pessoa ja saiba para que ele serve. "See the accounting" nomeia a
+     * PERGUNTA que a linha ao lado acabou de levantar — tres mensagens foram
+     * para o remoto, isso compensa? — e a curva e a resposta dela sobre uma
+     * rodada inteira em vez de uma conversa.
+     */
+    verAConta: "see the accounting",
+    verAContaDica:
+      "How much routing saves over a whole run, and what it costs in quality.",
+
     juizCustaTooltip:
       "The judge runs once per turn, and every run is a paid API call.",
     limparConversa: "Clear the conversation",
@@ -565,7 +626,7 @@ const EN = {
       "The router reads the message and predicts whether the local model can handle it, BEFORE generating. Only the chosen model runs — this is the mode where escalating also saves the local generation, and it is what the word “routing” describes. In exchange it is a prediction: it can be wrong in a way the other mode cannot.",
     modoDepois: "after",
     modoDepoisDica:
-      "The local model answers, and the judge scores THAT answer. It is a measurement rather than a prediction, and it is the rule the deferral curve sweeps — so this is the mode that matches the study's chart. Costs one local generation plus one judge call every turn, and escalating adds the remote one.",
+      "The local model answers, and the judge scores THAT answer. It is a measurement rather than a prediction, and it is the rule the escalation curve sweeps — so this is the mode that matches the study's chart. Costs one local generation plus one judge call every turn, and escalating adds the remote one.",
     tituloAbertura: "One conversation, two models, a decision per turn",
     descricaoAbertura:
       "The local model answers. A pointwise judge scores whether that answer is enough. Below the threshold, the turn escalates to the remote model — which receives the same conversation, so nothing is lost in the handoff.",
@@ -601,6 +662,16 @@ const EN = {
     juizSeAbsteve: "judge abstained",
     confiancaPct: (pct: number) => `confidence ${pct}%`,
     escalouMasLocalEntregou: "escalated, but the local answer was delivered",
+    /*
+     * A célula da fita mudou de lado por causa do CONTROLE, não por causa de um
+     * turno novo. Só aparece na dica: a fita marca a divergência pela forma —
+     * um traço tracejado embaixo —, e uma legenda para cada estado transformaria
+     * o índice da conversa num manual.
+     */
+    celulaSimulada: (escalariaAgora: boolean): string =>
+      escalariaAgora
+        ? "at the current threshold this one would have escalated — it did not"
+        : "at the current threshold this one would have stayed local — it did not",
     recuou: "fell back",
     recuouTooltip:
       "These turns escalated, but no remote answer arrived — the local answer was delivered instead. The tape shows the decision; the half-filled cell shows the fallback.",
@@ -702,7 +773,7 @@ const EN = {
   chaves: {
     titulo: "API keys",
     descricao:
-      "The judge and the remote routing target need a key. Without one, judging, analysis and the deferral curve have nothing to run against.",
+      "The judge and the remote routing target need a key. Without one, judging, analysis and the escalation curve have nothing to run against.",
     provedores: "Providers",
     provedoresDescricao:
       "Three distinct families, and that is the point: jurors whose errors correlate are one juror counted three times.",
@@ -1458,8 +1529,7 @@ const PT: Dicionario = {
         "a rodada saiu do modo rápido — uma ordem só, sem júri — e não sustenta afirmação",
       "position-bias":
         "o juiz muda de opinião quando as respostas trocam de lugar",
-      "judge-at-chance":
-        "o juiz concorda com o humano pouco acima do acaso",
+      "judge-at-chance": "o juiz concorda com o humano pouco acima do acaso",
     },
 
     // ── ONDE ganha e onde perde ───────────────────────────────────────────
@@ -1656,11 +1726,12 @@ const PT: Dicionario = {
 
     todasAsCurvas: "Todas as curvas",
     semCurvaErro: "Esta rodada não tem curva",
+    decisoesEmDisco: (n: string) => `${n} decisões em disco`,
     local: "local",
     remoto: "remoto",
     conversasEMensagens: (conversas: string, mensagens: string) =>
       `${conversas} conversas · ${mensagens} mensagens`,
-    curvaDeDeferral: "Curva de deferral",
+    curvaDeEscalonamento: "Curva de escalonamento",
     curvaSubtitulo:
       "Qualidade contra a fração de mensagens enviadas ao modelo remoto",
     destacarPolitica: "Destacar uma política",
@@ -1679,7 +1750,7 @@ const PT: Dicionario = {
       "se isto não for positivo, a política só descobriu que escalar ajuda",
 
     graficoAriaLabel:
-      "Curva de deferral: qualidade contra a fração de mensagens escaladas ao modelo remoto.",
+      "Curva de escalonamento: qualidade contra a fração de mensagens escaladas ao modelo remoto.",
     eixoEscalacao: "fração escalada ao modelo remoto",
     legendaEixos:
       "eixo vertical: qualidade · os dois eixos fixos em 0–100%, para que uma curva mediana não pareça boa numa escala espremida",
@@ -1722,16 +1793,46 @@ const PT: Dicionario = {
     quandoDecideAriaLabel: "Quando a decisão de roteamento é tomada",
     rotuloDepois: "depois",
     dicaDepois:
-      "O modelo local responde, e o juiz avalia essa resposta. Isto é uma MEDIÇÃO, e é a regra que a curva de deferral varre. Custa uma geração local mais uma chamada de juiz, todo turno.",
+      "O modelo local responde, e o juiz avalia essa resposta. Isto é uma MEDIÇÃO, e é a regra que a curva de escalonamento varre. Custa uma geração local mais uma chamada de juiz, todo turno.",
     rotuloAntes: "antes",
     dicaAntes:
       "O roteador lê a mensagem e prevê se o modelo local dá conta, antes de gerar. Só o modelo escolhido roda — este é o modo em que escalar economiza a geração local. Em troca é uma PREDIÇÃO: pode errar de um jeito que o outro modo não erra.",
     limiarRotulo: "Limiar",
     limiarTooltip:
-      "O limiar compara com a NOTA do juiz, não com o rótulo. Os dois podem discordar: o rótulo é a régua do próprio juiz, o limiar é seu. Acima dele o turno fica local; abaixo, escala. A nota é o que a curva de deferral varre, e por isso o limiar — não o rótulo — é o controle.",
+      "O limiar compara com a NOTA do juiz, não com o rótulo. Os dois podem discordar: o rótulo é a régua do próprio juiz, o limiar é seu. Acima dele o turno fica local; abaixo, escala. A nota é o que a curva de escalonamento varre, e por isso o limiar — não o rótulo — é o controle.",
     limiarAriaLabel: "Limiar de escalação",
-    taxaEscalada: "escalado",
-    turno: (n: number) => (n === 1 ? "turno" : "turnos"),
+
+    resumoDoQueAconteceu: (
+      local: number,
+      total: number,
+      remoto: number,
+      alvo: string
+    ): string => {
+      const msgs = `${total} ${total === 1 ? "mensagem" : "mensagens"}`;
+      if (remoto === 0)
+        return `o local resolveu ${msgs} sem ajuda — nenhuma precisou do ${alvo}`;
+      return `${local} de ${msgs} o local resolveu · ${remoto} ${remoto === 1 ? "foi" : "foram"} para o ${alvo}`;
+    },
+    resumoDoQueAconteceria: (
+      local: number,
+      total: number,
+      remoto: number,
+      alvo: string,
+      pct: string
+    ): string => {
+      const msgs = `${total} ${total === 1 ? "mensagem" : "mensagens"}`;
+      const ficar = total === 1 ? "ficaria" : "ficariam";
+      if (remoto === 0)
+        return `limiar ${pct}: ${msgs} ${ficar} no local — nenhuma iria para o ${alvo}`;
+      return `limiar ${pct}: ${local} de ${msgs} ${local === 1 ? "ficaria" : "ficariam"} no local · ${remoto} ${remoto === 1 ? "iria" : "iriam"} para o ${alvo}`;
+    },
+    simulacao: "simulação",
+    simulacaoTooltip:
+      "Nada rodou de novo. Cada turno já tem a nota do juiz gravada, então mover o limiar apenas reconta essas notas com a mesma regra que decidiu ao vivo — nenhum modelo foi chamado e nada foi cobrado. As respostas acima continuam sendo as que foram entregues.",
+    verAConta: "ver a conta",
+    verAContaDica:
+      "Quanto o roteamento economiza numa rodada inteira, e quanto isso custa em qualidade.",
+
     juizCustaTooltip:
       "O juiz roda uma vez por turno, e toda execução é uma chamada de API paga.",
     limparConversa: "Limpar a conversa",
@@ -1753,7 +1854,7 @@ const PT: Dicionario = {
       "O roteador lê a mensagem e prevê se o local dá conta, ANTES de gerar. Só o modelo escolhido roda — é o modo em que escalar economiza também a geração local, e é o que a palavra “roteamento” descreve. Em troca é previsão: pode errar de um jeito que o outro modo não pode.",
     modoDepois: "depois",
     modoDepoisDica:
-      "O local responde, e o juiz pontua ESSA resposta. É medição em vez de previsão, e é a regra que a curva de deferimento varre — então é este o modo que corresponde ao gráfico do estudo. Custa uma geração local mais uma chamada de juiz todo turno, e escalar acrescenta a remota.",
+      "O local responde, e o juiz pontua ESSA resposta. É medição em vez de previsão, e é a regra que a curva de escalonamento varre — então é este o modo que corresponde ao gráfico do estudo. Custa uma geração local mais uma chamada de juiz todo turno, e escalar acrescenta a remota.",
     tituloAbertura: "Uma conversa, dois modelos, uma decisão por turno",
     descricaoAbertura:
       "O modelo local responde. Um juiz pontual avalia se essa resposta basta. Abaixo do limiar, o turno escala para o modelo remoto — que recebe a mesma conversa, então nada se perde na passagem.",
@@ -1789,6 +1890,10 @@ const PT: Dicionario = {
     juizSeAbsteve: "o juiz se absteve",
     confiancaPct: (pct: number) => `confiança ${pct}%`,
     escalouMasLocalEntregou: "escalou, mas a resposta local foi entregue",
+    celulaSimulada: (escalariaAgora: boolean): string =>
+      escalariaAgora
+        ? "no limiar atual esta teria escalado — não foi o que aconteceu"
+        : "no limiar atual esta teria ficado local — não foi o que aconteceu",
     recuou: "recuou",
     recuouTooltip:
       "Estes turnos escalaram, mas nenhuma resposta remota chegou — a resposta local foi entregue no lugar. A fita mostra a decisão; a célula meio preenchida mostra o recuo.",
@@ -1891,7 +1996,7 @@ const PT: Dicionario = {
   chaves: {
     titulo: "Chaves de API",
     descricao:
-      "O juiz e o alvo remoto do roteamento precisam de uma chave. Sem ela, julgar, analisar e a curva de deferimento não têm com o que rodar.",
+      "O juiz e o alvo remoto do roteamento precisam de uma chave. Sem ela, julgar, analisar e a curva de escalonamento não têm com o que rodar.",
     provedores: "Provedores",
     provedoresDescricao:
       "Três famílias distintas, e é justamente o ponto: jurados cujos erros se correlacionam são um jurado contado três vezes.",
@@ -1988,7 +2093,11 @@ const PT: Dicionario = {
       rotular: "pares para rotular",
       rotularNota: "trabalho seu",
     },
-    etapa: { pronta: "pronto", bloqueada: "bloqueado", escolha: "falta decidir" },
+    etapa: {
+      pronta: "pronto",
+      bloqueada: "bloqueado",
+      escolha: "falta decidir",
+    },
     ollamaParado: "O Ollama não respondeu",
     ollamaParadoAcao: "Rode `ollama serve` em outro terminal.",
     modeloAusente: (nomes: string) => `Não está no Ollama: ${nomes}`,

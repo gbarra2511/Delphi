@@ -79,14 +79,14 @@ export type ItemDaNav = { label: Tela; active?: boolean };
  * **O valor é uma FUNÇÃO e não uma chave de `nav`, por causa de uma colisão.**
  * `nav.relay` e `nav.routing` dizem os dois "Routing" desde que os dois itens de
  * navegação viraram um só — o que é certo na barra e seria absurdo aqui, onde
- * `Relay` e `Routing` são dois cards lado a lado. A curva de deferral tem nome
+ * `Relay` e `Routing` são dois cards lado a lado. A curva de escalonamento tem nome
  * próprio no dicionário, e é ele que a nomeia.
  */
 export const TITULO_DA_TELA: Record<Tela, (d: Dicionario) => string> = {
   Models: (d) => d.nav.models,
   Runs: (d) => d.nav.runs,
   Label: (d) => d.nav.label,
-  Routing: (d) => d.routing.curvaDeDeferral,
+  Routing: (d) => d.routing.curvaDeEscalonamento,
   Arena: (d) => d.nav.arena,
   Relay: (d) => d.nav.relay,
   Bench: (d) => d.nav.bench,
@@ -123,7 +123,7 @@ export const NAV_DO_APP: ItemDaNav[] = [
   { label: "Models" },
   { label: "Arena" },
   // `Relay` é a chave da rota `/routing`, que a barra rotula "Routing". A tela
-  // `Routing` — a curva de deferral — não está na barra: ela desceu para
+  // `Routing` — a curva de escalonamento — não está na barra: ela desceu para
   // `/routing/curve` e continua nos cards.
   { label: "Relay" },
   { label: "Runs", active: true },
