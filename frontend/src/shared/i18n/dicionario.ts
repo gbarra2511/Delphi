@@ -676,6 +676,44 @@ const EN = {
       "Foundry is a DEPLOYMENT of Claude, not a new family. Seated next to the Claude API in a jury it would be the same model counted twice, and the agreement between the two would come out near perfect — a high figure by construction, which is worse than no figure because it convinces.",
   },
 
+  prontidao: {
+    titulo: "If you run it now",
+    tudoCerto: "Nothing in the way. Every check passed.",
+    gravidade: { impede: "blocks", decida: "decide", avisa: "careful" },
+    medida: {
+      geracoes: "generations",
+      geracoesNota: "GPU time",
+      juiz: "judge calls",
+      juizNota: "usually paid",
+      rotular: "pairs to label",
+      rotularNota: "your own work",
+    },
+    etapa: { pronta: "ready", bloqueada: "blocked", escolha: "needs a choice" },
+    ollamaParado: "Ollama did not answer",
+    ollamaParadoAcao: "Run `ollama serve` in another terminal.",
+    modeloAusente: (nomes: string) => `Not registered in Ollama: ${nomes}`,
+    modeloAusenteAcao:
+      "Register the GGUF, or fix `ollama_name` in models.yaml.",
+    modelosIguais: (a: string, b: string, prova: string) =>
+      `'${a}' and '${b}' are the same model (${prova}).`,
+    provaDigest: "same digest in Ollama",
+    provaGguf: "same GGUF file",
+    modelosIguaisAcao:
+      "The study will measure judge noise, not a difference between models. Point one of them at other weights — or go ahead on purpose, as a null control: expect ~50% crossing the null.",
+    semCredencial: (faltando: string, total: string) =>
+      `No credential for ${faltando} of ${total} jurors`,
+    semCredencialAcao:
+      "Set it in Settings > Keys, or export the environment variable.",
+    contaminacao: "Contamination will not be checked",
+    contaminacaoAcao:
+      "--training-ids <file> for a publishable run, or --allow-uncontaminated for an exploratory one.",
+    semPreregistro: "Without pre-registration, analyze produces no report",
+    semPreregistroAcao:
+      "--preregistration <file> for a publishable run, or --exploratory for a cut that will NOT go into the paper.",
+    perfilIlegivel: (erro: string) => `The profile did not load: ${erro}`,
+    perfilIlegivelAcao: "Check profile.yaml, rubrica.yaml and bateria.json.",
+  },
+
   estudo: {
     rodar: "Run the study",
     titulo: "Run the study",
@@ -1737,6 +1775,44 @@ const PT: Dicionario = {
       "O nome do recurso da Azure AI, ou a URL completa do endpoint. O que você tiver — exigir o nome de quem tem a URL faria você desmontar um endereço para a plataforma remontar.",
     foundryFamiliaDica:
       "O Foundry é um DEPLOYMENT de Claude, e não uma família nova. Sentado ao lado da Claude API num júri seria o mesmo modelo contado duas vezes, e a concordância entre os dois sairia quase perfeita — um número alto por construção, que é pior que número nenhum porque convence.",
+  },
+
+  prontidao: {
+    titulo: "Se você rodar agora",
+    tudoCerto: "Nada no caminho. Todas as checagens passaram.",
+    gravidade: { impede: "trava", decida: "decida", avisa: "atenção" },
+    medida: {
+      geracoes: "gerações",
+      geracoesNota: "tempo de GPU",
+      juiz: "chamadas de juiz",
+      juizNota: "costuma ser pago",
+      rotular: "pares para rotular",
+      rotularNota: "trabalho seu",
+    },
+    etapa: { pronta: "pronto", bloqueada: "bloqueado", escolha: "falta decidir" },
+    ollamaParado: "O Ollama não respondeu",
+    ollamaParadoAcao: "Rode `ollama serve` em outro terminal.",
+    modeloAusente: (nomes: string) => `Não está no Ollama: ${nomes}`,
+    modeloAusenteAcao:
+      "Registre o GGUF, ou corrija `ollama_name` no models.yaml.",
+    modelosIguais: (a: string, b: string, prova: string) =>
+      `'${a}' e '${b}' são o mesmo modelo (${prova}).`,
+    provaDigest: "mesmo digest no Ollama",
+    provaGguf: "mesmo arquivo GGUF",
+    modelosIguaisAcao:
+      "O estudo vai medir ruído do juiz, e não diferença entre modelos. Aponte um dos dois para outro peso — ou siga de propósito, como controle nulo: o esperado é ~50% cruzando o nulo.",
+    semCredencial: (faltando: string, total: string) =>
+      `Sem credencial para ${faltando} de ${total} jurados`,
+    semCredencialAcao:
+      "Configure em Ajustes > Chaves, ou exporte a variável de ambiente.",
+    contaminacao: "A contaminação não será checada",
+    contaminacaoAcao:
+      "--training-ids <arquivo> para um run publicável, ou --allow-uncontaminated para um exploratório.",
+    semPreregistro: "Sem pré-registro, o analyze não emite relatório",
+    semPreregistroAcao:
+      "--preregistration <arquivo> para um run publicável, ou --exploratory para um corte que NÃO vai para o artigo.",
+    perfilIlegivel: (erro: string) => `O perfil não carregou: ${erro}`,
+    perfilIlegivelAcao: "Confira profile.yaml, rubrica.yaml e bateria.json.",
   },
 
   estudo: {

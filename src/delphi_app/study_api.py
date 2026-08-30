@@ -377,9 +377,14 @@ def create_study_router(
                 {
                     "code": c.codigo,
                     "severity": c.gravidade,
+                    # `title` e `action` sao a frase pronta em ingles, e existem
+                    # para quem NAO tem dicionario. A tela usa `code` + `data` e
+                    # monta a frase no idioma dela — mandar prosa fazia o painel
+                    # aparecer em ingles no meio de uma interface em portugues.
                     "title": c.titulo,
                     "action": c.acao,
                     "stage": c.etapa,
+                    "data": c.dados,
                 }
                 for c in p.checagens
             ],

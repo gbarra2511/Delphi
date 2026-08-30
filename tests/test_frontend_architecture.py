@@ -1062,3 +1062,54 @@ def test_a_entrada_nao_afirma_que_LOCAL_nao_pode_julgar():
         "a legenda deixou de dizer a regra (familias distintas) e voltou a "
         "pendurar um aviso num provedor especifico"
     )
+
+
+def test_o_painel_de_prontidao_nao_mostra_a_FRASE_que_veio_do_servidor():
+    """Prosa vinda da API nao tem como ser traduzida.
+
+    ## O defeito
+
+    `/api/study/preflight` devolve `title` e `action` — frases prontas em ingles,
+    que existem para o `delphi doctor`, onde nao ha dicionario. O painel usou
+    esses campos direto, e apareceu inteiro em INGLES no meio de uma tela em
+    portugues: "blocks judge", "Contamination will not be checked", "pairs to
+    label" logo abaixo de "Rodar o estudo" e "custa dinheiro".
+
+    ## Por que os outros testes deste arquivo nao pegavam
+
+    `test_shared_ui_nao_crava_STRING_DO_DICIONARIO_PT` compara literais do JSX
+    com o dicionario. Aqui nao havia literal nenhum no componente — a string
+    chegava pela REDE, que e por onde nenhum teste de string olhava. O mesmo
+    defeito, por uma porta sem tranca.
+
+    ## A regra
+
+    A resposta traz `code` e `data`; a frase e montada aqui, no idioma ativo.
+    """
+    fonte = (SRC / "features/runs/Prontidao.tsx").read_text(encoding="utf-8")
+    limpo = _sem_comentario(fonte)
+
+    for campo in ("c.title", "c.action", ".title}", ".action}"):
+        assert campo not in limpo, (
+            f"o painel voltou a exibir `{campo}` — prosa do servidor nao "
+            "traduz. Use `code` + `data` e o dicionario (`t.prontidao`)."
+        )
+
+    assert "useT()" in limpo, "o painel precisa do dicionario para ter idioma"
+    assert "t.prontidao" in limpo or "= t.prontidao" in limpo, (
+        "as frases do painel moram em `prontidao` no dicionario"
+    )
+
+
+def test_o_bloco_de_prontidao_existe_nos_DOIS_idiomas():
+    """Chave so em EN faria o painel cair para `undefined` no modo portugues.
+
+    O `tsc` ja pega isso porque `Dicionario` e `typeof EN` — este teste existe
+    para a mensagem: quando falha, ele diz QUAL bloco faltou, em vez de um erro
+    de tipo a trinta linhas de distancia.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    corte = fonte.index("const PT: Dicionario = {")
+
+    assert "prontidao: {" in fonte[:corte], "falta o bloco `prontidao` em EN"
+    assert "prontidao: {" in fonte[corte:], "falta o bloco `prontidao` em PT"

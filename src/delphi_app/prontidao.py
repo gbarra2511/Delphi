@@ -91,6 +91,16 @@ class Checagem:
     acao: str | None = None
     #: Qual passo do pipeline isto trava. `None` = nao trava nenhum.
     etapa: str | None = None
+    #: Os DADOS por tras do titulo — nomes de modelo, contagens, evidencia.
+    #:
+    #: Existe porque `titulo` e uma frase pronta em ingles, e a interface do
+    #: Delphi e traduzida. Mandar prosa pela API fazia o painel aparecer em
+    #: ingles no meio de uma tela em portugues: a tela nao tinha como traduzir
+    #: uma frase ja montada.
+    #:
+    #: Com `codigo` + `dados`, quem apresenta escolhe o idioma. O `titulo`
+    #: continua existindo para o TERMINAL, que nao tem dicionario.
+    dados: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -282,6 +292,7 @@ def _checar_ollama(modelos: list, no_ollama: dict[str, str] | None) -> list[Chec
                 gravidade=IMPEDE,
                 titulo="Ollama did not answer",
                 acao="ollama serve",
+                dados={},
                 etapa="generate",
             )
         ]
@@ -297,6 +308,7 @@ def _checar_ollama(modelos: list, no_ollama: dict[str, str] | None) -> list[Chec
             gravidade=IMPEDE,
             titulo=f"Not registered in Ollama: {nomes}",
             acao="Register the GGUF, or fix `ollama_name` in models.yaml",
+            dados={"nomes": [m.ollama_name for m in faltando]},
             etapa="generate",
         )
     ]
@@ -349,16 +361,16 @@ def _checar_modelos_identicos(
         ]
         achado = _dup(digests)
         if achado:
-            return [_aviso_identicos(achado, "same digest in Ollama")]
+            return [_aviso_identicos(achado, "same digest in Ollama", "digest")]
 
     achado = _dup([(m.key, m.gguf_path) for m in modelos if m.gguf_path])
     if achado:
-        return [_aviso_identicos(achado, "same GGUF file")]
+        return [_aviso_identicos(achado, "same GGUF file", "gguf")]
 
     return []
 
 
-def _aviso_identicos(par: tuple[str, str], evidencia: str) -> Checagem:
+def _aviso_identicos(par: tuple[str, str], evidencia: str, prova: str) -> Checagem:
     a, b = par
     return Checagem(
         codigo="modelos-identicos",
@@ -369,6 +381,7 @@ def _aviso_identicos(par: tuple[str, str], evidencia: str) -> Checagem:
             "models. Point one of them at other weights — or go ahead on "
             "purpose, as a null control: expect ~50% crossing the null."
         ),
+        dados={"a": a, "b": b, "prova": prova},
     )
 
 
@@ -390,6 +403,7 @@ def _checar_jurados(perfil, credenciais: dict[str, bool]) -> list[Checagem]:
             gravidade=IMPEDE,
             titulo=f"No credential for {len(sem)} of {total} jurors: {', '.join(sem)}",
             acao="Set it in Settings > Keys, or export the environment variable",
+            dados={"faltando": sem, "total": total},
             etapa="judge",
         )
     ]

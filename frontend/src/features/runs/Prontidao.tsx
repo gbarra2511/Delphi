@@ -6,10 +6,22 @@
  * pré-registro. Cada parede custava uma ida ao terminal para aprender uma regra
  * que a plataforma já sabia desde o começo.
  *
- * Este painel é a MESMA resposta do `delphi doctor`, pela mesma função pura no
- * servidor. Duas implementações da mesma pergunta divergem, e a divergência
- * apareceria no pior momento — a tela dizendo que dá para rodar e o terminal
- * recusando.
+ * É a MESMA resposta do `delphi doctor`, pela mesma função pura no servidor.
+ * Duas implementações da mesma pergunta divergem, e a divergência apareceria no
+ * pior momento — a tela dizendo que dá para rodar e o terminal recusando.
+ *
+ * ## A FRASE É MONTADA AQUI, e essa é a decisão do arquivo
+ *
+ * A API manda `code` e `data` — nunca a frase pronta. A primeira versão usava o
+ * `title` que vinha do servidor, e o painel apareceu em inglês no meio de uma
+ * tela em português: uma sentença já montada não tem como ser traduzida.
+ *
+ * É o mesmo defeito que `test_shared_ui_nao_crava_STRING_DO_DICIONARIO_PT` pega
+ * dentro dos componentes; aqui ele entrava pela rede, que é por onde nenhum
+ * teste de string olhava.
+ *
+ * `title` e `action` continuam existindo na resposta — para o TERMINAL, que não
+ * tem dicionário.
  *
  * ## Três severidades, e a do meio é a que faltava
  *
@@ -17,14 +29,11 @@
  * `decida` é bifurcação — `--allow-uncontaminated` está a um argumento de
  * distância e nada está quebrado. `avisa` não trava nada; muda o SIGNIFICADO do
  * resultado.
- *
- * Achatar `decida` em `impede` era o que fazia o resumo dizer "não dá para rodar
- * nada" com o ambiente inteiro de pé — e mandava a pessoa procurar defeito onde
- * não havia.
  */
 
 import { useResource } from "../../shared/lib/useResource";
 import { json } from "../../shared/lib/http";
+import { useT } from "../../shared/i18n";
 import { StatusBadge } from "../../shared/ui";
 import type { Status } from "../../shared/ui/StatusBadge";
 
@@ -33,9 +42,8 @@ type Severidade = "impede" | "decida" | "avisa";
 type Checagem = {
   code: string;
   severity: Severidade;
-  title: string;
-  action: string | null;
   stage: string | null;
+  data: Record<string, unknown>;
 };
 
 type Orcamento = {
@@ -66,13 +74,10 @@ const TOM: Record<Severidade, Status> = {
   avisa: "degradado",
 };
 
-const ROTULO: Record<Severidade, string> = {
-  impede: "blocks",
-  decida: "decide",
-  avisa: "careful",
-};
+type Texto = { titulo: string; acao: string };
 
 export function Prontidao({ perfil }: { perfil: string | null }) {
+  const t = useT();
   const dados = useResource(
     () =>
       json<Preflight>(
@@ -87,36 +92,85 @@ export function Prontidao({ perfil }: { perfil: string | null }) {
   if (dados.status !== "ready" || !dados.data.profile) return null;
 
   const { checks, budget, stages } = dados.data;
+  const p = t.prontidao;
+
+  /** A frase de cada checagem, a partir do código e dos dados. */
+  function texto(c: Checagem): Texto {
+    const d = c.data ?? {};
+    const lista = (v: unknown) => (Array.isArray(v) ? v.join(", ") : "");
+
+    switch (c.code) {
+      case "ollama-parado":
+        return { titulo: p.ollamaParado, acao: p.ollamaParadoAcao };
+      case "modelo-nao-registrado":
+        return {
+          titulo: p.modeloAusente(lista(d.nomes)),
+          acao: p.modeloAusenteAcao,
+        };
+      case "modelos-identicos":
+        return {
+          titulo: p.modelosIguais(
+            String(d.a ?? "?"),
+            String(d.b ?? "?"),
+            d.prova === "digest" ? p.provaDigest : p.provaGguf
+          ),
+          acao: p.modelosIguaisAcao,
+        };
+      case "jurado-sem-credencial":
+        return {
+          titulo:
+            p.semCredencial(
+              String((d.faltando as unknown[])?.length ?? "?"),
+              String(d.total ?? "?")
+            ) + `: ${lista(d.faltando)}`,
+          acao: p.semCredencialAcao,
+        };
+      case "contaminacao-nao-checada":
+        return { titulo: p.contaminacao, acao: p.contaminacaoAcao };
+      case "preregistro-ausente":
+        return { titulo: p.semPreregistro, acao: p.semPreregistroAcao };
+      case "perfil-ilegivel":
+        return {
+          titulo: p.perfilIlegivel(String(d.erro ?? "")),
+          acao: p.perfilIlegivelAcao,
+        };
+      default:
+        // Código novo no servidor com a tela antiga: mostra o código cru em vez
+        // de sumir com a checagem. Esconder seria dizer que está tudo bem.
+        return { titulo: c.code, acao: "" };
+    }
+  }
 
   return (
     <div className="space-y-3 rounded-xl border border-default p-3.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-tertiary">
-        If you run it now
+        {p.titulo}
       </p>
 
       {checks.length === 0 && (
-        <p className="text-sm text-secondary">
-          Nothing in the way. Every check passed.
-        </p>
+        <p className="text-sm text-secondary">{p.tudoCerto}</p>
       )}
 
       <ul className="space-y-2.5">
-        {checks.map((c) => (
-          <li key={c.code} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <StatusBadge status={TOM[c.severity]} size="sm">
-                {ROTULO[c.severity]}
-                {c.stage ? ` ${c.stage}` : ""}
-              </StatusBadge>
-              <span className="text-sm text-primary">{c.title}</span>
-            </div>
-            {c.action && (
-              <p className="max-w-[70ch] pl-0.5 text-xs leading-relaxed text-secondary">
-                {c.action}
-              </p>
-            )}
-          </li>
-        ))}
+        {checks.map((c) => {
+          const { titulo, acao } = texto(c);
+          return (
+            <li key={c.code} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <StatusBadge status={TOM[c.severity]} size="sm">
+                  {p.gravidade[c.severity]}
+                  {c.stage ? ` ${c.stage}` : ""}
+                </StatusBadge>
+                <span className="text-sm text-primary">{titulo}</span>
+              </div>
+              {acao && (
+                <p className="max-w-[70ch] pl-0.5 text-xs leading-relaxed text-secondary">
+                  {acao}
+                </p>
+              )}
+            </li>
+          );
+        })}
       </ul>
 
       {budget && (
@@ -126,16 +180,24 @@ export function Prontidao({ perfil }: { perfil: string | null }) {
             tempo se recupera; chamada paga não. Um número só faria as duas
             parecerem a mesma coisa na hora de decidir.
 
-            `tabular-nums` porque são três números empilhados — sem ele os
-            dígitos dançam de linha em linha.
+            `tabular-nums` porque são três números lado a lado — sem ele os
+            dígitos dançam quando o valor muda de perfil para perfil.
           */}
           <dl className="grid grid-cols-3 gap-3 tabular-nums">
-            <Medida n={budget.generations} rotulo="generations" nota="GPU time" />
-            <Medida n={budget.judge_calls} rotulo="judge calls" nota="usually paid" />
+            <Medida
+              n={budget.generations}
+              rotulo={p.medida.geracoes}
+              nota={p.medida.geracoesNota}
+            />
+            <Medida
+              n={budget.judge_calls}
+              rotulo={p.medida.juiz}
+              nota={p.medida.juizNota}
+            />
             <Medida
               n={budget.pairs_to_label}
-              rotulo="pairs to label"
-              nota="your own work"
+              rotulo={p.medida.rotular}
+              nota={p.medida.rotularNota}
             />
           </dl>
         </div>
@@ -143,11 +205,13 @@ export function Prontidao({ perfil }: { perfil: string | null }) {
 
       <p className="text-xs text-tertiary">
         {(["generate", "judge", "analyze"] as const)
-          .map((e) => {
-            const s = stages[e];
-            if (!s) return `${e} —`;
-            if (!s.ready) return `${e} blocked`;
-            return s.decisions.length ? `${e} needs a choice` : `${e} ready`;
+          .map((etapa) => {
+            const s = stages[etapa];
+            if (!s) return `${etapa} —`;
+            if (!s.ready) return `${etapa} ${p.etapa.bloqueada}`;
+            return `${etapa} ${
+              s.decisions.length ? p.etapa.escolha : p.etapa.pronta
+            }`;
           })
           .join(" · ")}
       </p>
