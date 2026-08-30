@@ -34,6 +34,7 @@ from delphi.contamination import (
     exclude_by_similarity,
     exclude_by_training_ids,
 )
+from delphi.export import FORMATS, PREFERENCE
 from delphi.profile import Profile, ProfileError, load_profile
 from delphi.protocols.jury import JuryProtocol
 from delphi.protocols.pairwise import PairwiseProtocol
@@ -590,6 +591,79 @@ def cmd_doctor(args) -> int:
     return 0
 
 
+# ── export ───────────────────────────────────────────────────────────────
+
+
+def cmd_export(args) -> int:
+    """Os pares de preferência do run, no formato que uma biblioteca de treino lê.
+
+    **Sem `--out`, escreve em stdout**, e é por isso que o resumo vai para
+    stderr: `delphi export ... > pares.jsonl` tem de produzir um JSONL válido, e
+    uma linha de resumo no meio do arquivo o quebraria — silenciosamente, porque
+    o arquivo continuaria carregando até a linha ruim.
+
+    O resumo não é enfeite. Quem exporta 200 pares e recebe 160 sem saber por quê
+    treina achando que tem 200, e o que falta não é amostra aleatória: é
+    exatamente a região onde o juiz se contradisse.
+    """
+    from delphi.export import EXCLUSION_REASONS, UnknownFormat, export_preferences
+
+    store = _open_run(args.run)
+    if store is None:
+        return 1
+
+    try:
+        registros, relatorio = export_preferences(store, fmt=args.format)
+    except UnknownFormat as exc:
+        return _fail(str(exc))
+
+    linhas = "".join(
+        json.dumps(r, ensure_ascii=False) + "\n" for r in registros
+    )
+    if args.out:
+        destino = Path(args.out)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(linhas, encoding="utf-8")
+    else:
+        sys.stdout.write(linhas)
+
+    _imprimir_exportacao(relatorio, EXCLUSION_REASONS, destino=args.out)
+    return 0
+
+
+def _imprimir_exportacao(relatorio, motivos: dict, *, destino: str | None) -> None:
+    """O resumo, sempre em stderr. Ver `cmd_export` para o porquê."""
+    print(f"\n{relatorio.records} record(s) · {relatorio.pairs} pair(s)", file=sys.stderr)
+    for fonte, quantos in relatorio.by_source.items():
+        print(f"  {quantos:>6}  from {fonte}", file=sys.stderr)
+
+    peso = relatorio.weight
+    if peso.value is None:
+        # O aviso que impede o pior desfecho deste comando: treinar em par
+        # sintético como se fosse padrão-ouro porque ninguém mediu o juiz.
+        print(
+            f"\n  ! Synthetic pairs carry weight: null — {peso.explanation}.",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            f"\n  weight of the synthetic pairs: {peso.value} "
+            f"({peso.explanation}, n={peso.units})",
+            file=sys.stderr,
+        )
+
+    if relatorio.excluded:
+        print(f"\n  {relatorio.total_excluded} excluded:", file=sys.stderr)
+        for motivo, quantos in relatorio.excluded.items():
+            print(f"  {quantos:>6}  {motivo}", file=sys.stderr)
+            print(f"          {motivos.get(motivo, '')}", file=sys.stderr)
+
+    if destino:
+        print(f"\nWritten to {destino}\n", file=sys.stderr)
+    else:
+        print(file=sys.stderr)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="delphi",
@@ -656,6 +730,24 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--seed", type=int, default=20260821)
     a.add_argument("--iterations", type=int, default=10_000)
     a.set_defaults(func=cmd_analyze)
+
+    ex = sub.add_parser(
+        "export", help="the preference pairs, ready for training (costs nothing)"
+    )
+    ex.add_argument("--run", required=True)
+    # `dest="format"` porque `as` é palavra reservada: sem isto o valor cairia em
+    # `args.as`, que não é acessível de dentro do Python.
+    ex.add_argument(
+        "--as",
+        dest="format",
+        default=PREFERENCE,
+        choices=list(FORMATS),
+        help="TRL format of the records",
+    )
+    ex.add_argument(
+        "--out", default=None, help="destination file; without it, stdout"
+    )
+    ex.set_defaults(func=cmd_export)
 
     dr = sub.add_parser(
         "doctor", help="what happens if I run this study now (costs nothing)"

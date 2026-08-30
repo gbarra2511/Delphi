@@ -35,6 +35,11 @@ class CaseRecord:
     #: Conversa de origem. Alimenta o bootstrap por cluster (spec §8.3) —
     #: varios casos saem da mesma conversa e nao sao independentes.
     cluster_id: str | None = None
+    #: O recorte declarado na bateria, COPIADO junto com o resto do caso.
+    #: Copiar importa mais aqui do que parece: quem reagrupar as categorias da
+    #: bateria amanha nao pode mudar retroativamente o que este run reportou —
+    #: era esse o recorte quando o numero foi produzido.
+    category: str | None = None
 
     @classmethod
     def from_case(cls, case: Case, cluster_id: str | None = None) -> CaseRecord:
@@ -47,6 +52,7 @@ class CaseRecord:
             history=bruto["history"],
             expect=bruto["expect"],
             cluster_id=cluster_id,
+            category=bruto.get("category"),
         )
 
     def to_dict(self) -> dict:
@@ -58,6 +64,7 @@ class CaseRecord:
             "history": self.history,
             "expect": self.expect,
             "cluster_id": self.cluster_id,
+            "category": self.category,
         }
 
     @classmethod
@@ -70,6 +77,7 @@ class CaseRecord:
             history=d.get("history", []),
             expect=d.get("expect", {}),
             cluster_id=d.get("cluster_id"),
+            category=d.get("category"),
         )
 
 

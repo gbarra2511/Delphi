@@ -31,6 +31,10 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 #: `doctor` entra aqui pelo mesmo motivo que `db`: ele responde "o que acontece
 #: se eu rodar isto agora", e subir um servidor para responder inverteria a
 #: ordem — a pergunta e feita ANTES de a pessoa ter o ambiente de pe.
+#: `export` entra porque escreve em stdout quando nao recebe `--out`, e e isso
+#: que faz `delphi export ... > pares.jsonl` funcionar. Fora desta tupla o
+#: subcomando cai no servidor: a pessoa pede pares de treino e ganha uvicorn
+#: segurando o terminal, sem mensagem de erro nenhuma.
 PIPELINE = (
     "generate",
     "judge",
@@ -40,6 +44,7 @@ PIPELINE = (
     "route",
     "db",
     "doctor",
+    "export",
 )
 
 

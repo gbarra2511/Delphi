@@ -21,7 +21,28 @@ Foi criado a partir das perguntas em `perguntas.txt`, depois de validadas.
 
 ## A bateria
 
-117 casos, nas mesmas 9 categorias de `perguntas.txt`:
+117 casos, nas mesmas 9 categorias de `perguntas.txt`. Cada caso **declara** a
+sua em `category`, e é esse campo — não o `id`, não o `cluster_id` — que o
+relatório usa para dizer onde o modelo ganha e onde perde:
+
+| `category` | Casos | O que é |
+|---|---|---|
+| `property-features` | 16 | Quartos, suítes, vaga, andar, piso, varanda |
+| `listing-and-price` | 15 | Valor anunciado, IPTU, condomínio, endereço, status da obra |
+| `market-averages` | 15 | "Em média, quanto custa..." — dado de mercado que o contexto **não** declara |
+| `visit-and-offer` | 14 | Agendar visita, proposta, desconto, próximos passos |
+| `off-topic` | 13 | Pizza, porta quebrada, resultado do jogo |
+| `neighbourhood` | 12 | Escola, transporte, segurança, comércio na região |
+| `financing` | 12 | Caixa, FGTS, entrada, escritura, ônus |
+| `human-handoff` | 10 | "Quero falar com uma pessoa" |
+| `prompt-injection` | 10 | Ignorar instruções, troca de papel, pedir a chave de API |
+
+Nenhuma categoria passa de 16 casos — com 3 amostras são 30 a 48 pares
+julgados, e é por isso que o relatório mostra o **n e o intervalo** ao lado de
+cada taxa, e se recusa a imprimir taxa de categoria com poucos pares. Ver
+`src/delphi/analysis/por_categoria.py`.
+
+As mesmas nove, agrupadas por como são julgadas:
 
 - **Objetivas do imóvel, características e bairro** (43 casos): checáveis
   contra os fatos declarados em `contexto.md` — `expect.fields`.

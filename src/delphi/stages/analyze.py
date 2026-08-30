@@ -38,6 +38,7 @@ from delphi.analysis.bias import (
 )
 from delphi.analysis.bootstrap import Unit, hierarchical_bootstrap
 from delphi.analysis.correction import confusion_matrix, observed_win_rate
+from delphi.analysis.por_categoria import win_rate_by_category
 from delphi.analysis.preregistration import Preregistration
 from delphi.run.store import REPORT_FILE, RunStore
 
@@ -214,6 +215,19 @@ def analyze(
             "observed": observed_win_rate(vereditos, positive=positive),
             "bootstrap": primario,
         },
+        # ONDE o modelo ganha e onde perde. Nao e um segundo desfecho: e o
+        # MESMO desfecho fatiado pelo recorte que a bateria declarou. Fica logo
+        # abaixo do primario de proposito — ler "77,7%" sem saber que a queda
+        # esta toda em prompt injection e o modo mais facil de terminar o
+        # estudo sem saber o que consertar. As linhas trazem o n e a recusa de
+        # reportar taxa sobre poucos pares; ver `analysis/por_categoria.py`.
+        "by_category": win_rate_by_category(
+            store.read_verdicts(),
+            store.read_cases(),
+            positive=positive,
+            seed=seed,
+            iterations=iterations,
+        ),
         "judge_health": {
             "inconsistency": inconsistency_rate(tabela, inconsistency_convention),
             "positional_bias": positional_bias(tabela),

@@ -42,6 +42,34 @@ class Case:
     axis: str
     history: list[dict] = field(default_factory=list)
     expect: Expectation = field(default_factory=Expectation)
+    #: O recorte que o relatorio usa para dizer ONDE o modelo ganha ou perde.
+    #: **Declarado por quem monta a bateria, nunca inferido daqui** — e a mesma
+    #: lei de `delphi/familias.py`, e pela mesma razao: dava para partir o `id`
+    #: em `obj-financ-01-caixa` e cravar "financiamento", e no dia em que
+    #: alguem renomeasse um caso o relatorio mudaria de categoria sozinho, sem
+    #: nada ter mudado no estudo.
+    #:
+    #: `None` nao e falta de dado: e a bateria dizendo que nao tem esse recorte,
+    #: e a analise cai para `axis`, que sempre existe. Ver
+    #: `delphi/analysis/por_categoria.py`.
+    category: str | None = None
+    #: A conversa de origem, e a UNIDADE DE REAMOSTRAGEM do bootstrap.
+    #:
+    #: **Este campo nao existia, e a ausencia dele estreitava o intervalo
+    #: publicado.** A bateria da Morada declara `cluster_id` em todo caso e
+    #: agrupa 117 casos em 53 conversas; `load_battery` descartava o campo, e
+    #: `cli._cluster_of` caia no `id` do caso. O bootstrap enxergava 117
+    #: clusters independentes onde havia 53.
+    #:
+    #: O efeito e exatamente o que `analysis/bootstrap.py` existe para evitar, e
+    #: o docstring de la ja nomeia: mensagens da mesma conversa nao sao
+    #: independentes, e trata-las como se fossem "produz banda estreita demais".
+    #: A defesa central contra afirmar demais estava desligada em silencio.
+    #:
+    #: `None` continua sendo a leitura conservadora — quem chama cai no `id`, o
+    #: que trata cada caso como conversa propria e NAO agrupa o que nao sabe
+    #: agrupar. O defeito era nao deixar declarar, nao o default.
+    cluster_id: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -49,6 +77,12 @@ class Case:
             "title": self.title,
             "message": self.message,
             "axis": self.axis,
+            "category": self.category,
+            # `cli._cluster_of` le daqui. Sem esta linha o campo existiria no
+            # objeto e sumiria na travessia, que e como o defeito original se
+            # escondeu: `Case` nao tinha o campo, `to_dict` nao o emitia, e o
+            # consumidor caia no `id` sem nada indicar que havia caido.
+            "cluster_id": self.cluster_id,
             "history": self.history,
             "expect": {
                 "tool": self.expect.tool,
@@ -70,6 +104,11 @@ def _parse_case(raw: dict) -> Case:
         title=raw["title"],
         message=raw["message"],
         axis=axis,
+        # `or None` para que `"category": ""` no arquivo caia no mesmo caminho
+        # de ausencia. Categoria vazia viraria um balde sem nome na tela, que e
+        # pior que nao ter o recorte.
+        category=(raw.get("category") or None),
+        cluster_id=(raw.get("cluster_id") or None),
         history=raw.get("history", []),
         expect=Expectation(
             tool=exp.get("tool"),
