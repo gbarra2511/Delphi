@@ -1,5 +1,13 @@
 import { useParams } from "react-router-dom";
-import { runsApi, ressalvas, type RunDetail, type RunReport } from "./api";
+import {
+  runsApi,
+  ressalvas,
+  type Decisao,
+  type LinhaDeCategoria,
+  type PorCategoria,
+  type RunDetail,
+  type RunReport,
+} from "./api";
 import { IntervalBar } from "./components/IntervalBar";
 import { OrderTable } from "./components/OrderTable";
 import { StageRail } from "./components/StageRail";
@@ -10,12 +18,15 @@ import {
   contagem,
   dataHora,
   duracao,
+  excluiONulo,
   hashCurto,
   percentual,
+  pontos,
   shaCurto,
   valorP,
 } from "../../shared/lib/format";
 import {
+  ChevronRightIcon,
   Comando,
   Secao,
   EmptyState,
@@ -28,8 +39,32 @@ import {
   PageHeader,
   Skeleton,
   StatusBadge,
+  type Status,
 } from "../../shared/ui";
 import { useT } from "../../shared/i18n";
+
+/**
+ * A página do relatório — e a coisa que mudou aqui não foi o conteúdo.
+ *
+ * Esta tela mostrava **mais de trinta medições de uma vez**: taxa observada,
+ * intervalo, correção, inconsistência, viés de posição, verbosidade, α, κ,
+ * matriz de confusão, auditoria de swap, tabela de ordens, procedência. Não
+ * faltava informação — faltava HIERARQUIA. Quem abriu a tela para decidir algo
+ * saía sem decidir, porque o olho não tinha onde pousar.
+ *
+ * Agora abrem DUAS coisas: a decisão e onde o modelo ganha e onde perde. Todo o
+ * resto continua na tela e no `report.json`, um clique abaixo, em "Como isso
+ * foi medido" — que é para quem foi CONFERIR, e não para quem foi decidir.
+ *
+ * ## O selo e a frase não podem discordar
+ *
+ * O selo do topo vinha do INTERVALO e dizia "decisivo". `report.decision` pode
+ * dizer `untrustworthy` num run cujo intervalo exclui o nulo — é o que acontece
+ * com viés de posição significativo. Dois lugares dizendo coisas diferentes
+ * sobre a mesma rodada é pior que o problema original, então há uma autoridade
+ * só acima da dobra, e o selo do `IntervalBar` voltou a afirmar o que ele de
+ * fato sabe: uma propriedade do intervalo ("exclui o nulo"), não um veredito.
+ */
 
 /* ── limiares de leitura ───────────────────────────────────────────────────
  * São convenções da literatura, não descobertas nossas, e ficam nomeadas para
@@ -41,6 +76,288 @@ const LIMIAR_ALPHA = 0.667; // Krippendorff: abaixo disto a rubrica não opera
 const LIMIAR_KAPPA = 0.6;
 const LIMIAR_VERBOSIDADE = 0.3; // |tau_b| a partir do qual o tamanho explica o voto
 const LIMIAR_P = 0.05;
+
+
+/**
+ * BLOCO 2 — onde ganha e onde perde.
+ *
+ * "B vence 77,7% das vezes" decide se o treino valeu a pena e não diz **nada**
+ * sobre o que consertar: pode ser um modelo uniformemente melhor, ou um que
+ * ficou excelente em agendar visita e regrediu em prompt injection. As duas
+ * leituras levam a próximos passos opostos.
+ *
+ * ## Três regras vêm do servidor e a tela não pode desrespeitá-las
+ *
+ * 1. **O n vai junto, sempre** — inclusive nas linhas que trazem taxa. Uma tela
+ *    que mostra só o efeito não deixa quem lê descontar nada.
+ * 2. **Linha com poucos pares decididos NÃO tem taxa.** Ela sai numa lista
+ *    própria, com o n e o mínimo. Inventar barra ou número para ela seria
+ *    exatamente o que `por_categoria.py` se recusou a fazer.
+ * 3. **Nenhuma marca de significância por linha.** Nove intervalos de 95% lado
+ *    a lado produziriam nove selos, e alguém publicaria o melhor deles.
+ *
+ * ## A orientação segue o VENCEDOR, não o `positive_model`
+ *
+ * O recorte reporta a taxa de `positive_model` (tipicamente `b`). Quando quem
+ * vence é o outro modelo, "onde ganha" com o sinal de B faria a coluna da
+ * esquerda listar as derrotas do vencedor logo abaixo de uma frase dizendo que
+ * ele é melhor. O delta é simétrico entre os pares decididos, então inverter o
+ * sinal alinha o recorte à decisão sem recalcular nada.
+ */
+/**
+ * O rotulo legivel de um modelo, a partir da CHAVE.
+ *
+ * `decision.winner` traz `"b"`, que e o assento — nao o nome. Mostrar a chave
+ * crua na frase mais importante da tela faria a resposta ser "b e melhor", que
+ * nao diz nada a quem nao montou o estudo.
+ *
+ * `null` quando o manifesto nao conhece a chave: quem chama decide o que fazer,
+ * e nenhum dos dois inventa nome.
+ */
+function rotuloDoModelo(
+  manifesto: RunDetail["manifest"],
+  chave: string | null
+): string | null {
+  if (!chave) return null;
+  const achado = (manifesto?.models ?? []).find((m) => m.key === chave);
+  return achado?.label ?? null;
+}
+
+/**
+ * A RESPOSTA — o unico bloco que quem veio decidir precisa ler.
+ *
+ * ## Por que nao ha porcentagem aqui
+ *
+ * `77,7% [65,1–89,0]` e informacao para quem sabe ler colchete, e ruido para
+ * quem nao sabe — que e a maioria de quem abre esta tela. A fracao carrega a
+ * mesma ordem de grandeza sem sugerir tres casas de precisao que ~100 pares nao
+ * sustentam. O numero exato esta um clique abaixo, em "como isso foi medido".
+ *
+ * ## `untrustworthy` ganha de tudo, inclusive de um intervalo bonito
+ *
+ * O `demo-efeito-forte` tem intervalo que exclui o nulo E vies de posicao com
+ * p = 0,0005. A tela antiga anunciava o vencedor com selo verde e enterrava o
+ * vies num cartao abaixo. Dizer "B e melhor" ali e pior que nao dizer nada: a
+ * frase e lembrada e a ressalva nao.
+ *
+ * Por isso o selo tambem sai de `decision.verdict`, e nao do intervalo. Dois
+ * lugares da mesma tela discordando sobre o mesmo run seria pior que o problema
+ * original.
+ */
+function ADecisao({
+  decisao,
+  manifesto,
+  modeloPositivo,
+}: {
+  decisao: Decisao;
+  manifesto: RunDetail["manifest"];
+  modeloPositivo: string;
+}) {
+  const t = useT();
+  const tom: Record<Decisao["verdict"], Status> = {
+    decisive: "decisivo",
+    inconclusive: "inconclusivo",
+    untrustworthy: "invalido",
+  };
+
+  const vencedor =
+    rotuloDoModelo(manifesto, decisao.winner) ??
+    (decisao.winner ?? modeloPositivo).toUpperCase();
+
+  return (
+    <section className="space-y-3">
+      <StatusBadge status={tom[decisao.verdict]} size="sm">
+        {t.run.decisaoSelo[decisao.verdict]}
+      </StatusBadge>
+
+      <div className="space-y-1">
+        <h2 className="text-pretty text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
+          {decisao.verdict === "decisive"
+            ? t.run.decisaoMelhor(vencedor)
+            : decisao.verdict === "inconclusive"
+              ? t.run.decisaoIndecisaTitulo
+              : t.run.decisaoNaoValeTitulo}
+        </h2>
+
+        {decisao.verdict === "decisive" && decisao.fraction && (
+          <p className="max-w-[60ch] text-base leading-relaxed text-secondary">
+            {t.run.decisaoVenceEm(
+              String(decisao.fraction[0]),
+              String(decisao.fraction[1])
+            )}
+          </p>
+        )}
+
+        {decisao.verdict === "inconclusive" && (
+          <p className="max-w-[60ch] text-base leading-relaxed text-secondary">
+            {t.run.decisaoIndecisaFrase}
+          </p>
+        )}
+
+        {/*
+          TODOS os motivos, e nao so o primeiro: esconder o segundo faria a
+          pessoa consertar um e voltar para o mesmo lugar. Codigo desconhecido
+          aparece cru em vez de sumir — a tela antiga de um servidor novo tem de
+          mostrar que ha algo ali.
+        */}
+        {decisao.verdict === "untrustworthy" && decisao.reasons.length > 0 && (
+          <ul className="max-w-[60ch] space-y-1 text-base leading-relaxed text-secondary">
+            {decisao.reasons.map((motivo) => (
+              <li key={motivo}>
+                {t.run.decisaoMotivo[
+                  motivo as keyof typeof t.run.decisaoMotivo
+                ] ?? motivo}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function OndeGanhaEPerde({
+  recorte,
+  foco,
+  rotuloDoFoco,
+}: {
+  recorte: PorCategoria;
+  foco: string;
+  rotuloDoFoco: string;
+}) {
+  const t = useT();
+  const inverter = foco !== recorte.positive_model;
+
+  const linhas = recorte.categories.map((l) => ({
+    ...l,
+    delta:
+      l.delta_vs_null === null
+        ? null
+        : inverter
+          ? -l.delta_vs_null
+          : l.delta_vs_null,
+  }));
+
+  type Linha = (typeof linhas)[number];
+  const comTaxa = linhas.filter((l): l is Linha & { delta: number } =>
+    typeof l.delta === "number"
+  );
+
+  // Empate exato cai em "onde ganha" com `0` na frente: não é perda, e uma
+  // terceira coluna para o caso de medida nula custaria mais atenção do que
+  // vale.
+  const ganha = comTaxa
+    .filter((l) => l.delta >= 0)
+    .sort((a, b) => b.delta - a.delta);
+  const perde = comTaxa
+    .filter((l) => l.delta < 0)
+    .sort((a, b) => a.delta - b.delta);
+  const suprimidas = linhas.filter((l) => l.delta === null);
+
+  return (
+    <Secao
+      titulo={t.run.recorteTitulo}
+      descricao={t.run.recorteDescricao(rotuloDoFoco)}
+      acao={
+        recorte.source === "mixed" ? (
+          <StatusBadge
+            status="degradado"
+            size="sm"
+            title={t.run.recorteMistoDica}
+          >
+            {t.run.recorteMisto}
+          </StatusBadge>
+        ) : undefined
+      }
+    >
+      {comTaxa.length === 0 ? (
+        <p className="max-w-[62ch] text-sm text-secondary">
+          {t.run.recorteNada}
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-2">
+          <ColunaDeCategorias titulo={t.run.recorteGanha} linhas={ganha} />
+          <ColunaDeCategorias titulo={t.run.recortePerde} linhas={perde} />
+        </div>
+      )}
+
+      {suprimidas.length > 0 && (
+        <div className="space-y-1.5 border-t border-subtle pt-4">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
+            {t.run.recorteSuprimidas}
+          </p>
+          {/* Sem barra e sem número de efeito: o servidor devolveu `null` de
+              propósito, e desenhar qualquer coisa aqui seria a tela afirmando o
+              que a análise se recusou a afirmar. Só o n e o mínimo. */}
+          <ul className="space-y-0.5 text-xs text-secondary">
+            {suprimidas.map((l) => (
+              <li key={l.category} className="tabular-nums">
+                {t.run.recorteSuprimida(
+                  l.category,
+                  contagem(l.n_decided),
+                  contagem(recorte.min_decided_pairs)
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* A nota do bloco, em português. O `note` que vem no JSON é prosa em
+          inglês, escrita para o terminal — exibi-la crua poria na tela uma
+          sentença que nenhum idioma alcança. */}
+      {recorte.note && (
+        <p className="max-w-[70ch] border-t border-subtle pt-4 text-xs leading-relaxed text-tertiary">
+          {t.run.recorteNota}
+        </p>
+      )}
+    </Secao>
+  );
+}
+
+function ColunaDeCategorias({
+  titulo,
+  linhas,
+}: {
+  titulo: string;
+  linhas: (LinhaDeCategoria & { delta: number })[];
+}) {
+  const t = useT();
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
+        {titulo}
+      </p>
+      {linhas.length === 0 ? (
+        <p className="text-sm text-muted">{AUSENTE}</p>
+      ) : (
+        <ul className="divide-y divide-subtle">
+          {linhas.map((l) => (
+            <li
+              key={l.category}
+              className="flex items-baseline justify-between gap-4 py-2"
+            >
+              <span className="min-w-0">
+                {/* O nome da categoria é DECLARADO na bateria — identificador,
+                    e identificador não se traduz. */}
+                <span className="block truncate text-sm text-primary">
+                  {l.category}
+                </span>
+                <span className="block text-2xs tabular-nums text-tertiary">
+                  {t.run.recorteDecididos(contagem(l.n_decided))}
+                </span>
+              </span>
+              <span className="flex-none text-base font-semibold tabular-nums text-primary">
+                {pontos(l.delta, l.n_decided)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /**
  * Um recorte do relatório.
@@ -322,8 +639,17 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
   const m = detalhe.manifest;
   const g = m.generation ?? {};
 
+  /*
+   * O `lg:sticky` saiu daqui e foi para quem POSICIONA.
+   *
+   * A procedência agora aparece em dois lugares: na barra lateral do relatório
+   * antigo, onde ela acompanha a rolagem, e dentro do recolhido "Como isso foi
+   * medido", onde acompanhar não faz sentido nenhum. Um componente que carrega
+   * a própria posição não serve aos dois — e a posição é decisão de quem monta
+   * a página, não do bloco.
+   */
   return (
-    <aside className="space-y-4 lg:sticky lg:top-6">
+    <aside className="space-y-4">
       <div className="space-y-5">
         <p className="border-b border-default pb-2 text-2xs font-semibold uppercase tracking-wider text-tertiary">
           {t.run.proveniencia}
@@ -413,6 +739,117 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
   );
 }
 
+/**
+ * BLOCO 3 — tudo o que a tela mostrava antes, na mesma ordem.
+ *
+ * Nada foi removido: taxa, intervalo, correção, saúde do juiz, auditoria de
+ * swap, calibração humana. O que mudou é que isto deixou de ser a primeira
+ * coisa que abre. Com `decision` no relatório, vive dentro de um `<details>`
+ * fechado; sem ele — relatório antigo — continua aberto, porque aí o desfecho
+ * primário É o topo da tela e recolhê-lo deixaria a página vazia.
+ */
+function Auditoria({
+  report,
+  decisao,
+}: {
+  report: RunReport;
+  decisao: Decisao | null | undefined;
+}) {
+  const t = useT();
+  const bootstrap = report.primary_endpoint.bootstrap;
+
+  /*
+   * O AVISO QUE IMPEDE A CONTRADIÇÃO.
+   *
+   * `demo-efeito-forte` tem viés de posição com p = 0,0005 e um intervalo que
+   * exclui o nulo: a decisão diz "este resultado não vale" e o selo da barra,
+   * duas dobras abaixo, diz "exclui o nulo". As duas afirmações são verdadeiras
+   * e a justaposição parece desmentido — então a tela explica a relação entre
+   * elas em vez de deixar quem lê achar que um dos dois está errado.
+   */
+  const contradizAparentemente =
+    decisao?.verdict === "untrustworthy" &&
+    excluiONulo(bootstrap?.ci_low, bootstrap?.ci_high);
+
+  return (
+    <>
+      {/*
+        O desfecho primário é o herói DESTE bloco, e o tratamento diz isso:
+        superfície recuada, borda, e nenhum outro bloco com o mesmo desenho.
+        Quando ele era mais um `DataCard` entre oito, a única coisa que o
+        distinguia era a ordem — e ordem sozinha não sobrevive a uma rolagem.
+      */}
+      <div className="space-y-5 rounded-xl border border-default bg-sunken p-5 sm:p-6">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold tracking-tight text-primary">
+            {t.run.desfechoPrimario}
+          </h2>
+          <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
+            {report.primary_endpoint.definition}
+          </p>
+        </div>
+
+        {contradizAparentemente && (
+          <p className="max-w-[66ch] text-sm leading-relaxed text-secondary">
+            {t.run.intervaloAindaAssim}
+          </p>
+        )}
+
+        <IntervalBar
+          label={t.run.taxaDeVitoriaModelo(
+            report.primary_endpoint.positive_model.toUpperCase()
+          )}
+          ponto={bootstrap?.estimate ?? report.primary_endpoint.observed}
+          baixo={bootstrap?.ci_low ?? null}
+          alto={bootstrap?.ci_high ?? null}
+          n={bootstrap?.decided}
+          confianca={bootstrap?.confidence}
+          corrigido={
+            bootstrap?.corrected
+              ? {
+                  ponto: bootstrap.corrected.estimate,
+                  baixo: bootstrap.corrected.ci_low,
+                  alto: bootstrap.corrected.ci_high,
+                }
+              : null
+          }
+        />
+        {bootstrap && (
+          <p className="max-w-[66ch] border-t border-default pt-4 text-xs leading-relaxed text-secondary">
+            {t.run.reamostragem(
+              contagem(bootstrap.clusters),
+              contagem(bootstrap.decided),
+              contagem(bootstrap.total)
+            )}{" "}
+            <strong className="font-semibold">{t.run.dentroDoLoop}</strong>
+            {t.run.reamostragemFim}
+          </p>
+        )}
+        {!bootstrap && (
+          <p className="text-sm text-secondary">
+            {t.run.semIntervalo}{" "}
+            <strong className="font-semibold tabular-nums text-primary">
+              {percentual(report.primary_endpoint.observed)}
+            </strong>{" "}
+            {t.run.semIntervaloFim}
+          </p>
+        )}
+      </div>
+
+      <SaudeDoJuiz report={report} />
+      <CalibracaoHumana report={report} />
+
+      {report.secondary_endpoints.latency_suppressed_reason && (
+        <Secao titulo={t.run.latenciaSuprimida}>
+          <p className="max-w-[66ch] text-sm text-secondary">
+            {report.secondary_endpoints.latency_suppressed_reason}
+          </p>
+        </Secao>
+      )}
+    </>
+  );
+}
+
 export function RunPage() {
   const t = useT();
   const { runId = "" } = useParams();
@@ -444,10 +881,24 @@ export function RunPage() {
   const detalhe = recurso.data;
   const { summary, report } = detalhe;
   const avisos = ressalvas(summary);
-  const bootstrap = report?.primary_endpoint.bootstrap ?? null;
+
+  /*
+   * `decision` GOVERNA o desenho da página, e a ausência dela é um estado
+   * legítimo: `report.json` é imutável, e um run analisado antes de
+   * `analysis/decisao.py` existir continua no disco sem a chave. Nesse caso a
+   * página é a de antes, inteira — inventar um veredito a partir do intervalo
+   * seria a tela recalculando o que a análise não afirmou.
+   */
+  const decisao = report?.decision ?? null;
+  const recorte = report?.by_category ?? null;
+
+  // Uma coluna estreita quando há decisão: o bloco de cima é uma FRASE, e frase
+  // se lê em medida de leitura. A grade larga de duas colunas continua valendo
+  // para o relatório antigo, que é painel de medições e precisa da largura.
+  const largura = decisao ? "prose" : "wide";
 
   return (
-    <PageContainer maxWidth="wide">
+    <PageContainer maxWidth={largura}>
       <PageHeader
         eyebrow={t.run.titulo}
         title={summary.run_id}
@@ -484,97 +935,78 @@ export function RunPage() {
           </p>
         ))}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_19rem]">
-        <div className="min-w-0 space-y-6">
-          {report === null ? (
-            <EmptyState
-              icon={<GaugeIcon size={24} strokeWidth={1.75} />}
-              title={t.run.semAnaliseTitulo}
-              description={t.run.semAnaliseDescricao(
-                contagem(summary.counts.verdicts)
-              )}
-            >
-              <Comando>{`delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`}</Comando>
-            </EmptyState>
-          ) : (
-            <>
-              {/*
-                O desfecho primário é o herói da tela, e o tratamento diz isso:
-                superfície recuada, borda, e nenhum outro bloco da página com o
-                mesmo desenho. Quando ele era mais um `DataCard` entre oito, a
-                única coisa que o distinguia era a ordem — e ordem sozinha não
-                sobrevive a uma rolagem.
-              */}
-              <div className="space-y-5 rounded-xl border border-default bg-sunken p-5 sm:p-6">
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold tracking-tight text-primary">
-                    {t.run.desfechoPrimario}
-                  </h2>
-                  <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-                    {report.primary_endpoint.definition}
-                  </p>
-                </div>
-                <IntervalBar
-                  label={t.run.taxaDeVitoriaModelo(
-                    report.primary_endpoint.positive_model.toUpperCase()
-                  )}
-                  ponto={
-                    bootstrap?.estimate ?? report.primary_endpoint.observed
-                  }
-                  baixo={bootstrap?.ci_low ?? null}
-                  alto={bootstrap?.ci_high ?? null}
-                  n={bootstrap?.decided}
-                  confianca={bootstrap?.confidence}
-                  corrigido={
-                    bootstrap?.corrected
-                      ? {
-                          ponto: bootstrap.corrected.estimate,
-                          baixo: bootstrap.corrected.ci_low,
-                          alto: bootstrap.corrected.ci_high,
-                        }
-                      : null
-                  }
-                />
-                {bootstrap && (
-                  <p className="max-w-[66ch] border-t border-default pt-4 text-xs leading-relaxed text-secondary">
-                    {t.run.reamostragem(
-                      contagem(bootstrap.clusters),
-                      contagem(bootstrap.decided),
-                      contagem(bootstrap.total)
-                    )}{" "}
-                    <strong className="font-semibold">
-                      {t.run.dentroDoLoop}
-                    </strong>
-                    {t.run.reamostragemFim}
-                  </p>
-                )}
-                {!bootstrap && (
-                  <p className="text-sm text-secondary">
-                    {t.run.semIntervalo}{" "}
-                    <strong className="font-semibold tabular-nums text-primary">
-                      {percentual(report.primary_endpoint.observed)}
-                    </strong>{" "}
-                    {t.run.semIntervaloFim}
-                  </p>
-                )}
-              </div>
+      {/*
+        DUAS COISAS VISÍVEIS, e todo o resto recolhido.
+        A decisão e o recorte por categoria abrem a página; a auditoria inteira
+        — as trinta medições, mais a procedência — vive atrás de um `<details>`
+        fechado.
+      */}
+      {report !== null && decisao !== null && (
+        <div className="min-w-0 space-y-8">
+          <ADecisao
+            decisao={decisao}
+            manifesto={detalhe.manifest}
+            modeloPositivo={report.primary_endpoint.positive_model}
+          />
 
-              <SaudeDoJuiz report={report} />
-              <CalibracaoHumana report={report} />
-
-              {report.secondary_endpoints.latency_suppressed_reason && (
-                <Secao titulo={t.run.latenciaSuprimida}>
-                  <p className="max-w-[66ch] text-sm text-secondary">
-                    {report.secondary_endpoints.latency_suppressed_reason}
-                  </p>
-                </Secao>
-              )}
-            </>
+          {recorte && (
+            <OndeGanhaEPerde
+              recorte={recorte}
+              foco={decisao.winner ?? recorte.positive_model}
+              rotuloDoFoco={
+                rotuloDoModelo(
+                  detalhe.manifest,
+                  decisao.winner ?? recorte.positive_model
+                ) ?? recorte.positive_model.toUpperCase()
+              }
+            />
           )}
-        </div>
 
-        <Proveniencia detalhe={detalhe} />
-      </div>
+          {/*
+            Um filete e uma linha, sem caixa: o recolhido não é um cartão que
+            compete com a decisão, é o rodapé dela. `open` fica de fora de
+            propósito — quem veio decidir não abre, e quem veio conferir abre
+            uma vez.
+          */}
+          <details className="group border-t border-default">
+            <summary className="trace-summary flex cursor-pointer select-none items-center gap-2 py-3 text-sm font-medium text-secondary transition-colors duration-200 hover:text-primary">
+              <ChevronRightIcon
+                size={14}
+                className="flex-none text-tertiary transition-transform duration-200 group-open:rotate-90"
+              />
+              {t.run.comoFoiMedido}
+            </summary>
+            <div className="space-y-6 pb-2 pt-2">
+              <Auditoria report={report} decisao={decisao} />
+              <Proveniencia detalhe={detalhe} />
+            </div>
+          </details>
+        </div>
+      )}
+
+      {(report === null || decisao === null) && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_19rem]">
+          <div className="min-w-0 space-y-6">
+            {report === null ? (
+              <EmptyState
+                icon={<GaugeIcon size={24} strokeWidth={1.75} />}
+                title={t.run.semAnaliseTitulo}
+                description={t.run.semAnaliseDescricao(
+                  contagem(summary.counts.verdicts)
+                )}
+              >
+                <Comando>{`delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`}</Comando>
+              </EmptyState>
+            ) : (
+              <Auditoria report={report} decisao={null} />
+            )}
+          </div>
+
+          <div className="lg:sticky lg:top-6">
+            <Proveniencia detalhe={detalhe} />
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 }

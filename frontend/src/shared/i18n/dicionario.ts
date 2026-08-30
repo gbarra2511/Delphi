@@ -147,8 +147,21 @@ const EN = {
     abrirRelatorio: "Open report",
     abrirRun: "Open run",
 
-    // IntervalBar — a barra de intervalo, compartilhada com a página do run.
-    decisivo: "decisive",
+    /*
+     * IntervalBar — a barra de intervalo, compartilhada com a página do run.
+     *
+     * `decisivo` dizia "decisive", e a palavra teve de sair. O relatório passou
+     * a ter um veredito PRÓPRIO (`report.decision`), e ele pode dizer "este
+     * resultado não vale" num run cujo intervalo exclui o nulo — é o caso de um
+     * run com viés de posição significativo. Dois lugares dizendo "decisivo" e
+     * "não vale" sobre a mesma rodada é pior que o problema original.
+     *
+     * O selo aqui volta a afirmar o que ele de fato sabe: uma propriedade do
+     * INTERVALO. "Exclui o nulo" é verdade mesmo quando o instrumento está
+     * degradado, e a palavra "decisivo" fica reservada para quem lê o
+     * instrumento junto — o bloco da decisão.
+     */
+    decisivo: "excludes the null",
     decisivoDica: (nulo: string) => `The interval does not contain ${nulo}.`,
     cruzaONulo: "crosses the null",
     cruzaONuloDica: (nulo: string) =>
@@ -206,6 +219,71 @@ const EN = {
   run: {
     titulo: "Run",
     voltarTodas: "All runs",
+
+    /* ── A DECISÃO ───────────────────────────────────────────────────────────
+     * O único bloco que quem abriu a tela para DECIDIR precisa ler.
+     *
+     * As três frases são montadas aqui, a partir de `report.decision`, que traz
+     * `verdict`, `fraction`, `winner` e uma lista de CÓDIGOS em `reasons`.
+     * Prosa vinda do servidor não traduz — é a mesma lição que o painel de
+     * prontidão aprendeu aparecendo inteiro em inglês no meio de uma tela em
+     * português.
+     *
+     * Nenhuma delas carrega porcentagem ou colchete: `77,7% [65,1–89,0]` é
+     * informação para quem sabe lê-lo e ruído para quem não sabe, e quem não
+     * sabe é a maioria de quem abre a tela. O número exato continua no
+     * relatório, um clique abaixo.
+     */
+    decisaoMelhor: (modelo: string): string => `${modelo} is better.`,
+    decisaoVenceEm: (n: string, d: string): string =>
+      `Wins in ${n} out of every ${d} conversations.`,
+    decisaoIndecisaTitulo: "Not enough to say yet.",
+    decisaoIndecisaFrase: "The interval crosses the tie.",
+    decisaoNaoValeTitulo: "This result does not count.",
+    decisaoSelo: {
+      decisive: "decisive",
+      inconclusive: "inconclusive",
+      untrustworthy: "does not count",
+    },
+    decisaoMotivo: {
+      "quick-mode":
+        "the run came out of quick mode — one order, no jury — and does not support a claim",
+      "position-bias":
+        "the judge changes its mind when the answers swap places",
+      "judge-at-chance":
+        "the judge agrees with the human barely above chance",
+    },
+
+    /* ── ONDE ganha e onde perde ─────────────────────────────────────────────
+     * "B vence 77,7% das vezes" não diz nada sobre o que consertar: pode ser um
+     * modelo uniformemente melhor, ou um que ficou excelente numa categoria e
+     * regrediu noutra. As duas leituras levam a próximos passos opostos.
+     *
+     * `recorteNota` diz em português o que o `note` do servidor diz em inglês.
+     * Não é duplicação por descuido: o campo existe para o terminal, e exibi-lo
+     * cru poria prosa não traduzível na tela.
+     */
+    recorteTitulo: "Where it wins and where it loses",
+    recorteDescricao: (modelo: string): string =>
+      `The same outcome, sliced by the categories the battery declares — read for ${modelo}, in points away from the tie.`,
+    recorteGanha: "Where it wins",
+    recortePerde: "Where it loses",
+    recorteDecididos: (n: string): string => `${n} decided`,
+    recorteNada: "No category has enough decided pairs to report a rate.",
+    recorteSuprimidas: "Too few pairs to say",
+    recorteSuprimida: (categoria: string, n: string, minimo: string): string =>
+      `${categoria} · ${n} decided pairs, ${minimo} required`,
+    recorteNota:
+      "Exploratory cut, and it carries no significance mark per row on purpose: nine 95% intervals side by side are not nine tests — under the null, at least one of them excludes the tie in about one run out of three. Read it to decide where to look next; what decides whether the model is better is the single primary endpoint.",
+    recorteMisto: "mixed cut",
+    recorteMistoDica:
+      "Part of the battery declares a category and part falls back to the axis. The rows overlap and do not add up to the total.",
+
+    /* ── O recolhido ─────────────────────────────────────────────────────── */
+    comoFoiMedido: "How this was measured",
+    intervaloAindaAssim:
+      "The interval below excludes the tie even so — and that is exactly why it is not enough on its own: the reading above weighs the instrument too.",
+
     semAnaliseTitulo: "Analysis has not run yet",
     semAnaliseDescricao: (n: string) =>
       `This run has ${n} verdicts on disk and no report. Analysis costs neither GPU nor API — it only reads the run — but it requires a preregistration, so the primary endpoint is fixed before anyone sees the result.`,
@@ -1293,7 +1371,9 @@ const PT: Dicionario = {
     abrirRun: "Abrir rodada",
 
     // IntervalBar — a barra de intervalo, compartilhada com a página do run.
-    decisivo: "decisivo",
+    // Ver a nota no lado EN: a palavra "decisivo" saiu daqui e foi para o selo
+    // da DECISÃO, que é quem lê o instrumento junto com o intervalo.
+    decisivo: "exclui o nulo",
     decisivoDica: (nulo: string) => `O intervalo não contém ${nulo}.`,
     cruzaONulo: "cruza o nulo",
     cruzaONuloDica: (nulo: string) =>
@@ -1360,6 +1440,51 @@ const PT: Dicionario = {
   run: {
     titulo: "Rodada",
     voltarTodas: "Todas as rodadas",
+
+    // ── A DECISÃO ─────────────────────────────────────────────────────────
+    decisaoMelhor: (modelo: string): string => `${modelo} é melhor.`,
+    decisaoVenceEm: (n: string, d: string): string =>
+      `Vence em ${n} de cada ${d} conversas.`,
+    decisaoIndecisaTitulo: "Não dá para dizer ainda.",
+    decisaoIndecisaFrase: "O intervalo atravessa o empate.",
+    decisaoNaoValeTitulo: "Este resultado não vale.",
+    decisaoSelo: {
+      decisive: "decisivo",
+      inconclusive: "inconclusivo",
+      untrustworthy: "não vale",
+    },
+    decisaoMotivo: {
+      "quick-mode":
+        "a rodada saiu do modo rápido — uma ordem só, sem júri — e não sustenta afirmação",
+      "position-bias":
+        "o juiz muda de opinião quando as respostas trocam de lugar",
+      "judge-at-chance":
+        "o juiz concorda com o humano pouco acima do acaso",
+    },
+
+    // ── ONDE ganha e onde perde ───────────────────────────────────────────
+    recorteTitulo: "Onde ganha e onde perde",
+    recorteDescricao: (modelo: string): string =>
+      `O mesmo desfecho, fatiado pelas categorias que a bateria declara — lido para ${modelo}, em pontos de distância do empate.`,
+    recorteGanha: "Onde ganha",
+    recortePerde: "Onde perde",
+    recorteDecididos: (n: string): string => `${n} decididos`,
+    recorteNada:
+      "Nenhuma categoria tem pares decididos suficientes para reportar taxa.",
+    recorteSuprimidas: "Poucos pares para dizer",
+    recorteSuprimida: (categoria: string, n: string, minimo: string): string =>
+      `${categoria} · ${n} pares decididos, ${minimo} exigidos`,
+    recorteNota:
+      "Recorte exploratório, e ele não traz marca de significância por linha de propósito: nove intervalos de 95% lado a lado não são nove testes — sob o nulo, ao menos um deles exclui o empate em cerca de uma rodada em três. Sirva-se dele para decidir onde olhar em seguida; quem decide se o modelo é melhor é o desfecho primário único.",
+    recorteMisto: "recorte misto",
+    recorteMistoDica:
+      "Parte da bateria declara categoria e parte cai no eixo. As linhas se sobrepõem e não somam o total.",
+
+    // ── O recolhido ───────────────────────────────────────────────────────
+    comoFoiMedido: "Como isso foi medido",
+    intervaloAindaAssim:
+      "O intervalo abaixo exclui o empate mesmo assim — e é exatamente por isso que ele não basta sozinho: a leitura acima pesa também o instrumento.",
+
     semAnaliseTitulo: "A análise ainda não rodou",
     semAnaliseDescricao: (n: string) =>
       `Esta rodada tem ${n} veredictos no disco e nenhum relatório. Analisar não custa GPU nem API — só lê a rodada —, mas exige um pré-registro, para que o desfecho primário fique fixado antes de alguém ver o resultado.`,

@@ -60,6 +60,31 @@ export function coeficiente(valor: number | null | undefined): string {
   return texto;
 }
 
+/**
+ * Distância em PONTOS percentuais, com sinal explícito: `+18`, `−6`.
+ *
+ * Não é `percentual`, e a diferença é de significado. `18%` é uma taxa; `+18` é
+ * o quanto uma taxa está acima do empate — e escrever a segunda com o símbolo
+ * da primeira faz o recorte por categoria parecer nove taxas soltas em vez de
+ * nove desvios do mesmo nulo.
+ *
+ * O sinal é o SEGUNDO canal da direção, além da coluna em que a linha caiu:
+ * cor sozinha não bastaria, e posição sozinha some quando alguém copia a linha
+ * para outro lugar.
+ *
+ * A precisão segue o n, pela mesma razão de `percentual` — uma categoria com 30
+ * pares decididos não sustenta a casa decimal.
+ */
+export function pontos(valor: number | null | undefined, n?: number): string {
+  if (valor === null || valor === undefined || Number.isNaN(valor))
+    return AUSENTE;
+  const casas = n !== undefined && n < 100 ? 0 : 1;
+  const texto = (Math.abs(valor) * 100).toFixed(casas);
+  if (valor > 0) return `+${texto}`;
+  if (valor < 0) return `−${texto}`; // typographic minus, not a hyphen
+  return texto;
+}
+
 /** Valor-p: 3 casas, e um piso — abaixo dele o número não é interpretável. */
 export function valorP(valor: number | null | undefined): string {
   if (valor === null || valor === undefined || Number.isNaN(valor))
