@@ -308,11 +308,76 @@ sobrevive a um F5"* e descreve o backend novo como *"`sessions.py` reescrito, 37
 linhas com um único call site"*. O destino foi construído inteiro; **o call site
 nunca foi trocado.**
 
-**Proposta.** Trocar o call site, aposentar `sessions.py`, e o histórico passa a
-viver dentro de **Conversar**.
+### O que é "o escritor", concretamente
 
-Ganha propósito novo: uma conversa boa vira caso de bateria com um clique — é
-assim que o estudo deixa de depender de bateria escrita à mão.
+É literalmente **o código que grava**. Hoje ele existe e aponta para o lugar
+errado.
+
+**Hoje**, em `api.py:379`, dentro de `/api/chat`, depois que os dois modelos
+respondem:
+
+```python
+if req.session_id:
+    store.append_turn(req.session_id, {...})   # store = SessionStore
+```
+
+E o `SessionStore` inteiro são seis linhas: lê o JSON todo, acrescenta um turno,
+reescreve o arquivo inteiro em `sessions/<id>.json`.
+
+**O destino novo já oferece o que faria falta** — e ninguém chama:
+
+```python
+async def criar(kind, *, profile, agora) -> Conversa
+async def gravar_turno(conversa_id, *, question, answers,
+                       route, delivered_by, seed, agora) -> int
+```
+
+Fora das rotas de CRUD que a tela usa para renomear e arquivar, **esses dois
+métodos não são chamados por ninguém**. É por isso que a tela fica vazia para
+sempre.
+
+**A troca:**
+
+```
+ANTES                              DEPOIS
+─────                              ──────
+store.append_turn(session_id, …)   conversa = await store.criar("arena")
+        │                          await store.gravar_turno(
+        ▼                              conversa.id,
+sessions/<id>.json                     question=req.message,
+(sistema antigo)                       answers=[...],
+                                   )
+                                           │
+                                           ▼
+                                   Postgres OU conversations/
+                                   (o que a tela lê)
+```
+
+### Por que ~1 dia, e não uma hora
+
+A troca de linha é rápida. O que gasta o dia:
+
+- **A Arena tem duas respostas por turno** (modelo `a` e modelo `b`), e o formato
+  novo é uma lista de `answers` com `role`, `model`, `timings`, `tool_calls`.
+  Mapear um formato no outro é onde mora o cuidado.
+- **O Relay não grava nada hoje** — não é trocar, é escrever do zero. E ele tem
+  campos próprios: `route` (a decisão) e `delivered_by` (quem respondeu no fim),
+  que são justamente o que faz o limiar retroativo funcionar depois.
+- **`gravar_turno` é assíncrono** e a rota é um gerador de SSE. A gravação
+  acontece no fim do stream, e errar isso grava turno pela metade — que o
+  próprio contrato proíbe: *"tudo ou nada; um turno pela metade desenha na tela
+  um modelo que ignorou a mensagem"*.
+- **`sessions.py` sai**, e há sessões antigas no disco. Ou migra, ou aceita
+  perder o histórico velho — decisão que vale registrar, não deixar acontecer.
+
+### O que isso destrava
+
+Hoje uma conversa da Arena sobrevive num JSON que só o servidor lê.
+
+Depois: ela aparece na tela, dá para renomear e arquivar, e — o que interessa
+para a tese — **vira caso de bateria com um clique**. É assim que o estudo deixa
+de depender de alguém escrever 117 perguntas à mão, e passa a se alimentar do uso
+real da plataforma.
 
 ---
 
