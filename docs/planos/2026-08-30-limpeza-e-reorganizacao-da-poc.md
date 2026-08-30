@@ -477,7 +477,7 @@ O passo 3 é o único que precisa de GPU. Os dois primeiros o Delphi já sustent
 
 Ordenadas por **utilidade entregue por hora gasta**.
 
-### Fase 1 — Tirar o que confunde (2–3 dias)
+### Fase 1 — Tirar o que confunde — ✅ FEITA (2026-08-30)
 
 Só reorganização. Nenhuma feature nova.
 
@@ -504,7 +504,7 @@ barra faz, sem abrir.
 2. A curva atrás de "ver a conta".
 3. Bench vira aptidão dentro de **Models**; `delphi_app/eval/` é removido.
 
-### Fase 4 — O que torna a plataforma útil de verdade (3–5 dias)
+### Fase 4 — O que torna a plataforma útil de verdade — ✅ FEITA (2026-08-30)
 
 1. **Onde ganha / onde perde** no relatório (§5, bloco 2).
 2. **Export for training** (§7): `preference`, `sft`, `kto`, com `weight`.
