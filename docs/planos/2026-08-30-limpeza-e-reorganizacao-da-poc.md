@@ -316,29 +316,95 @@ assim que o estudo deixa de depender de bateria escrita à mão.
 
 ---
 
-## 7. Label: o dado que sai da plataforma
+## 7. Label: o dado que sai — e o que fazer com ele
 
-**Decidido:** a exportação mora em **Label**, e não junto do relatório.
+**Decidido:** a exportação mora em **Label**, onde o dado nasce.
 
-O motivo é a régua. Quem está em Label acabou de produzir o dado; a exportação
-ali é o passo seguinte natural — *"eu julguei 29 pares, e agora?"*. Junto do
-relatório ela seria um botão sobre um dado que a pessoa não vê naquela tela, e
-"exportar" viraria uma palavra sem referente.
+### A pergunta não é "qual formato". É "quanto dado você tem"
 
-`Annotation` já tem a forma exata de um par de preferência: mensagem, duas
-respostas, vencedor, notas, confiança. Verificado: **não existe exportação** —
-não há nada em `run/store.py`.
+Pesquisei, e o número que já conhecemos decide tudo: **a Morada tem 29 pares
+anotados**.
 
-E há algo aqui que quase ninguém tem: o Delphi produz preferência **humana** *e*
-**sintética**, e sabe o quanto a segunda erra em relação à primeira.
+| Você tem | O que dá para fazer |
+|---|---|
+| **~30 pares** | **Nada de treino.** Corrigir prompt e rubrica |
+| **300–1.000** | DPO/ORPO para um ajuste estreito de estilo ou formato |
+| **5.000+** | Ajuste geral de instrução |
 
-**Proposta.** Um botão em Label: **"Export for training"**. Sai um arquivo de
-pares de preferência, com peso por origem. É a metade *aprimorar* da tese, e o
-material já está no disco.
+Abaixo de algumas centenas de pares, a preferência **não reescreve
+comportamento** além do que o ajuste supervisionado já daria.
 
-A tela ganha, de quebra, o que hoje não mostra: **quantos pares você já julgou, e
-quantos faltam** para a calibração se sustentar. Hoje a pessoa rotula sem saber
-se está perto do fim.
+E há um detalhe contraintuitivo: **diversidade de prompt importa mais que número
+de pares.** Um estudo achou que 325 pares sobre 65 prompts únicos treinou pior
+que 97 pares — repetir o mesmo prompt com rejeições parecidas super-reforça uma
+faixa estreita. A bateria da Morada tem **117 prompts únicos**, o que é boa
+diversidade com volume baixo.
+
+### O achado que muda o plano: o roteamento já produz o dado
+
+Cada vez que o roteador escala uma mensagem, o Delphi fica com **quatro coisas
+sobre a mesma pergunta**:
+
+```
+  a mensagem
+  a resposta do modelo LOCAL      ← o aluno
+  a resposta do modelo REMOTO     ← o professor
+  o julgamento que disse que a local não bastava
+```
+
+Isso é um par de preferência pronto: `{prompt, chosen: remota, rejected: local}`.
+
+E é melhor do que parece. A literatura chama isso de **destilação on-policy** —
+treinar o aluno nos erros que **ele** comete, e não nos exemplos que o professor
+escolheria. É a variante mais eficaz, porque o modelo pequeno erra em contextos
+que a destilação de dataset fixo nunca visita.
+
+**O volume não depende de hora humana.** Depende de *usar* o Routing. A bateria
+da Morada são 351 mensagens; as escaladas viram pares. Rodar a bateria pelo
+roteador produz centenas de pares sem ninguém rotular nada.
+
+> **Consequência para o plano:** a exportação mais valiosa **não é a do Label**
+> (29 pares). É a do **roteamento** (centenas). O Label continua indispensável —
+> ele é o que dá o **peso** e valida se o julgamento sintético merece confiança.
+
+### A ressalva honesta
+
+Um estudo de completação de código encontrou que as falhas do modelo pequeno são
+**lacunas de conhecimento**, não de amostragem — é por isso que roteamento
+funciona onde retrieval e votação falham. Se a lacuna é de conhecimento,
+destilar ensina os casos vistos e os parecidos; **não conserta universalmente.**
+
+Ou seja: o roteamento continua necessário depois da destilação. Ele não é uma
+muleta até o modelo melhorar.
+
+### O formato: o padrão de fato, e nada inventado
+
+`prompt` + `chosen` + `rejected`, um JSON por linha. É o que a biblioteca TRL do
+HuggingFace espera, e é o que todo tutorial de DPO consome.
+
+```
+delphi export --run <caminho> --as preference   {prompt, chosen, rejected}
+delphi export --run <caminho> --as sft          {messages: [...]}
+delphi export --run <caminho> --as kto          {prompt, completion, label}
+```
+
+`kto` existe porque nem todo rótulo é um par: uma resposta marcada só como "boa"
+ou "ruim" não tem par, e jogar fora seria perder rótulo pago.
+
+**O Delphi acrescenta um campo só:** `weight`. Par humano vale 1; par do júri
+vale conforme a concordância medida com o humano naquele run. Não é campo do
+padrão — serve para **filtrar antes de treinar**, e é a coisa que só esta
+plataforma tem para oferecer.
+
+### A ordem de utilidade, do barato ao caro
+
+1. **Corrigir o prompt.** De graça, hoje. Os casos onde o modelo perde viram
+   exemplos no system prompt. Com 29 rótulos é a única coisa que funciona.
+2. **Destilar do roteamento.** Centenas de pares, sem hora humana.
+3. **DPO.** Só depois de ~300 pares diversos, e medindo antes e depois — com
+   N nessa faixa, quase todo "ganho" cabe dentro do ruído.
+
+O passo 3 é o único que precisa de GPU. Os dois primeiros o Delphi já sustenta.
 
 ---
 
@@ -376,7 +442,8 @@ barra faz, sem abrir.
 ### Fase 4 — O que torna a plataforma útil de verdade (3–5 dias)
 
 1. **Onde ganha / onde perde** no relatório (§5, bloco 2).
-2. **Export for training**, em Label (§7).
+2. **Export for training** (§7): `preference`, `sft`, `kto`, com `weight`.
+3. O par de destilação do roteamento — o volume real está aí.
 
 ### Fase 5 — Documentos (1 dia, no fim)
 
