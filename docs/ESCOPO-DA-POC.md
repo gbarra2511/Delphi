@@ -1,101 +1,105 @@
 # Escopo fechado da PoC
 
-**Data:** 2026-08-30
+**Data:** 2026-08-30 · **Revisão 2**
 
 ---
 
-## A pergunta
+## Duas correções à revisão anterior
 
-> **O modelo local da Morada dá conta do atendimento? Onde não dá, quanto custa
-> completar com um modelo grande?**
+**1. O modelo com data augmentation existe.** Eu concluí que não, a partir de
+`models.yaml` apontar `a` e `b` para o mesmo GGUF e de o Ollama mostrar o mesmo
+digest nos dois nomes. Isso é evidência de que ele **não está ligado**, não de
+que não existe. É configuração, não bloqueio.
 
-Uma pergunta. É isso que a PoC responde.
+**2. "Fora do escopo" não quer dizer "cortar", e eu escrevi mal.** A lista
+anterior misturava três estados completamente diferentes sob um rótulo só, e o
+resultado parecia uma proposta de apagar software que funciona. Não era. Não é.
 
----
-
-## Por que esta, e não "A contra B"
-
-A PoC estava desenhada como *"o data augmentation melhorou o modelo?"* — e ela
-está **bloqueada por um artefato que não existe**:
-
-```
-morada-base:latest   d6663faacaed
-morada-aug:latest    d6663faacaed     ← mesmo digest
-```
-
-`models.yaml` aponta `a` e `b` para o **mesmo GGUF**, com `b` rotulado
-"placeholder". O modelo aumentado não foi treinado ainda. Esperar por ele trava
-a PoC por tempo indeterminado.
-
-**Local contra remoto é respondível hoje**, é mais útil para a Morada — que quer
-saber se pode rodar barato — e **uma rodada responde três coisas**:
-
-| | O que sai |
-|---|---|
-| **Qualidade** | Quão longe o modelo local está do modelo grande |
-| **Roteamento** | Quanto pode ficar local, e o que custa deixar escalar |
-| **Treino** | Os pares de destilação, de graça, como subproduto |
-
-Quando o modelo aumentado existir, a mesma bateria roda de novo e aí sim compara
-A contra B. **Nada do que for feito agora é jogado fora.**
-
----
-
-## O que falta para rodar
-
-Curto, e a maior parte não é código:
-
-| Falta | Onde | Quem |
+| Estado | O que é | Nesta PoC |
 |---|---|---|
-| `remote:` no perfil | `profiles/morada/profile.yaml` — **não configurado** | 15 min |
-| 2 credenciais de jurado | Settings › Keys | você |
-| — | o pipeline em si já roda | — |
+| **Pronto** | Postgres · Bench · Arena · ferramentas · Assets · store de conversas | **Fica. Nada a fazer** |
+| **Pronto menos uma ligação** | Conversations (falta o escritor) · Assets vindo de tool call (falta o produtor) | Pequeno. Você decide se entra |
+| **Não existe** | ECE (verificado hoje) · `docs/ARQUITETURA.md` | Fica para depois |
 
-Júri de **um** jurado é recusado por construção (`profile.py:309`): o veredito
-sairia `inconsistente` em todo par. Duas credenciais é o mínimo real, não três.
+**Nada é removido.** A única pergunta de escopo é: *o que precisa de trabalho
+antes da PoC rodar?* — e a resposta é pouca coisa, porque a maior parte está
+construída.
 
 ---
 
-## Passo 0 — o controle nulo, de graça
+## As duas perguntas, e elas são diferentes
 
-A configuração quebrada de hoje (`a` e `b` iguais) é, sem querer, um **controle
-nulo**. Antes de gastar:
+Eu tinha tratado a segunda como substituta da primeira. São perguntas distintas,
+e o perfil suporta as duas **na mesma bateria**:
+
+| | Pergunta | Compara | Como |
+|---|---|---|---|
+| **Qualidade** | O data augmentation melhorou o modelo? | `a` × `b` — os dois locais | júri pareado |
+| **Custo-benefício** | Quanto do atendimento pode ficar no modelo local? | local × remoto | roteamento |
+
+A primeira é a pergunta original da PoC. A segunda é economia — outra coisa, e
+igualmente útil para a Morada.
+
+**Uma geração, dois resultados.** É assim que o perfil foi desenhado:
+`model_keys: [a, b]` são os comparados; `remote:` é o alvo do roteamento.
+
+---
+
+## O que falta, e quase nada é código
+
+| Falta | Onde | Custo |
+|---|---|---|
+| Registrar o modelo aumentado no Ollama | `ollama create morada-aug -f ...` | minutos |
+| Apontar `b` para ele | `models.yaml` | 1 linha |
+| `remote:` no perfil | `profiles/morada/profile.yaml` — não configurado | 15 min |
+| 2 credenciais de jurado | Settings › Keys | você |
+
+Júri de **um** é recusado por construção (`profile.py:309`): o veredito sairia
+`inconsistente` em todo par. Duas é o mínimo real, não três.
+
+Confira com `uv run delphi doctor --profile profiles/morada` — ele lista tudo
+isso de uma vez, e hoje já acusa o digest repetido.
+
+---
+
+## Passo 0 — o controle nulo, antes de gastar
+
+Enquanto `a` e `b` apontam para o mesmo peso, a configuração de hoje é um
+**controle nulo** de graça:
 
 ```
-uv run delphi doctor   --profile profiles/morada
 uv run delphi generate --profile profiles/morada --allow-uncontaminated --quick
 ```
 
 Dois modelos idênticos **devem** dar ~50% com o intervalo cruzando o nulo. Se
-derem 70%, o instrumento está viesado e você descobriu isso antes de confiar
-nele — pelo preço de um `--quick`.
+derem 70%, o instrumento está viesado e você soube disso pelo preço de um
+ensaio. Só depois disso troque o `b` pelo modelo aumentado.
 
-É o teste de credibilidade mais barato que existe, e ele valida o caminho inteiro
-de ponta a ponta.
+É o teste de credibilidade mais barato que existe, e valida o caminho inteiro.
 
 ---
 
-## O trabalho de código: três coisas
+## O trabalho de código: três coisas, ~3,5 dias
 
-Nesta ordem, e nada além disso.
+Nesta ordem.
 
 ### 1. O relatório legível — 2 dias
 
-Sem isto o resultado da PoC é ilegível, e o esforço todo vira um `report.json`.
+Sem isto o resultado da PoC é um `report.json` com trinta chaves.
 
 Duas coisas visíveis, o resto recolhido:
 
 ```
-O modelo local resolve 3 de cada 4 conversas.
+B é melhor. Vence em 3 de cada 4 conversas.
 
-Onde falha              
-recusa fora do escopo   −18
-negociação de preço      −9
+Onde ganha              Onde perde
+agendamento  +18        recusa   −6
+objeções     +11        preço    −2
 
 ▸ Como isso foi medido
 ```
 
-As trinta medições continuam no arquivo e na tela, **abaixo e recolhidas**.
+Nada sai do arquivo. Muda a **hierarquia visual**.
 
 ### 2. A navegação de seis itens — 1 dia
 
@@ -103,8 +107,9 @@ As trinta medições continuam no arquivo e na tela, **abaixo e recolhidas**.
 Models · Arena · Routing · Study · Label · Settings
 ```
 
-Só renomear e reagrupar. `Relay → Routing` (absorvendo a curva), `Runs → Study`,
-`Bench`/`Conversations`/`Assets` saem da barra e continuam por URL.
+Só renomear e reagrupar. `Relay → Routing` (absorvendo a curva),
+`Runs → Study`. **Bench, Conversations e Assets continuam existindo e
+alcançáveis** — saem da barra, não do produto.
 
 ### 3. Exportar para treino — meio dia
 
@@ -112,54 +117,48 @@ Só renomear e reagrupar. `Relay → Routing` (absorvendo a curva), `Runs → St
 delphi export --run <caminho> --as preference
 ```
 
-`{prompt, chosen, rejected, weight}`, um JSON por linha. É o padrão do TRL, e é
-o que transforma a PoC de "um número" em "um número **e** o material para
+`{prompt, chosen, rejected, weight}`, um JSON por linha — o padrão do TRL. É o
+que transforma a PoC de "um número" em "um número **e** o material para
 melhorar".
 
-**Total: ~3,5 dias de código.**
+O volume vem do **roteamento**, não do Label: cada escalada deixa a resposta
+local, a remota e o julgamento — destilação on-policy, de graça.
 
 ---
 
-## Fora do escopo, explicitamente
+## As duas ligações pequenas — sua decisão
 
-Cada um destes é uma decisão consciente de **não fazer agora** — não um
-esquecimento.
+Não são cortes; são gaps de meia-porta em coisas já construídas. Nenhuma
+bloqueia a PoC, porque ela roda pelo CLI.
 
-| Fora | Por quê |
-|---|---|
-| **Postgres** | O backend em disco atende uma pessoa numa máquina. Está pronto e verde; fica para quando houver anotação concorrente |
-| **Assets e tool call** | O perfil da Morada **não declara ferramenta nenhuma**. Não há foto para aparecer |
-| **Ligar Conversations** | A PoC roda pelo CLI, não pela Arena. O órfão continua órfão, e está registrado |
-| **Bench / aptidão** | Útil, e não bloqueia nada |
-| **Arena** | A bateria não passa por ela |
-| **`docs/ARQUITETURA.md`** | Escrever antes da reorganização seria documentar o que vai mudar |
-| **ECE / calibração** | Perna acadêmica. Não muda a resposta da pergunta acima |
-| **Fundir a curva no Routing** | A curva existe e é alcançável. Fundir é polimento |
+| Gap | Custo | Serve à PoC? |
+|---|---|---|
+| **Conversations ganha escritor** — Arena/Routing gravam no store novo em vez de `sessions.py` | ~1 dia | Não diretamente. Mas encerra o órfão mais visível |
+| **Assets vindo de tool call** — ferramenta passa a devolver mídia | ~1 dia | A Morada **não declara ferramenta nenhuma** hoje. Serve ao perfil de referência |
+
+Se você quiser fechar os dois, são +2 dias e a plataforma para de ter buraco.
 
 ---
 
-## O que a PoC entrega no fim
+## O que a PoC entrega
 
-1. **Um número com barra de erro**, corrigido pelo erro do juiz, sobre 117 casos
-   de atendimento imobiliário.
-2. **Onde o modelo local falha** — por categoria, que é o que diz o que
-   consertar.
-3. **A conta do roteamento**: quanto do atendimento fica local, e quanto custa o
-   resto.
-4. **Um arquivo de treino** com os pares que o roteamento produziu.
+1. **O data augmentation melhorou?** — um número com barra de erro, corrigido
+   pelo erro do juiz, sobre 117 casos.
+2. **Onde melhorou e onde piorou** — por categoria, que é o que diz o que
+   ajustar.
+3. **Quanto pode ficar local** — a conta do roteamento.
+4. **Um arquivo de treino** — os pares que o roteamento produziu.
 
-Os quatro saem da **mesma rodada**.
+Os quatro saem da **mesma geração**.
 
 ---
 
 ## Riscos, ditos antes
 
 - **Custo.** 117 casos × 3 amostras × 2 modelos = 702 gerações e ~2.100 chamadas
-  de juiz. Rode `--quick` primeiro. O `delphi doctor` mostra a conta antes.
-- **`--allow-uncontaminated`.** A bateria foi escrita à mão sobre um imóvel
-  fictício, então o risco real é baixo — mas o run sai marcado como
-  exploratório, e isso é honesto. Para um run publicável, é preciso o arquivo de
-  ids de treino.
-- **Modelo local vs remoto não é comparação "justa"**, e não deve ser vendida
-  como tal. É uma medida de **distância até o teto**, que é exatamente o que
-  informa a decisão de roteamento.
+  de juiz. `--quick` primeiro; o `doctor` mostra a conta antes.
+- **`--allow-uncontaminated`.** A bateria foi escrita à mão sobre imóvel
+  fictício, então o risco é baixo — mas o run sai marcado como exploratório, e
+  isso é honesto. Para run publicável, é preciso o arquivo de ids de treino.
+- **`a` e `b` precisam diferir só pelo treino** (regra R9). O `generate` já
+  checa arquitetura, quantização e chat template, e recusa se divergirem.
