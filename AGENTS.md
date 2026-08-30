@@ -32,6 +32,11 @@ uv run delphi db status        # database state, read-only
 
 ## Where decisions live
 
+`docs/ONTOLOGIA.md` — **read this first.** The entities, what each one means,
+how they relate, and where they live in the code. Before inventing a concept,
+look for its name there. It also marks what is planned but not built, and what
+exists but no screen reaches.
+
 `docs/superpowers/specs/` — requirements are numbered (`DB-*`, `CONV-*`,
 `AST-*`). Cite the identifier; do not restate it here.
 `frontend/ARCHITECTURE.md` — frontend structure, enforced by a test.
