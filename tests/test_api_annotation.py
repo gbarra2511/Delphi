@@ -237,7 +237,6 @@ def test_the_annotation_routes_are_mounted_on_the_real_app(tmp_path):
         runtime=None,
         registry=ToolRegistry(),
         scenarios_path=tmp_path / "cenarios.json",
-        sessions_dir=tmp_path / "sessions",
         runs_dir=tmp_path / "runs",
     )
     # Pelo schema OpenAPI, nao por app.routes: um router incluido aparece la

@@ -54,7 +54,7 @@ export function ArenaPage() {
   const [target, setTarget] = useState<Target>("both");
   const [input, setInput] = useState("");
 
-  const { exchanges, busy, error, send, reset, setError } = useArena();
+  const { exchanges, busy, error, aviso, send, reset, setError } = useArena();
   const juri = useJuri();
 
   /*
@@ -216,9 +216,16 @@ export function ArenaPage() {
         </div>
       </div>
 
-      {(warning || error) && (
+      {(warning || aviso || error) && (
         <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
           {warning && <Banner kind="warning">{warning}</Banner>}
+          {/*
+            Falha de gravação é AVISO e não erro: a conversa aconteceu e está
+            na tela, só não vai sobreviver ao F5. Pintá-la de vermelho junto
+            com "o modelo não respondeu" faria as duas parecerem a mesma coisa,
+            e uma delas custou a resposta e a outra não.
+          */}
+          {aviso && <Banner kind="warning">{aviso}</Banner>}
           {error && <Banner kind="error">{error}</Banner>}
         </div>
       )}

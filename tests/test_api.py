@@ -9,7 +9,6 @@ from delphi_app.api import create_app, event_to_sse
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
 from delphi_app.runtime.ollama import AccelerationReport
-from delphi_app.sessions import SessionStore
 from delphi_app.tools.registry import ToolRegistry
 from tests.fakes import FakeRuntime
 
@@ -24,7 +23,7 @@ class ArenaRuntime(FakeRuntime):
         return AccelerationReport(using_gpu=True)
 
 
-def _client(runtime=None, scenarios_path: Path | None = None, sessions_dir: Path | None = None):
+def _client(runtime=None, scenarios_path: Path | None = None, store_runtime=None):
     cfg = AppConfig(models=[MODEL_A, MODEL_B], params=GenerationParams())
     rt = runtime or ArenaRuntime(scripts={"a": ["Ola"], "b": ["Oi"]})
     app = create_app(
@@ -32,7 +31,7 @@ def _client(runtime=None, scenarios_path: Path | None = None, sessions_dir: Path
         rt,
         ToolRegistry(),
         scenarios_path or Path("/tmp/nao_existe_arena.json"),
-        sessions_dir or Path("/tmp/arena_sessions_test"),
+        store_runtime=store_runtime,
     )
     return TestClient(app)
 
@@ -192,16 +191,9 @@ def test_health_never_leaks_the_database_address():
         assert segredo not in bruto, f"{segredo} vazou em /api/health"
 
 
-def test_chat_persists_session_when_id_given(tmp_path: Path):
-    client = _client(runtime=ArenaRuntime(scripts={"a": ["Ola"]}), sessions_dir=tmp_path)
-    with client.stream(
-        "POST", "/api/chat", json={"message": "oi", "targets": ["a"], "session_id": "s1"}
-    ) as resp:
-        "".join(resp.iter_text())
-
-    turns = SessionStore(tmp_path).load("s1")
-    assert len(turns) == 1
-    assert turns[0]["responses"]["a"]["text"] == "Ola"
+# A persistencia do turno mudou de dono: era `SessionStore` e passou a ser o
+# store de conversas, que e o que a tela de Conversations le. O que este arquivo
+# afirmava vive em `tests/test_conversa_gravada.py`.
 
 
 def test_get_tools_lists_registry():

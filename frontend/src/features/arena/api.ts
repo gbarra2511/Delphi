@@ -30,7 +30,26 @@ export type StreamEvent =
       result: Record<string, unknown>;
     }
   | { type: "done"; model: string; timings: Timings }
-  | { type: "error"; model: string; message: string };
+  | { type: "error"; model: string; message: string }
+  /**
+   * A conversa em que este turno foi GRAVADO — e o id vem do servidor.
+   *
+   * O cliente inventava o seu (`s${Date.now()}`) e o mandava; o store novo gera
+   * o próprio em `criar()`, e é ele que a tela de Conversations endereça. Duas
+   * identidades para a mesma conversa exigiriam uma tabela de correspondência, e
+   * a do cliente não endereçaria nada. Ver `api.gravar_conversa`.
+   *
+   * Chega no FIM do stream, junto com a gravação. Não chega quando não há
+   * armazenamento — e aí a conversa funciona sem sobreviver ao F5.
+   */
+  | { type: "conversation"; id: string }
+  /**
+   * O turno não foi gravado. Não é erro da conversa: a resposta está na tela.
+   *
+   * Silenciar deixaria o único sintoma para depois do F5, quando já não há o que
+   * fazer.
+   */
+  | { type: "storage"; message: string };
 
 /**
  * Só os cenários. Modelos, config e health são recursos de PLATAFORMA e vivem
@@ -52,7 +71,8 @@ export async function streamChat(
     targets: string[];
     history: ChatMessage[];
     seed: number;
-    session_id: string;
+    /** Ausente no primeiro turno: quem cria a conversa é o servidor. */
+    conversation_id?: string | null;
   },
   onEvent: (event: StreamEvent) => void
 ): Promise<void> {

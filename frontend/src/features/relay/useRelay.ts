@@ -100,10 +100,24 @@ export function useRelay() {
    */
   const historicoRef = useRef<{ role: string; content: string }[]>([]);
 
+  /**
+   * A conversa a que os turnos pertencem, ADOTADA do servidor.
+   *
+   * O roteador não persistia nada — nem com id inventado, como a Arena fazia.
+   * Agora cada turno grava `route` e `delivered_by`, que são o que torna o
+   * limiar retroativo possível: mover o corte vira `nota < limiar` sobre o que
+   * já está em disco, sem gerar nada de novo.
+   *
+   * Ref pela mesma razão do `historicoRef` logo acima, e lá isso já foi um bug.
+   */
+  const conversaIdRef = useRef<string | null>(null);
+
   const reset = useCallback(() => {
     setTurnos([]);
     setError(null);
     historicoRef.current = [];
+    // Limpar começa uma conversa NOVA — o id antigo colaria as duas numa só.
+    conversaIdRef.current = null;
   }, []);
 
   /** Aplica uma transformação ao último turno. */
@@ -186,6 +200,7 @@ export function useRelay() {
             history: historico,
             threshold: limiar,
             moment: momento,
+            conversation_id: conversaIdRef.current,
           },
           (e) => {
             if (e.type === "token") {
@@ -354,6 +369,14 @@ export function useRelay() {
                 local: { ...t.local, streaming: false },
                 remote: t.remote ? { ...t.remote, streaming: false } : null,
               }));
+            } else if (e.type === "conversation") {
+              conversaIdRef.current = e.id;
+            } else if (e.type === "storage") {
+              // Reaproveita `aviso`, que já é o canal de "o turno entregou, mas
+              // algo degradou" — é onde a falha do juiz e a do remoto aparecem.
+              // Um campo próprio pediria um segundo lugar na tela para dizer a
+              // mesma classe de coisa.
+              patch((t) => ({ ...t, aviso: e.message }));
             } else if (e.type === "error") {
               // Erro do estágio remoto NÃO é erro do turno: o turno entrega o
               // local e diz que entregou sem passar no limiar. Só o erro do

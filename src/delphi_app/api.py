@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import random
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -29,7 +30,6 @@ from delphi.battery import load_battery
 from delphi.backends import PROVIDERS, detect_backend
 from delphi_app.eval.judge import JudgeCache, render_payload
 from delphi_app.eval.runner import DEFAULT_SEED, run_battery
-from delphi_app.sessions import SessionStore
 from delphi_app import credenciais
 from delphi_app.credenciais_api import create_credentials_router
 from delphi.profile import RUBRIC_FILE
@@ -43,6 +43,8 @@ from delphi_app.store.api import create_store_router
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
+
+logger = logging.getLogger(__name__)
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -76,7 +78,14 @@ class ChatRequest(BaseModel):
     targets: list[str] = Field(min_length=1)
     history: list[MensagemDoHistorico] = Field(default_factory=list)
     seed: int | None = None
-    session_id: str | None = None
+    #: A conversa a que este turno pertence. **Ausente no primeiro turno**, e o
+    #: SERVIDOR devolve o id no evento `conversation` do stream — ver a nota de
+    #: `gravar_conversa` sobre por que o id nasce no store e nao no cliente.
+    #:
+    #: Isto se chamava `session_id` e era inventado pelo cliente
+    #: (`s${Date.now()}`), gravado em `sessions/<id>.json` por um store que
+    #: nenhuma rota lia. Eram 41 arquivos que o produto nunca conseguiu mostrar.
+    conversation_id: str | None = None
 
 
 class ConfigUpdate(BaseModel):
@@ -115,6 +124,9 @@ class RelayRequest(BaseModel):
     moment: str = Field(default="depois", pattern="^(antes|depois)$")
     local: str | None = None
     seed: int | None = Field(default=None, ge=0)
+    #: Mesma regra da Arena: ausente no primeiro turno, e o servidor devolve o id
+    #: no evento `conversation`. Ver `gravar_conversa`.
+    conversation_id: str | None = None
 
 
 class ToggleRequest(BaseModel):
@@ -165,12 +177,22 @@ def event_to_sse(event: StreamEvent) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+def _frame(tipo: str, **campos) -> str:
+    """Um frame SSE que nao vem de `StreamEvent`.
+
+    `event_to_sse` traduz os eventos da GERACAO, e os frames de armazenamento
+    (`conversation`, `storage`) nao sao geracao — nao tem `model_key`, nao vem do
+    runtime e nao existiriam num `StreamEvent` sem inventar um caso que o
+    orquestrador nunca emite. Ver a nota gemea de `relay._evento`.
+    """
+    return f"data: {json.dumps({'type': tipo, **campos}, ensure_ascii=False)}\n\n"
+
+
 def create_app(
     config: AppConfig,
     runtime,
     registry: ToolRegistry,
     scenarios_path: Path,
-    sessions_dir: Path = Path("sessions"),
     battery_path: Path = Path("battery/example.json"),
     judge_cache_path: Path = Path(".judge-cache.json"),
     runs_dir: Path = Path("runs"),
@@ -196,7 +218,6 @@ def create_app(
     app = FastAPI(title="Delphi", lifespan=lifespan)
     app.state.store_runtime = store_runtime
     state = {"config": config}
-    store = SessionStore(sessions_dir)
 
     # Rotas de anotacao em router proprio: a garantia que importa la e o que a
     # resposta NAO carrega, e concentrar isso num arquivo pequeno torna a
@@ -266,6 +287,115 @@ def create_app(
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(runtime, state["config"], registry)
+
+    def _nome_resolvido(chave: str) -> str | None:
+        """A chave do `models.yaml` vira o nome que o Ollama de fato carregou.
+
+        `RespostaGravada.model` pede o modelo RESOLVIDO e nao o declarado: gravar
+        'a' deixaria a conversa dizendo "nao sei quem respondeu" seis meses
+        depois, quando 'a' ja apontar para outro peso.
+        """
+        return next(
+            (m.ollama_name for m in state["config"].models if m.key == chave), None
+        )
+
+    async def gravar_conversa(
+        conversa_id: str | None,
+        kind: str,
+        *,
+        question: str,
+        answers: list[dict],
+        route: dict | None = None,
+        delivered_by: str | None = None,
+        seed: int | None = None,
+    ) -> tuple[str | None, str | None]:
+        """Grava um turno e devolve `(id_da_conversa, aviso)`. NUNCA levanta.
+
+        ## O id nasce aqui, e o cliente ADOTA o que o servidor devolve
+
+        `criar()` gera o proprio id, e o cliente inventava o dele
+        (`s${Date.now()}`). Duas identidades para a mesma conversa exigiriam uma
+        terceira coisa — uma tabela de correspondencia — e a tela de Conversas
+        continuaria endereçando pela do store: `/api/conversations/<id>`,
+        renomear, arquivar, promover a caso de bateria. A do cliente nao
+        enderecaria nada.
+
+        Aceitar o id do cliente como PRIMARIO seria pior: o mesmo
+        `s${Date.now()}` sai igual em duas abas abertas no mesmo milissegundo, e
+        os dois turnos cairiam na mesma conversa. O store recusaria `../` mas nao
+        recusaria colisao, porque colisao e indistinguivel de "segundo turno".
+
+        Entao: o servidor cria, emite `{"type": "conversation", "id": ...}` no
+        stream, o cliente guarda e manda de volta no turno seguinte.
+
+        ## Cria e grava JUNTO, no fim do stream
+
+        Criar no inicio do turno daria o id mais cedo, e deixaria uma conversa
+        VAZIA na lista sempre que a gravacao do turno falhasse depois. O cliente
+        nao precisa do id enquanto os tokens chegam — ele precisa antes do
+        turno 2 —, entao as duas escritas acontecem juntas e a conversa so
+        aparece na lista tendo pelo menos um turno.
+
+        ## Falhar aqui NAO derruba a conversa
+
+        A pessoa esta conversando e a resposta ja esta na tela. Deixar uma
+        `OperationalError` do Postgres subir pelo gerador do SSE cortaria o
+        stream no meio: o cliente perderia a resposta que ja leu, e trocaria um
+        problema pequeno (um turno nao gravado) por um grande (o turno inteiro
+        perdido). Por isso `except Exception`, e por isso ele mora aqui e nao em
+        cada chamador.
+
+        Silenciar tambem nao serve. A falha vira DUAS coisas: log com o motivo,
+        para quem administra, e um frame `storage` no stream, para quem esta na
+        tela — sem ele o unico sintoma seria a conversa nao existir depois do F5,
+        que e o momento em que ja nao ha o que fazer.
+
+        `(None, None)` quando nao ha armazenamento: `conversations()` devolvendo
+        `None` e capability desligada, nao erro. A conversa funciona, so nao
+        sobrevive ao F5 — e avisar "falha ao gravar" sobre uma decisao de
+        configuracao mandaria a pessoa procurar defeito onde nao ha.
+        """
+        store = store_runtime.conversations() if store_runtime is not None else None
+        if store is None:
+            return None, None
+
+        try:
+            if conversa_id is None:
+                # `profile` pelo NOME e nao pelo caminho: e por nome que
+                # `study_api` e `create_profiles_router` resolvem um perfil, e um
+                # caminho absoluto gravado hoje nao resolveria nada na maquina de
+                # quem abrir o export amanha.
+                conversa_id = (
+                    await store.criar(kind, profile=profile_path.name)
+                ).id
+            await store.gravar_turno(
+                conversa_id,
+                question=question,
+                answers=answers,
+                route=route,
+                delivered_by=delivered_by,
+                seed=seed,
+            )
+            return conversa_id, None
+        except Exception as exc:  # noqa: BLE001 — a fronteira da persistencia
+            # O log leva o motivo CRU, e a tela leva a frase montada aqui — uma
+            # so, para os dois chamadores. Deixar cada rota escrever a sua daria
+            # duas mensagens diferentes para a mesma falha.
+            logger.warning(
+                "Turno de %s nao gravado (conversa %s): %s", kind, conversa_id, exc
+            )
+            # `None` mesmo quando `criar` passou e `gravar_turno` falhou. O id que
+            # o cliente guarda tem de nomear uma conversa que contem aquele turno;
+            # devolve-lo aqui faria o turno 2 aterrissar numa conversa cujo
+            # turno 1 nunca existiu, e a tela mostraria a conversa comecando no
+            # meio sem nada dizer que faltou pedaco. O custo e uma conversa vazia
+            # eventualmente na lista — visivel, com `turns: 0`, e apaga-la agora
+            # seria uma segunda escrita num store que acabou de provar que nao
+            # escreve.
+            return None, (
+                "This turn was not saved, and the conversation will not survive "
+                f"a reload: {exc}"
+            )
 
     @app.get("/api/models")
     def get_models() -> list[dict]:
@@ -351,6 +481,7 @@ def create_app(
             texts: dict[str, str] = {}
             traces: dict[str, list] = {}
             timings: dict[str, dict] = {}
+            errors: dict[str, str] = {}
             pending_args: dict[tuple[str, str], dict] = {}
 
             async for event in orchestrator().run_turn(
@@ -372,26 +503,47 @@ def create_app(
                     )
                 elif isinstance(event, DoneEvent):
                     timings[event.model_key] = event.timings.to_dict()
+                elif isinstance(event, ErrorEvent):
+                    # O erro era so retransmitido. Agora ele tambem e GRAVADO:
+                    # `RespostaGravada.error` existe porque geracao interrompida
+                    # no meio e dado, e o turno grava com `error` preenchido em
+                    # vez de nao gravar — um turno ausente some, um turno com
+                    # erro conta o que aconteceu.
+                    errors[event.model_key] = event.message
 
                 yield event_to_sse(event)
 
-            if req.session_id:
-                store.append_turn(
-                    req.session_id,
-                    {
-                        "message": req.message,
-                        "targets": req.targets,
-                        "seed": seed,
-                        "responses": {
-                            key: {
-                                "text": texts.get(key, ""),
-                                "timings": timings.get(key, {}),
-                                "tool_trace": traces.get(key, []),
-                            }
-                            for key in req.targets
-                        },
-                    },
-                )
+            # A Arena manda para DOIS modelos, e `answers` e a lista dos dois no
+            # mesmo turno — nao dois turnos. E o que mantem a pergunta unica e as
+            # respostas comparaveis, que e a tela inteira.
+            #
+            # `role` e a chave do modelo ('a', 'b'), como manda `RespostaGravada`;
+            # na Relay ela vale 'local'|'remote'. Sem `route` nem `delivered_by`:
+            # aqui nao ha decisao nem entrega — as duas respostas valem igual, e
+            # e por isso que `_resposta_entregue` cai na primeira valida.
+            answers = [
+                {
+                    "role": chave,
+                    "text": texts.get(chave, ""),
+                    "model": _nome_resolvido(chave),
+                    "timings": timings.get(chave) or None,
+                    "error": errors.get(chave),
+                    "tool_calls": traces.get(chave, []),
+                }
+                for chave in req.targets
+            ]
+
+            conversa_id, falha = await gravar_conversa(
+                req.conversation_id,
+                "arena",
+                question=req.message,
+                answers=answers,
+                seed=seed,
+            )
+            if conversa_id is not None:
+                yield _frame("conversation", id=conversa_id)
+            elif falha is not None:
+                yield _frame("storage", message=falha)
 
         return StreamingResponse(
             stream(),
@@ -597,21 +749,45 @@ def create_app(
             f"{state['config'].params.system_prompt}"
         )
 
+        # Quem VAI responder, para ir no `model` da resposta gravada. O `label`
+        # do estagio continua sendo o DECLARADO pelo perfil — trocar o que a tela
+        # mostra e outra decisao, e nao esta nesta tarefa —, mas o que se GRAVA e
+        # o resolvido, porque e ele que a conversa vai precisar afirmar depois.
+        na_tela = _remoto_para_tela(perfil)
+
+        # `kind="relay"`. E o valor do `CHECK` do schema e o filtro de
+        # `/api/conversations?kind=`; a tela passou a se chamar Routing, o dado
+        # nao. Mudar o valor gravado invalidaria o historico ja existente e
+        # exigiria migration para renomear um rotulo.
+        async def gravar(registro) -> tuple[str | None, str | None]:
+            return await gravar_conversa(
+                req.conversation_id,
+                "relay",
+                question=registro.question,
+                answers=registro.answers,
+                route=registro.route,
+                delivered_by=registro.delivered_by,
+                seed=registro.seed,
+            )
+
         return StreamingResponse(
             rodar_turno(
                 turno,
                 orquestrador=orchestrator(),
                 local_key=local,
                 local_descricao=local_descricao,
+                local_modelo=_nome_resolvido(local),
                 juiz=info.backend,
                 rubric=perfil.sufficiency_rubric,
                 remoto=remoto,
                 remoto_label=perfil.remote.model if perfil.remote else "",
+                remoto_modelo=(na_tela or {}).get("model"),
                 # O motivo era calculado e descartado aqui. Ver a nota do
                 # parametro em `rodar_turno`.
                 motivo_do_remoto=motivo_do_remoto,
                 system_prompt=state["config"].params.system_prompt,
                 seed=seed,
+                gravar=gravar,
             ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

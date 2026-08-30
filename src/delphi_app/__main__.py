@@ -180,7 +180,6 @@ def serve() -> int:
         runtime,
         registry,
         ROOT / "scenarios" / "example.json",
-        ROOT / "sessions",
         ROOT / "battery" / "example.json",
         ROOT / ".judge-cache.json",
         ROOT / "runs",

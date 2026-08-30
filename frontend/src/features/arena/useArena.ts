@@ -33,12 +33,33 @@ export function useArena() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sessionId = useRef(`s${Date.now()}`);
+  /** O turno não foi gravado. Avisa, e não derruba: a resposta está na tela. */
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  /**
+   * A conversa a que os turnos pertencem, ADOTADA do servidor.
+   *
+   * Era um `useRef(`s${Date.now()}`)` inventado aqui e mandado como
+   * `session_id`. Ele nomeava um arquivo em `sessions/` que nenhuma rota lia —
+   * 41 conversas que o produto nunca conseguiu mostrar. O id que vale é o que
+   * `criar()` gera no store, porque é ele que `/api/conversations/<id>`
+   * endereça: renomear, arquivar, virar caso de bateria.
+   *
+   * `null` até o primeiro turno fechar. Ref e não estado porque ele é lido de
+   * forma síncrona no envio seguinte — a mesma razão do `historicoRef` do
+   * roteador, e lá isso já foi um bug: o updater do React não roda na hora, e o
+   * segundo turno sairia com o valor de antes, que é `null`.
+   */
+  const conversaId = useRef<string | null>(null);
 
   const reset = useCallback(() => {
     setExchanges([]);
     setError(null);
-    sessionId.current = `s${Date.now()}`;
+    setAviso(null);
+    // Limpar a transcrição começa uma conversa NOVA. Manter o id faria os
+    // turnos seguintes caírem na conversa antiga, e a tela de Conversations
+    // mostraria duas conversas coladas numa só.
+    conversaId.current = null;
   }, []);
 
   /** Aplica uma transformacao a resposta de um modelo no ultimo exchange. */
@@ -67,6 +88,7 @@ export function useArena() {
 
       setBusy(true);
       setError(null);
+      setAviso(null);
 
       // Historico canonico: um so, enviado identico a todos os alvos.
       const history: ChatMessage[] =
@@ -111,7 +133,13 @@ export function useArena() {
 
       try {
         await streamChat(
-          { message, targets, history, seed, session_id: sessionId.current },
+          {
+            message,
+            targets,
+            history,
+            seed,
+            conversation_id: conversaId.current,
+          },
           (ev) => {
             switch (ev.type) {
               case "token":
@@ -149,6 +177,12 @@ export function useArena() {
                   streaming: false,
                 }));
                 break;
+              case "conversation":
+                conversaId.current = ev.id;
+                break;
+              case "storage":
+                setAviso(ev.message);
+                break;
             }
           }
         );
@@ -172,5 +206,5 @@ export function useArena() {
     [busy, exchanges, patch]
   );
 
-  return { exchanges, busy, error, send, reset, setError };
+  return { exchanges, busy, error, aviso, send, reset, setError };
 }

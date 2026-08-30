@@ -59,7 +59,6 @@ def app(tmp_path):
             RuntimeDeArena(scripts={"a": ["oi"], "b": ["ola"]}),
             ToolRegistry(),
             tmp_path / "cenarios.json",
-            sessions_dir=tmp_path / "sessions",
             runs_dir=tmp_path / "runs",
             models_yaml=tmp_path / "models.yaml",
         )

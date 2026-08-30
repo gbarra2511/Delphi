@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import AsyncIterator
 
 from delphi.judge_schema import JudgePayload, PointwiseJudgment
@@ -54,6 +54,14 @@ from delphi.rubric import Rubric
 #: mesmo motivo: truncar faria o juiz rotular como insuficiente algo que era so
 #: cortado.
 MAX_TOKENS_REMOTO = 1024
+
+#: A recusa de julgar o vazio, uma vez so.
+#:
+#: Era literal repetida entre o evento de erro e o que se grava, e as duas
+#: passariam a divergir na primeira reescrita da frase.
+SEM_TEXTO_LOCAL = (
+    "The local model produced no text. With no answer there is nothing to judge."
+)
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,63 @@ class Turno:
     #: `depois` mede a resposta; `antes` preve a partir da mensagem. Ver
     #: `routing/live.py:MOMENTOS`.
     momento: str = "depois"
+
+
+@dataclass
+class Registro:
+    """O turno como ele sera GRAVADO, montado enquanto os frames saem.
+
+    Existe porque `gravar_turno` e "tudo ou nada" e a rota e um gerador de SSE.
+    Gravar peca por peca — o local quando ele termina, o remoto quando ele
+    termina — desenharia na tela um turno pela metade, que o contrato do store
+    proibe: *"pior que turno ausente, porque parece dado"*. Entao nada e escrito
+    ate o ultimo frame; este objeto e o acumulador ate la.
+
+    Ele fala DICIONARIO e nao `RespostaGravada`: este modulo nao importa o store,
+    e nao deve — quem grava e o `gravar` injetado pela rota, e um tipo do store
+    aqui amarraria o roteador a um backend que ele nao escolhe.
+
+    `route` e `delivered_by` sao a razao de o roteamento existir. Sem eles
+    gravados nao ha limiar retroativo: mover o corte deixaria de ser
+    `nota < limiar` sobre o que ja esta em disco e voltaria a exigir gerar tudo
+    de novo.
+    """
+
+    question: str
+    seed: int
+    answers: list[dict] = field(default_factory=list)
+    route: dict | None = None
+    #: 'local' | 'remote'. Qual das duas ENTROU no historico do turno seguinte —
+    #: e portanto qual delas o modelo leu.
+    delivered_by: str | None = None
+
+    def resposta(
+        self,
+        role: str,
+        *,
+        model: str | None,
+        text: str = "",
+        timings: dict | None = None,
+        error: str | None = None,
+        tool_calls: list[dict] | None = None,
+    ) -> None:
+        self.answers.append(
+            {
+                "role": role,
+                "text": text,
+                "model": model,
+                # `{}` vira `None`: o turno que morreu antes do `DoneEvent` nao
+                # tem medicao nenhuma, e `RespostaGravada.timings` ja usa `None`
+                # para dizer isso. Guardar um dicionario vazio daria um terceiro
+                # valor com o mesmo significado, e a tela teria de tratar os dois.
+                #
+                # O remoto tambem cai aqui: ele nao streama, entao nao ha
+                # `ttft_ms` a afirmar.
+                "timings": timings or None,
+                "error": error,
+                "tool_calls": tool_calls or [],
+            }
+        )
 
 
 def _sem_remoto(base: str, motivo: str | None) -> str:
@@ -250,6 +315,8 @@ async def rodar_turno(
     remoto_label: str,
     system_prompt: str,
     seed: int,
+    local_modelo: str | None = None,
+    remoto_modelo: str | None = None,
     #: POR QUE nao ha remoto, quando `remoto is None`.
     #:
     #: `_remoto` ja distinguia as duas ausencias — perfil sem `remote` declarado
@@ -258,6 +325,77 @@ async def rodar_turno(
     #: JOGADO FORA, porque nao havia por onde entrar aqui. As duas situacoes
     #: exigem acoes opostas: editar `profile.yaml` ou exportar uma variavel.
     motivo_do_remoto: str | None = None,
+    #: `async (Registro) -> (id_da_conversa | None, aviso | None)`.
+    #:
+    #: Injetado, e nao um store importado aqui, pela regra de sempre: este modulo
+    #: decide o TURNO, e nao onde ele mora. `None` deixa o roteador rodar sem
+    #: persistencia nenhuma — que e como todo teste de decisao deste arquivo
+    #: continua sendo escrito, sem precisar de disco.
+    gravar=None,
+) -> AsyncIterator[str]:
+    """Os frames SSE do turno, e no fim a gravacao.
+
+    A gravacao vem DEPOIS do ultimo frame de geracao, e nao no meio: `_frames`
+    monta o `Registro` inteiro enquanto emite, e so quando ele fecha e que o
+    turno vira uma escrita unica. Ver a nota de `Registro`.
+
+    `_frames` tem varios `return` — turno que so foi local, turno que morreu no
+    modelo local, turno que escalou sem destino. Todos terminam o gerador, e o
+    `async for` daqui continua depois de qualquer um deles. E o que faz "grave o
+    que houve" nao depender de lembrar de gravar em cada saida.
+    """
+    registro = Registro(question=turno.message, seed=seed)
+
+    async for frame in _frames(
+        turno,
+        orquestrador=orquestrador,
+        local_key=local_key,
+        local_descricao=local_descricao,
+        local_modelo=local_modelo or local_key,
+        juiz=juiz,
+        rubric=rubric,
+        remoto=remoto,
+        remoto_label=remoto_label,
+        remoto_modelo=remoto_modelo or remoto_label or None,
+        system_prompt=system_prompt,
+        seed=seed,
+        motivo_do_remoto=motivo_do_remoto,
+        registro=registro,
+    ):
+        yield frame
+
+    if gravar is None:
+        return
+
+    conversa_id, aviso = await gravar(registro)
+    if conversa_id is not None:
+        # O cliente ADOTA este id e o manda de volta no turno seguinte. Ver a
+        # nota de `api.gravar_conversa` sobre por que ele nasce no servidor.
+        yield _evento("conversation", id=conversa_id)
+    elif aviso is not None:
+        # Falha de gravacao NAO derruba o turno — a resposta ja esta na tela —,
+        # mas tambem nao pode ser silenciosa: sem este frame o unico sintoma
+        # seria a conversa nao existir depois do F5, quando ja nao ha o que
+        # fazer.
+        yield _evento("storage", message=aviso)
+
+
+async def _frames(
+    turno: Turno,
+    *,
+    orquestrador,
+    local_key: str,
+    local_descricao: str,
+    local_modelo: str | None,
+    juiz,
+    rubric: Rubric,
+    remoto,
+    remoto_label: str,
+    remoto_modelo: str | None,
+    system_prompt: str,
+    seed: int,
+    motivo_do_remoto: str | None,
+    registro: Registro,
 ) -> AsyncIterator[str]:
     """Emite os frames SSE do turno inteiro, nos dois momentos.
 
@@ -281,11 +419,15 @@ async def rodar_turno(
         yield _evento("stage", stage="judge", state="start")
         inicio = time.monotonic()
         decisao = prever(juiz, rubric, turno, local_descricao)
+        # `predicted` entra no que se GRAVA, e nao so no que se mostra: uma nota
+        # prevista e uma nota medida nao sao a mesma medicao, e um limiar
+        # reaplicado depois sobre as duas misturadas afirmaria uma precisao que
+        # so metade dos turnos tem. Ver `routing/live.py:MOMENTOS`.
+        registro.route = {**decisao.to_dict(), "predicted": True}
         yield _evento(
             "route",
-            **decisao.to_dict(),
+            **registro.route,
             ms=round((time.monotonic() - inicio) * 1000),
-            predicted=True,
         )
 
         if decisao.escalar and remoto is not None:
@@ -297,8 +439,14 @@ async def rodar_turno(
                     max_tokens=MAX_TOKENS_REMOTO,
                 )
             except Exception as exc:  # noqa: BLE001
+                # A tentativa que falhou tambem e gravada. Sem ela a conversa
+                # diria "escalou e o local respondeu", sem nada explicando por
+                # que o remoto foi chamado e nao apareceu.
+                registro.resposta("remote", model=remoto_modelo, error=str(exc))
                 yield _evento("error", stage="remote", message=str(exc))
             else:
+                registro.resposta("remote", model=remoto_modelo, text=texto)
+                registro.delivered_by = "remote"
                 yield _evento("token", stage="remote", text=texto)
                 yield _evento(
                     "stage", stage="remote", state="end",
@@ -324,8 +472,10 @@ async def rodar_turno(
         async for frame in _rodar_local(
             orquestrador, turno, local_key, seed, TokenEvent, DoneEvent, ErrorEvent,
             ToolCallEvent, ToolResultEvent,
+            registro=registro, local_modelo=local_modelo,
         ):
             yield frame
+        registro.delivered_by = "local"
         yield _evento("delivered", stage="local")
         return
 
@@ -333,6 +483,7 @@ async def rodar_turno(
     yield _evento("stage", stage="local", state="start", model=local_key)
     local_texto = ""
     local_timings: dict = {}
+    chamadas = _Chamadas()
     inicio = time.monotonic()
 
     async for evento in orquestrador.run_turn(
@@ -346,11 +497,13 @@ async def rodar_turno(
             # para mostrar. Descarta-la fazia o turno parecer parado enquanto o
             # modelo buscava um imovel, e a resposta aparecia do nada citando
             # dados que ninguem viu de onde vieram.
+            chamadas.chamou(evento.tool_name, evento.arguments)
             yield _evento(
                 "tool_call", stage="local", tool=evento.tool_name,
                 arguments=evento.arguments,
             )
         elif isinstance(evento, ToolResultEvent):
+            chamadas.voltou(evento.tool_name, evento.result)
             yield _evento(
                 "tool_result", stage="local", tool=evento.tool_name,
                 result=evento.result,
@@ -358,6 +511,10 @@ async def rodar_turno(
         elif isinstance(evento, DoneEvent):
             local_timings = evento.timings.to_dict()
         elif isinstance(evento, ErrorEvent):
+            registro.resposta(
+                "local", model=local_modelo, text=local_texto,
+                tool_calls=chamadas.lista(), error=evento.message,
+            )
             yield _evento("error", stage="local", message=evento.message)
             return
 
@@ -366,25 +523,30 @@ async def rodar_turno(
         ms=round((time.monotonic() - inicio) * 1000),
     )
 
-    if not local_texto.strip():
-        yield _evento(
-            "error",
-            stage="local",
-            message="The local model produced no text. With no answer there is nothing to judge.",
-        )
+    # A resposta local e gravada AQUI, uma vez, antes de qualquer saida
+    # antecipada — o julgamento e a escalada acontecem depois dela, e cada
+    # `return` abaixo terminaria o turno com o local ausente do registro.
+    vazio = not local_texto.strip()
+    registro.resposta(
+        "local", model=local_modelo, text=local_texto, timings=local_timings,
+        tool_calls=chamadas.lista(), error=SEM_TEXTO_LOCAL if vazio else None,
+    )
+    if vazio:
+        yield _evento("error", stage="local", message=SEM_TEXTO_LOCAL)
         return
 
     yield _evento("stage", stage="judge", state="start")
     inicio = time.monotonic()
     decisao, _ = avaliar(juiz, rubric, turno, local_texto)
+    registro.route = {**decisao.to_dict(), "predicted": False}
     yield _evento(
         "route",
-        **decisao.to_dict(),
+        **registro.route,
         ms=round((time.monotonic() - inicio) * 1000),
-        predicted=False,
     )
 
     if not decisao.escalar:
+        registro.delivered_by = "local"
         yield _evento("delivered", stage="local")
         return
 
@@ -401,6 +563,7 @@ async def rodar_turno(
                 motivo_do_remoto,
             ),
         )
+        registro.delivered_by = "local"
         yield _evento("delivered", stage="local")
         return
 
@@ -412,9 +575,14 @@ async def rodar_turno(
             max_tokens=MAX_TOKENS_REMOTO,
         )
     except Exception as exc:  # noqa: BLE001 — falha remota entrega o local
+        registro.resposta("remote", model=remoto_modelo, error=str(exc))
+        registro.delivered_by = "local"
         yield _evento("error", stage="remote", message=str(exc))
         yield _evento("delivered", stage="local")
         return
+
+    registro.resposta("remote", model=remoto_modelo, text=texto)
+    registro.delivered_by = "remote"
 
     # O backend remoto nao streama: `generate` devolve o texto inteiro. Emitir
     # como um token so e honesto — fatiar em pedacos falsos daria a impressao de
@@ -427,24 +595,67 @@ async def rodar_turno(
     yield _evento("delivered", stage="remote")
 
 
+class _Chamadas:
+    """Emparelha `tool_call` com o `tool_result` do mesmo nome.
+
+    O stream emite os dois separados, porque a tela quer mostrar a chamada no
+    instante em que ela acontece. `RespostaGravada.tool_calls` quer o par junto —
+    `{tool, arguments, result}` —, senao quem le a conversa depois teria de
+    emparelhar de olho o que o modelo pediu com o que voltou.
+
+    Casa com a ULTIMA chamada pendente do mesmo nome, e nao pela ordem global:
+    duas buscas seguidas com argumentos diferentes trocariam de resultado entre
+    si, e a conversa afirmaria que o modelo pediu o bairro A e recebeu os imoveis
+    do bairro B.
+    """
+
+    def __init__(self) -> None:
+        self._itens: list[dict] = []
+
+    def chamou(self, tool: str, arguments: dict) -> None:
+        self._itens.append({"tool": tool, "arguments": arguments, "result": None})
+
+    def voltou(self, tool: str, result) -> None:
+        for item in reversed(self._itens):
+            if item["tool"] == tool and item["result"] is None:
+                item["result"] = result
+                return
+        # Resultado sem chamada nao e descartado: e o modelo tendo usado uma
+        # ferramenta cujo pedido nao chegou ao stream, e some-lo esconderia o
+        # dado que o modelo de fato leu.
+        self._itens.append({"tool": tool, "arguments": {}, "result": result})
+
+    def lista(self) -> list[dict]:
+        return list(self._itens)
+
+
 async def _rodar_local(
     orquestrador, turno: Turno, local_key: str, seed: int,
     TokenEvent, DoneEvent, ErrorEvent, ToolCallEvent, ToolResultEvent,
+    *, registro: Registro, local_modelo: str | None,
 ) -> AsyncIterator[str]:
     """A geracao local como sequencia de frames. Usado pelo modo `antes`."""
     timings: dict = {}
+    texto = ""
+    chamadas = _Chamadas()
     inicio = time.monotonic()
     async for evento in orquestrador.run_turn(
         turno.message, [local_key], turno.historico, seed
     ):
         if isinstance(evento, TokenEvent):
+            # O texto era so retransmitido e esquecido. No modo `antes` esta e a
+            # UNICA resposta do turno — nao acumular aqui gravaria a conversa com
+            # a pergunta e nenhuma resposta, e a tela mostraria o turno vazio.
+            texto += evento.text
             yield _evento("token", stage="local", text=evento.text)
         elif isinstance(evento, ToolCallEvent):
+            chamadas.chamou(evento.tool_name, evento.arguments)
             yield _evento(
                 "tool_call", stage="local", tool=evento.tool_name,
                 arguments=evento.arguments,
             )
         elif isinstance(evento, ToolResultEvent):
+            chamadas.voltou(evento.tool_name, evento.result)
             yield _evento(
                 "tool_result", stage="local", tool=evento.tool_name,
                 result=evento.result,
@@ -452,8 +663,16 @@ async def _rodar_local(
         elif isinstance(evento, DoneEvent):
             timings = evento.timings.to_dict()
         elif isinstance(evento, ErrorEvent):
+            registro.resposta(
+                "local", model=local_modelo, text=texto,
+                tool_calls=chamadas.lista(), error=evento.message,
+            )
             yield _evento("error", stage="local", message=evento.message)
             return
+    registro.resposta(
+        "local", model=local_modelo, text=texto, timings=timings,
+        tool_calls=chamadas.lista(),
+    )
     yield _evento(
         "stage", stage="local", state="end", timings=timings,
         ms=round((time.monotonic() - inicio) * 1000),
