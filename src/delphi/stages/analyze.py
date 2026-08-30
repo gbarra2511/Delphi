@@ -40,6 +40,7 @@ from delphi.analysis.bootstrap import Unit, hierarchical_bootstrap
 from delphi.analysis.correction import confusion_matrix, observed_win_rate
 from delphi.analysis.por_categoria import win_rate_by_category
 from delphi.analysis.preregistration import Preregistration
+from delphi.protocols.base import PAIR_PROTOCOLS
 from delphi.run.store import REPORT_FILE, RunStore
 
 DEFAULT_ITERATIONS = 10_000
@@ -114,6 +115,30 @@ def _verbosity(store: RunStore) -> dict | None:
     return verbosity_correlation(observacoes)
 
 
+def _vereditos_de_par(store) -> dict[tuple[str, int], str | None]:
+    """O vencedor de cada par, por unidade — **so dos protocolos de preferencia**.
+
+    O filtro nao e detalhe. `verdicts.jsonl` e um arquivo so, e `delphi label`
+    grava ali os vereditos PONTUAIS de suficiencia, com a mesma chave
+    `(case_id, sample_index)` e `winner` em `{suficiente, insuficiente,
+    ambiguo}`.
+
+    Num run que rodou `judge` E `label` — o pipeline de roteamento que a
+    plataforma suporta — este dicionario ficava com o ULTIMO veredito lido,
+    tipicamente o pontual. O kappa do juiz passava a comparar `suficiente`
+    contra `a` e colapsava, e a matriz de confusao do gold set junto.
+
+    O pior do defeito era a direcao: o relatorio dizia que o JUIZ e pessimo,
+    quando o que houve foi mistura de vocabulario. Ninguem desconfia de um numero
+    ruim que confirma a suspeita que ja se tinha.
+    """
+    return {
+        (v.case_id, v.sample_index): (v.verdict or {}).get("winner")
+        for v in store.read_verdicts()
+        if v.protocol in PAIR_PROTOCOLS
+    }
+
+
 def _human_agreement(store: RunStore) -> dict:
     """alpha entre anotadores, teto do reteste, e kappa do juiz contra consenso.
 
@@ -138,10 +163,7 @@ def _human_agreement(store: RunStore) -> dict:
 
     # 3. consenso adjudicado, e so entao o kappa do juiz contra ele.
     consenso = adjudicate(anotacoes)
-    vereditos = {
-        (v.case_id, v.sample_index): (v.verdict or {}).get("winner")
-        for v in store.read_verdicts()
-    }
+    vereditos = _vereditos_de_par(store)
     comuns = sorted(set(consenso) & set(vereditos))
     kappa = (
         cohen_kappa([vereditos[u] for u in comuns], [consenso[u] for u in comuns])
@@ -182,10 +204,7 @@ def analyze(
     # Gold set: pares em que juiz e consenso humano coexistem.
     anotacoes = store.read_annotations()
     consenso = adjudicate(anotacoes) if anotacoes else {}
-    vereditos = {
-        (v.case_id, v.sample_index): (v.verdict or {}).get("winner")
-        for v in store.read_verdicts()
-    }
+    vereditos = _vereditos_de_par(store)
     gold = [
         (vereditos[u], consenso[u]) for u in sorted(set(consenso) & set(vereditos))
     ]

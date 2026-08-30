@@ -37,6 +37,22 @@ INCONSISTENT = "inconsistente"
 ORDER_AB = "ab"
 ORDER_BA = "ba"
 
+#: Os protocolos cujo veredito e uma PREFERENCIA entre duas respostas.
+#:
+#: Existe porque `verdicts.jsonl` e um arquivo SO, e `delphi label` grava ali os
+#: vereditos pontuais de suficiencia — mesma chave `(case_id, sample_index)`, e
+#: `winner` em `{suficiente, insuficiente, ambiguo}` em vez de `{a, b, empate}`.
+#:
+#: Num run que rodou `judge` E `label` — que e exatamente o pipeline de
+#: roteamento que a plataforma suporta — quem monta um dicionario por chave sem
+#: filtrar fica com o ULTIMO veredito lido, tipicamente o pontual. Dai o kappa
+#: do juiz passa a comparar `suficiente` contra `a`, e colapsa.
+#:
+#: O defeito e silencioso e aponta para o lado errado: o relatorio diz que o
+#: juiz e pessimo quando o que houve foi mistura de vocabulario. Quem le
+#: `read_verdicts()` para falar de preferencia filtra por isto.
+PAIR_PROTOCOLS = ("pairwise", "jury")
+
 
 @dataclass(frozen=True)
 class JudgeRequest:

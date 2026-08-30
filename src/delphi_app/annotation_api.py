@@ -103,11 +103,37 @@ def create_annotation_router(
         # `append_annotation`, que faz `mkdir(parents=True)` antes de escrever.
         return abrir_run(runs_dir, run_id)
 
+    def _chaves_do_run(store: RunStore) -> list[str]:
+        """As chaves dos modelos comparados, lidas do MANIFESTO do run.
+
+        Estava cravado `["a", "b"]`. `Profile.model_keys` e configuravel, entao
+        um estudo com `model_keys: [base, tuned]` produzia **fila de anotacao
+        vazia** — `pair_samples` nao achava par nenhum, `build_assignments`
+        recebia lista vazia, e a tela dizia "nada para anotar" sem erro nenhum.
+
+        Na pratica o gold set humano so existia em run cujas chaves fossem
+        literalmente `a` e `b`, e nada avisava o contrario. Um silencio caro: sem
+        gold set nao ha calibracao, e sem calibracao a taxa de vitoria e crua.
+
+        A fonte e o MANIFESTO e nao um perfil injetado no servidor porque o run e
+        o artefato: dois runs no mesmo disco podem ter comparado chaves
+        diferentes, e o perfil de hoje nao descreve o run de ontem.
+
+        Manifesto ilegivel ou sem modelos cai em `["a", "b"]` — o default
+        historico, que mantem funcionando todo run gravado antes deste campo ser
+        lido.
+        """
+        try:
+            chaves = [m.key for m in store.read_manifest().models if m.key]
+        except Exception:  # noqa: BLE001 — manifesto ausente nao derruba a fila
+            chaves = []
+        return chaves or ["a", "b"]
+
     def _fila(run_id: str, quem: list[str] | None = None) -> list:
         """Reconstroi a fila. Deterministica, entao nao precisa ser persistida."""
         store = _store(run_id)
         casos = {c.id: c for c in store.read_cases()}
-        pares = pair_samples(store.read_samples(), ["a", "b"])
+        pares = pair_samples(store.read_samples(), _chaves_do_run(store))
         return build_assignments(
             pares,
             quem or annotators,
@@ -133,7 +159,12 @@ def create_annotation_router(
             try:
                 store = RunStore.open(caminho)
                 manifesto = store.read_manifest()
-                pares = pair_samples(store.read_samples(), ["a", "b"])
+                # As chaves saem do manifesto DESTE run, e nao de `["a", "b"]`
+                # cravado. Aqui o defeito era mais grave que na fila: sem par, o
+                # `continue` abaixo tira o run da LISTA — ele nao aparecia na
+                # tela de anotacao, e nao havia como chegar nele nem por engano.
+                chaves = [m.key for m in manifesto.models if m.key] or ["a", "b"]
+                pares = pair_samples(store.read_samples(), chaves)
             except (FileNotFoundError, OSError, KeyError):
                 continue  # diretorio incompleto nao derruba a listagem
             if not pares:
