@@ -133,7 +133,7 @@ bloqueia a PoC, porque ela roda pelo CLI.
 
 | Gap | Custo | Serve à PoC? |
 |---|---|---|
-| **Conversations ganha escritor** — Arena/Routing gravam no store novo em vez de `sessions.py` | ~1 dia | Não diretamente. Mas encerra o órfão mais visível |
+| ~~**Conversations ganha escritor**~~ | ✅ feito em 2026-08-30 | — |
 | **Assets vindo de tool call** — ferramenta passa a devolver mídia | ~1 dia | A Morada **não declara ferramenta nenhuma** hoje. Serve ao perfil de referência |
 
 Se você quiser fechar os dois, são +2 dias e a plataforma para de ter buraco.

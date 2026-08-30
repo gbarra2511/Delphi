@@ -527,10 +527,14 @@ Aceita `image/jpeg` e `image/png`, **decidido pelo conteúdo**, nunca pelo nome 
 pelo `Content-Type`. E o arquivo precisa **terminar** onde o formato diz que
 termina — cabeçalho válido não prova que há imagem.
 
-> ⚠️ **[ÓRFÃO]** A tela **Conversations** lê este store. A **Arena** escreve no
-> `SessionStore` (`sessions/*.json`), que é o sistema antigo, e o **Relay** não
-> persiste. Nada liga os dois. O critério de MVP da spec — *"uma conversa de
-> Arena ou Relay sobrevive a um F5"* — **não está cumprido**.
+> ✅ **Fechado em 2026-08-30.** A Arena e o Roteamento gravam neste store, e
+> `sessions.py` saiu. O critério de MVP da spec — *"uma conversa de Arena ou
+> Relay sobrevive a um F5"* — **está cumprido**, verificado com o servidor no ar.
+>
+> O servidor é dono do id: o cliente adota o que `criar()` gera. E gravação que
+> falha **não derruba a conversa** — vira log mais um quadro `storage` no
+> stream, porque perder a resposta que já está na tela seria trocar um problema
+> pequeno por um grande.
 
 > ⚠️ **[ÓRFÃO] O produtor de ativo é a TOOL CALL, e ele não existe.** Os dois
 > backends já **leem** `RespostaGravada.assets`; nada escreve. O contrato de
@@ -635,7 +639,7 @@ natural — `deep-linking` continua valendo, e toda rota antiga redireciona:
 | Fora da barra | Rota | Chega-se por |
 |---|---|---|
 | Bench / aptidão | `/probe` | Models |
-| Histórico de conversas | `/conversations` | Arena e Routing ⚠️ **[ÓRFÃO]** |
+| Histórico de conversas | `/conversations` | Arena e Routing |
 | Mídias | `/assets` | Conversations ⚠️ **[ÓRFÃO]** |
 | A curva de escalonamento | `/routing/curve` | Routing |
 
@@ -760,8 +764,6 @@ Store de conversas escrito pela Arena/Relay · `jury_independence` no relatório
 
 | Débito | Onde |
 |---|---|
-| Arena grava no `SessionStore`, tela lê o store novo | `api.py:379` |
-| Relay não persiste conversa | — |
 | Assets sem produtor — tool call não devolve mídia | `tools/registry.py` |
 | `jury_independence` no `report.json` sem tela | `stages/analyze.py` |
 | `--run <run-id>` na tela é na verdade um **caminho** | `study_api.py` |
