@@ -30,6 +30,14 @@ uv run delphi db status        # database state, read-only
 - **No new dependencies** without asking. Interface and error text in English;
   internal comments and names in Portuguese.
 
+## Two different jobs, two different files
+
+This file is about **building** Delphi. If you are here to **run** it for
+someone — bring it up, drive a study, or answer "it does not work" — read
+`.claude/skills/rodar-delphi/SKILL.md` instead. It carries the prerequisites,
+the gates that look like errors and are not, what costs money, and when to stop
+and ask.
+
 ## Where decisions live
 
 `docs/ONTOLOGIA.md` — **read this first.** The entities, what each one means,

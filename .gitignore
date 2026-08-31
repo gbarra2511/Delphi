@@ -116,3 +116,9 @@ node_modules/
 # pasta inteira sairia do versionamento em silencio.
 /assets/
 /conversations/
+
+# Worktrees de agente e nota de retomada. A SKILL de operacao (`.claude/skills/`)
+# e versionada de proposito: ela viaja com o repositorio e e o que permite a
+# proxima pessoa — ou o proximo agente — subir a plataforma sem tutor.
+/.claude/worktrees/
+/.claude/RESUME.md
