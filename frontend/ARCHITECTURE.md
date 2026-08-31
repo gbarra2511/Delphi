@@ -334,6 +334,29 @@ sent them. Turn 1 worked (the history is genuinely empty there), so the defect
 only appeared on turn 2, where it reads as a model limitation instead of a bug.
 Pinned by a test.
 
+### Arena context belongs to the server
+
+Arena used to rebuild every request's history from the visible React exchanges.
+That made the view the accidental owner of model memory: a tool result was
+visible in a trace, but its ordinal-to-ID relation vanished before the next
+request. Replaying the whole trace would fix that one absence by making every
+later prompt grow without bound.
+
+The owner is now the API. `SessionStore` retains the complete audit log and a
+separate bounded snapshot; `ConversationContextPolicy` compiles at most six
+canonical text turns plus an allow-listed three-result catalog workspace. The
+browser sends an opaque `?session=` identity, not chat or catalog text, and
+uses `GET /api/sessions/{id}` only to redraw an existing transcript after F5.
+Both Arena targets receive the same compiled context.
+
+The catalog workspace is data, not a replayed native tool protocol. It contains
+only ordinal, stable ID, and small structured search fields; descriptions,
+URLs, raw traces, and `role=tool` messages stay in the audit or the in-turn
+native tool loop. A new successful search replaces it, it expires after eight
+turns, and New conversation changes the opaque session ID. The full policy and
+limits live in
+[`2026-08-30-arena-context-policy-design.md`](../docs/superpowers/specs/2026-08-30-arena-context-policy-design.md).
+
 ---
 
 ## 5. Screen composition

@@ -163,7 +163,7 @@ know how to draw. The texts are made up, but the report comes out of the real
 | **Arena** | chatting with both models side by side, streaming |
 | **Probe** | a quick in-memory round — it does **not** produce a run, it is for poking around |
 | **Models** | which models go into the comparison |
-| **Tools** | what the models are allowed to call, with deterministic mocks |
+| **Tools** | what the models are allowed to call; catalog tools need a ready PostgreSQL catalog |
 | **Parameters** | temperature, context — identical for both models |
 
 The sidebar separates **Study** (Runs, Label) from **Explore** (Arena, Probe),
@@ -249,6 +249,39 @@ configuration, never by health.** If you configure a database and it stops
 answering, storage becomes unavailable and the screen tells you — it does *not*
 quietly fall back to disk. Falling back would leave half your history in each
 place with nothing saying which half.
+
+### Property catalog tool
+
+The Morada catalog is an optional PostgreSQL capability. It is never read from
+an HTTP request and it has no mock fallback: without a ready database the
+catalog-dependent schema is absent from both the Arena and the Ollama request.
+
+After configuring `DELPHI_DATABASE_URL`, import a reviewed CSV by its absolute
+path. The command validates and hashes the input before opening the database,
+creates a staging snapshot, and promotes it atomically only after the complete
+load succeeds.
+
+```powershell
+$env:DELPHI_DATABASE_URL = "postgresql://delphi:delphi@localhost:5433/delphi"
+uv run delphi db migrate
+uv run delphi catalog import --csv "C:\absolute\path\to\catalogo_imoveis.csv"
+```
+
+On Windows, no extra event-loop configuration is required. Delphi selects the
+`SelectorEventLoop` only for the PostgreSQL CLI and API server because Psycopg's
+async driver is not compatible with Windows' default Proactor loop.
+
+The import reports its snapshot id, accepted/rejected rows, SHA-256, and source
+date range. Reimporting the same file is valid and creates a new active
+snapshot; the preceding snapshot becomes retired. A failed promotion leaves the
+preceding active snapshot unchanged.
+
+The deployment-owned Morada tool declaration is intentionally local at
+`profiles/morada/ferramentas.json` and ignored by Git. This keeps a real client
+tool surface out of the versioned source tree. The versioned implementation is
+generic: it recognizes catalog-dependent definitions, validates the documented
+filter fields (`mode`, `query`, `locations`, `propertyTypes`, `minBedrooms`,
+`maxPrice`), and returns at most three normalized results.
 
 ---
 
@@ -585,9 +618,9 @@ Neither model weights, nor training data, nor a real study profile. Runs are
 also kept out of version control: they contain copies of cases, text generated
 about real conversations, and human annotations.
 
-Also absent: real tool execution (the mocks are deterministic by requirement,
-not by simplification), authentication, and cloud deployment — Delphi is a
-study instrument, not production middleware.
+Also absent: authentication and cloud deployment — Delphi is a study instrument,
+not production middleware. The Morada catalog is the one real, local tool
+execution path; other reference-profile tools remain deterministic mocks.
 
 ---
 
