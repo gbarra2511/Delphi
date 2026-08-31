@@ -9,7 +9,7 @@ import {
   StatusBadge,
 } from "../../shared/ui";
 import { useT } from "../../shared/i18n";
-import { Prontidao } from "./Prontidao";
+import { Prontidao, usarProntidao } from "./Prontidao";
 
 /**
  * Rodar o estudo daqui, com o comando exato à vista antes de rodar.
@@ -80,6 +80,20 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
       ),
     [escolhido]
   );
+  /*
+    A PRONTIDÃO É LIDA AQUI, e não só desenhada.
+
+    O botão dizia "Rodar os três" mesmo com o `judge` BLOQUEADO — sem credencial
+    de jurado, a sequência gerava por horas e falhava no segundo passo. Horas de
+    GPU por um impedimento que a plataforma conhecia antes de começar, e que o
+    painel logo acima já estava exibindo.
+
+    Uma busca só, compartilhada com o painel: duas para a mesma pergunta
+    divergiriam, e a tela passaria a discordar de si mesma.
+  */
+  const prontidao = usarProntidao(
+    escolhido ?? (plano.status === "ready" ? plano.data.profile : null)
+  );
   const [aberto, setAberto] = useState(false);
   const [rodando, setRodando] = useState(false);
   const [linhas, setLinhas] = useState<string[]>([]);
@@ -103,7 +117,7 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
       const resp = await fetch("/api/study/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: dados?.profile }),
+        body: JSON.stringify({ profile: dados?.profile, until: ateOnde }),
         signal: controle.signal,
       });
       if (!resp.ok || !resp.body) {
@@ -166,6 +180,29 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
   const dados: Plano | null = plano.status === "ready" ? plano.data : null;
   const semPerfil = dados !== null && dados.profile === null;
 
+  /*
+    ATÉ ONDE DÁ PARA IR HOJE — e a resposta é entregar, não barrar.
+
+    Com o `judge` bloqueado (sem credencial de jurado), a sequência inteira
+    gerava por horas e morria no segundo passo. Desabilitar o botão seria a
+    correção óbvia e a errada: `generate` não precisa de chave nenhuma, leva
+    horas, e a pessoa pode resolver a credencial ENQUANTO a GPU trabalha.
+
+    `null` quando as três etapas estão livres — aí o botão volta a dizer
+    "rodar os três". Só a última etapa VIÁVEL entra: parar no `judge` bloqueado
+    significa rodar até o `generate`.
+  */
+  const etapas = ["generate", "judge", "analyze"] as const;
+  const prontas =
+    prontidao.status === "ready" ? prontidao.data.stages : undefined;
+  const primeiraTravada = prontas
+    ? etapas.find((e) => prontas[e] && !prontas[e].ready)
+    : undefined;
+  const ateOnde =
+    primeiraTravada && primeiraTravada !== etapas[0]
+      ? etapas[etapas.indexOf(primeiraTravada) - 1]
+      : null;
+
   return (
     <>
       <ActionButton
@@ -207,7 +244,11 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
                 icon={<PlayIcon size={15} />}
                 onClick={() => void rodar()}
               >
-                {fim ? t.estudo.rodarDeNovo : t.estudo.confirmar}
+                {fim
+                  ? t.estudo.rodarDeNovo
+                  : ateOnde
+                    ? t.estudo.rodarSoAte(ateOnde)
+                    : t.estudo.confirmar}
               </ActionButton>
             )}
           </>
@@ -261,7 +302,7 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
             vale a pena começar. Embaixo, seria a nota de rodapé de algo que a
             pessoa já decidiu fazer.
           */}
-          {!rodando && <Prontidao perfil={dados?.profile ?? null} />}
+          {!rodando && <Prontidao dados={prontidao} />}
 
           <ol className="space-y-2">
             {(dados?.steps ?? []).map((p) => (

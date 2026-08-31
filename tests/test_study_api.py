@@ -583,3 +583,66 @@ def test_o_preflight_sem_perfil_resolvido_nao_inventa_relatorio(perfis):
     assert corpo["profile"] is None
     assert corpo["checks"] == []
     assert corpo["budget"] is None
+
+
+# ── `until`: entregar o que DA para entregar ───────────────────────────────
+
+
+def test_o_estudo_pode_parar_numa_etapa(perfis):
+    """O botao "rodar os tres" ficava habilitado com o `judge` BLOQUEADO.
+
+    Sem credencial de jurado, a sequencia gerava por HORAS e morria no segundo
+    passo. Tempo de GPU perdido por um impedimento que a plataforma conhecia
+    antes de comecar — e que o painel de prontidao, logo acima do botao, ja
+    estava exibindo.
+
+    Desabilitar o botao seria a correcao obvia e a errada: `generate` nao precisa
+    de chave nenhuma, e a pessoa pode resolver a credencial ENQUANTO a GPU
+    trabalha. Entregar o que da para entregar e melhor que recusar.
+    """
+    executados = []
+    cliente = _app(
+        perfis, executor=lambda argv, **k: executados.append(argv[1]) or iter(())
+    )
+    resp = cliente.post(
+        "/api/study/run", json={"profile": "meu-estudo", "until": "generate"}
+    )
+    assert resp.status_code == 200
+    resp.read()
+
+    assert executados == ["generate"], (
+        f"parou em {executados} — `until` tem de cortar DEPOIS da etapa pedida"
+    )
+
+
+def test_sem_until_o_estudo_roda_as_tres(perfis):
+    """O padrao nao muda: quem nao pede corte continua rodando tudo.
+
+    O executor precisa IMPRIMIR o run id: sem ele na saida do `generate`, a
+    sequencia para ali de proposito — julgar um run que nao se sabe qual e daria
+    tres erros para um problema. A primeira versao deste teste devolvia saida
+    vazia e media esse comportamento achando que media o `until`.
+    """
+    executados = []
+
+    def executor(argv, **kwargs):
+        executados.append(argv[1])
+        if argv[1] == "generate":
+            yield "run_id: runs/2026-01-01T00-00-00--meu-estudo"
+
+    cliente = _app(perfis, executor=executor)
+    cliente.post("/api/study/run", json={"profile": "meu-estudo"}).read()
+    assert executados == ["generate", "judge", "analyze"]
+
+
+def test_etapa_inexistente_e_recusada_com_a_lista(perfis):
+    """`until` vem do cliente, e um valor errado nao pode virar corte silencioso.
+
+    Cortar em nada — ou pior, rodar tudo — esconderia o erro de quem chamou.
+    """
+    cliente = _app(perfis, executor=lambda argv, **k: iter(()))
+    resp = cliente.post(
+        "/api/study/run", json={"profile": "meu-estudo", "until": "julgar"}
+    )
+    assert resp.status_code == 422
+    assert "generate" in resp.text and "judge" in resp.text

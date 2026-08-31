@@ -902,6 +902,10 @@ const EN = {
     descricao: (perfil: string): string =>
       `Three steps over the profile "${perfil}". The command each one runs is below, verbatim — it is the same line you would type.`,
     confirmar: "Run all three",
+    //: Quando uma etapa POSTERIOR esta bloqueada. Entregar o que da para
+    //: entregar em vez de barrar: gerar nao precisa de credencial, leva horas, e
+    //: a pessoa resolve a chave enquanto a GPU trabalha.
+    rodarSoAte: (etapa: string): string => `Run ${etapa} only`,
     rodarDeNovo: "Run again",
     cancelar: "Cancel",
     custo: {
@@ -2157,6 +2161,7 @@ const PT: Dicionario = {
     descricao: (perfil: string): string =>
       `Três passos sobre o perfil "${perfil}". O comando de cada um está abaixo, por extenso — é a mesma linha que você digitaria.`,
     confirmar: "Rodar os três",
+    rodarSoAte: (etapa: string): string => `Rodar só o ${etapa}`,
     rodarDeNovo: "Rodar de novo",
     cancelar: "Cancelar",
     custo: {

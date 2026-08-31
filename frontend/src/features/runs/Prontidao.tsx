@@ -76,9 +76,17 @@ const TOM: Record<Severidade, Status> = {
 
 type Texto = { titulo: string; acao: string };
 
-export function Prontidao({ perfil }: { perfil: string | null }) {
-  const t = useT();
-  const dados = useResource(
+/**
+ * Busca a prontidão de um perfil.
+ *
+ * Extraído do componente porque o BOTÃO de rodar precisa dos mesmos dados: sem
+ * isto ele ficava habilitado com o `judge` bloqueado, gerava por horas e falhava
+ * no segundo passo. Duas buscas para a mesma pergunta divergiriam — e a
+ * divergência apareceria como a tela dizendo que dá para rodar enquanto o painel
+ * logo acima diz que não.
+ */
+export function usarProntidao(perfil: string | null) {
+  return useResource(
     () =>
       json<Preflight>(
         "/api/study/preflight" +
@@ -86,6 +94,14 @@ export function Prontidao({ perfil }: { perfil: string | null }) {
       ),
     [perfil]
   );
+}
+
+export function Prontidao({
+  dados,
+}: {
+  dados: ReturnType<typeof usarProntidao>;
+}) {
+  const t = useT();
 
   // Sem perfil resolvido não há estudo sobre o qual responder. Desenhar uma
   // caixa vazia seria mobília — e a tela já explica a ambiguidade acima.

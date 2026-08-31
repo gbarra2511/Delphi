@@ -109,6 +109,17 @@ class PedidoDeEstudo(BaseModel):
     #: NOME do perfil, nunca caminho. Ver a nota do modulo.
     profile: str | None = Field(default=None, max_length=120)
     quick: bool = False
+    #: Ultima etapa a rodar. `None` roda as tres.
+    #:
+    #: Existe porque o botao "rodar os tres" ficava habilitado com o `judge`
+    #: BLOQUEADO — sem credencial de jurado, a sequencia gerava por horas e
+    #: falhava no segundo passo. O tempo de GPU ia embora por um impedimento que
+    #: a plataforma conhecia antes de comecar.
+    #:
+    #: Com isto a tela oferece "rodar so o generate" em vez de barrar: gerar nao
+    #: precisa de chave nenhuma, e a pessoa pode resolver a credencial enquanto a
+    #: GPU trabalha. Entregar o que DA para entregar e melhor que recusar.
+    until: str | None = Field(default=None, max_length=20)
 
 
 def _perfis_disponiveis(raiz: Path) -> list[str]:
@@ -434,6 +445,18 @@ def create_study_router(
             )
 
         passos = plano_do_estudo(caminho, quick=pedido.quick)
+
+        if pedido.until:
+            nomes = [p.name for p in passos]
+            if pedido.until not in nomes:
+                raise HTTPException(
+                    422,
+                    f"Unknown stage {pedido.until!r}. The study has: "
+                    + ", ".join(nomes),
+                )
+            # Corta DEPOIS da etapa pedida, e nao antes: `until="generate"`
+            # significa "rode ate o generate, inclusive".
+            passos = passos[: nomes.index(pedido.until) + 1]
 
         def stream():
             try:
