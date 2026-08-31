@@ -45,6 +45,10 @@ how they relate, and where they live in the code. Before inventing a concept,
 look for its name there. It also marks what is planned but not built, and what
 exists but no screen reaches.
 
+`docs/ARQUITETURA.md` — the **flow**: who calls whom, what writes what, where
+each decision lives. Read it before moving code between layers; it explains why
+the boundary is tested rather than just that it is.
+
 `docs/superpowers/specs/` — requirements are numbered (`DB-*`, `CONV-*`,
 `AST-*`). Cite the identifier; do not restate it here.
 `frontend/ARCHITECTURE.md` — frontend structure, enforced by a test.

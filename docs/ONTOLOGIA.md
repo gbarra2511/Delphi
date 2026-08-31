@@ -799,5 +799,9 @@ do repositório.
 - **Nada de dependência nova sem perguntar.**
 - **`uv run pytest` verde antes de todo commit.**
 
+O par deste documento é `docs/ARQUITETURA.md`: aqui estão as **entidades**, lá
+está o **fluxo**. Se você procura *o que uma coisa é*, é aqui; se procura *quem
+chama quem*, é lá.
+
 Fontes de verdade, nesta ordem: o **código** > este documento >
 `docs/superpowers/specs/` > `frontend/ARCHITECTURE.md` > `AGENTS.md`.
