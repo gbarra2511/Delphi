@@ -1,5 +1,13 @@
-import { useCallback, useRef, useState } from "react";
-import { streamChat, type ChatMessage, type Timings } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  arenaApi,
+  streamChat,
+  type ChatMessage,
+  type StoredToolTrace,
+  type StoredTurn,
+  type Timings,
+} from "./api";
 
 export type TraceEntry = {
   kind: "call" | "result";
@@ -29,17 +37,84 @@ const blank = (): Answer => ({ text: "", trace: [], streaming: true });
 let counter = 0;
 const nextId = () => `x${++counter}`;
 
+const newSessionId = () => `s-${crypto.randomUUID()}`;
+
+function recoveredTrace(trace: StoredToolTrace[] | undefined): TraceEntry[] {
+  return (trace ?? []).flatMap((entry) => [
+    { kind: "call" as const, tool: entry.tool, payload: entry.arguments ?? {} },
+    { kind: "result" as const, tool: entry.tool, payload: entry.result ?? {} },
+  ]);
+}
+
+function recoveredExchanges(turns: StoredTurn[]): Exchange[] {
+  return turns.map((turn) => ({
+    id: nextId(),
+    question: turn.message,
+    answers: Object.fromEntries(
+      turn.targets.map((target) => {
+        const response = turn.responses[target];
+        return [
+          target,
+          {
+            text: response?.text ?? "",
+            trace: recoveredTrace(response?.tool_trace),
+            timings: response?.timings,
+            streaming: false,
+          },
+        ];
+      })
+    ),
+  }));
+}
+
 export function useArena() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sessionId = useRef(`s${Date.now()}`);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSession = searchParams.get("session");
+  const sessionId = useRef(searchParams.get("session") ?? newSessionId());
+  const mintedSessions = useRef(
+    new Set(searchParams.get("session") ? [] : [sessionId.current])
+  );
+
+  useEffect(() => {
+    const requested = requestedSession;
+    if (!requested) {
+      const next = new URLSearchParams(searchParams);
+      next.set("session", sessionId.current);
+      setSearchParams(next, { replace: true });
+      return;
+    }
+
+    if (requested !== sessionId.current) {
+      sessionId.current = requested;
+    }
+    if (mintedSessions.current.delete(requested)) return;
+
+    let active = true;
+    arenaApi
+      .session(requested)
+      .then(({ turns }) => {
+        if (active) setExchanges(recoveredExchanges(turns));
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestedSession, setSearchParams]);
 
   const reset = useCallback(() => {
     setExchanges([]);
     setError(null);
-    sessionId.current = `s${Date.now()}`;
-  }, []);
+    sessionId.current = newSessionId();
+    mintedSessions.current.add(sessionId.current);
+    const next = new URLSearchParams(searchParams);
+    next.set("session", sessionId.current);
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   /** Aplica uma transformacao a resposta de um modelo no ultimo exchange. */
   const patch = useCallback((model: string, fn: (a: Answer) => Answer) => {
@@ -68,16 +143,9 @@ export function useArena() {
       setBusy(true);
       setError(null);
 
-      // Historico canonico: um so, enviado identico a todos os alvos.
-      const history: ChatMessage[] =
-        presetHistory ??
-        exchanges.flatMap((x) => {
-          const first = x.answers[targets[0]];
-          const turn: ChatMessage[] = [{ role: "user", content: x.question }];
-          if (first && !first.error)
-            turn.push({ role: "assistant", content: first.text });
-          return turn;
-        });
+      // Cenarios ainda podem semear uma conversa. Nos demais casos o servidor
+      // compila o historico canonico a partir do snapshot da sessao.
+      const history: ChatMessage[] = presetHistory ?? [];
 
       const seeded: Exchange[] = presetHistory
         ? presetHistory.reduce<Exchange[]>((acc, m) => {

@@ -95,6 +95,7 @@ node_modules/
 !/profiles/delphi/**
 !/profiles/morada/
 !/profiles/morada/**
+/profiles/morada/ferramentas.json
 
 # Briefs para ferramenta de design, e rascunho de spec. Ficam fora do
 # versionamento: sao material de trabalho endereçado a um agente externo, com

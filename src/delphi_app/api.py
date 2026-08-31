@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import random
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -15,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from delphi_app.config import AppConfig
+from delphi_app.conversation_context import ConversationContextPolicy
 from delphi_app.orchestrator import Orchestrator
 from delphi_app.runtime.base import (
     DoneEvent,
@@ -42,6 +44,7 @@ from delphi_app.setup_api import create_profiles_router, create_setup_router
 from delphi_app.store.api import create_store_router
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
+from delphi_app.tools.execution import ToolExecutionRouter
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -55,6 +58,7 @@ _ROOT = Path(__file__).resolve().parent.parent.parent
 #: Falhar dizendo `rode npm run build` custa um minuto; depurar isso custa uma
 #: tarde.
 WEB_DIR = _ROOT / "frontend" / "dist"
+LOGGER = logging.getLogger(__name__)
 
 
 class MensagemDoHistorico(BaseModel):
@@ -183,10 +187,33 @@ def create_app(
     # "leia o ambiente e descubra". `create_app` e sincrona e nao le ambiente
     # nem abre conexao: quem injeta e `serve()`, e e o `lifespan` que abre o
     # pool. Sem isso, os testes que constroem o app teriam de ter um Postgres.
+    tool_state = {"router": ToolExecutionRouter(registry)}
+
+    def catalog_ready() -> bool:
+        """Whether the optional PostgreSQL catalog is ready for this request."""
+        return store_runtime is not None and store_runtime.database() is not None
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        # Recria sem executor a cada ciclo: se uma inicializacao posterior do
+        # banco falhar, nao pode restar um repositorio ligado ao pool anterior.
+        tool_state["router"] = ToolExecutionRouter(registry)
         if store_runtime is not None:
             await store_runtime.start()
+            database = store_runtime.database()
+            if database is not None:
+                from delphi_app.store.catalog.postgres import PgCatalogRepository
+                from delphi_app.tools.get_property_details import GetPropertyDetailsExecutor
+                from delphi_app.tools.search_properties import SearchPropertiesExecutor
+
+                repository = PgCatalogRepository(database)
+                tool_state["router"] = ToolExecutionRouter(
+                    registry,
+                    catalog_executors={
+                        "search": SearchPropertiesExecutor(repository),
+                        "details": GetPropertyDetailsExecutor(repository),
+                    },
+                )
         try:
             yield
         finally:
@@ -265,7 +292,13 @@ def create_app(
     app.include_router(create_store_router(store_runtime))
 
     def orchestrator() -> Orchestrator:
-        return Orchestrator(runtime, state["config"], registry)
+        return Orchestrator(
+            runtime,
+            state["config"],
+            registry,
+            router=tool_state["router"],
+            catalog_ready=catalog_ready,
+        )
 
     @app.get("/api/models")
     def get_models() -> list[dict]:
@@ -347,6 +380,11 @@ def create_app(
         else:
             seed = random.randint(1, 2**31 - 1)
 
+        policy = ConversationContextPolicy()
+        previous_snapshot = store.load_context(req.session_id) if req.session_id else None
+        compiled_context = policy.compile(previous_snapshot, _historico(req.history))
+        canonical_target = req.targets[0]
+
         async def stream() -> AsyncIterator[str]:
             texts: dict[str, str] = {}
             traces: dict[str, list] = {}
@@ -354,13 +392,21 @@ def create_app(
             pending_args: dict[tuple[str, str], dict] = {}
 
             async for event in orchestrator().run_turn(
-                req.message, req.targets, _historico(req.history), seed
+                req.message,
+                req.targets,
+                compiled_context.history,
+                seed,
+                catalog_context=compiled_context.catalog_context,
             ):
                 if isinstance(event, TokenEvent):
                     texts[event.model_key] = texts.get(event.model_key, "") + event.text
                 elif isinstance(event, ToolCallEvent):
                     pending_args[(event.model_key, event.tool_name)] = event.arguments
                 elif isinstance(event, ToolResultEvent):
+                    try:
+                        catalog_operation = registry.get(event.tool_name).catalog_operation
+                    except KeyError:
+                        catalog_operation = None
                     traces.setdefault(event.model_key, []).append(
                         {
                             "tool": event.tool_name,
@@ -368,6 +414,7 @@ def create_app(
                                 (event.model_key, event.tool_name), {}
                             ),
                             "result": event.result,
+                            "catalog_operation": catalog_operation,
                         }
                     )
                 elif isinstance(event, DoneEvent):
@@ -376,28 +423,51 @@ def create_app(
                 yield event_to_sse(event)
 
             if req.session_id:
-                store.append_turn(
-                    req.session_id,
-                    {
-                        "message": req.message,
-                        "targets": req.targets,
-                        "seed": seed,
-                        "responses": {
-                            key: {
-                                "text": texts.get(key, ""),
-                                "timings": timings.get(key, {}),
-                                "tool_trace": traces.get(key, []),
-                            }
-                            for key in req.targets
-                        },
+                record = {
+                    "message": req.message,
+                    "targets": req.targets,
+                    "canonical_target": canonical_target,
+                    "seed": seed,
+                    "responses": {
+                        key: {
+                            "text": texts.get(key, ""),
+                            "timings": timings.get(key, {}),
+                            "tool_trace": traces.get(key, []),
+                        }
+                        for key in req.targets
                     },
+                }
+                try:
+                    store.append_turn(req.session_id, record)
+                except OSError:
+                    LOGGER.exception("Could not append Arena session audit record")
+                next_snapshot = policy.advance(
+                    previous_snapshot,
+                    message=req.message,
+                    answer=texts.get(canonical_target, ""),
+                    trace=traces.get(canonical_target, []),
                 )
+                try:
+                    store.save_context(req.session_id, next_snapshot)
+                except OSError:
+                    LOGGER.exception("Could not save Arena session context snapshot")
 
         return StreamingResponse(
             stream(),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    @app.get("/api/sessions/{session_id}")
+    async def get_session(session_id: str) -> dict:
+        """Recupera a transcricao local sem executar modelos ou ferramentas."""
+        try:
+            turns = store.load(session_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid session identifier.") from exc
+        if not turns:
+            raise HTTPException(status_code=404, detail="Session not found.")
+        return {"turns": turns}
 
     # ── roteamento ao vivo ───────────────────────────────────────────────
     #
@@ -627,7 +697,7 @@ def create_app(
                 "mock_result": t.mock_result,
                 "enabled": registry.is_enabled(t.name),
             }
-            for t in registry.list()
+            for t in registry.active_definitions(catalog_ready=catalog_ready())
         ]
 
     @app.put("/api/tools/{name}")

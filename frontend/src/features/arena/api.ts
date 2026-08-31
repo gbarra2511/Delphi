@@ -15,6 +15,22 @@ export type Scenario = {
   history: ChatMessage[];
 };
 
+export type StoredToolTrace = {
+  tool: string;
+  arguments?: Record<string, unknown>;
+  result?: Record<string, unknown>;
+};
+
+export type StoredTurn = {
+  message: string;
+  targets: string[];
+  canonical_target?: string;
+  responses: Record<
+    string,
+    { text?: string; tool_trace?: StoredToolTrace[]; timings?: Timings }
+  >;
+};
+
 export type StreamEvent =
   | { type: "token"; model: string; text: string }
   | {
@@ -38,6 +54,10 @@ export type StreamEvent =
  */
 export const arenaApi = {
   scenarios: () => json<Scenario[]>("/api/scenarios"),
+  session: (sessionId: string) =>
+    json<{ turns: StoredTurn[] }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}`
+    ),
 };
 
 /**

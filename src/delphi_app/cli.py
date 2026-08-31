@@ -574,6 +574,14 @@ def build_parser() -> argparse.ArgumentParser:
     db_migrate = db_sub.add_parser("migrate", help="apply pending migrations")
     db_migrate.set_defaults(func=cmd_db_migrate)
 
+    catalog = sub.add_parser("catalog", help="import an immutable property catalog")
+    catalog_sub = catalog.add_subparsers(dest="catalog_cmd", required=True)
+    catalog_import = catalog_sub.add_parser(
+        "import", help="validate a CSV and promote it as the active catalog snapshot"
+    )
+    catalog_import.add_argument("--csv", required=True, help="path to the catalog CSV")
+    catalog_import.set_defaults(func=cmd_catalog_import)
+
     # Nao existem `db reset`, `db seed` nem `db drop`. Sao destrutivos ou
     # dependem de dominio, e um comando que apaga o banco a um `--help` de
     # distancia do que voce queria rodar e um acidente esperando acontecer.
@@ -852,9 +860,9 @@ def _rodar(corrotina):
     A fundacao e assincrona porque as rotas que gravam sao `async def` com
     `yield`. A CLI nao tem event loop, entao ela abre um so para o comando.
     """
-    import asyncio
+    from delphi_app.asyncio_runtime import run
 
-    return asyncio.run(corrotina)
+    return run(corrotina)
 
 
 def _runtime():
@@ -938,4 +946,77 @@ def cmd_db_migrate(args) -> int:
 
     if status.state != "ready":
         return _fail(f"migration did not complete: {status.state}")
+    return 0
+
+
+# ── catalog ──────────────────────────────────────────────────────────────────
+
+
+def cmd_catalog_import(args) -> int:
+    """Validate a complete CSV, then import it through the normal store lifecycle."""
+    from delphi_app.store.catalog.importer import parse_csv
+    from delphi_app.store.settings import ConfiguracaoInvalida
+
+    csv_path = Path(args.csv)
+    if not csv_path.is_absolute():
+        return _fail(
+            "Catalog CSV path must be absolute. Pass an absolute path to --csv so "
+            "the imported snapshot has stable provenance."
+        )
+    try:
+        # This intentionally happens before a runtime or database is opened:
+        # malformed input must never leave a partial staging snapshot behind.
+        parsed = parse_csv(csv_path)
+    except (OSError, ValueError) as exc:
+        return _fail(f"Catalog CSV validation failed: {exc}")
+
+    try:
+        runtime = _runtime()
+    except ConfiguracaoInvalida as exc:
+        return _fail(str(exc))
+
+    if not runtime.settings.enabled:
+        return _fail(
+            "DELPHI_DATABASE_URL is not set; catalog import requires PostgreSQL. "
+            "Configure a PostgreSQL URL and run `delphi db migrate` first."
+        )
+
+    async def importar():
+        try:
+            status = await runtime.start()
+            if status.state != "ready":
+                return None, status
+
+            from delphi_app.store.catalog.postgres import PgCatalogRepository
+
+            database = runtime.database()
+            assert database is not None
+            report = await PgCatalogRepository(database).import_snapshot(
+                parsed, csv_path=csv_path
+            )
+            return report, status
+        finally:
+            await runtime.stop()
+
+    try:
+        report, status = _rodar(importar())
+    except Exception:  # noqa: BLE001 - public CLI errors must not leak DSNs
+        return _fail(
+            "Catalog import failed while creating or promoting the snapshot. "
+            "The active catalog was not changed; inspect the server log and "
+            "correct the CSV or database schema."
+        )
+    if report is None:
+        reason = f": {status.reason}" if status.reason else ""
+        return _fail(f"catalog import could not start; database is {status.state}{reason}")
+
+    print("Catalog import complete")
+    print(f"snapshot_id: {report.snapshot_id}")
+    print(f"accepted:    {report.accepted_count}")
+    print(f"rejected:    {report.rejected_count}")
+    print(f"condo sanitized: {report.condo_sanitized_count}")
+    print(f"description null: {report.description_null_count}")
+    print(f"url null: {report.url_null_count}")
+    print(f"sha256:      {report.csv_hash}")
+    print(f"source_date: {report.source_date_min} to {report.source_date_max}")
     return 0

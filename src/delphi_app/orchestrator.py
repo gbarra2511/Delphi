@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
 from typing import AsyncIterator
 
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
@@ -16,13 +17,22 @@ from delphi_app.runtime.base import (
     ToolResultEvent,
 )
 from delphi_app.tools.registry import MAX_TOOL_ITERATIONS, ToolRegistry
+from delphi_app.tools.execution import ToolExecutionRouter
 
 _SENTINEL = object()
 
 
-def build_messages(system_prompt: str, history: list[dict], message: str) -> list[dict]:
+def build_messages(
+    system_prompt: str,
+    history: list[dict],
+    message: str,
+    *,
+    catalog_context: str | None = None,
+) -> list[dict]:
     """Monta o payload canonico de mensagens. Um so, replicado por alvo."""
     messages: list[dict] = [{"role": "system", "content": system_prompt}]
+    if catalog_context:
+        messages.append({"role": "system", "content": catalog_context})
     messages.extend({"role": m["role"], "content": m["content"]} for m in history)
     messages.append({"role": "user", "content": message})
     return messages
@@ -36,10 +46,16 @@ class Orchestrator:
         runtime: RuntimeAdapter,
         config: AppConfig,
         registry: ToolRegistry,
+        router: ToolExecutionRouter | None = None,
+        catalog_ready: Callable[[], bool] | None = None,
     ) -> None:
         self._runtime = runtime
         self._config = config
         self._registry = registry
+        # O registro legado continua funcionando sem infraestrutura de catalogo:
+        # o roteador padrao delega as ferramentas nao dependentes ao registro.
+        self._router = router or ToolExecutionRouter(registry)
+        self._catalog_ready = catalog_ready or (lambda: True)
 
     async def run_turn(
         self,
@@ -47,6 +63,7 @@ class Orchestrator:
         target_keys: list[str],
         history: list[dict],
         seed: int,
+        catalog_context: str | None = None,
     ) -> AsyncIterator[StreamEvent]:
         """Executa o turno nos alvos e multiplexa os eventos.
 
@@ -56,8 +73,16 @@ class Orchestrator:
         specs = [self._config.by_key(key) for key in target_keys]
 
         params = self._config.params.with_seed(seed)
-        messages = build_messages(params.system_prompt, history, message)
-        tools = self._registry.active_schemas() or None
+        messages = build_messages(
+            params.system_prompt,
+            history,
+            message,
+            catalog_context=catalog_context,
+        )
+        # Calculado uma vez por turno: os dois modelos recebem o MESMO conjunto
+        # de schemas, e uma eventual mudanca de disponibilidade so vale no
+        # proximo turno.
+        tools = self._registry.active_schemas(catalog_ready=self._catalog_ready()) or None
 
         if len(specs) == 1:
             async for event in self._run_one(specs[0], messages, params, tools):
@@ -115,7 +140,13 @@ class Orchestrator:
                 return
 
             for call in pending:
-                result = self._registry.execute(call.tool_name, call.arguments)
+                try:
+                    result = await self._router.execute(call.tool_name, call.arguments)
+                except Exception:  # noqa: BLE001 - SSE must survive tool failures.
+                    result = {
+                        "error": "tool_execution_failed",
+                        "message": "Tool execution failed.",
+                    }
                 yield ToolResultEvent(
                     model_key=spec.key,
                     tool_name=call.tool_name,

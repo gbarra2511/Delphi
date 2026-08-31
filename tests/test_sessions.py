@@ -68,3 +68,27 @@ def test_written_file_is_valid_json(tmp_path: Path):
     store.append_turn("s1", {"message": "acentuação e emoji 🙌"})
     raw = json.loads((tmp_path / "s1.json").read_text(encoding="utf-8"))
     assert raw[0]["message"] == "acentuação e emoji 🙌"
+
+
+def test_context_sidecar_is_loaded_without_reading_audit_turns(tmp_path: Path):
+    store = SessionStore(tmp_path)
+    store.append_turn("s1", {"message": "audit"})
+    snapshot = {"version": 1, "turn_count": 1, "turns": [], "catalog": None}
+
+    store.save_context("s1", snapshot)
+
+    assert store.load_context("s1") == snapshot
+    assert (tmp_path / "s1.context.json").exists()
+
+
+def test_invalid_context_sidecar_is_safe_empty_context(tmp_path: Path):
+    store = SessionStore(tmp_path)
+    (tmp_path / "s1.context.json").write_text("{broken", encoding="utf-8")
+
+    assert store.load_context("s1") is None
+
+
+def test_context_sidecar_reuses_safe_session_id_validation(tmp_path: Path):
+    store = SessionStore(tmp_path)
+    with pytest.raises(ValueError, match="invalido"):
+        store.save_context("../fora", {"version": 1})

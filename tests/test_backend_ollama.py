@@ -100,7 +100,7 @@ def test_existe_UM_dono_do_endereco_do_ollama():
             linha for linha in texto.splitlines() if not linha.lstrip().startswith(("#", "*"))
         )
         if "11434" in codigo:
-            ofensores.append(str(arquivo.relative_to(raiz)))
+            ofensores.append(arquivo.relative_to(raiz).as_posix())
 
     assert ofensores == ["delphi/backends.py"], (
         f"o endereco do Ollama aparece em {ofensores}; o dono e "

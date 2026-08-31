@@ -451,8 +451,12 @@ def test_a_url_salva_vai_para_o_arquivo_a_0600(isolado):
 
     assert os.environ[VARIAVEL] == URL_MORTA
     assert credenciais._ler_arquivo()[CHAVE_NO_ARQUIVO] == URL_MORTA
-    modo = stat.S_IMODE(credenciais.ARQUIVO.stat().st_mode)
-    assert modo == 0o600, f"permissao {oct(modo)}"
+    # POSIX exposes the private-file mode contract; Windows/NTFS does not
+    # provide a portable equivalent for chmod(0600).  The durable credential
+    # assertions above are the cross-platform security guarantee.
+    if os.name == "posix":
+        modo = stat.S_IMODE(credenciais.ARQUIVO.stat().st_mode)
+        assert modo == 0o600, f"permissao {oct(modo)}"
 
 
 def test_nao_persistir_vale_so_para_esta_sessao(isolado):

@@ -257,3 +257,24 @@ def test_profile_tools_replace_the_seeds_entirely():
     carregaria as da Aurora junto com as suas."""
     reg = ToolRegistry.from_profile([{"name": "unica", "parameters": {}}])
     assert {t.name for t in reg.list()} == {"unica"}
+
+
+def test_profile_catalog_requirement_is_materialized_in_the_registry():
+    reg = ToolRegistry.from_profile(
+        [
+            {
+                "name": "catalog_search",
+                "parameters": {"type": "object", "properties": {}},
+                "requires_catalog": True,
+            }
+        ]
+    )
+
+    assert reg.get("catalog_search").requires_catalog is True
+
+
+def test_an_empty_profile_creates_an_empty_registry_not_the_legacy_seeds():
+    reg = ToolRegistry.from_profile([])
+
+    assert reg.list() == []
+    assert reg.active_schemas() == []

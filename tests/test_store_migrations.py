@@ -24,7 +24,9 @@ from delphi_app.store.migrations import (
 
 
 def _escrever(pasta, nome: str, sql: str = "SELECT 1;") -> None:
-    (pasta / nome).write_text(sql, encoding="utf-8")
+    # Hash and persist the exact same UTF-8 bytes.  Text mode can translate
+    # newlines on Windows, making the test's expected digest platform-specific.
+    (pasta / nome).write_bytes(sql.encode("utf-8"))
 
 
 # ── descoberta e ordenacao ──────────────────────────────────────────────────

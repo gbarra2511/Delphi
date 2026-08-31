@@ -141,7 +141,7 @@ def test_no_source_file_is_swallowed_by_gitignore():
     fontes = _arquivos_de_fonte()
     assert fontes, "nao achei fonte nenhuma — o teste esta olhando no lugar errado"
 
-    relativos = [str(p.relative_to(ROOT)) for p in fontes]
+    relativos = [p.relative_to(ROOT).as_posix() for p in fontes]
     out = subprocess.run(
         ["git", "check-ignore", "--stdin"],
         cwd=ROOT,
@@ -167,9 +167,9 @@ def test_every_source_file_is_tracked():
     """
     rastreados = set(_tracked_files())
     faltando = sorted(
-        str(p.relative_to(ROOT))
+        p.relative_to(ROOT).as_posix()
         for p in _arquivos_de_fonte()
-        if str(p.relative_to(ROOT)) not in rastreados
+        if p.relative_to(ROOT).as_posix() not in rastreados
     )
     assert faltando == [], (
         "codigo-fonte fora do versionamento:\n  " + "\n  ".join(faltando)

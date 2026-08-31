@@ -59,6 +59,44 @@ def test_registry_toggle_controls_active_schemas():
     assert ligada in active
 
 
+def test_catalog_dependent_tools_are_only_active_when_catalog_is_ready():
+    reg = ToolRegistry(
+        _tools={
+            "catalog_search": ToolDefinition(
+                name="catalog_search",
+                description="Searches catalog properties.",
+                parameters={"type": "object", "properties": {}},
+                mock_result={},
+                requires_catalog=True,
+            )
+        },
+        _enabled={"catalog_search": True},
+    )
+
+    assert reg.active_definitions(catalog_ready=False) == []
+    assert reg.active_schemas(catalog_ready=False) == []
+    assert [tool.name for tool in reg.active_definitions(catalog_ready=True)] == [
+        "catalog_search"
+    ]
+    assert [schema["function"]["name"] for schema in reg.active_schemas(catalog_ready=True)] == [
+        "catalog_search"
+    ]
+
+
+def test_profile_tool_keeps_catalog_operation_separate_from_its_client_name():
+    """A local profile may select a handler without putting its tool name in source dispatch."""
+    tool = ToolDefinition(
+        name="profile_specific_name",
+        description="Profile-owned catalog detail lookup.",
+        parameters={"type": "object", "properties": {}},
+        mock_result={},
+        requires_catalog=True,
+        catalog_operation="details",
+    )
+
+    assert tool.catalog_operation == "details"
+
+
 def test_registry_upsert_adds_and_replaces():
     reg = ToolRegistry()
     before = len(reg.list())

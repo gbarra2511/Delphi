@@ -10,7 +10,7 @@ from delphi_app.runtime.base import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from delphi_app.tools.registry import ToolRegistry
+from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 from tests.fakes import FakeRuntime, RecordedCall
 
 MODEL_A = ModelSpec(key="a", label="A", ollama_name="morada-base", gguf_path="/tmp/a.gguf")
@@ -21,6 +21,21 @@ _T = Timings(ttft_ms=1, prompt_tokens=1, tokens_generated=1, generation_ms=10, t
 
 def _config() -> AppConfig:
     return AppConfig(models=[MODEL_A, MODEL_B], params=GenerationParams())
+
+
+def _catalog_registry() -> ToolRegistry:
+    return ToolRegistry(
+        _tools={
+            "catalog_search": ToolDefinition(
+                name="catalog_search",
+                description="Search the catalog.",
+                parameters={"type": "object", "properties": {}},
+                mock_result={},
+                requires_catalog=True,
+            )
+        },
+        _enabled={"catalog_search": True},
+    )
 
 
 def test_build_messages_puts_system_first():
@@ -36,6 +51,18 @@ def test_build_messages_preserves_history_order():
     ]
     msgs = build_messages("sys", history, "segunda")
     assert [m["content"] for m in msgs] == ["sys", "primeira", "resposta", "segunda"]
+
+
+def test_build_messages_places_catalog_reference_after_base_system():
+    messages = build_messages(
+        "base", [], "detail the second", catalog_context="CATALOG: id=lugarcerto:2"
+    )
+
+    assert messages[:2] == [
+        {"role": "system", "content": "base"},
+        {"role": "system", "content": "CATALOG: id=lugarcerto:2"},
+    ]
+    assert messages[-1] == {"role": "user", "content": "detail the second"}
 
 
 async def test_single_target_streams_only_that_model():
@@ -129,6 +156,34 @@ async def test_no_tools_sent_when_all_disabled():
     assert rt.calls[0].tools is None
 
 
+async def test_catalog_schema_availability_is_resolved_once_per_turn():
+    """A capability snapshot keeps both model calls on the same contract."""
+    rt = FakeRuntime(scripts={"a": ["x"], "b": ["y"]})
+    calls = 0
+
+    def unavailable() -> bool:
+        nonlocal calls
+        calls += 1
+        return False
+
+    orch = Orchestrator(rt, _config(), _catalog_registry(), catalog_ready=unavailable)
+    async for _ in orch.run_turn("m", ["a", "b"], [], seed=1):
+        pass
+
+    assert calls == 1
+    assert all(call.tools is None for call in rt.calls)
+
+
+async def test_catalog_schema_is_included_when_capability_is_ready():
+    rt = FakeRuntime(scripts={"a": ["x"]})
+    orch = Orchestrator(rt, _config(), _catalog_registry(), catalog_ready=lambda: True)
+
+    async for _ in orch.run_turn("m", ["a"], [], seed=1):
+        pass
+
+    assert [schema["function"]["name"] for schema in rt.calls[0].tools] == ["catalog_search"]
+
+
 async def test_tool_call_triggers_mock_execution_and_continuation():
     """Loop agentico: chamada -> resultado -> resposta final."""
 
@@ -169,6 +224,75 @@ async def test_tool_call_triggers_mock_execution_and_continuation():
     assert results[0].result["filtros_aplicados"] == {"nome": "Ultra"}
     assert any(isinstance(e, TokenEvent) and "Encontrei" in e.text for e in events)
     assert rt.round == 2
+
+
+async def test_router_is_awaited_and_its_result_is_reinserted_into_history():
+    class ToolThenAnswer(FakeRuntime):
+        def __init__(self):
+            super().__init__(scripts={})
+            self.round = 0
+
+        async def chat_stream(self, spec, messages, params, tools):
+            self.calls.append(RecordedCall(spec.key, [dict(m) for m in messages], params, tools))
+            self.round += 1
+            if self.round == 1:
+                yield ToolCallEvent(model_key=spec.key, tool_name="catalog_search", arguments={"mode": "sale"})
+            else:
+                yield TokenEvent(model_key=spec.key, text="done")
+            yield DoneEvent(model_key=spec.key, timings=_T)
+
+    class Router:
+        def __init__(self):
+            self.calls = []
+
+        async def execute(self, name, arguments):
+            self.calls.append((name, arguments))
+            return {"results": [], "total_shown": 0}
+
+    runtime = ToolThenAnswer()
+    router = Router()
+    orch = Orchestrator(runtime, _config(), _catalog_registry(), router=router)
+    events = [event async for event in orch.run_turn("m", ["a"], [], seed=1)]
+
+    assert router.calls == [("catalog_search", {"mode": "sale"})]
+    result = next(event for event in events if isinstance(event, ToolResultEvent))
+    assert result.result == {"results": [], "total_shown": 0}
+    assert runtime.calls[1].messages[-1] == {
+        "role": "tool",
+        "content": '{"results": [], "total_shown": 0}',
+        "name": "catalog_search",
+    }
+
+
+async def test_unexpected_router_failure_becomes_a_tool_result_and_stays_in_history():
+    class ToolThenAnswer(FakeRuntime):
+        def __init__(self):
+            super().__init__(scripts={})
+            self.round = 0
+
+        async def chat_stream(self, spec, messages, params, tools):
+            self.calls.append(RecordedCall(spec.key, [dict(m) for m in messages], params, tools))
+            self.round += 1
+            if self.round == 1:
+                yield ToolCallEvent(model_key=spec.key, tool_name="catalog_search", arguments={})
+            else:
+                yield TokenEvent(model_key=spec.key, text="recovered")
+            yield DoneEvent(model_key=spec.key, timings=_T)
+
+    class BrokenRouter:
+        async def execute(self, name, arguments):
+            raise RuntimeError("database details must not reach SSE")
+
+    runtime = ToolThenAnswer()
+    orch = Orchestrator(runtime, _config(), _catalog_registry(), router=BrokenRouter())
+    events = [event async for event in orch.run_turn("m", ["a"], [], seed=1)]
+
+    result = next(event for event in events if isinstance(event, ToolResultEvent))
+    assert result.result == {"error": "tool_execution_failed", "message": "Tool execution failed."}
+    assert runtime.calls[1].messages[-1]["content"] == (
+        '{"error": "tool_execution_failed", "message": "Tool execution failed."}'
+    )
+    assert any(isinstance(event, TokenEvent) and event.text == "recovered" for event in events)
 
 
 async def test_tool_loop_stops_at_three_iterations():

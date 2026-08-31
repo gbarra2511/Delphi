@@ -5,12 +5,13 @@ import pytest
 
 from fastapi.testclient import TestClient
 
+import delphi_app.api as api
 from delphi_app.api import create_app, event_to_sse
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
 from delphi_app.runtime.ollama import AccelerationReport
 from delphi_app.sessions import SessionStore
-from delphi_app.tools.registry import ToolRegistry
+from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 from tests.fakes import FakeRuntime
 
 MODEL_A = ModelSpec(key="a", label="Sem aug", ollama_name="m-a", gguf_path="/tmp/a.gguf")
@@ -37,8 +38,93 @@ def _client(runtime=None, scenarios_path: Path | None = None, sessions_dir: Path
     return TestClient(app)
 
 
+def _catalog_registry() -> ToolRegistry:
+    return ToolRegistry(
+        _tools={
+            "catalog_search": ToolDefinition(
+                name="catalog_search",
+                description="Search the catalog.",
+                parameters={"type": "object", "properties": {}},
+                mock_result={},
+                requires_catalog=True,
+            )
+        },
+        _enabled={"catalog_search": True},
+    )
+
+
 def _payloads(body: str) -> list[dict]:
     return [json.loads(c[6:]) for c in body.strip().split("\n\n") if c.startswith("data: ")]
+
+
+def _drain(client: TestClient, payload: dict) -> str:
+    with client.stream("POST", "/api/chat", json=payload) as response:
+        assert response.status_code == 200
+        return "".join(response.iter_text())
+
+
+def test_second_session_request_gets_catalog_reference_from_first_trace(tmp_path: Path):
+    class SearchThenAnswer(ArenaRuntime):
+        async def chat_stream(self, spec, messages, params, tools):
+            self.calls.append(
+                type("Call", (), {"model_key": spec.key, "messages": [dict(m) for m in messages]})()
+            )
+            if any(message["role"] == "tool" for message in messages):
+                yield TokenEvent(model_key=spec.key, text="Encontrei dois.")
+            else:
+                yield ToolCallEvent(model_key=spec.key, tool_name="catalog_search", arguments={})
+            yield DoneEvent(
+                model_key=spec.key,
+                timings=Timings(
+                    ttft_ms=1,
+                    prompt_tokens=1,
+                    tokens_generated=1,
+                    generation_ms=1,
+                    total_ms=1,
+                ),
+            )
+
+    registry = ToolRegistry(
+        _tools={
+            "catalog_search": ToolDefinition(
+                name="catalog_search",
+                description="Search.",
+                parameters={},
+                mock_result={
+                    "results": [
+                        {"id": "lugarcerto:353363177"},
+                        {"id": "lugarcerto:353363179"},
+                    ]
+                },
+                catalog_operation="search",
+            )
+        },
+        _enabled={"catalog_search": True},
+    )
+    runtime = SearchThenAnswer()
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        runtime,
+        registry,
+        Path("/tmp/nao_existe_arena.json"),
+        tmp_path,
+    )
+    client = TestClient(app)
+
+    _drain(client, {"message": "search", "targets": ["a"], "session_id": "s1", "seed": 1})
+    _drain(
+        client,
+        {
+            "message": "detail the second property",
+            "targets": ["a"],
+            "session_id": "s1",
+            "seed": 1,
+        },
+    )
+
+    second_request = runtime.calls[2].messages
+    assert "lugarcerto:353363179" in second_request[1]["content"]
+    assert all(message["role"] != "tool" for message in second_request[:-1])
 
 
 def test_event_to_sse_formats_token():
@@ -204,6 +290,40 @@ def test_chat_persists_session_when_id_given(tmp_path: Path):
     assert turns[0]["responses"]["a"]["text"] == "Ola"
 
 
+def test_get_session_returns_persisted_turns_only_for_existing_session(tmp_path: Path):
+    client = _client(sessions_dir=tmp_path)
+    SessionStore(tmp_path).append_turn(
+        "s1",
+        {
+            "message": "oi",
+            "targets": ["a"],
+            "canonical_target": "a",
+            "responses": {"a": {"text": "ola", "tool_trace": []}},
+        },
+    )
+
+    response = client.get("/api/sessions/s1")
+
+    assert response.status_code == 200
+    assert response.json()["turns"][0]["message"] == "oi"
+    assert client.get("/api/sessions/missing").status_code == 404
+
+
+def test_chat_keeps_sse_response_when_context_snapshot_cannot_be_saved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    client = _client(sessions_dir=tmp_path)
+
+    def fail_save_context(self, session_id, snapshot):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(SessionStore, "save_context", fail_save_context)
+
+    body = _drain(client, {"message": "oi", "targets": ["a"], "session_id": "s1"})
+
+    assert any(frame["type"] == "done" for frame in _payloads(body))
+
+
 def test_get_tools_lists_registry():
     body = _client().get("/api/tools").json()
     assert "searchPlans" in {t["name"] for t in body}
@@ -213,8 +333,84 @@ def test_get_tools_lists_registry():
 def test_toggle_tool():
     client = _client()
     assert client.post("/api/tools/searchPlans/toggle", json={"enabled": False}).status_code == 200
-    entry = next(t for t in client.get("/api/tools").json() if t["name"] == "searchPlans")
-    assert entry["enabled"] is False
+    assert "searchPlans" not in {t["name"] for t in client.get("/api/tools").json()}
+
+
+def test_tools_omit_catalog_definitions_without_a_ready_store(tmp_path: Path):
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        _catalog_registry(),
+        tmp_path / "scenarios.json",
+    )
+
+    assert TestClient(app).get("/api/tools").json() == []
+
+
+def test_tools_include_catalog_definitions_after_store_lifespan_starts(tmp_path: Path):
+    class ReadyStore:
+        def __init__(self):
+            self.started = False
+            self.stopped = False
+            self._database = object()
+
+        async def start(self):
+            self.started = True
+
+        def database(self):
+            assert self.started, "The catalog must only be composed after start()."
+            return self._database
+
+        async def stop(self):
+            self.stopped = True
+
+    store_runtime = ReadyStore()
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        _catalog_registry(),
+        tmp_path / "scenarios.json",
+        store_runtime=store_runtime,
+    )
+
+    with TestClient(app) as client:
+        body = client.get("/api/tools").json()
+        assert [tool["name"] for tool in body] == ["catalog_search"]
+
+    assert store_runtime.stopped is True
+
+
+def test_lifespan_composes_search_and_detail_catalog_operations(tmp_path: Path, monkeypatch):
+    """A ready database must compose both operations without making either a startup dependency."""
+    class ReadyStore:
+        async def start(self):
+            return None
+
+        def database(self):
+            return object()
+
+        async def stop(self):
+            return None
+
+    constructed: list[dict] = []
+
+    class RecordingRouter:
+        def __init__(self, _registry, **kwargs):
+            constructed.append(kwargs)
+
+    monkeypatch.setattr(api, "ToolExecutionRouter", RecordingRouter)
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        _catalog_registry(),
+        tmp_path / "scenarios.json",
+        store_runtime=ReadyStore(),
+    )
+
+    with TestClient(app):
+        pass
+
+    assert set(constructed[-1]["catalog_executors"]) == {"search", "details"}
 
 
 def test_toggle_unknown_tool_returns_404():

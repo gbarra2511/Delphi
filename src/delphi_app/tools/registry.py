@@ -30,6 +30,10 @@ class ToolDefinition:
     mock_handler: str | None = None
     #: Dados do handler, quando ele precisa de catalogo. Vem do perfil.
     mock_data: dict = field(default_factory=dict)
+    #: Oculta a ferramenta enquanto o catalogo nao estiver disponivel.
+    requires_catalog: bool = False
+    #: Operacao declarada pelo perfil para o dispatcher generico de catalogo.
+    catalog_operation: str | None = None
 
     def to_ollama_schema(self) -> dict:
         """Schema no formato que o Ollama espera. Nao vaza o mock_result."""
@@ -47,11 +51,12 @@ class ToolDefinition:
 class ToolRegistry:
     """CRUD de ferramentas, toggles e execucao mockada."""
 
-    _tools: dict[str, ToolDefinition] = field(default_factory=dict)
+    _tools: dict[str, ToolDefinition] | None = None
     _enabled: dict[str, bool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self._tools:
+        if self._tools is None:
+            self._tools = {}
             from delphi_app.tools.seeds import SEED_TOOLS
 
             for tool in SEED_TOOLS:
@@ -82,9 +87,20 @@ class ToolRegistry:
             raise KeyError(f"Ferramenta '{name}' nao registrada")
         self._enabled[name] = enabled
 
-    def active_schemas(self) -> list[dict]:
+    def active_definitions(self, *, catalog_ready: bool = True) -> list[ToolDefinition]:
+        """Ferramentas habilitadas que podem ser oferecidas ao modelo."""
+        return [
+            tool
+            for tool in self._tools.values()
+            if self.is_enabled(tool.name) and (catalog_ready or not tool.requires_catalog)
+        ]
+
+    def active_schemas(self, *, catalog_ready: bool = True) -> list[dict]:
         """Schemas das ferramentas ativas. Identico para todos os modelos."""
-        return [t.to_ollama_schema() for t in self._tools.values() if self.is_enabled(t.name)]
+        return [
+            tool.to_ollama_schema()
+            for tool in self.active_definitions(catalog_ready=catalog_ready)
+        ]
 
     def execute(self, name: str, arguments: dict) -> dict | str:
         """Executa o mock.
@@ -141,9 +157,9 @@ class ToolRegistry:
         """
         from delphi_app.tools.mocks import HANDLERS
 
-        # O dicionario e montado ANTES de construir: `__post_init__` carrega as
-        # sementes quando `_tools` vem vazio, e um estudo carregaria as
-        # ferramentas da empresa ficticia junto com as suas.
+        # Um dicionario explicito, inclusive vazio, representa exatamente as
+        # ferramentas do perfil. So `ToolRegistry()` sem argumentos carrega as
+        # sementes legadas.
         materializadas: dict[str, ToolDefinition] = {}
         ligadas: dict[str, bool] = {}
         for bruto in tools:
@@ -161,16 +177,12 @@ class ToolRegistry:
                 mock_result=bruto.get("mock_result", {}),
                 mock_handler=handler,
                 mock_data=bruto.get("mock_data") or {},
+                requires_catalog=bool(bruto.get("requires_catalog", False)),
+                catalog_operation=bruto.get("catalog_operation"),
             )
             materializadas[tool.name] = tool
             ligadas[tool.name] = bruto.get("enabled", True)
 
-        if not materializadas:
-            raise ValueError(
-                "Perfil sem ferramenta nenhuma. Use o registro padrao em vez de "
-                "`from_profile`, ou remova o ferramentas.json — construir vazio "
-                "carregaria as sementes da empresa ficticia por engano."
-            )
         return cls(_tools=materializadas, _enabled=ligadas)
 
     @classmethod

@@ -117,12 +117,12 @@ def test_bateria_de_exemplo_do_repo_carrega():
     assert {c.axis for c in cases} == {"objective", "conversational"}
 
 
-def test_arquivo_ausente_devolve_vazio():
-    assert load_battery(Path("/tmp/nao-existe-bateria.json")) == []
+def test_arquivo_ausente_devolve_vazio(tmp_path: Path):
+    assert load_battery(tmp_path / "nao-existe-bateria.json") == []
 
 
-def test_axis_invalido_e_erro_nomeado():
-    p = Path("/tmp/bateria-ruim.json")
+def test_axis_invalido_e_erro_nomeado(tmp_path: Path):
+    p = tmp_path / "bateria-ruim.json"
     p.write_text(json.dumps([{"id": "x", "title": "t", "message": "m", "axis": "chute"}]))
     with pytest.raises(ValueError, match="axis"):
         load_battery(p)

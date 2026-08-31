@@ -16,11 +16,13 @@ from pathlib import Path
 
 import uvicorn
 
+from delphi_app.asyncio_runtime import uvicorn_loop
 from delphi_app.api import create_app
 from delphi_app.bootstrap import check_environment
 from delphi_app.config import AppConfig, load_config
 from delphi_app.runtime.ollama import OllamaRuntime
 from delphi_app.tools.registry import ToolRegistry
+from delphi.profile import load_profile
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -28,7 +30,16 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 #: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
 #: `db` entra aqui porque `delphi db migrate` precisa rodar SEM subir o
 #: servidor — em pipeline de deploy, migrar e passo separado.
-PIPELINE = ("generate", "judge", "analyze", "label", "remote", "route", "db")
+PIPELINE = (
+    "generate",
+    "judge",
+    "analyze",
+    "label",
+    "remote",
+    "route",
+    "db",
+    "catalog",
+)
 
 
 def main() -> int:
@@ -150,7 +161,9 @@ def serve() -> int:
 
     porta = _porta()
 
-    registry = ToolRegistry.load(ROOT / "tools.json")
+    profile_dir = ROOT / "profiles" / "morada"
+    profile = load_profile(profile_dir)
+    registry = ToolRegistry.from_profile(profile.tools)
 
     # `serve()` le o ambiente e injeta; `create_app` nao le ambiente nem abre
     # conexao na construcao sincrona. O pool abre no `lifespan`, e uma URL
@@ -168,12 +181,18 @@ def serve() -> int:
         ROOT / ".judge-cache.json",
         ROOT / "runs",
         config_path,
-        ROOT / "profiles" / "delphi",
+        profile_dir,
         store_runtime=store_runtime,
     )
 
     print(f"\nDelphi em http://localhost:{porta}\n")
-    uvicorn.run(app, host="127.0.0.1", port=porta, log_level="warning")
+    uvicorn.run(
+        app,
+        host="127.0.0.1",
+        port=porta,
+        log_level="warning",
+        loop=uvicorn_loop(),
+    )
     return 0
 
 

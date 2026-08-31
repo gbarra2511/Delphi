@@ -141,7 +141,7 @@ def test_no_screen_swallows_an_error_silently():
         "app/AppShell.tsx",
     }
     ofensores = {
-        str(arquivo.relative_to(SRC))
+        arquivo.relative_to(SRC).as_posix()
         for arquivo in _fontes("features") + _fontes("app")
         if _engole(arquivo.read_text(encoding="utf-8"))
     }
@@ -572,6 +572,15 @@ def test_the_relay_history_comes_from_a_ref_not_from_state():
     )
 
 
+def test_arena_session_identity_is_url_bound_without_history_in_url():
+    fonte = (SRC / "features/arena/useArena.ts").read_text(encoding="utf-8")
+
+    assert "useSearchParams" in fonte
+    assert '"session"' in fonte
+    assert "crypto.randomUUID" in fonte
+    assert "JSON.stringify(exchanges)" not in fonte
+
+
 def test_dark_is_the_default_and_the_two_places_agree():
     """O tema escuro e o padrao, e ele esta escrito em DOIS lugares.
 
@@ -801,7 +810,7 @@ def test_no_screen_keeps_its_own_copy_of_a_preference_key():
     }
     intrusos = []
     for arquivo in _fontes("app") + _fontes("features") + _fontes("shared"):
-        rel = str(arquivo.relative_to(SRC))
+        rel = arquivo.relative_to(SRC).as_posix()
         if rel in donos:
             continue
         texto = _sem_comentario(arquivo.read_text(encoding="utf-8"))
@@ -848,7 +857,7 @@ def test_existe_UM_cliente_de_download_de_modelo():
     dono = "shared/lib/modelos.ts"
     intrusos = []
     for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
-        rel = str(arquivo.relative_to(SRC))
+        rel = arquivo.relative_to(SRC).as_posix()
         if rel == dono:
             continue
         limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
