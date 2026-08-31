@@ -1,17 +1,33 @@
-# Delphi - LLM Oracle
+# Delphi — LLM Oracle
 
-You have two language models and want to know which one is better. Delphi
-answers that with a number **that carries an error bar** — and measures how
-wrong the judge itself is before believing it.
+An **LLM oracle platform**: it tests general models — local or remote — to
+**evaluate, compare and improve** them.
 
-The difference from a testing framework fits in one sentence: **here the judge
-is a measuring instrument with a known error.** QA tools hand back "model B won
+LLM-as-a-judge is where it starts, not what it is. The first question it answers
+is *"which model is better"*, with a number **that carries an error bar**, having
+measured how wrong the judge itself is before believing it. The questions after
+that are *where* it is better, *how much* of the work can stay on the cheap local
+model, and *what to feed back into training*.
+
+The difference from a testing framework fits in one sentence: **here the judge is
+a measuring instrument with a known error.** QA tools hand back "model B won
 62%". This one hands back "62% [48–75], corrected for a judge that agrees with
-humans on 87% of cases and favours the first position on 5% of them".
+humans on 87% of cases and favours the first position on 5% of them" — and then
+hands you the preference pairs, weighted by that measured error.
 
-It was born to measure the effect of *data augmentation* on a Qwen3-4B
-fine-tune, but the core knows nothing about that study: domain, rubric, cases
-and jurors all live in a declarative profile.
+It was born to measure the effect of *data augmentation* on a Qwen3-4B fine-tune,
+but the core knows nothing about that study: domain, rubric, cases and jurors all
+live in a declarative profile.
+
+### Running it with an agent
+
+If you use Claude Code or a similar agent, the repository ships the instruction
+layer for it: **`.claude/skills/rodar-delphi/SKILL.md`**. Point the agent at the
+repo and ask it to bring Delphi up — the skill carries the prerequisites, the
+ladder of what each step unlocks, what costs money, and when it must stop and ask
+you.
+
+You do not need to know what `uv`, Ollama or GGUF are to get to a running screen.
 
 ---
 
@@ -106,6 +122,43 @@ statistical cut months later, with no GPU and no API, for free.
 
 ---
 
+## Before you spend anything: `delphi doctor`
+
+```bash
+uv run delphi doctor --profile profiles/my-study
+```
+
+It answers, in one shot, everything you would otherwise learn one failed command
+at a time — and it prints **the size of the study before you pay for it**:
+
+```
+Study: morada  (117 cases)
+
+  x No credential for 3 of 3 jurors: anthropic, gemini, openai   [blocks judge]
+      -> Set it in Settings > Keys, or export the environment variable
+  ? Contamination will not be checked                     [decide before generate]
+      -> --training-ids <file> for a publishable run, or --allow-uncontaminated
+  ! 'a' and 'b' are the same model (same digest in Ollama)
+
+  Size of the study
+       702 local generations     GPU, which is time
+      2106 judge calls           usually costs money
+        29 pairs to label        your own work
+
+  Right now:
+    generate   ready, once you decide
+    judge      blocked
+```
+
+Three severities, and the middle one is the point: `x` is **broken** — there is
+something to fix. `?` is a **fork** — nothing is broken, and the choice is yours.
+`!` means it will run and measure something other than what you meant.
+
+That last one is not hypothetical: two model names pointing at the same weights
+run the whole study and measure judge noise. Nothing errors.
+
+---
+
 ## A study, end to end
 
 ```bash
@@ -116,19 +169,67 @@ cp -r profiles/delphi profiles/my-study
 cp preregistro.example.yaml preregistro.yaml
 $EDITOR preregistro.yaml && git add preregistro.yaml && git commit -m "plan"
 
-# 3. Generate. Out comes a directory under runs/ with a timestamp in its name.
+# 3. Check what is missing, and what it will cost.
+uv run delphi doctor --profile profiles/my-study
+
+# 4. Rehearse the whole path for a fraction of the cost.
+uv run delphi generate --profile profiles/my-study --allow-uncontaminated --quick
+
+# 5. Generate for real. Out comes a directory under runs/.
 uv run delphi generate --profile profiles/my-study --allow-uncontaminated
 
-# 4. Judge. Needs at least one judge key in the environment.
+# 6. Judge. Needs at least TWO judge keys, of different families.
 uv run delphi judge --run runs/<id> --profile profiles/my-study
 
-# 5. Label: open http://localhost:8000/annotate and pick the run.
+# 7. Label: open http://localhost:8000/annotate and pick the run.
 
-# 6. Analyze.
+# 8. Analyze.
 uv run delphi analyze --run runs/<id> --preregistration preregistro.yaml
+
+# 9. Export what you learned, as training data.
+uv run delphi export --run runs/<id> --as preference > pairs.jsonl
 ```
 
-The report lives inside the run, and the **Runs** screen renders it.
+**`--run` takes a PATH, not an id** — `runs/2026-08-25T09-14-02--my-study`. The
+screen prints `<run-id>` and that misleads.
+
+**A jury of one is refused by construction.** The verdict would come out
+`inconsistent` on every pair, because the quorum needs two consistent seats. And
+the jurors must be from **different families** — three from the same one is one
+juror counted three times, and the agreement would be high by construction
+instead of by agreement.
+
+---
+
+## Feeding it back: `delphi export`
+
+Evaluating is half of it. The other half is doing something with what you found.
+
+```bash
+uv run delphi export --run runs/<id> --as preference > pairs.jsonl
+```
+
+Out comes `{prompt, chosen, rejected, weight}`, one JSON per line — the TRL
+format, ready for DPO — plus `--as sft` and `--as kto`.
+
+The `weight` is the part nobody else can give you. A human-labelled pair weighs
+`1.0`. A jury pair weighs **the measured Cohen's κ of that judge against the
+adjudicated human consensus** — the platform knows how wrong its own synthetic
+labels are, so it tells you how much to trust each one. With no gold set the
+weight comes out `null`, never a default: `0.5` written to a file becomes
+indistinguishable from a measurement.
+
+Every exclusion is counted, with a reason: ties, retests, annotator disagreement,
+and verdicts where the jury contradicted itself when the answers swapped places.
+Silent exclusion is the failure mode here — whoever exports 200 pairs and gets 40
+would train believing they had 200.
+
+> **The volume does not come from Label.** It comes from **Routing**: every
+> escalation leaves the local answer, the remote answer and the judgement that
+> rejected the local one. That is an on-policy distillation corpus, produced by
+> *using* the platform rather than by a separate labelling effort.
+
+The report lives inside the run, and the **Study** screen renders it.
 
 **Before running for real**, use `--quick` to rehearse the whole path at a
 fraction of the cost. The run comes out marked as quick mode, and the analysis
@@ -156,30 +257,32 @@ know how to draw. The texts are made up, but the report comes out of the real
 
 ## The screens
 
-| Screen | What it is for |
+Five, and each one answers a question you would actually ask:
+
+| Screen | The question |
 |---|---|
-| **Runs** | the results. Which model won, with an interval, judge health and provenance |
-| **Label** | labelling by hand, blind, to measure how wrong the judge is |
-| **Arena** | chatting with both models side by side, streaming |
-| **Probe** | a quick in-memory round — it does **not** produce a run, it is for poking around |
-| **Models** | which models go into the comparison |
-| **Tools** | what the models are allowed to call, with deterministic mocks |
-| **Parameters** | temperature, context — identical for both models |
+| **Models** | *what do I have, and what is it good for* |
+| **Arena** | *how do the two behave, side by side* |
+| **Routing** | *how much of this can stay on the local model* |
+| **Study** | *run the battery, and read the result* |
+| **Label** | *my own judgement — and the data that comes out of it* |
 
-The sidebar separates **Study** (Runs, Label) from **Explore** (Arena, Probe),
-and the split is literal: only the first group produces a publishable artefact.
-Probe runs with no swap, no jury and no bootstrap — it exists so you can look
-at answers quickly, not to support a claim.
+Four more screens exist and are reached from inside those five, or by URL:
+`/probe` (is this model fit to be a juror?), `/conversations`, `/assets`, and
+`/routing/curve` (the escalation curve).
 
-> **Careful with the word "battery".** It names two things: the *file* of
-> experiment cases, and the screen that used to carry the same name. That
-> screen became **Probe** precisely because of the collision.
+The bar used to have eight items grouped by subsystem. It now has five, grouped
+by **what you are trying to do** — which is also the order you do it in.
 
-The interface is an **artefact reader**, not a control panel: the three stages
-stay in the CLI because that is where provenance exists. A "Run" button would
-produce a run whose origin nobody can rebuild six months later.
+> A run's report opens with **two things**: the decision in one sentence, and
+> where the model wins and loses. The thirty-odd measurements — interval,
+> correction, position bias, κ, confusion matrix, swap audit — sit behind *"how
+> this was measured"*, collapsed. Auditing is for whoever came to check, not for
+> whoever came to decide.
 
-Every run is a URL — `/runs/<id>` pastes into a chat.
+The interface is an **artefact reader**, not a control panel: the pipeline stays
+in the CLI because that is where provenance exists. Every run is a URL —
+`/runs/<id>` pastes into a chat.
 
 ---
 
@@ -205,7 +308,7 @@ the read API respects the same rule, serving only counts out of `data/`.
 ## Storage: conversations and images
 
 A run is a self-sufficient directory, and that does not change. But two things
-are **not** runs, and they had nowhere to live: the Arena and Relay
+are **not** runs, and they had nowhere to live: the Arena and Routing
 conversations — the exploration that *precedes* a study — and the images that
 tools show.
 
@@ -388,15 +491,21 @@ less, and that translates straight into money.
 ```bash
 uv run delphi label  --run <id> --profile <p>   # sufficiency, per message and per model
 uv run delphi remote --run <id> --profile <p>   # answers from the remote target
-uv run delphi route  --run <id> --profile <p>   # the deferral curve
+uv run delphi route  --run <id> --profile <p>   # the escalation curve
 ```
 
-The output is a **deferral curve** — quality against the escalated fraction —
+The output is an **escalation curve** — quality against the escalated fraction —
 with a confidence band, plus the mandatory baselines: always-local,
 always-remote, **random at the same rate**, and the oracle. Random is the one
 almost everyone forgets and the most important: if a router does not beat a
 coin flip at the same escalation rate, it learned nothing about difficulty — it
 only discovered that escalating helps.
+
+> **On the word.** The literature calls this *deferral*, and the code keeps that
+> name — `src/delphi/analysis/deferral.py`, the `deferral.json` written inside a
+> run, and `GET /api/runs/{id}/deferral`. The interface does not: it is jargon,
+> and it does not tell you what the curve answers. On screen the question is
+> *how much does this save, and what does it cost in quality*.
 
 `route` calls no backend at all. With answers and labels on disk, every policy
 is a selection over a table, and that is what makes it cheap to sweep the whole
@@ -546,13 +655,13 @@ downstream should read that agreement figure as evidence.
 
 **The live room is not the study.** It judges one pair, with the same protocol
 the batch uses, so the numbers are comparable in kind. They are not a sample: one
-pair says nothing about a model, and the deferral curve and the corrected win
+pair says nothing about a model, and the escalation curve and the corrected win
 rate come from the CLI pipeline over a whole battery.
 
-**`before` routing is a prediction.** The default Relay mode decides from the
+**`before` routing is a prediction.** The default Routing mode decides from the
 message alone, before generating. It is what routing means and it is what saves
 the local generation — and it can be wrong in a way the `after` mode cannot,
-because `after` saw the actual answer. **The deferral curve measures `after`.**
+because `after` saw the actual answer. **The escalation curve measures `after`.**
 Comparing a live `before` session against that chart compares two different
 things.
 

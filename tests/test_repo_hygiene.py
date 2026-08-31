@@ -210,9 +210,14 @@ def test_every_repo_file_the_readme_cites_exists():
         "models.yaml", "preregistro.yaml", "treino.txt", "tools.json",
         "bateria.json", "profile.yaml", "contexto.md", "rubrica.yaml",
         "rubrica-suficiencia.yaml", "ferramentas.json",
-        # Saidas de run.
+        # Saidas de run. Existem DENTRO de `runs/<id>/`, nunca na raiz — e a
+        # lista estava incompleta: `deferral.json` e `decisions.jsonl` sao
+        # gravados pelo `route` do mesmo jeito que `report.json` pelo `analyze`,
+        # e o teste os acusava como citacao quebrada quando o README passou a
+        # mencionar de onde vem a curva.
         "report.json", "manifest.json", "cases.jsonl", "samples.jsonl",
-        "verdicts.jsonl", "annotations.jsonl",
+        "verdicts.jsonl", "annotations.jsonl", "deferral.json",
+        "decisions.jsonl",
     }
 
     faltando = sorted(
