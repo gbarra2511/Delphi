@@ -8,6 +8,7 @@ import { PipelineRail } from "./components/PipelineRail";
 import { RoutingTape } from "./components/RoutingTape";
 import { useResource } from "../../shared/lib/useResource";
 import { AUSENTE, duracaoMs } from "../../shared/lib/format";
+import { digestsDeResultados } from "../../shared/lib/ativos";
 import {
   Badge,
   ChevronRightIcon,
@@ -15,6 +16,7 @@ import {
   IconButton,
   LayersIcon,
   MessageIcon,
+  MidiasDaResposta,
   RAIL,
   SegmentedControl,
   SendIcon,
@@ -794,6 +796,18 @@ function Resposta({
           )}
         </p>
       )}
+
+      {/*
+        DEPOIS do texto, ao contrário do rastro de ferramentas acima.
+
+        A ordem lá é cronológica — o modelo chamou, recebeu, e só então escreveu.
+        Aqui a ordem é a da leitura: as fotos são o que a resposta APRESENTA ao
+        cliente, e pô-las antes do texto faria a mensagem começar por um anexo.
+      */}
+      <MidiasDaResposta
+        className="mt-2"
+        digests={digestsDeResultados(resposta.trace.map((c) => c.result))}
+      />
     </div>
   );
 }

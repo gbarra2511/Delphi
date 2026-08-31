@@ -1338,7 +1338,35 @@ const EN = {
       vazioDescricao:
         "Drop a JPEG or a PNG above, or pick the files from disk. Nothing else on the platform needs to change.",
       erroListar: "Could not list the assets",
+
+      // Catalogar: dizer que ESTE ativo é a ordem N de um imóvel. É o único
+      // caminho pelo qual uma foto chega a uma conversa, e por isso mora ao
+      // lado da imagem em vez de numa tela nova.
+      catalogar: "Catalogue",
+      catalogarDica:
+        "Say which media this image is. The model asks for an order number, and the catalogue is what turns that number into these bytes.",
+      catalogarImovel: "Property",
+      catalogarOrdem: "Order",
+      catalogarTipo: "Type",
+      catalogarCategoria: "Category",
+      catalogarSalvar: "Link",
+      catalogarPronto: (imovel: string, ordem: number): string =>
+        `Linked as order ${ordem} of ${imovel}.`,
+      catalogarFalhou: "Could not catalogue this asset.",
+      catalogarIncompleto: "Fill in property, order, type and category.",
     },
+  },
+
+  // As imagens que uma resposta mostrou. Namespace próprio porque quatro telas
+  // o usam — Arena, Roteamento, Conversas e o acervo —, e pendurá-lo em uma
+  // delas faria as outras três importarem a vizinha.
+  midias: {
+    mostradas: (quantas: number): string =>
+      quantas === 1
+        ? "Shown in this answer"
+        : `Shown in this answer (${quantas})`,
+    miniaturaAlt: (digest: string): string => `Image ${digest}`,
+    semBytes: "not in the store",
   },
 } satisfies Record<string, Record<string, unknown>>;
 
@@ -2522,7 +2550,29 @@ const PT: Dicionario = {
       vazioDescricao:
         "Solte um JPEG ou um PNG acima, ou escolha os arquivos no disco. Nada mais na plataforma precisa mudar.",
       erroListar: "Não foi possível listar os ativos",
+
+      catalogar: "Catalogar",
+      catalogarDica:
+        "Diga qual mídia esta imagem é. O modelo pede uma ordem, e o catálogo é o que transforma esse número nestes bytes.",
+      catalogarImovel: "Imóvel",
+      catalogarOrdem: "Ordem",
+      catalogarTipo: "Tipo",
+      catalogarCategoria: "Categoria",
+      catalogarSalvar: "Vincular",
+      catalogarPronto: (imovel: string, ordem: number): string =>
+        `Vinculado como ordem ${ordem} de ${imovel}.`,
+      catalogarFalhou: "Não foi possível catalogar este ativo.",
+      catalogarIncompleto: "Preencha imóvel, ordem, tipo e categoria.",
     },
+  },
+
+  midias: {
+    mostradas: (quantas: number): string =>
+      quantas === 1
+        ? "Mostrado nesta resposta"
+        : `Mostrados nesta resposta (${quantas})`,
+    miniaturaAlt: (digest: string): string => `Imagem ${digest}`,
+    semBytes: "fora do acervo",
   },
 };
 

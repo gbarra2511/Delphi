@@ -23,14 +23,33 @@ cliente, e um cliente hostil mente.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
 from delphi_app.store.assets.conteudo import ArmazemDeBytes
 from delphi_app.store.assets.models import AtivoRejeitado
 from delphi_app.store.cursor import montar as montar_cursor
 
 __all__ = ["create_assets_router"]
+
+
+class MidiaDoCatalogo(BaseModel):
+    """O que se afirma ao catalogar: ESTE ativo e a ordem N do imovel X.
+
+    Os tres campos sao obrigatorios porque as tres colunas sao `NOT NULL`, e por
+    uma razao anterior a do schema: `tipo` e `categoria` sao o que o catalogo em
+    TEXTO mostra ao modelo (`- T: {tipo}, O: {ordem}, C: {categoria};`).
+    Um default aqui inventaria a metade da linha que o modelo le.
+    """
+
+    #: 'foto', 'planta', 'video'… E o `T` da linha do catalogo.
+    tipo: str = Field(min_length=1)
+    #: O `C` da linha. Prosa curta: "Fachada", "Planta Tipo".
+    categoria: str = Field(min_length=1)
+    #: O digest do ativo. 64 hex — validado aqui e DE NOVO no store, que e quem
+    #: transforma digest em caminho e portanto quem nao pode confiar em ninguem.
+    asset_sha: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
 
 LIMITE_MAXIMO = 200
 
@@ -188,6 +207,68 @@ def create_assets_router(store_runtime) -> APIRouter:
     async def catalogo(property_id: str) -> dict:
         snapshot = await store().catalogo()
         return {"property_id": property_id, "media": snapshot.midias(property_id)}
+
+    @router.put("/api/catalog/{property_id}/{ordem}")
+    async def catalogar(
+        body: MidiaDoCatalogo,
+        property_id: str,
+        # `ge=1` no proprio parametro: o `CHECK` do schema tambem impoe, mas la o
+        # sintoma seria um erro de restricao do Postgres com o nome da constraint
+        # dentro. Ordem 0 produziria `O: 0` no catalogo em texto, que os modelos
+        # nunca viram — a recusa pertence a borda.
+        ordem: int = Path(ge=1),
+    ) -> dict:
+        """Diz que um ativo E a ordem N de um imovel. Idempotente por (imovel, ordem).
+
+        ## PUT, e nao POST
+
+        O store faz `ON CONFLICT (property_id, ordem) DO UPDATE`: catalogar duas
+        vezes a mesma posicao substitui, e nao acumula. Isso e um PUT — o par
+        `(imovel, ordem)` e o recurso, e o corpo e o estado dele. Com POST, quem
+        corrigisse um erro de digitacao criaria uma segunda linha e a tela
+        mostraria duas fotos para a ordem 3.
+
+        Trocar a foto de uma posicao e OPERACAO LEGITIMA, e e exatamente por isso
+        que a trilha `answer_asset` guarda digest: as conversas de ontem
+        continuam afirmando os bytes que mostraram.
+
+        ## O ativo precisa existir AGORA, mas nao e foreign key
+
+        A checagem abaixo e o unico momento em que a existencia dos bytes e
+        exigida, e ela evita o erro de digitacao que so apareceria como imagem
+        faltando numa conversa, semanas depois. Depois de gravado o vinculo e
+        DIGEST solto, de proposito: uma trilha de auditoria que quebrasse quando
+        alguem poda a tabela `asset` nao seria trilha de auditoria — e a bolha
+        aguenta digest sem bytes justamente porque esse estado e possivel.
+        """
+        alvo = store()
+        if await alvo.obter(body.asset_sha) is None:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "No asset with that digest is in the store. Upload the image "
+                    "first — the catalogue points at bytes, not at a filename."
+                ),
+            )
+
+        try:
+            await alvo.registrar_midia(
+                property_id,
+                ordem=ordem,
+                tipo=body.tipo,
+                categoria=body.categoria,
+                asset_sha=body.asset_sha,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "property_id": property_id,
+            "ordem": ordem,
+            "tipo": body.tipo,
+            "categoria": body.categoria,
+            "asset_sha": body.asset_sha,
+        }
 
     return router
 

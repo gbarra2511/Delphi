@@ -1,4 +1,4 @@
-import { json } from "../../shared/lib/http";
+import { asPut, json } from "../../shared/lib/http";
 import { AUSENTE } from "../../shared/lib/format";
 
 /**
@@ -132,11 +132,49 @@ export const assetsApi = {
   },
 
   obter: (sha: string) => json<Ativo>(`/api/assets/${encodeURIComponent(sha)}`),
+
+  /**
+   * Diz que um ativo É a ordem N de um imóvel. Idempotente por (imóvel, ordem).
+   *
+   * PUT porque o par `(imóvel, ordem)` é o recurso e o corpo é o estado dele —
+   * o store faz `ON CONFLICT … DO UPDATE`. Com POST, corrigir um erro de
+   * digitação criaria uma segunda linha, e a ordem 3 passaria a ter duas fotos.
+   */
+  catalogar: (entrada: MidiaDoCatalogo) =>
+    json<MidiaDoCatalogo & { property_id: string; ordem: number }>(
+      `/api/catalog/${encodeURIComponent(entrada.property_id)}/${entrada.ordem}`,
+      asPut({
+        tipo: entrada.tipo,
+        categoria: entrada.categoria,
+        asset_sha: entrada.asset_sha,
+      })
+    ),
 };
 
-/** A URL dos bytes. Uma linha, e ela mora aqui para não virar três na tela. */
-export const bytesDoAtivo = (sha: string) =>
-  `/api/assets/${encodeURIComponent(sha)}/bytes`;
+/**
+ * O que se afirma ao catalogar.
+ *
+ * `tipo` e `categoria` NÃO são decoração: são o `T` e o `C` da linha que o
+ * catálogo em texto mostra ao modelo — `- T: {tipo}, O: {ordem}, C: {categoria};`.
+ */
+export type MidiaDoCatalogo = {
+  property_id: string;
+  /** 1-based. `O: 0` é uma linha que os modelos nunca viram. */
+  ordem: number;
+  tipo: string;
+  categoria: string;
+  asset_sha: string;
+};
+
+/*
+  A URL dos bytes MUDOU DE CASA, e o reexport aqui é o caminho de volta.
+
+  Quatro telas mostram imagem de ativo, e `features/` não importa de
+  `features/` — regra verificada em `test_frontend_architecture.py`. A definição
+  única subiu para `shared/lib/ativos.ts`; este reexport existe para que a tela
+  do acervo continue pedindo à própria API, que é onde alguém a procura.
+*/
+export { bytesDoAtivo } from "../../shared/lib/ativos";
 
 /**
  * Tamanho de arquivo, com a resolução que a grandeza pede.

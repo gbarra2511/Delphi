@@ -42,6 +42,7 @@ from delphi_app.setup_api import create_profiles_router, create_setup_router
 from delphi_app.store.api import create_store_router
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
+from delphi_app.tools.midias import aplicar_catalogo, digests_mostrados
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -299,6 +300,39 @@ def create_app(
             (m.ollama_name for m in state["config"].models if m.key == chave), None
         )
 
+    async def catalogar_no_registro() -> None:
+        """Leva os digests do store para dentro das ferramentas, UMA vez por turno.
+
+        ## Por que aqui e nao no boot
+
+        No boot, catalogar um ativo so faria efeito depois de reiniciar o
+        servidor — e a pessoa que acabou de subir a foto veria a ferramenta
+        responder sem digest, sem nada dizendo por que. Uma leitura indexada no
+        inicio do turno resolve, e ela nao cai no caminho quente: as ferramentas
+        sao chamadas dentro do laco da geracao, e consultar la seria uma ida ao
+        banco por chamada, no meio do streaming.
+
+        ## Continua sendo SNAPSHOT
+
+        `CatalogoEmMemoria` e resolvido antes do primeiro token e nao muda ate o
+        turno fechar. Subir uma foto no meio de uma geracao nao troca o catalogo
+        debaixo dela — que e a propriedade inteira do docstring de
+        `store/assets/catalogo.py`, preservada com a janela reduzida a um turno.
+
+        ## Falhar aqui NAO derruba o turno
+
+        Mesma fronteira de `gravar_conversa`: sem armazenamento, ou com o banco
+        fora do ar, as ferramentas respondem sem digest — que e o comportamento
+        de sempre, e e melhor que uma conversa que nao acontece.
+        """
+        alvo = store_runtime.assets() if store_runtime is not None else None
+        if alvo is None:
+            return
+        try:
+            aplicar_catalogo(registry, await alvo.catalogo())
+        except Exception as exc:  # noqa: BLE001 — a fronteira da persistencia
+            logger.warning("Catalogo de midias nao aplicado as ferramentas: %s", exc)
+
     async def gravar_conversa(
         conversa_id: str | None,
         kind: str,
@@ -478,6 +512,10 @@ def create_app(
             seed = random.randint(1, 2**31 - 1)
 
         async def stream() -> AsyncIterator[str]:
+            # ANTES do primeiro token: fixa o catalogo do turno. Ver a nota de
+            # `catalogar_no_registro`.
+            await catalogar_no_registro()
+
             texts: dict[str, str] = {}
             traces: dict[str, list] = {}
             timings: dict[str, dict] = {}
@@ -521,6 +559,11 @@ def create_app(
             # na Relay ela vale 'local'|'remote'. Sem `route` nem `delivered_by`:
             # aqui nao ha decisao nem entrega — as duas respostas valem igual, e
             # e por isso que `_resposta_entregue` cai na primeira valida.
+            #
+            # `assets` sai do RESULTADO das ferramentas desta resposta, e nao de
+            # um evento proprio: quem mostrou a imagem foi a ferramenta, e o
+            # digest ja veio no retorno dela. Derivar aqui e o que garante que a
+            # trilha nunca afirme uma imagem que o modelo nao recebeu.
             answers = [
                 {
                     "role": chave,
@@ -529,6 +572,7 @@ def create_app(
                     "timings": timings.get(chave) or None,
                     "error": errors.get(chave),
                     "tool_calls": traces.get(chave, []),
+                    "assets": digests_mostrados(traces.get(chave, [])),
                 }
                 for chave in req.targets
             ]
@@ -759,6 +803,10 @@ def create_app(
         # `/api/conversations?kind=`; a tela passou a se chamar Routing, o dado
         # nao. Mudar o valor gravado invalidaria o historico ja existente e
         # exigiria migration para renomear um rotulo.
+        # O mesmo catalogo do turno da Arena, pela mesma razao. Aqui ele roda
+        # ANTES de `rodar_turno` — e o ultimo ponto sincrono antes do gerador.
+        await catalogar_no_registro()
+
         async def gravar(registro) -> tuple[str | None, str | None]:
             return await gravar_conversa(
                 req.conversation_id,

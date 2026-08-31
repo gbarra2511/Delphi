@@ -49,6 +49,7 @@ from typing import AsyncIterator
 from delphi.judge_schema import JudgePayload, PointwiseJudgment
 from delphi.routing.live import LIMIAR_PADRAO, Decisao, decidir
 from delphi.rubric import Rubric
+from delphi_app.tools.midias import digests_mostrados
 
 #: Teto de tokens da resposta remota. O mesmo de `stages/remote.py`, e pelo
 #: mesmo motivo: truncar faria o juiz rotular como insuficiente algo que era so
@@ -114,6 +115,14 @@ class Registro:
         error: str | None = None,
         tool_calls: list[dict] | None = None,
     ) -> None:
+        # `assets` e DERIVADO das chamadas, e nao um parametro a mais.
+        #
+        # Todo caminho que grava uma resposta passa por aqui — o local que
+        # terminou, o local que morreu no meio, o remoto. Um parametro exigiria
+        # que cada um deles lembrasse de preenche-lo, e o que se esquece de
+        # preencher nao quebra nada: a resposta grava, a conversa aparece, e as
+        # imagens somem so daquele caminho. Derivar torna o esquecimento
+        # impossivel.
         self.answers.append(
             {
                 "role": role,
@@ -129,6 +138,7 @@ class Registro:
                 "timings": timings or None,
                 "error": error,
                 "tool_calls": tool_calls or [],
+                "assets": digests_mostrados(tool_calls),
             }
         )
 

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from typing import Callable
 
+from delphi_app.tools.midias import CAMPO_DIGEST, CAMPO_MIDIAS
+
 #: Como o dataset real formata o catalogo de midias. Nao e escolha estetica: os
 #: modelos foram fine-tunados lendo exatamente esta forma, e mudar o formato
 #: mediria a capacidade deles de ler um formato novo.
@@ -44,6 +46,33 @@ def catalogo_de_midias(arguments: dict, data: dict) -> str:
         "Midias disponiveis (Tipo (T), Ordem (O) e Categoria (C)): \n"
         + "\n".join(linhas)
     )
+
+
+def _midia_apresentada(midia: dict) -> dict:
+    """Uma midia como o modelo (e a conversa) a recebem.
+
+    `type` e `filename` sao o que o dataset real ja devolvia, e continuam
+    primeiro e com o mesmo nome: o modelo foi fine-tunado lendo este retorno, e
+    renomear um campo mediria a capacidade dele de ler um retorno novo.
+
+    `sha256` e ACRESCENTADO, e so quando ha ativo correspondente. Sem ele a
+    conversa nao tem como saber quais BYTES a resposta mostrou — `filename` e
+    rastro, nao identidade: o mesmo `fachada.png` pode ser outra foto amanha, e
+    uma rodada que afirmou "o modelo apresentou a fachada" viraria inverificavel.
+
+    Ausente e nao `None` quando nao ha ativo. `None` seria um terceiro valor com
+    o mesmo significado, e o modelo leria uma chave que nao diz nada — enquanto a
+    ausencia e exatamente o que o catalogo esta afirmando.
+    """
+    apresentada = {
+        "type": midia["mime"],
+        "filename": midia["arquivo"],
+        "categoria": midia["categoria"],
+    }
+    digest = midia.get("asset_sha")
+    if digest:
+        apresentada[CAMPO_DIGEST] = digest
+    return apresentada
 
 
 def apresentar_imovel(arguments: dict, data: dict) -> dict:
@@ -79,14 +108,7 @@ def apresentar_imovel(arguments: dict, data: dict) -> dict:
 
     return {
         "property_id": imovel_id,
-        "medias": [
-            {
-                "type": por_ordem[_to_int(o)]["mime"],
-                "filename": por_ordem[_to_int(o)]["arquivo"],
-                "categoria": por_ordem[_to_int(o)]["categoria"],
-            }
-            for o in pedidas
-        ],
+        CAMPO_MIDIAS: [_midia_apresentada(por_ordem[_to_int(o)]) for o in pedidas],
     }
 
 
