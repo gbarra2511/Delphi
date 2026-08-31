@@ -18,12 +18,23 @@ from __future__ import annotations
 
 from typing import Callable
 
-from delphi_app.tools.midias import CAMPO_DIGEST, CAMPO_MIDIAS
+from delphi_app.tools.midias import (
+    CAMPO_DIGEST,
+    CAMPO_MIDIAS,
+    FORMATO_DA_LINHA,
+    linha_de_midia,
+)
 
 #: Como o dataset real formata o catalogo de midias. Nao e escolha estetica: os
 #: modelos foram fine-tunados lendo exatamente esta forma, e mudar o formato
 #: mediria a capacidade deles de ler um formato novo.
-_MEDIA_LINE = "- T: {tipo}, O: {ordem}, C: {categoria};"
+#:
+#: A definicao MUDOU DE CASA para `tools/midias.py` quando a rota de catalogo
+#: passou a devolver a linha pronta para a tela de curadoria: com a string escrita
+#: em dois lugares, a copia esquecida seria a que continua produzindo a linha
+#: velha. O apelido fica porque e por este nome que o teste que congela o formato
+#: procura — e ele e o unico guarda que essa string tem.
+_MEDIA_LINE = FORMATO_DA_LINHA
 
 
 def catalogo_de_midias(arguments: dict, data: dict) -> str:
@@ -38,7 +49,7 @@ def catalogo_de_midias(arguments: dict, data: dict) -> str:
         return f"Nenhuma midia encontrada para o imovel {imovel_id}."
 
     linhas = [
-        _MEDIA_LINE.format(tipo=m["tipo"], ordem=m["ordem"], categoria=m["categoria"])
+        linha_de_midia(tipo=m["tipo"], ordem=m["ordem"], categoria=m["categoria"])
         for m in sorted(catalogo["midias"], key=lambda m: m["ordem"])
     ]
     return (

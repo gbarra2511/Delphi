@@ -45,10 +45,25 @@ __all__ = [
     "CAMPO_DIGEST",
     "CAMPO_MIDIAS",
     "CHAVE_DO_CATALOGO",
+    "FORMATO_DA_LINHA",
     "aplicar_catalogo",
     "digests_de_resultado",
     "digests_mostrados",
+    "linha_de_midia",
 ]
+
+#: Como o dataset real formata UMA midia no catalogo em texto. Nao e escolha
+#: estetica: os modelos foram fine-tunados lendo exatamente esta forma, e mudar o
+#: formato mediria a capacidade deles de ler um formato novo.
+#:
+#: Mora aqui, e nao em `mocks.py`, porque ganhou um SEGUNDO leitor: a rota
+#: `GET /api/catalog/{property_id}` devolve a linha pronta para a tela de
+#: curadoria mostrar. Duas telas ou duas camadas interpolando a mesma frase e
+#: como uma delas passa a divergir — e a divergencia aqui e muda, porque uma
+#: virgula a mais continua respondendo, continua gerando, e so muda o que a
+#: rodada mede. `mocks._MEDIA_LINE` continua existindo como apelido: e o nome que
+#: o teste que congela o formato procura.
+FORMATO_DA_LINHA = "- T: {tipo}, O: {ordem}, C: {categoria};"
 
 #: A lista de midias no retorno de `present_property`.
 CAMPO_MIDIAS = "medias"
@@ -60,6 +75,22 @@ CAMPO_DIGEST = "sha256"
 
 #: Onde o `mock_data` guarda o catalogo por imovel. E o nome que o perfil usa.
 CHAVE_DO_CATALOGO = "imoveis"
+
+
+def linha_de_midia(*, tipo, ordem, categoria) -> str:
+    """UMA linha do catalogo em texto, do jeito que o modelo a le.
+
+    Funcao e nao `FORMATO_DA_LINHA.format(...)` espalhado: com a interpolacao
+    escrita em cada chamador, acrescentar um campo amanha significa achar todos —
+    e o que ficar para tras nao quebra, so passa a produzir uma linha diferente
+    da que o modelo viu no fine-tuning.
+
+    Os argumentos sao por NOME de proposito. `tipo` e `categoria` sao ambos texto
+    curto, e trocar um pelo outro numa chamada posicional produziria
+    `- T: Fachada, O: 1, C: foto;` — uma linha bem formada, aceita por tudo, e
+    errada.
+    """
+    return FORMATO_DA_LINHA.format(tipo=tipo, ordem=ordem, categoria=categoria)
 
 
 def digests_de_resultado(resultado) -> list[str]:

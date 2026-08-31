@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useResource } from "../../shared/lib/useResource";
 import { toolsApi, type Tool } from "./api";
+import { CatalogoDeMidias } from "./CatalogoDeMidias";
 import { useT } from "../../shared/i18n";
 import {
   ActionButton,
@@ -151,6 +153,11 @@ export function ToolsPage() {
 
 function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   const t = useT();
+  // `?property=…` é como a tela de Ativos entrega o imóvel que a pessoa acabou
+  // de catalogar. Sem ele, o atalho de lá desembocaria numa lista onde ela teria
+  // de procurar o que acabou de digitar.
+  const [busca] = useSearchParams();
+  const imovelDaUrl = busca.get("property");
   const [draft, setDraft] = useState(BLANK);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
     null
@@ -374,6 +381,17 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
           {status && <StatusLine status={status} />}
         </div>
       </DataCard>
+
+      {/*
+        O catálogo de mídias, DEPOIS das ferramentas e não antes.
+
+        A tela declara quais ferramentas existem; o catálogo declara o que duas
+        delas devolvem. A ordem é a da dependência: `discoverAvailableMedias` e
+        `present_property` precisam existir para o catálogo significar alguma
+        coisa, e ler o contrato delas primeiro é o que explica por que a linha
+        abaixo tem a forma que tem.
+      */}
+      <CatalogoDeMidias inicial={imovelDaUrl} />
     </PageContainer>
   );
 }

@@ -189,18 +189,20 @@ function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
   return (
     <DataCard padding="none" className="overflow-hidden">
       {/*
-        `loading="lazy"` porque a grade pode ter centenas de linhas e o
-        navegador buscaria todas de uma vez. `object-contain` sobre fundo
-        rebaixado: `cover` cortaria a imagem, e uma miniatura que corta faz
-        duas fotos diferentes parecerem a mesma.
+        `MiniaturaDeAtivo` e não um `<img>` cru: ela é quem trata digest sem
+        bytes — o estado que a rota devolve como 404 quando alguém apagou
+        `DELPHI_ASSETS_DIR` sem apagar o banco. Cru, o navegador desenhava o
+        ícone de imagem quebrada, que lê como defeito da tela.
+
+        `object-contain` sobre fundo rebaixado: `cover` cortaria a imagem, e uma
+        miniatura que corta faz duas fotos diferentes parecerem a mesma.
       */}
-      <img
-        src={bytesDoAtivo(ativo.sha256)}
+      <MiniaturaDeAtivo
+        sha={ativo.sha256}
         alt={t.armazenamento.ativos.miniaturaAlt(
           ativo.source ?? hashCurto(ativo.sha256)
         )}
-        loading="lazy"
-        className="aspect-[4/3] w-full bg-sunken object-contain"
+        className="aspect-[4/3] w-full"
       />
 
       <div className="min-w-0 space-y-2 p-4">

@@ -138,6 +138,19 @@ class PgAssetStore:
                 (property_id, ordem, tipo, categoria, asset_sha),
             )
 
+    async def remover_midia(self, property_id: str, *, ordem: int) -> None:
+        """Tira a linha da posicao. Idempotente: apagar o que nao existe e sucesso.
+
+        O ativo NAO e tocado. O catalogo diz de que arquivo e a ordem 3; apagar a
+        afirmacao nao apaga os bytes, e nao pode — as conversas de ontem
+        continuam mostrando a foto que mostraram.
+        """
+        async with self._db.transaction() as conn:
+            await conn.execute(
+                "DELETE FROM property_media WHERE property_id = %s AND ordem = %s",
+                (property_id, ordem),
+            )
+
     async def catalogo(self) -> CatalogoEmMemoria:
         """Le o catalogo INTEIRO uma vez e devolve o snapshot.
 

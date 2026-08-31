@@ -10,6 +10,7 @@ export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Metric, Hash, KeyValue } from "./Metric";
 export { MidiasDaResposta } from "./MidiasDaResposta";
+export { MiniaturaDeAtivo } from "./MiniaturaDeAtivo";
 export { ModelSeal, ModelDot, ModelRail } from "./ModelSeal";
 export { PageContainer, RAIL } from "./PageContainer";
 export { PageHeader } from "./PageHeader";
