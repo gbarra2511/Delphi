@@ -652,7 +652,7 @@ def test_the_landing_shows_every_screen_of_the_platform():
     # documentado no README como a URL que se cola no chat, e um link ja
     # compartilhado que passa a dar 404 e a forma mais barata de fazer alguem
     # desconfiar da ferramenta inteira.
-    NOME_DA_TELA = {"annotate": "Label", "probe": "Bench"}
+    NOME_DA_TELA = {"annotate": "Label", "probe": "Aptitude"}
 
     faltando = sorted(
         r for r in rotas if NOME_DA_TELA.get(r, r).lower() not in nav.lower()
@@ -995,6 +995,13 @@ def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
     Ficou em 90%, que ainda tolera a chave escrita para um estado raro — apagar
     aquela seria pior — mas nao tolera uma tela voltando a cravar texto. Conferido
     reintroduzindo os mesmos nove.
+
+    ## `bench` saiu da lista, e nao por conveniencia
+
+    O Bench foi removido, e com ele o namespace. As chaves que sobreviveram sao
+    as que nunca foram dele: as do painel de provedores de juiz, agora em
+    `provedoresDeJuiz`. `aptidao` entrou no lugar — e entrar na lista e o que
+    impede a seção nova de repetir exatamente o defeito que fechou a antiga.
     """
     fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
     corte = fonte.index("const PT: Dicionario = {")
@@ -1006,7 +1013,15 @@ def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
     )
 
     ruins = []
-    for namespace in ("bench", "juri", "procedencia", "estudo", "chaves", "routing"):
+    for namespace in (
+        "aptidao",
+        "provedoresDeJuiz",
+        "juri",
+        "procedencia",
+        "estudo",
+        "chaves",
+        "routing",
+    ):
         inicio = en.index(f"  {namespace}: {{")
         fim = en.index("\n  },", inicio)
         chaves = re.findall(r"^\s{4}(\w+):", en[inicio:fim], re.M)

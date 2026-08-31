@@ -13,8 +13,8 @@ import { RoutingRunPage } from "../features/routing/RoutingRunPage";
 import { AnnotatePage } from "../features/annotate/AnnotatePage";
 import { ArenaPage } from "../features/arena/ArenaPage";
 import { RelayPage } from "../features/relay/RelayPage";
-import { EvalPage } from "../features/eval/EvalPage";
-import { JudgePage } from "../features/eval/JudgePage";
+import { AptidaoPage } from "../features/setup/aptidao/AptidaoPage";
+import { JudgePage } from "../features/judge/JudgePage";
 import { ToolsPage } from "../features/tools/ToolsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SetupPage } from "../features/setup/SetupPage";
@@ -108,9 +108,25 @@ export const router = createBrowserRouter([
       { path: "annotate/:runId", element: <AnnotatePage /> },
 
       // ── alcancaveis de dentro de um dos cinco ────────────────────────
-      // A bancada, por Models: "este modelo serve para que?" e pergunta sobre
-      // o modelo.
-      { path: "probe", element: <EvalPage /> },
+      /*
+       * `/probe` continua existindo, e agora ele diz a verdade.
+       *
+       * Era o Bench — um SEGUNDO pipeline que rodava a bateria sem swap, sem
+       * juri, sem bootstrap e sem gravar artefato. Ele foi removido; a pergunta
+       * que valia ("este modelo serve para que?") virou a sonda de aptidao.
+       *
+       * NAO redireciona para `/models`, e a escolha e deliberada. A seção de
+       * aptidao aparece dentro de Models — e essa e a casa dela, porque a
+       * pergunta e sobre o modelo —, mas `/models` e uma tela longa e a seção
+       * fica abaixo da dobra. Um link colado num chat que leva a uma tela onde
+       * voce tem de PROCURAR o que o link prometia e so um pouco melhor que um
+       * 404: a conclusao de quem clica e que o link envelheceu.
+       *
+       * O componente e o mesmo nos dois lugares. Duas telas renderizando a
+       * mesma seção nao e duplicacao; duas IMPLEMENTACOES seriam, e era
+       * exatamente isso que o Bench era.
+       */
+      { path: "probe", element: <AptidaoPage /> },
       /*
        * As conversas de Arena e de Routing, e o acervo de imagens.
        *

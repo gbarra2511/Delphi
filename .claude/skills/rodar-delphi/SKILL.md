@@ -313,6 +313,11 @@ captura — quadro em branco é falha de subida, não sucesso.
   `--exploratory`, diga junto do número, sempre.
 - **Exigir banco para subir.**
 - **Apagar run, conversa ou ativo sem perguntar.**
+- **ESCREVER nos dados da pessoa para verificar algo.** Mandar uma mensagem na
+  Arena "só para testar" grava um turno na conversa dela; renomear uma conversa
+  muda o `updated_at` e reordena a lista. Verificar é obrigação sua — fazê-lo
+  **em dados de trabalho de alguém** não é. Suba um servidor com
+  `DELPHI_DATABASE_URL` apontando para um banco descartável, ou pergunte antes.
 - **Inventar leitura estatística.** Se o relatório diz `inconclusive`, é
   inconclusivo. Se diz `untrustworthy`, **não anuncie vencedor** — o instrumento
   está degradado, e a frase é o que fica na memória de quem leu.

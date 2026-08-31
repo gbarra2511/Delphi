@@ -82,7 +82,7 @@ CAMINHO = [
     ("montar o comando do estudo", "/api/study/plan", ("profile", "steps")),
     ("ler os runs", "/api/runs", None),
     ("rotular a mao", "/api/annotate/runs", None),
-    ("ver o juiz", "/api/eval/battery", ("judge",)),
+    ("ver o juiz", "/api/aptitude/judge", ("available", "providers")),
 ]
 
 

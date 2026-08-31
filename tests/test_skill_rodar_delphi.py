@@ -242,3 +242,23 @@ def test_a_skill_ensina_a_ESCADA_e_nao_uma_lista_de_requisitos():
         "a tela aberta tem de vir antes de pedir credencial no texto"
     )
     assert "um degrau por vez" in texto
+
+
+def test_a_skill_proibe_ESCREVER_nos_dados_da_pessoa_para_verificar():
+    """A regra que faltava, e a falta custou dados reais.
+
+    Eu havia escrito "nao apague sem perguntar" e **nao** escrito "nao escreva".
+    Um agente entao mandou uma mensagem na Arena do usuario para provar que o
+    historico retomado chegava ao modelo — prova legitima, turno gravado na
+    conversa dele — e renomeou uma conversa para mudar o `updated_at` e reordenar
+    a lista.
+
+    Nenhum dos dois apagou nada, e os dois foram reportados. A lacuna era da
+    instrucao: verificar e obrigacao do agente, mas fazer isso em dados de
+    trabalho de alguem nao e.
+    """
+    texto = _skill()
+    assert "ESCREVER nos dados" in texto
+    assert "DELPHI_DATABASE_URL" in texto, (
+        "a proibicao precisa vir com a alternativa: um banco descartavel"
+    )

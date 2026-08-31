@@ -1,4 +1,4 @@
-import { evalApi } from "./api";
+import { judgeApi } from "./api";
 import { JudgeProviders } from "./components/JudgeProviders";
 import { useResource } from "../../shared/lib/useResource";
 import { useT } from "../../shared/i18n";
@@ -15,18 +15,27 @@ import {
  * O juiz, como tela própria.
  *
  * O painel de provedores existia enterrado dentro da Sondagem — a tela que a
- * própria navegação marca como "sem rigor, não vira resultado". Quem quisesse
+ * própria navegação marcava como "sem rigor, não vira resultado". Quem quisesse
  * saber por que o julgamento não rodava precisava entrar na tela errada.
+ *
+ * Esta tela sobreviveu à remoção do Bench, e a rota `/config/judge` não mudou:
+ * o que mudou é de onde os dados vêm. Antes era `/api/eval/battery`, que
+ * misturava a lista de casos da bateria com o estado do juiz; agora é
+ * `/api/aptitude/judge`, que só responde a segunda pergunta.
+ *
+ * **Ela responde por metade da aptidão.** A outra metade — modelo LOCAL — mora
+ * em Models, porque lá a resposta só sai gerando. Aqui ela sai do ambiente e não
+ * custa chamada nenhuma: ou há credencial, ou não há assento.
  */
 export function JudgePage() {
   const t = useT();
-  const recurso = useResource(() => evalApi.battery(), []);
+  const recurso = useResource(() => judgeApi.status(), []);
 
   const cabecalho = (
     <PageHeader
       eyebrow={t.nav.settings}
       title="Judge"
-      description={t.bench.juizDescricao}
+      description={t.provedoresDeJuiz.juizDescricao}
     />
   );
 
@@ -52,26 +61,21 @@ export function JudgePage() {
       {cabecalho}
 
       <DataCard padding="lg">
-        <JudgeProviders judge={recurso.data.judge} />
+        <JudgeProviders judge={recurso.data} />
       </DataCard>
 
       <DataCard padding="lg" className="space-y-3">
-        <DataCardHeader title={t.bench.porqueMaisDeUmaFamilia} />
+        <DataCardHeader title={t.provedoresDeJuiz.porqueMaisDeUmaFamilia} />
+        {/*
+          A explicação vinha CRAVADA em inglês aqui, com a chave
+          `regraJuriTexto` já escrita nos dois idiomas e sem consumidor — o
+          mesmo defeito que a tela do Bench tinha em cinquenta e uma chaves.
+        */}
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-          The jury composition rule is strict: no juror from the same family as
-          the candidates, and the families must differ from each other. With a
-          single provider, a &ldquo;jury&rdquo; is one model answering three
-          times — perfectly correlated errors, and inter-juror agreement would
-          come out high by construction rather than by genuine accord. The
-          literature measures roughly two effectively independent votes in a
-          panel of nine similar judges.
+          {t.provedoresDeJuiz.regraJuriTexto}
         </p>
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-          Every seat in the profile declares its own provider, and a missing
-          credential in a seat is an{" "}
-          <strong className="font-semibold text-primary">error</strong>, not a
-          silent substitution: a juror that asked for Gemini and got Claude
-          would judge anyway, and lie in the manifest.
+          {t.provedoresDeJuiz.assentoNaoSubstitui}
         </p>
       </DataCard>
     </PageContainer>

@@ -1,6 +1,6 @@
 import { listarRuns, type RunListing } from "../../shared/lib/runs";
 import { setupApi, type SetupStatus } from "../../features/setup/api";
-import { json } from "../../shared/lib/http";
+import { judgeApi, type JudgeInfo } from "../../features/judge/api";
 
 /**
  * O estado da plataforma, reunido de três rotas que já existiam.
@@ -15,14 +15,6 @@ import { json } from "../../shared/lib/http";
  * não saibam — ela precisa saber tudo AO MESMO TEMPO, que é justamente o que
  * nenhuma delas fazia.
  */
-
-type JuizBruto = {
-  available: boolean;
-  provider: string | null;
-  provider_label: string;
-  reason: string | null;
-  providers: { name: string; label: string; configured: boolean }[];
-};
 
 export type EstadoDoJuiz = {
   disponivel: boolean;
@@ -49,13 +41,22 @@ export type Panorama = {
 };
 
 export async function carregarPanorama(): Promise<Panorama> {
-  const [setup, runs, bateria] = await Promise.all([
+  /*
+   * O estado do juiz saiu de `/api/eval/battery` e virou `judgeApi.status()`.
+   *
+   * Aquela rota devolvia a lista de casos da bateria do Bench COM o estado do
+   * juiz dentro, e as duas coisas nunca tiveram relação: o Bench foi removido, e
+   * o estado do juiz continua com três consumidores. Aqui só o segundo
+   * interessava, e a tela inicial carregava a bateria inteira para ler seis
+   * campos dela.
+   */
+  const [setup, runs, juiz] = await Promise.all([
     setupApi.status(),
     listarRuns(),
-    json<{ judge: JuizBruto }>("/api/eval/battery"),
+    judgeApi.status(),
   ]);
 
-  const j = bateria.judge;
+  const j: JudgeInfo = juiz;
   const familias = j.providers.filter((p) => p.configured).length;
 
   return {

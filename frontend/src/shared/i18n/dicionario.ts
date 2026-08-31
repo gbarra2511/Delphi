@@ -77,7 +77,7 @@ const EN = {
     routing: "Routing",
     arena: "Arena",
     relay: "Routing",
-    bench: "Bench",
+    aptidao: "Aptitude",
     conversas: "Conversations",
     ativos: "Assets",
     docs: "Step by step",
@@ -682,52 +682,78 @@ const EN = {
     estagioRodandoAgora: "Running now.",
   },
 
-  bench: {
-    titulo: "Battery",
-    subtitulo: (objetivos: number, conversacionais: number, seed: number) =>
-      `${objetivos} objective · ${conversacionais} conversational · fixed seed ${seed}`,
-    descricaoPrefixo: "Every case runs in",
-    modoUnico: "single mode, one model at a time",
-    descricaoSufixo:
-      "— the procedure R8 demands of any evaluative claim. In Both mode, contention for the GPU makes the columns diverge on numerical noise.",
-    progresso: (done: number, total: number) => `${done} of ${total}`,
-    rodarLote: "Run battery",
-    juiz: "Judge",
-    usarJuizNuvem: "Use a cloud judge for the conversational axis",
-    enviaCasoPara: "Sends the case and both answers to",
-    atraves: "through",
-    eixoObjetivoNuncaSai: ". The objective axis never leaves the machine.",
-    esconder: "Hide",
-    verOQueSai: "See exactly what leaves the machine",
-    eixoObjetivo: "Objective axis",
-    eixoConversacional: "Conversational axis",
-    mediaSobre: (n: number) => `mean over ${n} cases with a gold answer`,
-    nenhumCasoJulgado: "No case judged — the judge was switched off.",
-    vitorias: "wins",
-    empatesDe: (ties: number, judged: number) =>
-      `${ties} tied of ${judged} judged`,
-    loteNaoRodado: "Battery not run yet",
-    loteDescricao:
-      "Run it to compare the two models case by case, with a gold answer on the objective axis.",
-    empate: "tie",
-    vence: (letra: string) => `${letra} wins`,
-    juizIndisponivel: "judge unavailable",
-    juizFalhouEmTudo: (n: number): string =>
-      n === 1
-        ? "No case judged: the judge was on and the single call failed. This is a credential or provider problem, not a switch."
-        : `No case judged: the judge was on and all ${n} calls failed. This is a credential or provider problem, not a switch.`,
-    naoJulgado: "not judged",
-    doCache: "from cache",
-    criterio: "Criterion",
-    modeloA: "Model A",
-    modeloB: "Model B",
-    esperado: "expected",
-    obtido: "got",
+  /**
+   * A sonda de aptidao: "este modelo serve para que?".
+   *
+   * Substitui o namespace `bench`, que tinha cinquenta e uma chaves escritas nos
+   * dois idiomas e um componente que cravava os literais ingleses no JSX — com o
+   * idioma em portugues a tela continuava em ingles inteira.
+   *
+   * Metade daquelas chaves nao era do Bench: descreviam os provedores de juiz, e
+   * foram para `provedoresDeJuiz`. A outra metade descrevia um lote que nao
+   * existe mais.
+   *
+   * As chaves `motivo*` casam com o campo `reason` da resposta da sonda, que e um
+   * CODIGO. A frase e montada aqui e nao vem do servidor: prosa que chega pela
+   * rede nao tem como ser traduzida.
+   */
+  aptidao: {
+    titulo: "What is this model good for?",
+    descricao:
+      "Installed says nothing about what a model can do. These three questions decide which seats it can take — and the third one is the expensive one to discover late.",
+    sondar: "Check",
+    sondarDeNovo: "Check again",
+    assento: (letra: string) => `seat ${letra}`,
+    semModelo: "No model installed",
+    semModeloDescricao:
+      "Ollama has nothing registered yet. Pull one above, or point at a .gguf file.",
+
+    responde: "answers",
+    naoResponde: "does not answer",
+    fazToolCall: "makes a tool call",
+    naoFazToolCall: "does not make a tool call",
+    podeSerCandidato: "can be a candidate",
+    naoPodeSerCandidato: "cannot be a candidate",
+    serveDeJurado: "can be a juror",
+    naoServeDeJurado: "cannot be a juror",
+
+    oQueEleRespondeu: "What it answered",
+    gratisLocal:
+      "Probing a local model costs GPU time and no money — nothing leaves the machine.",
+    mesmaValidacaoDoLote:
+      "The juror check is the same validation the batch runs, with no leniency: a model that almost produces the verdict schema abstains in bulk, and the result comes out as a win rate over a third of the pairs with no warning.",
+
+    motivoNaoRespondeu:
+      "The probe did not complete — this says nothing about the model. Check that Ollama is up.",
+    motivoVazio: "It answered with empty text.",
+    motivoNaoChamou:
+      "The tool schema was sent and no tool call came back. The objective axis of the battery is out of reach for this model.",
+    motivoSemSuporte:
+      "The runtime refused the request: this model has no tool support at all. Not a probe failure — it is the most definitive answer this question can get.",
+    motivoOutraFerramenta:
+      "It called a tool that was not offered. It imitated the shape instead of using the schema, and in the batch this becomes an unregistered tool.",
+    motivoNaoEJson:
+      "It explained itself in prose instead of returning the object. No prompt tweak fixes this reliably.",
+    motivoCamposErrados:
+      "Valid JSON of something else. The verdict needs scores, winner and rationale.",
+    motivoSchemaRecusou:
+      "The field names are right and the shape is not — the almost-valid case, and the most treacherous of the three. It is also the only one a provider with json_schema support sometimes fixes.",
+    motivoTruncado:
+      "The verdict was cut at the probe's token ceiling, so the JSON never closed. This is a limit of the probe, not a failure of the model — the fix is a shorter rubric or a higher ceiling.",
+  },
+
+  /**
+   * Os provedores de juiz. Estas chaves vinham de `bench` e nunca foram do
+   * Bench: estavam la porque foi ali que a lista de provedores nasceu.
+   */
+  provedoresDeJuiz: {
     juizDescricao:
-      "Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it starts switched off and says what it sends before sending it.",
+      "Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it says what it sends before sending it.",
     porqueMaisDeUmaFamilia: "Why more than one family",
     regraJuriTexto:
       "The jury composition rule is strict: no juror from the same family as the candidates, and the families must differ from each other. With a single provider, a “jury” is one model answering three times — perfectly correlated errors, and inter-juror agreement would come out high by construction rather than by genuine accord. The literature measures roughly two effectively independent votes in a panel of nine similar judges.",
+    assentoNaoSubstitui:
+      "Every seat in the profile declares its own provider, and a missing credential in a seat is an error, not a silent substitution: a juror that asked for Gemini and got Claude would judge anyway, and lie in the manifest.",
     emUso: "in use",
     emUsoDica:
       "This is the one that runs when the judge is on. JUDGE_PROVIDER switches it.",
@@ -1141,17 +1167,6 @@ const EN = {
     escreveEm: "Writes to",
     descricao:
       "The two models that go into the comparison. Each one needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
-    /*
-     * A BANCADA ENTRA POR AQUI, e não pela barra lateral.
-     *
-     * `/probe` saiu da navegação porque ninguém adivinha o que "Bench" é a
-     * partir de uma linha numa coluna de 224px. A pergunta que a tela responde
-     * — "este modelo serve para quê?" — é uma pergunta SOBRE O MODELO, então o
-     * lugar dela é ao lado dos modelos, onde ela já tem contexto.
-     */
-    abrirBench: "Try it on the bench",
-    abrirBenchDica:
-      "A quick batch over a set of cases: no jury, no position swap, no bootstrap. Nothing from there leaves as a finding.",
   },
 
   /**
@@ -1420,7 +1435,7 @@ const PT: Dicionario = {
     routing: "Roteamento",
     arena: "Arena",
     relay: "Roteamento",
-    bench: "Bancada",
+    aptidao: "Aptidão",
     conversas: "Conversas",
     ativos: "Ativos",
     docs: "Passo a passo",
@@ -1954,53 +1969,59 @@ const PT: Dicionario = {
     estagioRodandoAgora: "Rodando agora.",
   },
 
-  bench: {
-    titulo: "Lote",
-    subtitulo: (objetivos: number, conversacionais: number, seed: number) =>
-      `${objetivos} objetivo · ${conversacionais} conversacional · seed fixa ${seed}`,
-    descricaoPrefixo: "Todo caso roda em",
-    modoUnico: "modo único, um modelo por vez",
-    descricaoSufixo:
-      "— o procedimento que R8 exige de qualquer afirmação avaliativa. No modo Ambos, a disputa pela GPU faz as colunas divergirem por ruído numérico.",
-    progresso: (done: number, total: number) => `${done} de ${total}`,
-    rodarLote: "Rodar lote",
-    juiz: "Juiz",
-    usarJuizNuvem: "Usar um juiz na nuvem para o eixo conversacional",
-    enviaCasoPara: "Envia o caso e as duas respostas para",
-    atraves: "por meio de",
-    eixoObjetivoNuncaSai: ". O eixo objetivo nunca sai da máquina.",
-    esconder: "Esconder",
-    verOQueSai: "Ver exatamente o que sai da máquina",
-    eixoObjetivo: "Eixo objetivo",
-    eixoConversacional: "Eixo conversacional",
-    mediaSobre: (n: number) =>
-      `média sobre ${n} casos com resposta de referência`,
-    nenhumCasoJulgado: "Nenhum caso julgado — o juiz estava desligado.",
-    vitorias: "vitórias",
-    empatesDe: (ties: number, judged: number) =>
-      `${ties} empatados de ${judged} julgados`,
-    loteNaoRodado: "O lote ainda não rodou",
-    loteDescricao:
-      "Rode para comparar os dois modelos caso a caso, com resposta de referência no eixo objetivo.",
-    empate: "empate",
-    vence: (letra: string) => `${letra} vence`,
-    juizIndisponivel: "juiz indisponível",
-    juizFalhouEmTudo: (n: number): string =>
-      n === 1
-        ? "Nenhum caso julgado: o juiz estava ligado e a única chamada falhou. É problema de credencial ou de provedor, não de interruptor."
-        : `Nenhum caso julgado: o juiz estava ligado e todas as ${n} chamadas falharam. É problema de credencial ou de provedor, não de interruptor.`,
-    naoJulgado: "não julgado",
-    doCache: "do cache",
-    criterio: "Critério",
-    modeloA: "Modelo A",
-    modeloB: "Modelo B",
-    esperado: "esperado",
-    obtido: "obtido",
+  aptidao: {
+    titulo: "Este modelo serve para quê?",
+    descricao:
+      "Instalado não diz nada sobre o que um modelo consegue fazer. Estas três perguntas decidem quais assentos ele pode ocupar — e a terceira é a caríssima de descobrir tarde.",
+    sondar: "Sondar",
+    sondarDeNovo: "Sondar de novo",
+    assento: (letra: string) => `assento ${letra}`,
+    semModelo: "Nenhum modelo instalado",
+    semModeloDescricao:
+      "O Ollama ainda não tem nada registrado. Baixe um acima, ou aponte para um arquivo .gguf.",
+
+    responde: "responde",
+    naoResponde: "não responde",
+    fazToolCall: "faz tool call",
+    naoFazToolCall: "não faz tool call",
+    podeSerCandidato: "pode ser candidato",
+    naoPodeSerCandidato: "não pode ser candidato",
+    serveDeJurado: "serve de jurado",
+    naoServeDeJurado: "não serve de jurado",
+
+    oQueEleRespondeu: "O que ele respondeu",
+    gratisLocal:
+      "Sondar um modelo local custa tempo de GPU e dinheiro nenhum — nada sai da máquina.",
+    mesmaValidacaoDoLote:
+      "A checagem do jurado é a mesma validação que o lote faz, sem nenhuma tolerância: um modelo que quase produz o schema de veredito se abstém em massa, e o resultado sai como uma taxa de vitória sobre um terço dos pares, sem nenhum aviso.",
+
+    motivoNaoRespondeu:
+      "A sonda não chegou a rodar — isto não diz nada sobre o modelo. Confira se o Ollama está de pé.",
+    motivoVazio: "Ele respondeu com texto em branco.",
+    motivoNaoChamou:
+      "O schema da ferramenta foi enviado e nenhuma chamada voltou. O eixo objetivo da bateria está fora do alcance deste modelo.",
+    motivoSemSuporte:
+      "O runtime recusou a requisição: este modelo não tem suporte a ferramentas. Não é falha da sonda — é a resposta mais definitiva que esta pergunta pode receber.",
+    motivoOutraFerramenta:
+      "Ele chamou uma ferramenta que não foi oferecida. Imitou a forma em vez de usar o schema, e no lote isso vira ferramenta não registrada.",
+    motivoNaoEJson:
+      "Ele explicou em prosa em vez de devolver o objeto. Não há ajuste de prompt que resolva isso com confiabilidade.",
+    motivoCamposErrados:
+      "JSON válido de outra coisa. O veredito precisa de scores, winner e rationale.",
+    motivoSchemaRecusou:
+      "Os nomes dos campos estão certos e a forma não — o caso quase válido, e o mais traiçoeiro dos três. É também o único que um provedor com suporte a json_schema às vezes resolve.",
+    motivoTruncado:
+      "O veredito foi cortado no teto de tokens da sonda, e o JSON nunca fechou. É limite da sonda, não falha do modelo — o conserto é uma rubrica mais curta ou um teto maior.",
+  },
+
+  provedoresDeJuiz: {
     juizDescricao:
-      "Quem compara as respostas dos dois modelos. É o único ponto da plataforma em que algo sai da sua máquina — por isso começa desligado e diz o que envia antes de enviar.",
+      "Quem compara as respostas dos dois modelos. É o único ponto da plataforma em que algo sai da sua máquina — por isso ele diz o que envia antes de enviar.",
     porqueMaisDeUmaFamilia: "Por que mais de uma família",
     regraJuriTexto:
       "A regra de composição do júri é estrita: nenhum jurado da mesma família dos candidatos, e as famílias precisam diferir entre si. Com um único provedor, um “júri” é um modelo respondendo três vezes — erros perfeitamente correlacionados, e a concordância entre jurados sairia alta por construção, não por acordo genuíno. A literatura mede cerca de dois votos efetivamente independentes num painel de nove juízes parecidos.",
+    assentoNaoSubstitui:
+      "Cada assento do perfil declara o próprio provedor, e uma credencial faltando num assento é um erro, não uma substituição silenciosa: um jurado que pediu Gemini e recebeu Claude julgaria de todo jeito, e mentiria no manifesto.",
     emUso: "em uso",
     emUsoDica:
       "É este que roda quando o juiz está ligado. JUDGE_PROVIDER troca qual é.",
@@ -2406,9 +2427,6 @@ const PT: Dicionario = {
     escreveEm: "Escreve em",
     descricao:
       "Os dois modelos que entram na comparação. Cada um precisa de um arquivo .gguf no disco — é de lá que sai a impressão digital, e é ela que torna o resultado reprodutível.",
-    abrirBench: "Testar na bancada",
-    abrirBenchDica:
-      "Um lote rápido sobre um conjunto de casos: sem júri, sem troca de posição, sem bootstrap. Nada de lá sai como achado.",
   },
 
   armazenamento: {

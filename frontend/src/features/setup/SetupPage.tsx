@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { PainelDeAptidao } from "./aptidao/PainelDeAptidao";
 import {
   pullModel,
   setupApi,
@@ -22,7 +22,6 @@ import {
   DataCard,
   DownloadIcon,
   ErrorState,
-  GaugeIcon,
   PageContainer,
   PageHeader,
   ProgressoDeDownload,
@@ -671,7 +670,6 @@ export function Assento({
 
 export function SetupPage() {
   const t = useT();
-  const navegar = useNavigate();
   const status = useResource(() => setupApi.status(), []);
   const [instalados, setInstalados] = useState<ModeloLocal[]>([]);
   const [sugestoes, setSugestoes] = useState<Sugestao[]>([]);
@@ -789,26 +787,19 @@ export function SetupPage() {
         description={t.modelos.descricao}
         meta={s.ollama.available ? <OllamaNoAr /> : undefined}
         /*
-          A BANCADA ENTRA POR AQUI.
+          A AÇÃO DO CABEÇALHO DEIXOU DE ABRIR OUTRA TELA.
 
-          `/probe` saiu da barra porque "Bench" numa linha de menu não diz o que
-          entrega. A pergunta que a tela responde — "este modelo serve para
-          quê?" — é sobre o modelo, então ela pertence ao lado dos modelos, onde
-          já tem contexto. `outline` e não preto: a ação preta desta tela é
-          gravar os assentos, e duas coisas pretas fariam as duas parecerem
-          opcionais.
+          Havia um "Try it on the bench" aqui, levando a `/probe`. O Bench era um
+          SEGUNDO pipeline — a bateria sem swap, sem júri, sem bootstrap e sem
+          artefato — e foi removido; o que sobrou dele é a pergunta que valia:
+          "este modelo serve para quê?". Ela é sobre o modelo, então virou seção
+          DESTA tela em vez de destino de um botão.
+
+          O atalho continua existindo para quem quer a seção com endereço próprio
+          — `/probe` renderiza o mesmo componente —, mas ele não precisa ocupar o
+          cabeçalho: a seção está logo abaixo, e um botão que rola a própria
+          página é ruído.
         */
-        actions={
-          <ActionButton
-            variant="outline"
-            size="sm"
-            title={t.modelos.abrirBenchDica}
-            icon={<GaugeIcon size={14} />}
-            onClick={() => navegar("/probe")}
-          >
-            {t.modelos.abrirBench}
-          </ActionButton>
-        }
       />
 
       {s.ollama.available && (
@@ -893,6 +884,25 @@ export function SetupPage() {
               </div>
             )}
           </div>
+
+          {/*
+            APTIDÃO, e ela vem DEPOIS de gravar de propósito.
+
+            Escolher o assento é o trabalho desta tela; a aptidão é o que se
+            confere sobre a escolha. Acima dos assentos, a seção pediria uma
+            decisão sobre modelos que a pessoa ainda não escolheu.
+
+            Ela lista TODO modelo instalado, não só os assentos: "serve de
+            jurado" é a pergunta que se faz sobre um modelo que NÃO é candidato —
+            um júri local exige assentos de famílias distintas das dos
+            candidatos, e é aí que a resposta muda a decisão.
+          */}
+          <PainelDeAptidao
+            modelos={instalados.map((m) => m.name)}
+            assentos={Object.fromEntries(
+              s.configured.map((m) => [m.ollama_name, m.key])
+            )}
+          />
         </>
       )}
 

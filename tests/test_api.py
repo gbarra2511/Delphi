@@ -323,12 +323,19 @@ def test_a_client_route_falls_back_to_the_bundle_or_says_how_to_build_it():
 # ── provedores do juiz ───────────────────────────────────────────────────
 
 
-def test_the_battery_lists_every_judge_provider():
-    """A tela precisa poder dizer o que falta exportar para usar cada um."""
-    corpo = _client().get("/api/eval/battery").json()
-    nomes = [p["name"] for p in corpo["judge"]["providers"]]
+def test_the_judge_route_lists_every_provider():
+    """A tela precisa poder dizer o que falta exportar para usar cada um.
+
+    O endereco era `/api/eval/battery`, que devolvia isto num campo `judge` ao
+    lado da lista de casos do Bench. As duas coisas nunca tiveram relacao: o
+    Bench saiu, e a metade do juiz virou `/api/aptitude/judge` — mesmo contrato,
+    endereco novo, e um consumidor a menos carregando a bateria inteira para ler
+    seis campos dela.
+    """
+    corpo = _client().get("/api/aptitude/judge").json()
+    nomes = [p["name"] for p in corpo["providers"]]
     assert nomes == ["anthropic", "openai", "gemini"]
-    for p in corpo["judge"]["providers"]:
+    for p in corpo["providers"]:
         assert set(p) == {
             "name", "label", "family", "configured",
             "key_env", "model_env", "default_model", "selected",
@@ -340,7 +347,7 @@ def test_the_battery_lists_every_judge_provider():
 #: `detect_backend`/`build_backend`, entao qualquer uma pode crescer um campo de
 #: diagnostico com a chave dentro.
 ROTAS_QUE_VEEM_CREDENCIAL = [
-    "/api/eval/battery",
+    "/api/aptitude/judge",
     "/api/relay/status",
     "/api/setup/status",
 ]
@@ -354,10 +361,10 @@ def test_no_credential_ever_crosses_the_api(monkeypatch, rota):
     Sem este teste, acrescentar um campo de diagnostico com a chave dentro
     passaria numa revisao distraida.
 
-    Parametrizado em tres rotas depois de uma auditoria notar que ele varria so
-    `/api/eval/battery`: o nome afirmava uma propriedade da API e verificava um
-    endpoint. Nao havia vazamento nas outras duas — mas a garantia era menor do
-    que o nome dizia, e e o nome que faz alguem confiar.
+    Parametrizado em tres rotas depois de uma auditoria notar que ele varria uma
+    so: o nome afirmava uma propriedade da API e verificava um endpoint. Nao
+    havia vazamento nas outras duas — mas a garantia era menor do que o nome
+    dizia, e e o nome que faz alguem confiar.
     """
     segredo = "sk-NUNCA-DEVE-APARECER-NA-RESPOSTA"
     monkeypatch.setenv("OPENAI_API_KEY", segredo)
@@ -374,7 +381,7 @@ def test_a_configured_provider_is_reported_as_configured(monkeypatch):
         monkeypatch.delenv(nome, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-teste")
 
-    juiz = _client().get("/api/eval/battery").json()["judge"]
+    juiz = _client().get("/api/aptitude/judge").json()
     por_nome = {p["name"]: p for p in juiz["providers"]}
     assert por_nome["openai"]["configured"] is True
     assert por_nome["openai"]["selected"] is True

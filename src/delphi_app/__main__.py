@@ -180,11 +180,19 @@ def serve() -> int:
         runtime,
         registry,
         ROOT / "scenarios" / "example.json",
-        ROOT / "battery" / "example.json",
-        ROOT / ".judge-cache.json",
-        ROOT / "runs",
-        config_path,
-        ROOT / "profiles" / "delphi",
+        # `battery_path` e `judge_cache_path` sairam junto com o Bench: a bateria
+        # e o cache de julgamento pertencem ao pipeline de verdade
+        # (`delphi generate/judge`), que le do PERFIL e nao da aplicacao web.
+        #
+        # Nomeados de agora em diante. Eram seis caminhos posicionais em fila, e
+        # a fila cobrou: a fixture de `test_api_edges` passava um argumento a
+        # mais e TODOS os caminhos depois dele ficaram deslocados por uma
+        # posicao — `runs_dir` apontava para um arquivo de cache e `annotators`
+        # recebia um `Path`. Nada falhou, porque nenhum daqueles testes toca os
+        # caminhos que sairam trocados.
+        runs_dir=ROOT / "runs",
+        models_yaml=config_path,
+        profile_path=ROOT / "profiles" / "delphi",
         store_runtime=store_runtime,
     )
 

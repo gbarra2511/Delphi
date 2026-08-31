@@ -87,9 +87,9 @@ export const TEXTOS = {
         diz: "The router deciding turn by turn, in the open: score, threshold, escalate or not — with the context carried across the handoff.",
         saida: "local ⇄ remote",
       },
-      Bench: {
-        diz: "A quick batch on the bench: no jury, no swap, no bootstrap. The screen says so, so nothing from here leaves as a finding.",
-        saida: "not publishable",
+      Aptitude: {
+        diz: "Three questions about a local model: does it answer, does it make a tool call, and does it produce the verdict schema. Strict on the last one — a model that almost produces it abstains in bulk in the batch.",
+        saida: "candidate · juror",
       },
       Conversations: {
         diz: "Every Arena and Routing conversation, kept. Reopen one, read the turns, and see the score that decided each handoff — which is what makes moving the threshold cost nothing.",
@@ -142,9 +142,9 @@ export const TEXTOS = {
         diz: "O roteador decidindo turno a turno, à vista: nota, limiar, escalar ou não — com o contexto atravessando a passagem de bastão.",
         saida: "local ⇄ remoto",
       },
-      Bench: {
-        diz: "Um lote na bancada: sem júri, sem troca de posição, sem bootstrap. A tela diz isso, e nada daqui sai como achado.",
-        saida: "não publicável",
+      Aptitude: {
+        diz: "Três perguntas sobre um modelo local: ele responde, ele faz tool call, e ele produz o schema de veredito. Estrita na última — um modelo que quase produz se abstém em massa no lote.",
+        saida: "candidato · jurado",
       },
       Conversations: {
         diz: "Toda conversa de Arena e de Roteamento, guardada. Reabra uma, leia os turnos, e veja a nota que decidiu cada passagem — é ela que faz mover o limiar não custar nada.",

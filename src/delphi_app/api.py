@@ -26,10 +26,7 @@ from delphi_app.runtime.base import (
     ToolResultEvent,
 )
 from delphi_app.scenarios import load_scenarios
-from delphi.battery import load_battery
-from delphi.backends import PROVIDERS, detect_backend
-from delphi_app.eval.judge import JudgeCache, render_payload
-from delphi_app.eval.runner import DEFAULT_SEED, run_battery
+from delphi_app.aptidao_api import create_aptitude_router
 from delphi_app import credenciais
 from delphi_app.credenciais_api import create_credentials_router
 from delphi.profile import RUBRIC_FILE
@@ -99,13 +96,6 @@ class ConfigUpdate(BaseModel):
     # turno), entao ele nao pode ser filtrado junto com os ausentes. Ver
     # `put_config`.
     seed: int | None = Field(default=None, ge=0)
-
-
-class EvalRunRequest(BaseModel):
-    """`use_judge` desligado por padrao: e ele que autoriza a saida de dados."""
-
-    use_judge: bool = False
-    seed: int | None = None
 
 
 class RelayRequest(BaseModel):
@@ -194,8 +184,6 @@ def create_app(
     runtime,
     registry: ToolRegistry,
     scenarios_path: Path,
-    battery_path: Path = Path("battery/example.json"),
-    judge_cache_path: Path = Path(".judge-cache.json"),
     runs_dir: Path = Path("runs"),
     models_yaml: Path = Path("models.yaml"),
     profile_path: Path = Path("profiles/delphi"),
@@ -248,6 +236,18 @@ def create_app(
     # Perfis de estudo, somente leitura. A tela de nova rodada precisa deles
     # para montar o comando; o CONTEUDO dos casos nunca sai.
     app.include_router(create_profiles_router(_ROOT / "profiles"))
+
+    # APTIDAO: "este modelo serve para que?".
+    #
+    # Substitui o Bench, que era uma SEGUNDA implementacao de "rodar a bateria"
+    # — sem swap, sem juri, sem bootstrap e sem gravar artefato. Duas
+    # implementacoes da mesma coisa divergem em silencio: quando a bateria ou a
+    # rubrica mudam, a que ninguem roda quebra sem que nenhum teste reclame.
+    #
+    # A pergunta que sobrou e a que faltava. "Instalado" nao diz nada sobre
+    # produzir o schema de veredito, e descobrir isso na chamada 200 de 240
+    # custa a bateria inteira.
+    app.include_router(create_aptitude_router())
 
     # Credencial de provedor. A chave ENTRA por aqui e nunca sai — ver a nota do
     # modulo `credenciais`. O que estava salvo em `~/.delphi/credentials.json` e
@@ -891,98 +891,6 @@ def create_app(
     @app.get("/api/scenarios")
     def get_scenarios() -> list[dict]:
         return [s.to_dict() for s in load_scenarios(scenarios_path)]
-
-    @app.get("/api/eval/battery")
-    def get_battery() -> dict:
-        """
-        A bateria e o estado do juiz.
-
-        `judge_available` distingue as duas razoes de o juiz nao poder rodar —
-        falta de credencial e falta de pacote — porque a acao do usuario e
-        diferente em cada caso.
-        """
-        cases = load_battery(battery_path)
-        info = detect_backend()
-        return {
-            "cases": [c.to_dict() for c in cases],
-            "seed": DEFAULT_SEED,
-            "judge": {
-                "model": info.model,
-                "available": info.backend is not None,
-                "provider": info.provider,
-                "provider_label": info.label,
-                "reason": info.reason,
-                # Quais provedores tem credencial, e o que cada um exigiria.
-                #
-                # NENHUMA credencial atravessa isto — so o nome da variavel e um
-                # booleano. A tela precisa poder dizer "OpenAI tambem esta
-                # configurado" e "para usar Gemini, exporte GEMINI_API_KEY" sem
-                # que a chave passe pela interface, que e a regra do §5.
-                "providers": [
-                    {
-                        "name": p.name,
-                        "label": p.label,
-                        "family": p.family,
-                        "configured": p.key() is not None,
-                        "key_env": p.key_envs[0],
-                        "model_env": p.model_env,
-                        "default_model": p.default_model,
-                        "selected": p.name == info.provider,
-                    }
-                    for p in PROVIDERS
-                ],
-            },
-        }
-
-    @app.post("/api/eval/preview-judge")
-    def preview_judge() -> dict:
-        """
-        O que sairia da maquina, sem enviar nada.
-
-        A fronteira de saida de dados precisa ser inspecionavel antes de ser
-        cruzada — com respostas de exemplo, para mostrar a FORMA do payload.
-        """
-        cases = [c for c in load_battery(battery_path) if c.axis == "conversational"]
-        if not cases:
-            return {"payload": None, "note": "No conversational case in the battery."}
-        caso = cases[0]
-        payload = render_payload(
-            caso.title, caso.message,
-            "<resposta do modelo A>", "<resposta do modelo B>",
-            caso.expect.criteria,
-        )
-        info = detect_backend()
-        return {
-            "payload": payload.to_dict(),
-            "case_id": caso.id,
-            "model": info.model,
-            "provider_label": info.label,
-        }
-
-    @app.post("/api/eval/run")
-    async def run_eval(req: EvalRunRequest) -> StreamingResponse:
-        cases = load_battery(battery_path)
-        if not cases:
-            raise HTTPException(status_code=400, detail="Bateria vazia.")
-
-        cache = JudgeCache(judge_cache_path)
-
-        async def stream() -> AsyncIterator[str]:
-            async for event in run_battery(
-                orchestrator(),
-                state["config"],
-                cases,
-                use_judge=req.use_judge,
-                judge_cache=cache,
-                seed=req.seed if req.seed is not None else DEFAULT_SEED,
-            ):
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-
-        return StreamingResponse(
-            stream(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
 
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

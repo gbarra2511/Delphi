@@ -55,7 +55,7 @@ export type Tela =
   | "Routing"
   | "Arena"
   | "Relay"
-  | "Bench"
+  | "Aptitude"
   | "Conversations"
   | "Assets";
 
@@ -89,7 +89,7 @@ export const TITULO_DA_TELA: Record<Tela, (d: Dicionario) => string> = {
   Routing: (d) => d.routing.curvaDeEscalonamento,
   Arena: (d) => d.nav.arena,
   Relay: (d) => d.nav.relay,
-  Bench: (d) => d.nav.bench,
+  Aptitude: (d) => d.nav.aptidao,
   Conversations: (d) => d.nav.conversas,
   Assets: (d) => d.nav.ativos,
 };
@@ -153,7 +153,7 @@ export const TELAS: Tela[] = [
   "Runs",
   "Label",
   "Routing",
-  "Bench",
+  "Aptitude",
   "Conversations",
   "Assets",
 ];

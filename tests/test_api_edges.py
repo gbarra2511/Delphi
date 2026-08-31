@@ -41,17 +41,27 @@ def app_cliente(tmp_path):
     registry.upsert(
         ToolDefinition(name="busca", description="d", parameters={}, mock_result={})
     )
+    # NOMEADOS, e a troca corrige um defeito que estava embarcado aqui.
+    #
+    # Eram sete caminhos posicionais e havia UM A MAIS — `tmp_path / "sessoes"`,
+    # resto de um parametro que a aplicacao perdeu quando as conversas mudaram
+    # de dono. Com ele na fila, tudo depois deslocou uma posicao: `runs_dir`
+    # recebia `cache.json`, `models_yaml` recebia o diretorio `runs`,
+    # `profile_path` recebia `models.yaml`, e `annotators` — que espera
+    # `list[str] | None` — recebia um `Path`, o que desligou
+    # `allow_any_annotator` em silencio.
+    #
+    # Nada falhou, porque nenhum teste deste arquivo toca os caminhos que
+    # sairam trocados. E o modo de falha classico de argumento posicional em
+    # fila: o erro nao esta no tipo nem na contagem, esta no SIGNIFICADO.
     app = create_app(
         AppConfig(models=[MODELO], params=GenerationParams()),
         RuntimeDaBorda(scripts={"a": ["ok"]}),
         registry,
-        tmp_path / "sem_cenarios.json",
-        tmp_path / "sessoes",
-        tmp_path / "bateria.json",
-        tmp_path / "cache.json",
-        tmp_path / "runs",
-        tmp_path / "models.yaml",
-        tmp_path / "perfil_inexistente",
+        scenarios_path=tmp_path / "sem_cenarios.json",
+        runs_dir=tmp_path / "runs",
+        models_yaml=tmp_path / "models.yaml",
+        profile_path=tmp_path / "perfil_inexistente",
     )
     return TestClient(app), registry
 
@@ -339,28 +349,16 @@ def test_the_relay_threshold_bounds(app_cliente, limiar, esperado):
     assert resp.status_code == esperado, resp.text
 
 
-# ── Bench ────────────────────────────────────────────────────────────────
-
-
-def test_an_empty_battery_does_not_take_down_the_screen(app_cliente):
-    """Bateria ausente e o estado de quem ainda nao tem perfil.
-
-    A tela mostra "nenhum caso" — o que ela nao pode fazer e devolver 500 e
-    virar uma pagina de erro em cima de um arquivo que so nao existe ainda.
-    """
-    cliente, _ = app_cliente
-    resp = cliente.get("/api/eval/battery")
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["cases"] == []
-
-
-def test_previewing_the_judge_payload_with_no_conversational_case_says_so(app_cliente):
-    """Sem caso conversacional nao ha payload — e o botao de consentimento
-    precisa dizer isso em vez de mostrar caixa vazia."""
-    cliente, _ = app_cliente
-    corpo = cliente.post("/api/eval/preview-judge").json()
-    assert corpo["payload"] is None
-    assert corpo["note"]
+# ── o Bench saiu, e os dois testes de borda dele com ele ─────────────────
+#
+# Eram "bateria ausente nao derruba a tela" e "preview do payload sem caso
+# conversacional diz que nao ha payload". As duas rotas — `/api/eval/battery` e
+# `/api/eval/preview-judge` — sairam junto com o segundo pipeline, e nao ha
+# equivalente a preservar: a sonda de aptidao nao le bateria nenhuma.
+#
+# As bordas da sonda ficam em `tests/test_sonda.py`, com o sondador injetado.
+# Aqui elas exigiriam Ollama no ar — e teste que toca rede e a excecao nomeada
+# deste repositorio, reservada ao Postgres.
 
 
 # ── travessia de caminho, e a metade da guarda que nao foi copiada ─────────
