@@ -59,6 +59,35 @@ export const TEXTOS = {
     jurados: "Jurors from four distinct families · local candidates",
     regraDoAssento:
       "any of them can hold a seat — what a jury refuses is two jurors of the same family, or a juror from the family of a candidate",
+    /**
+     * O MOCK espelha o relatório de verdade, e ele mudou.
+     *
+     * Ele mostrava a taxa de vitória como manchete, com o intervalo ao lado e um
+     * selo "decisive". Era o layout anterior — e uma vitrine que anuncia uma tela
+     * que a plataforma não tem mais promete errado logo na porta.
+     *
+     * O relatório abre com a DECISÃO em uma frase, e as trinta medições ficam
+     * recolhidas. O mock passa a abrir igual.
+     *
+     * E estava tudo cravado em inglês dentro de uma página que fala os dois
+     * idiomas — "WIN RATE", "decisive", "publishable" apareciam assim no modo
+     * português.
+     */
+    mock: {
+      estudo: "Study",
+      decisao: "qwen3-4b-aug is better.",
+      fracao: "Wins in 3 out of every 5 conversations.",
+      selo: "decisive",
+      ondeGanha: "Where it wins",
+      ondePerde: "Where it loses",
+      comoFoiMedido: "How this was measured",
+      categorias: {
+        agendamento: "scheduling",
+        objecoes: "objections",
+        recusa: "out-of-scope refusal",
+        preco: "price",
+      },
+    },
     telas: "What each screen is for",
     /**
      * O texto dos cards, e ele é o MÉTODO — não o rótulo outra vez.
@@ -138,6 +167,21 @@ export const TEXTOS = {
     jurados: "Jurados de quatro famílias distintas · candidatos locais",
     regraDoAssento:
       "qualquer um deles pode ocupar assento — o que o júri recusa é dois jurados da mesma família, ou um jurado da família de um candidato",
+    mock: {
+      estudo: "Estudo",
+      decisao: "qwen3-4b-aug é melhor.",
+      fracao: "Vence em 3 de cada 5 conversas.",
+      selo: "decisivo",
+      ondeGanha: "Onde ganha",
+      ondePerde: "Onde perde",
+      comoFoiMedido: "Como isso foi medido",
+      categorias: {
+        agendamento: "agendamento",
+        objecoes: "objeções",
+        recusa: "recusa fora do escopo",
+        preco: "preço",
+      },
+    },
     telas: "Para que serve cada tela",
     features: {
       Models: {
