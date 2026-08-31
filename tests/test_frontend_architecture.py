@@ -1278,3 +1278,205 @@ def test_nenhuma_tela_pinta_FUNDO_com_classe_que_o_preset_nao_gera():
         "inverse. Para pintar com uma cor de texto ou de borda, use a forma "
         "explicita: `bg-[color:var(--text-primary)]`."
     )
+
+
+# ── A CONVERSA QUE SOBREVIVE AO F5 ──────────────────────────────────────────
+#
+# A spec de armazenamento define o MVP como "uma conversa de Arena ou Relay
+# sobrevive a um F5". Gravar era METADE: os turnos passaram a ir para o Postgres
+# com `route` e `delivered_by`, a tela de Conversas mostrava tudo, e recarregar
+# `/arena` ou `/routing` abria a tela VAZIA — com a conversa intacta a uma
+# consulta de distancia e nenhum caminho de volta para dentro dela.
+#
+# Os testes abaixo afirmam as propriedades da retomada que sobrevivem a leitura
+# da fonte. O que eles nao alcancam — que a fita re-etiqueta os turnos retomados
+# quando o limiar se move — foi verificado no navegador, nos dois idiomas.
+
+_HOOKS_DE_CONVERSA = {
+    "arena": SRC / "features/arena/useArena.ts",
+    "relay": SRC / "features/relay/useRelay.ts",
+}
+
+
+def test_as_duas_telas_de_conversa_retomam_a_conversa_gravada():
+    """Arena e Roteamento leem a conversa mais recente do PROPRIO tipo.
+
+    O `kind` errado e o defeito silencioso obvio aqui: `/arena` oferecendo uma
+    conversa de roteamento retomaria turnos com `route` gravado dentro de uma
+    tela que nao tem limiar, e `/routing` oferecendo uma de arena retomaria
+    turnos sem nota nenhuma — a fita inteira em "pendente". Nenhum dos dois
+    levanta erro, e os dois parecem tela quebrada sem dizer por que.
+
+    O leitor mora em `shared/lib/conversas.ts` e nao numa das features: tres
+    telas leem turno gravado — estas duas e a de Conversas —, e
+    `features/a -> features/b` e proibido. A regra geral ja tem teste; este
+    afirma que a retomada acontece, e com o tipo certo.
+    """
+    for kind, caminho in _HOOKS_DE_CONVERSA.items():
+        fonte = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        assert "conversaParaRetomar" in fonte, (
+            f"{caminho.name} nao busca a conversa gravada: a tela volta vazia "
+            "depois de um F5, que e exatamente o defeito"
+        )
+        assert f'conversaParaRetomar("{kind}")' in fonte, (
+            f"{caminho.name} nao pede o kind `{kind}` — a tela ofereceria a "
+            "conversa da OUTRA"
+        )
+        # O id da conversa e adotado do servidor, senao o turno seguinte cria
+        # uma conversa nova e a retomada vira uma copia visual do passado.
+        assert "retomada.conversa.id" in fonte, (
+            f"{caminho.name} retoma os turnos e nao adota o id da conversa: o "
+            "proximo turno cairia fora dela"
+        )
+
+
+def test_o_turno_retomado_do_roteador_traz_a_NOTA_do_juiz():
+    """Sem `route` no turno retomado, o limiar retroativo morre em silencio.
+
+    E o recurso mais convincente da tela: mover o corte reclassifica a conversa
+    inteira — fita, cartao de cada turno e a linha de resumo — por
+    `nota < limiar` sobre o que JA esta em disco, sem gerar nada. A nota vem
+    gravada em `route` (`Decisao.to_dict()` mais `predicted`), e um turno
+    remontado sem ela desenharia celulas "pendente" e uma conta de zero turnos,
+    com a tela parecendo inteira.
+
+    O cast e proibido pela mesma razao: `bruta as Rota` sobre o que chega do fio
+    faria `escalate: undefined` virar falso, e a conversa retomada apareceria
+    toda em "local" — uma afirmacao sobre o roteador, e falsa.
+    """
+    fonte = _sem_comentario(
+        (SRC / "features/relay/useRelay.ts").read_text(encoding="utf-8")
+    )
+
+    assert "rotaGravada(gravado.route)" in fonte, (
+        "o turno retomado nao le `route`: a fita e a conta do limiar ficariam "
+        "sobre turnos sem nota"
+    )
+    assert "as Rota" not in fonte, (
+        "cast no lugar de validacao campo por campo — `escalate: undefined` "
+        "viraria `false` e a conversa retomada apareceria inteira em local"
+    )
+    # O momento sai de `predicted`, que so existe no modo `antes`. Fixar um
+    # padrao poria o cartao do roteador depois de uma resposta local que nunca
+    # correu.
+    assert "predicted" in fonte, (
+        "o turno retomado perdeu `predicted`, que e a evidencia de qual momento "
+        "decidiu aquele turno"
+    )
+
+    # E o controle adota o limiar do ultimo turno decidido: parado no padrao do
+    # perfil, uma conversa retomada nasceria com o selo `simulacao` sobre a
+    # unica coisa que de fato aconteceu.
+    pagina = _sem_comentario(
+        (SRC / "features/relay/RelayPage.tsx").read_text(encoding="utf-8")
+    )
+    assert "limiarRetomado" in pagina, (
+        "o controle nao adota o limiar gravado, e a conversa retomada nasce "
+        "carimbada de simulacao"
+    )
+
+
+def test_retomar_e_uma_OFERTA_e_nao_acontece_sozinho():
+    """Retomar sozinho erra na direcao que deixa marca.
+
+    As duas opcoes custam o mesmo clique quando erram — o lixo comeca uma
+    conversa nova, o botao continua a antiga. O que nao e simetrico e a
+    consequencia: retomar sozinho e errar emenda o proximo turno numa conversa
+    de ontem EM DISCO, e a tela de Conversas passa a mostrar duas sessoes
+    coladas numa so. E o mesmo defeito que o comentario do `reset` ja teme,
+    chegando pela porta da frente.
+
+    O segundo argumento e o estado vazio: na Arena ele carrega os cenarios, e no
+    Roteamento ele e a `Abertura` que explica local, juiz e remoto. Retomar
+    automaticamente apagaria os dois em toda montagem.
+
+    A forma verificavel: os hooks nao chamam `retomar` — quem chama e o convite,
+    no clique.
+    """
+    for caminho in _HOOKS_DE_CONVERSA.values():
+        fonte = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        assert "retomar()" not in fonte, (
+            f"{caminho.name} chama `retomar()` por conta propria: a tela passou "
+            "a retomar sozinha, e o proximo turno cai na conversa antiga sem "
+            "ninguem ter pedido"
+        )
+        # O convite nao volta depois do "nao". Duas ocorrencias: a do `retomar`
+        # (o convite cumpriu o papel) e a do `reset` (o clique no lixo E a
+        # resposta "nao").
+        assert fonte.count('setRetomada({ estado: "vazia" })') >= 2, (
+            f"{caminho.name}: limpar a conversa deixa o convite voltar, "
+            "oferecendo exatamente o que a pessoa acabou de dispensar"
+        )
+
+    for pagina in ("features/arena/ArenaPage.tsx", "features/relay/RelayPage.tsx"):
+        fonte = _sem_comentario((SRC / pagina).read_text(encoding="utf-8"))
+        assert "ConviteDeRetomada" in fonte, (
+            f"{pagina} nao oferece a retomada: os dados sobrevivem e a tela nao"
+        )
+
+
+def test_a_bolha_retomada_prefere_os_digests_GRAVADOS():
+    """Ao vivo a bolha deriva do rastro; retomada, ela le o que foi gravado.
+
+    Sao duas fontes para a mesma coisa, e cada uma vale no seu momento.
+    Enquanto o turno acontece nao existe registro nenhum, e o digest so existe
+    dentro do retorno da ferramenta (`digestsDeResultados`). Depois de gravado,
+    `answers[].assets` e melhor: e a lista que o servidor derivou e que a
+    auditoria usa, ordenada e sem repeticao nos DOIS backends do store, e
+    sobrevive a um `tool_calls` podado.
+
+    Derivar do rastro tambem no turno retomado deixaria a conversa gravada
+    mostrando menos fotos que a mesma conversa ao vivo, sem nada dizer que
+    faltou pedaco.
+    """
+    esperado = {
+        "features/arena/components/Arena.tsx": "answer.assets ??",
+        "features/relay/RelayPage.tsx": "resposta.assets ??",
+    }
+    for caminho, trecho in esperado.items():
+        fonte = _sem_comentario((SRC / caminho).read_text(encoding="utf-8"))
+        assert trecho in fonte, (
+            f"{caminho} ignora os digests gravados: as fotos do historico "
+            "retomado sumiriam se o rastro nao vier inteiro"
+        )
+        # A derivacao continua, porque ela e a unica fonte ao vivo.
+        assert "digestsDeResultados" in fonte, (
+            f"{caminho} perdeu a derivacao do rastro, que e a unica fonte "
+            "enquanto a resposta esta sendo transmitida"
+        )
+
+
+def test_o_turno_que_falhou_APARECE_e_nao_vira_contexto():
+    """Resposta gravada com `error` e dado, e as duas metades tem lados opostos.
+
+    Ela APARECE: esconder o turno faria a transcricao afirmar que a pergunta
+    nunca foi feita — e ela foi, custou a geracao, e no Roteamento ela tem
+    `route` gravado, que entra na conta do limiar retroativo.
+
+    E ela NAO vira contexto: o texto de uma falha nao e fala de modelo nenhum, e
+    manda-lo como `assistant` no turno seguinte poria palavras na boca do modelo
+    — o mais caro dos dois defeitos, porque muda a resposta seguinte e nao so a
+    leitura.
+
+    A regra e a do store (`_resposta_entregue`): a PERGUNTA entra sempre, e a
+    resposta so quando tem texto e nao tem erro.
+    """
+    fonte = _sem_comentario(
+        (SRC / "shared/lib/conversas.ts").read_text(encoding="utf-8")
+    )
+    assert "a.error === null && a.text" in fonte, (
+        "o historico deixou de filtrar a resposta que falhou: o texto de erro "
+        "iria ao modelo como se fosse fala dele"
+    )
+    assert 'role: "user"' in fonte, (
+        "a pergunta do turno que falhou nao entra no historico, e o modelo "
+        "recebe uma conversa em que ela nunca foi feita"
+    )
+
+    # E o erro chega na tela, nas duas telas.
+    assert "error: gravada.error" in _sem_comentario(
+        (SRC / "features/relay/useRelay.ts").read_text(encoding="utf-8")
+    ), "o roteador remonta o turno sem o erro gravado"
+    assert "error: resposta.error" in _sem_comentario(
+        (SRC / "features/arena/useArena.ts").read_text(encoding="utf-8")
+    ), "a arena remonta o turno sem o erro gravado"

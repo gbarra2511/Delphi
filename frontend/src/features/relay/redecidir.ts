@@ -1,4 +1,5 @@
 import type { Rota, Turno } from "./useRelay";
+import type { TurnoGravado } from "../../shared/lib/conversas";
 
 /**
  * A regra do limiar, do lado do cliente — e por que ela mora num arquivo só.
@@ -42,6 +43,27 @@ export function turnosDecididos(turnos: Turno[]): TurnoDecidido[] {
  * verdadeira sobre o passado, e carimbá-la de simulação ali ensinaria a pessoa a
  * ignorar o carimbo justamente quando ele passa a importar.
  */
+/**
+ * Em que limiar uma conversa RETOMADA continua. `null` quando não há nota.
+ *
+ * O controle nasce no `default_threshold` do perfil, e uma conversa que volta do
+ * disco foi decidida no limiar que estava no controle na hora — `route.threshold`
+ * de cada turno. Se os dois divergirem, a conversa retomada aparece com o selo
+ * `simulação` no primeiro segundo: tudo verdadeiro, e ilegível — a pessoa lê
+ * "isto não foi o que aconteceu" sobre a única coisa que de fato aconteceu.
+ *
+ * Então o controle adota o limiar do ÚLTIMO turno decidido: é o corte em vigor
+ * quando a conversa parou, e é dele que a próxima mensagem parte. Mover o
+ * controle depois disso volta a ser simulação, e aí o selo diz a verdade.
+ */
+export function limiarRetomado(turnos: TurnoGravado[]): number | null {
+  for (let i = turnos.length - 1; i >= 0; i--) {
+    const limiar = turnos[i].route?.threshold;
+    if (typeof limiar === "number" && limiar >= 0 && limiar <= 1) return limiar;
+  }
+  return null;
+}
+
 export function contarNoLimiar(turnos: Turno[], limiar: number) {
   const decididos = turnosDecididos(turnos);
   const remoto = decididos.filter((t) =>

@@ -2,16 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { relayApi, type Momento, type RelayStatus } from "./api";
 import { useRelay, type Chamada, type Turno } from "./useRelay";
-import { contarNoLimiar } from "./redecidir";
+import { contarNoLimiar, limiarRetomado } from "./redecidir";
 import { RouteCard } from "./components/RouteCard";
 import { PipelineRail } from "./components/PipelineRail";
 import { RoutingTape } from "./components/RoutingTape";
 import { useResource } from "../../shared/lib/useResource";
 import { AUSENTE, duracaoMs } from "../../shared/lib/format";
 import { digestsDeResultados } from "../../shared/lib/ativos";
+import type { Retomada } from "../../shared/lib/conversas";
 import {
   Badge,
   ChevronRightIcon,
+  ConviteDeRetomada,
   ErrorState,
   IconButton,
   LayersIcon,
@@ -66,7 +68,8 @@ import { useT, type Dicionario } from "../../shared/i18n";
 export function RelayPage() {
   const t = useT();
   const status = useResource(() => relayApi.status(), []);
-  const { turnos, busy, error, send, reset, setError } = useRelay();
+  const { turnos, busy, error, send, reset, setError, retomada, retomar } =
+    useRelay();
   const [input, setInput] = useState("");
   const [limiar, setLimiar] = useState(0.5);
   /*
@@ -275,7 +278,27 @@ export function RelayPage() {
             <Skeleton className="h-32 rounded-xl" />
           </div>
         ) : turnos.length === 0 ? (
-          <Abertura pronto={pronto} />
+          <Abertura
+            pronto={pronto}
+            retomada={retomada}
+            aoRetomar={() => {
+              /*
+                O CONTROLE ADOTA O LIMIAR DA CONVERSA, e antes de retomar.
+
+                Ordem invertida — `retomar()` primeiro e `setLimiar` depois —
+                daria o mesmo resultado, porque os dois estados entram na mesma
+                renderização; a ordem escrita segue a leitura: o corte é o
+                contexto em que os turnos voltam a ser lidos. Ver
+                `limiarRetomado` para o defeito que isto evita.
+              */
+              const gravado =
+                retomada.estado === "pronta"
+                  ? limiarRetomado(retomada.turnos)
+                  : null;
+              if (gravado !== null) setLimiar(gravado);
+              retomar();
+            }}
+          />
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-8 pb-6">
             {/*
@@ -513,7 +536,23 @@ function Resumo({
  * Era a primeira coisa que alguém via nesta tela, e ela é a que a barra passou a
  * chamar de Routing.
  */
-function Abertura({ pronto }: { pronto: RelayStatus | null }) {
+function Abertura({
+  pronto,
+  retomada,
+  aoRetomar,
+}: {
+  pronto: RelayStatus | null;
+  /**
+   * A conversa gravada que se pode retomar, se houver.
+   *
+   * Ela entra AQUI, no estado vazio, e não numa faixa permanente no topo:
+   * quando há conversa na tela o convite não tem o que oferecer, e um convite
+   * que sobrevive à conversa competiria com a fita — que é o elemento de
+   * assinatura desta tela.
+   */
+  retomada: Retomada;
+  aoRetomar: () => void;
+}) {
   const t = useT();
   return (
     <div className="mx-auto flex min-h-full w-full max-w-xl flex-col items-center justify-center gap-6 py-12 text-center">
@@ -528,6 +567,20 @@ function Abertura({ pronto }: { pronto: RelayStatus | null }) {
           {t.relay.aberturaTexto}
         </p>
       </div>
+
+      {/*
+        O CONVITE VEM ANTES DOS PAPÉIS, e depois da explicação.
+
+        Depois do parágrafo porque quem abre esta tela pela primeira vez precisa
+        saber o que ela é antes de decidir continuar algo; antes da lista de
+        papéis porque é a única AÇÃO do estado vazio, e ação embaixo de três
+        linhas de inventário técnico não é encontrada.
+      */}
+      <ConviteDeRetomada
+        className="w-full"
+        retomada={retomada}
+        aoRetomar={aoRetomar}
+      />
 
       {pronto?.ready && (
         <ol className="w-full space-y-1.5 text-left">
@@ -723,6 +776,8 @@ function Resposta({
     streaming: boolean;
     error?: string;
     ms?: number;
+    /** Os digests GRAVADOS. Só existem em turno que voltou do disco. */
+    assets?: string[];
   };
   entregue: boolean;
   t: Dicionario;
@@ -804,9 +859,23 @@ function Resposta({
         Aqui a ordem é a da leitura: as fotos são o que a resposta APRESENTA ao
         cliente, e pô-las antes do texto faria a mensagem começar por um anexo.
       */}
+      {/*
+        A LISTA GRAVADA GANHA da derivada, quando ela existe.
+
+        Ao vivo não há outra fonte: o turno ainda não foi gravado, e o digest só
+        existe dentro do retorno da ferramenta. Retomado do disco, `assets` é o
+        que o servidor derivou e gravou — a mesma lista que a auditoria usa, sem
+        repetição e na ordem do modelo —, e ela sobrevive a um `tool_calls` que
+        tenha sido podado. Digest sem bytes não quebra a bolha: `MidiasDaResposta`
+        troca a imagem por um quadro que mostra o digest e diz que os bytes
+        saíram do acervo.
+      */}
       <MidiasDaResposta
         className="mt-2"
-        digests={digestsDeResultados(resposta.trace.map((c) => c.result))}
+        digests={
+          resposta.assets ??
+          digestsDeResultados(resposta.trace.map((c) => c.result))
+        }
       />
     </div>
   );

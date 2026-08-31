@@ -190,9 +190,23 @@ function AnswerView({
     não recebeu — e é a mesma derivação que o servidor faz para gravar
     `RespostaGravada.assets`, contra o mesmo campo.
   */
-  const digests = digestsDeResultados(
-    answer.trace.filter((e) => e.kind === "result").map((e) => e.payload)
-  );
+  /*
+    A LISTA GRAVADA GANHA da derivada, quando ela existe.
+
+    `answer.assets` só existe em turno que voltou do disco, e ali ela é a fonte
+    melhor: é a mesma lista que a auditoria usa, ordenada e sem repetição nos
+    dois backends do store, e sobrevive a um `tool_calls` podado. Ao vivo não há
+    outra fonte que a derivação abaixo — o turno ainda não foi gravado.
+
+    Digest sem bytes não quebra a bolha: `MidiasDaResposta` troca a imagem por um
+    quadro do mesmo tamanho que mostra o digest e diz que os bytes saíram do
+    acervo.
+  */
+  const digests =
+    answer.assets ??
+    digestsDeResultados(
+      answer.trace.filter((e) => e.kind === "result").map((e) => e.payload)
+    );
 
   return (
     <div className="flex flex-col gap-3">

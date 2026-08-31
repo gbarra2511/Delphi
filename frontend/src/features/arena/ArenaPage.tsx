@@ -14,6 +14,7 @@ import {
   BackIcon,
   ArenaSkeleton,
   ChevronRightIcon,
+  ConviteDeRetomada,
   ErrorState,
   IconButton,
   MessageIcon,
@@ -54,7 +55,17 @@ export function ArenaPage() {
   const [target, setTarget] = useState<Target>("both");
   const [input, setInput] = useState("");
 
-  const { exchanges, busy, error, aviso, send, reset, setError } = useArena();
+  const {
+    exchanges,
+    busy,
+    error,
+    aviso,
+    send,
+    reset,
+    setError,
+    retomada,
+    retomar,
+  } = useArena();
   const juri = useJuri();
 
   /*
@@ -253,6 +264,17 @@ export function ArenaPage() {
                 {t.arena.descricaoAbertura}
               </p>
             </div>
+
+            {/*
+              O CONVITE PARA RETOMAR mora aqui, acima dos cenários.
+
+              A ordem é a das perguntas: "continuo o que eu já estava fazendo?"
+              vem antes de "começo de qual cenário?", e é a única das duas que
+              some quando não há o que continuar. Retomar sozinho ao montar
+              apagaria esta tela inteira — a explicação e os cenários — em toda
+              abertura; ver `ConviteDeRetomada` para o resto do argumento.
+            */}
+            <ConviteDeRetomada retomada={retomada} aoRetomar={retomar} />
 
             {scenarios.length > 0 && (
               <div className="space-y-2 text-left">

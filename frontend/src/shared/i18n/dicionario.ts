@@ -1170,6 +1170,23 @@ const EN = {
       carregarMais: "Load more",
     },
 
+    /**
+     * O convite para RETOMAR, dentro da Arena e do Roteamento.
+     *
+     * Mora neste espaço de nomes, e não em `arena`/`relay`, porque é a mesma
+     * frase nas duas telas — e porque a coisa que ela oferece é uma conversa
+     * GRAVADA, que é vocabulário de armazenamento. Escrita duas vezes, a segunda
+     * cópia seria a que envelhece sozinha.
+     */
+    retomada: {
+      titulo: "Continue the last conversation",
+      retomar: "Resume",
+      retomarDica:
+        "The recorded turns come back — the router's notes included, so the threshold still reclassifies them — and the next turn goes into this conversation. Typing without resuming starts a new one.",
+      indisponivel:
+        "The recorded conversations could not be read, so there is nothing to offer here:",
+    },
+
     banco: {
       secao: "Setup",
       titulo: "Storage",
@@ -2400,6 +2417,15 @@ const PT: Dicionario = {
         "A causa mais provável é o banco configurado não estar respondendo. A tela de Armazenamento diz qual modo está no ar e como resolver.",
       irParaArmazenamento: "Abrir Armazenamento",
       carregarMais: "Carregar mais",
+    },
+
+    retomada: {
+      titulo: "Continuar a última conversa",
+      retomar: "Retomar",
+      retomarDica:
+        "Os turnos gravados voltam — com as notas do roteador, então o limiar continua reclassificando — e o próximo turno cai nesta conversa. Escrever sem retomar começa uma nova.",
+      indisponivel:
+        "Não foi possível ler as conversas gravadas, então não há o que oferecer aqui:",
     },
 
     banco: {

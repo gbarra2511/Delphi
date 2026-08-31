@@ -1,10 +1,28 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { streamChat, type ChatMessage, type Timings } from "./api";
+import {
+  conversaParaRetomar,
+  medicoesGravadas,
+  type Retomada,
+  type TurnoGravado,
+} from "../../shared/lib/conversas";
 
 export type TraceEntry = {
   kind: "call" | "result";
   tool: string;
-  payload: Record<string, unknown>;
+  /**
+   * `unknown`, e o tipo anterior era uma MENTIRA que já custou a tela.
+   *
+   * Era `Record<string, unknown>`, e resultado de ferramenta nem sempre é
+   * objeto: `discoverAvailableMedias` devolve TEXTO, porque é assim que o
+   * dataset real responde. O tipo prometia objeto, o componente `Trace`
+   * escreveu `"error" in payload`, e `in` sobre string levanta `TypeError` — o
+   * `ErrorBoundary` trocava a Arena inteira por uma tela de erro. `Trace` já
+   * tinha sido consertado para tratar `unknown`; o tipo é que continuava
+   * afirmando o contrário, e um turno retomado do disco teria precisado de um
+   * `as` para entrar aqui — um `as` que reintroduz a promessa.
+   */
+  payload: unknown;
 };
 
 export type Answer = {
@@ -13,6 +31,15 @@ export type Answer = {
   timings?: Timings;
   error?: string;
   streaming: boolean;
+  /**
+   * Os digests que esta resposta mostrou, quando ela vem do DISCO.
+   *
+   * `undefined` ao vivo, e aí a bolha deriva do rastro de ferramentas — é a
+   * única fonte antes de haver turno gravado. Gravado, a lista do servidor é
+   * melhor: é a mesma que a auditoria usa, vem ordenada e sem repetição nos dois
+   * backends, e sobrevive a um `tool_calls` podado.
+   */
+  assets?: string[];
 };
 
 /** Uma pergunta e as respostas que ela produziu, uma por modelo.
@@ -28,6 +55,65 @@ const blank = (): Answer => ({ text: "", trace: [], streaming: true });
 
 let counter = 0;
 const nextId = () => `x${++counter}`;
+
+/**
+ * Um turno gravado como o `Exchange` que a Arena desenha.
+ *
+ * A chave de cada resposta é o `role` gravado, que na Arena é a chave do modelo
+ * (`a`, `b`) — a mesma que as colunas usam. Uma conversa que rodou com um modelo
+ * só volta com uma coluna preenchida, e a outra diz "não participou deste turno",
+ * que é exatamente o que aconteceu.
+ *
+ * O rastro volta em DUAS entradas por chamada — a chamada e o resultado —, e não
+ * numa só: é a forma que o stream ao vivo produz, e a tela desenha uma linha por
+ * entrada. Colapsar as duas aqui faria um turno retomado mostrar metade das
+ * linhas de um turno recém-gerado, com a mesma conversa em disco.
+ */
+function exchangeRetomado(gravado: TurnoGravado): Exchange {
+  return {
+    // `r` de retomado. O contador dos turnos ao vivo produz `x1`, `x2`… e
+    // reinicia a cada recarga: sem prefixos distintos, o primeiro turno novo
+    // depois de uma retomada colidiria com um que já está na tela, e a `key` do
+    // React reusaria o nó errado.
+    id: `r${gravado.ordinal}`,
+    question: gravado.question,
+    answers: Object.fromEntries(
+      gravado.answers.map((resposta) => [
+        resposta.role,
+        {
+          text: resposta.text,
+          trace: resposta.tool_calls.flatMap((c): TraceEntry[] => [
+            { kind: "call", tool: c.tool, payload: c.arguments ?? {} },
+            // Chamada sem resultado é o turno que morreu no meio. Inventar uma
+            // linha de resultado vazia diria que a ferramenta respondeu.
+            ...(c.result === null
+              ? []
+              : [
+                  {
+                    kind: "result" as const,
+                    tool: c.tool,
+                    payload: c.result,
+                  },
+                ]),
+          ]),
+          timings: medicoesGravadas(resposta.timings),
+          /*
+           * O ERRO GRAVADO APARECE, e a decisão é sobre honestidade.
+           *
+           * Uma resposta que falhou está em disco com `error` cheio. Esconder o
+           * turno faria a transcrição afirmar que a pergunta nunca foi feita — e
+           * ela foi, e custou a geração. O que o erro não faz é virar contexto:
+           * a montagem do histórico já pula resposta com `error`, então o modelo
+           * não recebe texto de falha como se fosse fala dele.
+           */
+          error: resposta.error ?? undefined,
+          streaming: false,
+          assets: resposta.assets,
+        },
+      ])
+    ),
+  };
+}
 
 export function useArena() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -52,6 +138,47 @@ export function useArena() {
    */
   const conversaId = useRef<string | null>(null);
 
+  /**
+   * A conversa gravada mais recente, buscada na montagem e OFERECIDA.
+   *
+   * Estado e não ref: é ela que decide se o convite aparece no estado vazio. Ver
+   * `ConviteDeRetomada` para por que oferecer em vez de retomar sozinho.
+   */
+  const [retomada, setRetomada] = useState<Retomada>({ estado: "buscando" });
+
+  useEffect(() => {
+    // `cancelado` porque o efeito roda duas vezes em StrictMode, e a segunda
+    // resposta não pode escrever num componente que já saiu.
+    let cancelado = false;
+    void conversaParaRetomar("arena").then((r) => {
+      if (!cancelado) setRetomada(r);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  /**
+   * Adotar a conversa gravada: os turnos na tela e o id no ref — e o próximo
+   * turno cai DENTRO dela, que é o ponto.
+   *
+   * Não há histórico a semear aqui, e isso é diferente do roteador: o `send`
+   * desta tela monta o histórico a partir dos próprios `exchanges` a cada envio,
+   * e os turnos retomados já trazem a resposta de cada coluna. No roteador o
+   * histórico vem de um ref — lá só UMA das duas respostas foi entregue, e é ela
+   * que entrou no contexto.
+   */
+  const retomar = useCallback(() => {
+    if (retomada.estado !== "pronta") return;
+    setExchanges(retomada.turnos.map(exchangeRetomado));
+    conversaId.current = retomada.conversa.id;
+    setError(null);
+    setAviso(null);
+    // O convite cumpriu o papel; mantê-lo faria a tela oferecer retomar o que
+    // acabou de ser retomado.
+    setRetomada({ estado: "vazia" });
+  }, [retomada]);
+
   const reset = useCallback(() => {
     setExchanges([]);
     setError(null);
@@ -60,6 +187,14 @@ export function useArena() {
     // turnos seguintes caírem na conversa antiga, e a tela de Conversations
     // mostraria duas conversas coladas numa só.
     conversaId.current = null;
+    /*
+     * E O CONVITE NÃO VOLTA.
+     *
+     * Sem esta linha: a pessoa retoma, decide que queria começar limpa, clica no
+     * lixo — e o estado vazio reaparece oferecendo exatamente a conversa que ela
+     * acabou de dispensar. O clique no lixo é a resposta "não" ao convite.
+     */
+    setRetomada({ estado: "vazia" });
   }, []);
 
   /** Aplica uma transformacao a resposta de um modelo no ultimo exchange. */
@@ -206,5 +341,15 @@ export function useArena() {
     [busy, exchanges, patch]
   );
 
-  return { exchanges, busy, error, aviso, send, reset, setError };
+  return {
+    exchanges,
+    busy,
+    error,
+    aviso,
+    send,
+    reset,
+    setError,
+    retomada,
+    retomar,
+  };
 }
