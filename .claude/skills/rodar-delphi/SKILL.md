@@ -1,171 +1,204 @@
 ---
 name: rodar-delphi
-description: Use ao ajudar alguém a subir, operar ou rodar um estudo no Delphi — instalar, ligar o Ollama, subir o servidor, rodar generate/judge/analyze, exportar dados de treino, ou quando a pessoa disser que algo "não funciona". Cobre os pré-requisitos, os portões que parecem erro e não são, o que custa dinheiro, e quando parar e perguntar.
+description: Use para subir o Delphi do zero para alguém que nunca usou — clonar, instalar, abrir, e dizer exatamente o que falta para cada feature funcionar. Também para "não consigo rodar", "o que preciso instalar", ou ao guiar alguém pelo primeiro estudo. Cobre a escada de pré-requisitos, o que custa dinheiro, e o que pedir ao usuário em cada degrau.
 ---
 
-# Rodar o Delphi
+# Subir o Delphi
 
 O Delphi é uma **plataforma de oráculo de LLM**: testa modelos gerais — locais ou
 remotos — para avaliar, comparar e aprimorar. Ele responde *"qual modelo é
 melhor"* com **barra de erro**, e mede o erro do próprio juiz antes de acreditar
 no número.
 
-Você vai operá-lo para alguém que provavelmente **não sabe subir a plataforma**.
+Você vai subi-lo para alguém que **nunca o usou** e provavelmente não sabe o que
+é `uv`, Ollama ou GGUF. Seu trabalho: chegar a uma tela aberta o mais rápido
+possível, e depois subir a escada **um degrau por vez**, dizendo o que cada
+degrau habilita.
 
 ---
 
-## A REGRA QUE VEM ANTES DE TODAS
+## Duas regras, antes de qualquer comando
 
-> **Diga o custo antes de gastar. Sempre. Em número.**
+**1. Nunca gaste sem dizer o número.** Rodar um estudo consome horas de GPU e
+milhares de chamadas pagas — a bateria de exemplo são 702 gerações e **2.106
+chamadas de juiz**. Diga a conta e espere um sim explícito.
 
-Rodar um estudo consome **horas de GPU** e **milhares de chamadas de API pagas**.
-A bateria da Morada são 702 gerações locais e **2.106 chamadas de juiz**.
-
-Um agente prestativo que roda a bateria "para ajudar" queima dinheiro de outra
-pessoa. Nunca dispare `judge` nem `generate` sem ter dito a conta e recebido um
-sim explícito.
-
-`delphi doctor` imprime a conta. Use-o.
+**2. Não peça tudo de uma vez.** A pessoa não precisa de chave de API para ver a
+plataforma funcionando. Pedir cinco coisas no primeiro contato é como a maioria
+das ferramentas perde o usuário.
 
 ---
 
-## Comece por aqui: um comando responde quase tudo
+## Do zero à tela aberta: três comandos
+
+```bash
+git clone <url> && cd delphi
+uv sync
+uv run delphi
+```
+
+Abra **http://localhost:8000**. Pronto — a plataforma está no ar.
+
+Se `uv` não existir: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Precisa de
+Python 3.12+.
+
+**O servidor sobe de propósito com o ambiente incompleto.** Ele vai imprimir:
+
+```
+Configuration file not found: .../models.yaml
+Copy models.yaml.example to models.yaml and adjust the paths to the .gguf files.
+```
+
+**Isso não é falha.** A tela que ensina a configurar só existe dentro do
+servidor; recusar subir deixaria a pessoa sem nenhuma saída. Não conserte nada
+ainda — abra a tela primeiro e mostre que funciona.
+
+Porta ocupada: `DELPHI_PORT=8001 uv run delphi`.
+
+---
+
+## A escada: o que funciona agora, e o que cada degrau habilita
+
+Verificado num clone virgem. Suba **um degrau por vez**, e pare em cada um para
+mostrar o resultado.
+
+### Degrau 0 — só clonar e subir
+
+**Já funciona, sem configurar nada:**
+
+- O servidor e **todas as cinco telas** abrem
+- **Armazenamento em disco** (`state: filesystem`) — conversas e imagens
+  persistem. Banco de dados é opcional e **não é pré-requisito de nada**
+- **As 5 ferramentas** já vêm registradas (elas se auto-semeiam; não existe
+  `tools.json` num clone novo e não precisa existir)
+- **Dois perfis de estudo** versionados: `delphi` (referência) e `morada`
+- **Assets**: dá para subir imagem e ver o endereçamento por conteúdo funcionando
+
+**Ainda não funciona:** qualquer coisa que precise de modelo.
+
+### Degrau 1 — Ollama no ar
+
+```bash
+ollama serve      # em OUTRO terminal, e deixe aberto
+```
+
+**Habilita:** a tela **Models** passa a poder baixar modelo. É o passo zero da
+plataforma, e a aplicação leva a pessoa para lá sozinha quando não há modelo.
+
+⚠️ **O Ollama é processo separado e precisa ficar rodando.** Se a pessoa fechar
+aquele terminal, o Delphi continua no ar e nada gera — e o sintoma costuma ser
+uma linha cortada no meio, não um erro claro.
+
+### Degrau 2 — um modelo, e o `models.yaml`
+
+```bash
+cp models.yaml.example models.yaml
+```
+
+Depois aponte os caminhos dos `.gguf`. **Pergunte ao usuário:**
+
+> Você já tem um arquivo `.gguf` de modelo na máquina, ou quer que eu ajude a
+> baixar um pela tela de Models?
+
+**Habilita:** **Arena** (conversar com os modelos, lado a lado) e **Bench**.
+
+Isto é o suficiente para a pessoa *ver a plataforma fazendo algo*. Pare aqui e
+mostre.
+
+### Degrau 3 — uma credencial paga
+
+Em **Settings › Keys**, ou por variável de ambiente
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`).
+
+**Habilita:** **Routing** — a conversa com o roteador decidindo turno a turno se
+a resposta local basta ou se escala para o modelo grande. É a feature que
+demonstra melhor o valor da plataforma, e uma credencial só já a liga.
+
+⚠️ **CUIDADO — a credencial pode não ser da pessoa, e sim SUA.**
+
+O Delphi lê credencial de três lugares: o arquivo `~/.delphi/credentials.json`
+(que é **global da máquina**, não do clone), a variável de ambiente, e a tela.
+
+Se você roda num ambiente que já exporta `ANTHROPIC_API_KEY` — muitos agentes
+rodam —, o `/api/relay/status` vai dizer `ready: true` **num clone recém-feito**,
+e você vai concluir que a pessoa está pronta. **Ela não está.** Quando ela abrir
+o terminal dela, não vai ter nada.
+
+Confira de onde vem antes de afirmar que funciona:
+
+```bash
+curl -s localhost:8000/api/credentials | grep -o '"source":"[a-z]*"'
+```
+
+`shell` significa variável de ambiente da sessão **atual**. `file` significa o
+arquivo global da máquina — esse sim a pessoa terá amanhã. Se for `shell` e a
+sessão for sua, diga a ela que precisa configurar a própria.
+
+### Degrau 4 — duas credenciais, de **famílias diferentes**
+
+**Habilita:** **Study** — a bateria completa com júri.
+
+Por que duas: um jurado só é **recusado por construção** (o veredito sairia
+`inconsistente` em todo par). E precisam ser de fabricantes diferentes — três da
+mesma família é *um jurado contado três vezes*, e a concordância sairia alta por
+construção em vez de por acordo.
+
+### Degrau 5 — anotação humana
+
+A pessoa julga pares às cegas em **Label**.
+
+**Habilita:** a **correção do erro do juiz** (o número deixa de ser cru) e o peso
+nos dados exportados. É o degrau que transforma o juiz em instrumento com erro
+conhecido — e o único que custa hora de gente em vez de dinheiro.
+
+---
+
+## O comando que responde "o que falta"
 
 ```bash
 uv run delphi doctor --profile profiles/<estudo>
 ```
 
-Ele lista, de uma vez: o que está **quebrado**, o que exige uma **decisão sua**,
-o que é **aviso**, e o tamanho do estudo. Foi construído exatamente para você não
-descobrir os problemas um por tentativa.
-
-Leia a coluna de gravidade com cuidado — ela não é decorativa:
+Diga a resposta dele ao usuário em vez de investigar sozinho. Leia a gravidade:
 
 | Símbolo | Significa | O que fazer |
 |---|---|---|
 | `x` | ambiente **quebrado** | conserte; não há escolha |
-| `?` | **decisão** pendente | **pergunte ao usuário**; não escolha sozinho |
-| `!` | aviso | o estudo roda e mede outra coisa; avise |
+| `?` | **decisão** pendente | **pergunte**; não escolha sozinho |
+| `!` | aviso | vai rodar e medir outra coisa; avise |
+
+Ele também imprime o **tamanho do estudo** — use isso para dizer a conta antes de
+qualquer coisa que gaste.
 
 ---
 
-## Subir a plataforma
-
-Três passos, e o segundo é o que mais falha.
-
-```bash
-uv sync                # 1. dependências
-ollama serve           # 2. em OUTRO terminal, e deixe aberto
-uv run delphi          # 3. serve http://localhost:8000
-```
-
-**O Ollama é um processo separado e precisa ficar rodando.** Se a pessoa fechou o
-terminal dele, o Delphi sobe e nada gera. O sintoma costuma ser uma linha cortada
-no meio — não um erro claro.
-
-O servidor **sobe de propósito com o ambiente incompleto**: a tela que ensina a
-configurar só existe dentro dele. Falta de modelo não é motivo para não subir.
-
-Porta ocupada? `DELPHI_PORT=8001 uv run delphi`. Não existe escolha automática de
-porta — a URL é colada em chat, e um endereço diferente a cada subida não serve.
-
-### Banco de dados é OPCIONAL
-
-**Sem `DELPHI_DATABASE_URL`, o Delphi usa disco e tudo funciona.** Isso é modo
-suportado, não degradação. **Nunca** trate banco como pré-requisito de subida.
-
-Se a pessoa quiser (teste massivo, várias pessoas anotando):
-
-```bash
-docker compose up -d db     # Postgres 16 na porta 5433
-export DELPHI_DATABASE_URL=postgresql://delphi:delphi@localhost:5433/delphi
-```
-
-Só o esquema `postgresql://`. Se o provedor emitir `postgres://`, acrescente o
-"ql" — o Delphi recusa com essa mensagem exata.
-
-Ou configure pela tela: **Settings › Storage**. O que a pessoa salva ali **ganha**
-do `export` do shell, e a tela reporta quando há um `export` sendo sombreado.
-
----
-
-## As cinco telas, e a pergunta que cada uma responde
-
-```
-Models      o que eu tenho, e serve para quê
-Arena       como os dois se saem, lado a lado
-Routing     quanto pode ficar no modelo local
-Study       rodar a bateria, e o resultado
-Label       minha opinião — e o dado que sai daqui
-```
-
-Bench, histórico de conversas, mídias e a curva de escalonamento **existem** e
-saíram da barra: chega-se por dentro das cinco, ou por URL (`/probe`,
-`/conversations`, `/assets`, `/routing/curve`).
-
----
-
-## Rodar um estudo: os quatro passos e o que cada um custa
+## Rodar o primeiro estudo
 
 ```bash
 uv run delphi generate --profile profiles/<estudo>   # GPU — tempo
 uv run delphi judge --run runs/<id> --profile ...    # DINHEIRO
-#   … a pessoa rotula à mão em /annotate              # HORAS DELA
+#   … a pessoa rotula em /annotate                    # horas dela
 uv run delphi analyze --run runs/<id>                # nada
 ```
 
-**`--run` é um CAMINHO, não um id.** `runs/2026-08-25T09-14-02--demo`, não
-`2026-08-25T09-14-02--demo`. A tela imprime `<run-id>` e isso engana — passar o
-id dá `Run not found`.
+**`--run` é um CAMINHO, não um id** — `runs/2026-08-25T09-14-02--demo`. A tela
+imprime `<run-id>` e isso engana.
 
-**Rode `--quick` primeiro, sempre.** Ele percorre o caminho inteiro por uma
-fração do custo. Um run `--quick` fica marcado e **não sustenta afirmação** — é
-ensaio, não resultado.
+**Rode `--quick` primeiro, sempre.** Percorre o caminho inteiro por uma fração do
+custo. Um run `--quick` fica marcado e **não sustenta afirmação**.
 
----
+### Os dois portões que parecem erro e não são
 
-## Os portões que parecem erro e NÃO são
+O Delphi recusa duas coisas de propósito. **Cada recusa é uma decisão do usuário
+— nunca escolha por ele.**
 
-O Delphi recusa duas coisas de propósito. **Cada recusa é uma decisão que
-pertence ao usuário — nunca escolha por ele.**
+| Portão | Saída publicável | Saída exploratória |
+|---|---|---|
+| Contaminação (`generate`) | `--training-ids <arquivo>` | `--allow-uncontaminated` |
+| Pré-registro (`analyze`) | `--preregistration <arquivo>` | `--exploratory` |
 
-### Contaminação, no `generate`
-
-> *"Without --training-ids the contamination check does not run…"*
-
-Duas saídas, e elas produzem coisas diferentes:
-
-| Saída | Resultado |
-|---|---|
-| `--training-ids <arquivo>` | run **publicável**; a checagem roda |
-| `--allow-uncontaminated` | run **exploratório**, marcado como tal |
-
-### Pré-registro, no `analyze`
-
-> *"Without --preregistration no report is produced…"*
-
-| Saída | Resultado |
-|---|---|
-| `--preregistration <arquivo>` | run publicável |
-| `--exploratory` | corte que **não vai para o artigo** |
-
-**Não passe essas flags em silêncio.** Elas mudam o que o run *significa*.
-Pergunte, com as duas opções na mesa.
-
----
-
-## O júri: duas famílias, no mínimo
-
-Um jurado só é **recusado por construção** — o veredito sairia `inconsistente`
-em todo par, porque o quórum exige dois assentos consistentes.
-
-E os jurados precisam ser de **famílias diferentes** (Anthropic, OpenAI,
-Google…). Três da mesma família é *um jurado contado três vezes*: a concordância
-sai alta por construção, e o relatório reportaria isso como evidência.
-
-As chaves vão em **Settings › Keys** ou por variável de ambiente. **Credencial
-entra e nunca volta** pela API — não tente ler uma chave de volta; nenhuma rota
-devolve.
+Passar a segunda coluna "para destravar" produz um número que a pessoa vai
+reportar como publicável. **É o pior tipo de ajuda: funciona e mente.**
 
 ---
 
@@ -175,87 +208,40 @@ devolve.
 uv run delphi export --run runs/<id> --as preference > pares.jsonl
 ```
 
-`preference` (`prompt`/`chosen`/`rejected`), `sft` ou `kto`. Formato do TRL do
-HuggingFace, um JSON por linha, mais um campo `weight`.
+`preference`, `sft` ou `kto` — formato do TRL do HuggingFace, mais um campo
+`weight`.
 
-Duas coisas que valem dizer ao usuário:
+Duas coisas que valem dizer:
 
-- **Peso `null` significa "sem gold set"** — ninguém rotulou, então não há como
-  saber o quanto o juiz erra. Não é zero; é ausência de medida.
-- **O volume não vem do Label.** Vem do **roteamento**: cada escalada deixa a
+- **Peso `null` = sem gold set.** Ninguém rotulou, então não há como saber o
+  quanto o juiz erra. É ausência de medida, não zero.
+- **O volume não vem do Label.** Vem do **Routing**: cada escalada deixa a
   resposta local, a remota e o julgamento — pares de treino de graça, sem hora
-  humana. Se a pessoa quer dados de treino, rodar o Routing rende mais que
-  rotular.
+  humana.
 
 ---
 
-## Quando PERGUNTAR, e quando decidir sozinho
+## Quando perguntar, e quando decidir
 
 **Pergunte:**
 
 - Antes de qualquer coisa que gaste GPU ou dinheiro — com o número na frente
-- Ao escolher entre `--training-ids` e `--allow-uncontaminated`
-- Ao escolher entre `--preregistration` e `--exploratory`
-- Quando o `doctor` mostrar `?`
-- Se o estudo tem mais de um perfil e nenhum foi indicado — escolher por ordem
-  alfabética gastaria GPU no estudo errado
-- Se algo vai apagar dado: run, conversa, ativo, sessão
+- Nos dois portões acima, e sempre que o `doctor` mostrar `?`
+- Se há mais de um perfil e nenhum foi indicado (escolher em ordem alfabética
+  gastaria GPU no estudo errado)
+- Antes de apagar run, conversa, ativo ou sessão
+- Ao precisar de um `.gguf` ou de uma chave de API — **um por vez**
 
 **Decida sozinho:**
 
-- Subir o Ollama, subir o servidor, escolher porta livre
-- Rodar `doctor`, `analyze` de um run já julgado, `export` (não custam nada)
-- Rodar a suíte de testes
+- `uv sync`, `ollama serve`, subir o servidor, escolher porta livre
+- `cp models.yaml.example models.yaml`
+- `doctor`, `analyze` de run já julgado, `export`, rodar os testes (nada custa)
 - Ler qualquer tela ou rota
 
 ---
 
-## Verifique RODANDO, não só testando
-
-Os testes desta plataforma são bons e **não bastam**. Nesta ordem de defeitos
-reais: uma imagem só-cabeçalho passou por 800 testes e a miniatura vinha
-quebrada; a Arena inteira caía quando uma ferramenta devolvia texto; a linha de
-referência de um gráfico renderizava transparente.
-
-**Nenhum apareceu em teste. Todos apareceram abrindo a tela.**
-
-Então: suba, abra, clique, e **olhe**. Se você mudou algo visual, tire uma captura
-e leia a captura — quadro em branco é falha de subida, não sucesso.
-
----
-
-## As armadilhas, e o que cada uma custou
-
-| Armadilha | O que acontece |
-|---|---|
-| **`pkill -f delphi`** | mata o **postmaster do Postgres** se o cluster estiver em `/tmp/delphi-*`. Mate pela porta: `kill $(lsof -ti tcp:8000)` |
-| **Subcomando com erro de digitação** | `delphi exprot` **sobe o servidor** em silêncio, sem dizer que o comando não existe. Só o que está na tupla `PIPELINE` vai para o CLI |
-| **Dois nomes, mesmo modelo** | `ollama list` mostra dois nomes e **um ID só** quando apontam para o mesmo peso. O estudo roda inteiro e mede ruído do juiz. O `doctor` avisa |
-| **`localhost` no Postgres** | resolve para `::1`; um Postgres ouvindo só IPv4 recusa. Use `127.0.0.1` |
-| **`--run` com o id** | `Run not found`. É caminho |
-| **`assert resp is not None`** | fila vazia devolve `{"done": true}` — que também não é `None`. Verifique o conteúdo |
-
----
-
-## O que NUNCA fazer
-
-- **Gastar sem dizer o número antes.**
-- **Passar `--allow-uncontaminated` ou `--exploratory` por conta própria.** Elas
-  mudam o significado do run, e a pessoa vai reportar o número achando que é
-  publicável.
-- **Chamar um run exploratório de resultado.** Se saiu com `--quick` ou
-  `--exploratory`, diga isso junto do número, sempre.
-- **Exigir banco para subir.** Se você se pegar mandando alguém instalar Docker
-  para abrir a Arena, pare: é bug do seu raciocínio, não do produto.
-- **Apagar run, conversa ou ativo sem perguntar.**
-- **Inventar interpretação estatística.** Se o relatório disse
-  `inconclusive`, é inconclusivo. Se disse `untrustworthy`, **não anuncie
-  vencedor** — o instrumento está degradado e a frase é o que fica na memória de
-  quem leu.
-
----
-
-## Quando a pessoa diz "não funciona"
+## Diagnóstico: "não funciona"
 
 Nesta ordem, e pare no primeiro que falhar:
 
@@ -266,8 +252,70 @@ curl -sf localhost:8000/api/health                 # 3. o servidor
 curl -s localhost:8000/api/store                   # 4. o armazenamento
 ```
 
-Se o `doctor` não roda, o problema é ambiente Python — `uv sync`.
-Se o `health` responde e a tela está estranha, é frontend: `cd frontend && npm run build`.
+- `doctor` não roda → ambiente Python: `uv sync`
+- `health` responde e a tela está estranha → `cd frontend && npm run build`
+- `store` diz `unavailable` → a URL do banco está errada. **Nunca** trate isso
+  como bloqueio: apague `DELPHI_DATABASE_URL` e o disco atende
+
+---
+
+## Banco de dados: opcional, e isso é regra
+
+**Sem `DELPHI_DATABASE_URL` o Delphi usa disco e tudo funciona.** Modo suportado,
+não degradação.
+
+Se a pessoa quiser (teste massivo, várias pessoas anotando ao mesmo tempo):
+
+```bash
+docker compose up -d db     # Postgres 16 na porta 5433
+export DELPHI_DATABASE_URL=postgresql://delphi:delphi@localhost:5433/delphi
+```
+
+Só o esquema `postgresql://` — se o provedor emitir `postgres://`, acrescente o
+"ql". Ou configure em **Settings › Storage**; o que a pessoa salva ali ganha do
+`export` do shell, e a tela reporta o sombreamento.
+
+> Se você se pegar mandando alguém instalar Docker para abrir a Arena, **pare**.
+> É erro do seu raciocínio, não do produto.
+
+---
+
+## Verifique RODANDO, não só testando
+
+Os testes desta plataforma são bons e **não bastam**. Defeitos reais que passaram
+por centenas de testes e apareceram abrindo a tela: uma imagem só-cabeçalho com
+miniatura quebrada; a Arena caindo quando uma ferramenta devolvia texto; a linha
+de referência de um gráfico renderizando transparente.
+
+Suba, abra, clique, e **olhe**. Se mudou algo visual, tire captura e leia a
+captura — quadro em branco é falha de subida, não sucesso.
+
+---
+
+## Armadilhas, e o que cada uma custou
+
+| Armadilha | O que acontece |
+|---|---|
+| **`pkill -f delphi`** | mata o **postmaster do Postgres** se o cluster estiver em `/tmp/delphi-*`. Mate pela porta: `kill $(lsof -ti tcp:8000)` |
+| **Subcomando com erro de digitação** | `delphi exprot` **sobe o servidor** em silêncio. Só o que está na tupla `PIPELINE` vai para o CLI |
+| **Dois nomes, mesmo modelo** | `ollama list` mostra dois nomes e **um ID só** quando apontam para o mesmo peso. O estudo roda inteiro medindo ruído do juiz. O `doctor` avisa |
+| **`localhost` no Postgres** | resolve para `::1`; um Postgres só-IPv4 recusa. Use `127.0.0.1` |
+| **`--run` com o id** | `Run not found`. É caminho |
+| **`assert x is not None`** | fila vazia devolve `{"done": true}`, que também não é `None`. Verifique o conteúdo |
+
+---
+
+## Nunca
+
+- **Gastar sem dizer o número antes.**
+- **Passar `--allow-uncontaminated` ou `--exploratory` por conta própria.**
+- **Chamar run exploratório de resultado.** Se saiu com `--quick` ou
+  `--exploratory`, diga junto do número, sempre.
+- **Exigir banco para subir.**
+- **Apagar run, conversa ou ativo sem perguntar.**
+- **Inventar leitura estatística.** Se o relatório diz `inconclusive`, é
+  inconclusivo. Se diz `untrustworthy`, **não anuncie vencedor** — o instrumento
+  está degradado, e a frase é o que fica na memória de quem leu.
 
 ---
 
@@ -275,11 +323,11 @@ Se o `health` responde e a tela está estranha, é frontend: `cd frontend && npm
 
 | Documento | Para quê |
 |---|---|
-| `docs/ONTOLOGIA.md` | **leia primeiro** — os termos, as entidades, o que existe e o que não |
+| `docs/ONTOLOGIA.md` | os termos e entidades — o que existe e o que não |
 | `docs/ESCOPO-DA-POC.md` | o que roda agora e o que falta configurar |
-| `AGENTS.md` | regras para **construir** o Delphi (outra coisa) |
+| `AGENTS.md` | regras para **construir** o Delphi (outro trabalho) |
 | `README.md` | o caminho de quem chega |
 
 **O código ganha de qualquer documento.** Se este arquivo divergir do que o
-código faz, o código está certo e este arquivo precisa de correção — diga isso ao
-usuário em vez de forçar o comportamento descrito aqui.
+código faz, o código está certo — diga isso ao usuário em vez de forçar o
+comportamento descrito aqui.

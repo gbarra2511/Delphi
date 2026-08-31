@@ -37,9 +37,13 @@ def test_a_skill_existe_e_tem_frontmatter_com_gatilho():
     cabeca = texto.split("---")[1]
     assert "name: rodar-delphi" in cabeca
     assert "description:" in cabeca
-    assert "não funciona" in cabeca, (
-        "a descricao precisa casar com o que a PESSOA diz, e nao so com o nome "
-        "da ferramenta"
+    # A `description` tem de casar com o que a PESSOA diz, e nao so com o nome
+    # da ferramenta. Verificar UMA frase exata amarraria o teste a redacao; o que
+    # importa e haver ao menos um sintoma reconhecivel.
+    sintomas = ("não consigo", "não funciona", "o que preciso", "nunca usou")
+    assert any(s in cabeca for s in sintomas), (
+        "a descricao nao casa com nenhum sintoma que a pessoa relataria: "
+        f"esperava um de {sintomas}"
     )
 
 
@@ -121,10 +125,18 @@ def test_a_skill_poe_o_CUSTO_antes_de_qualquer_comando_que_gasta():
     arquivo, porque skill longa e lida por cima.
     """
     texto = _skill()
-    pos_regra = texto.index("Diga o custo antes de gastar")
+    # A regra pode ser redigida de varias formas; o que nao pode e vir DEPOIS do
+    # primeiro comando que gasta.
+    candidatas = [
+        i for f in ("custo antes de gastar", "gaste sem dizer o número",
+                    "diga o número", "Diga a conta")
+        if (i := texto.find(f)) >= 0
+    ]
+    assert candidatas, "a regra do custo desapareceu do texto"
     pos_generate = texto.index("delphi generate")
-    assert pos_regra < pos_generate, (
-        "a regra do custo tem de aparecer antes do primeiro `generate` no texto"
+    assert min(candidatas) < pos_generate, (
+        "a regra do custo tem de aparecer antes do primeiro `generate` no texto "
+        "— skill longa e lida por cima"
     )
     assert "2.106" in texto or "2106" in texto, (
         "a conta da bateria da Morada e o que torna o custo concreto"
@@ -154,3 +166,79 @@ def test_a_skill_registra_a_armadilha_do_pkill():
     texto = _skill()
     assert "pkill -f delphi" in texto
     assert "lsof -ti tcp:8000" in texto, "a skill precisa dar a alternativa"
+
+
+def test_a_skill_descreve_o_que_um_CLONE_VIRGEM_realmente_tem():
+    """Ela promete "verificado num clone virgem". Se mentir, o agente promete errado.
+
+    Verificado de verdade: `models.yaml` e `tools.json` sao IGNORADOS, entao um
+    clone nao os tem. Mas `models.yaml.example` esta versionado, e as ferramentas
+    se auto-semeiam — cinco vem registradas sem `tools.json` existir.
+
+    A confusao aqui e caras nos dois sentidos: um agente que acha que precisa de
+    `tools.json` vai tentar criar um; um que acha que `models.yaml` vem no clone
+    vai dizer que esta tudo pronto quando nao esta.
+    """
+    import subprocess
+
+    def rastreado(caminho: str) -> bool:
+        saida = subprocess.run(
+            ["git", "ls-files", caminho], cwd=RAIZ, capture_output=True, text=True
+        ).stdout
+        return bool(saida.strip())
+
+    texto = _skill()
+
+    assert not rastreado("models.yaml"), (
+        "`models.yaml` passou a ser versionado; a skill ainda manda copiar o exemplo"
+    )
+    assert rastreado("models.yaml.example"), (
+        "o exemplo sumiu, e a skill manda `cp models.yaml.example models.yaml`"
+    )
+    assert "cp models.yaml.example models.yaml" in texto
+
+    assert not rastreado("tools.json"), "`tools.json` passou a ser versionado"
+    assert "auto-semeiam" in texto or "se auto-semeiam" in texto, (
+        "a skill precisa dizer que as ferramentas nao dependem de `tools.json`"
+    )
+
+    for perfil in ("profiles/delphi", "profiles/morada"):
+        assert rastreado(perfil), f"{perfil} deixou de vir no clone"
+
+
+def test_a_skill_avisa_que_a_credencial_pode_ser_do_AGENTE():
+    """A armadilha que so aparece quando um agente sobe a plataforma.
+
+    Muitos ambientes de agente ja exportam `ANTHROPIC_API_KEY`. Num clone
+    recem-feito o `/api/relay/status` diz `ready: true` por causa DISSO — e o
+    agente conclui que a pessoa esta pronta. Ela nao esta: quando abrir o
+    terminal dela, nao havera nada.
+
+    Aconteceu ao escrever esta skill. O clone virgem apareceu com roteador
+    pronto, e a credencial vinha da variavel de ambiente da minha sessao — o
+    `~/.delphi/credentials.json` estava vazio.
+    """
+    texto = _skill()
+    assert "pode não ser da pessoa" in texto
+    assert "api/credentials" in texto, (
+        "a skill precisa dar o comando que revela a ORIGEM da credencial"
+    )
+    assert '"source"' in texto or "source" in texto
+
+
+def test_a_skill_ensina_a_ESCADA_e_nao_uma_lista_de_requisitos():
+    """Pedir cinco coisas no primeiro contato e como se perde o usuario.
+
+    A ordem importa: chegar a uma tela aberta ANTES de pedir qualquer coisa, e
+    depois um degrau por vez, cada um dizendo o que habilita.
+    """
+    texto = _skill()
+    for degrau in range(6):
+        assert f"### Degrau {degrau}" in texto, f"falta o degrau {degrau}"
+
+    pos_tela = texto.index("localhost:8000")
+    pos_chave = texto.index("Degrau 3")
+    assert pos_tela < pos_chave, (
+        "a tela aberta tem de vir antes de pedir credencial no texto"
+    )
+    assert "um degrau por vez" in texto
