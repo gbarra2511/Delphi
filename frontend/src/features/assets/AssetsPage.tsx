@@ -217,7 +217,7 @@ function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
           <span className="text-xs font-medium text-secondary">
             {t.armazenamento.ativos.semBytes}
           </span>
-          <code className="font-mono text-[11px] text-tertiary">
+          <code className="font-mono text-xs text-tertiary">
             {hashCurto(ativo.sha256)}
           </code>
         </div>
