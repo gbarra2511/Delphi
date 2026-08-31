@@ -536,16 +536,27 @@ termina — cabeçalho válido não prova que há imagem.
 > stream, porque perder a resposta que já está na tela seria trocar um problema
 > pequeno por um grande.
 
-> ⚠️ **[ÓRFÃO] O produtor de ativo é a TOOL CALL, e ele não existe.** Os dois
-> backends já **leem** `RespostaGravada.assets`; nada escreve. O contrato de
-> ferramenta é `execute(...) -> dict | str` — **não há como uma ferramenta
-> devolver imagem**. Por isso a tela de Assets parece galeria sem propósito: o
-> upload manual existe só porque foi o único jeito de vê-la de pé.
+> ✅ **Fechado em 2026-08-30.** O produtor é a **tool call**, e o circuito está
+> completo:
 >
-> Com o circuito fechado — ferramenta devolve mídia → ingestão por conteúdo →
-> `RespostaGravada.assets` —, o endereçamento por sha256 passa a servir ao que a
-> spec prometeu: **provar que duas rodadas mostraram a mesma imagem**. Hoje é uma
-> propriedade elegante sem consumidor.
+> ```
+> discoverAvailableMedias(id)   → texto: "- T: foto, O: 1, C: Fachada;"
+> present_property(id, orders)  → medias[].sha256
+>          ↓
+> RespostaGravada.assets  +  answer_asset (a trilha de auditoria)
+>          ↓
+> as fotos aparecem na bolha da resposta
+> ```
+>
+> **O formato de fio não mudou um byte.** Catalogar escreve um campo só —
+> `asset_sha` —; `tipo`, `categoria` e `ordem` continuam vindo do perfil. Os
+> modelos foram fine-tunados lendo aquele texto, e trocar o formato mediria a
+> capacidade deles de ler formato novo. Há teste fixando a linha e o bloco.
+>
+> A auditoria guarda **digest, não ordem**: se a resposta guardasse a ordem,
+> trocar a foto de um imóvel reescreveria a história. É isso que faz o
+> endereçamento por conteúdo servir ao que a spec prometeu — provar que duas
+> rodadas mostraram a mesma imagem.
 
 ---
 
@@ -640,7 +651,7 @@ natural — `deep-linking` continua valendo, e toda rota antiga redireciona:
 |---|---|---|
 | Bench / aptidão | `/probe` | Models |
 | Histórico de conversas | `/conversations` | Arena e Routing |
-| Mídias | `/assets` | Conversations ⚠️ **[ÓRFÃO]** |
+| Mídias | `/assets` | Conversations |
 | A curva de escalonamento | `/routing/curve` | Routing |
 
 O relatório de um run (`/runs/:id`) abre com **duas coisas**: a decisão em uma
@@ -764,7 +775,6 @@ Store de conversas escrito pela Arena/Relay · `jury_independence` no relatório
 
 | Débito | Onde |
 |---|---|
-| Assets sem produtor — tool call não devolve mídia | `tools/registry.py` |
 | `jury_independence` no `report.json` sem tela | `stages/analyze.py` |
 | `--run <run-id>` na tela é na verdade um **caminho** | `study_api.py` |
 | "Rodar os três" habilitado com `judge` bloqueado | `LancarEstudo.tsx` |

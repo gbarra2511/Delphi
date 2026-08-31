@@ -490,7 +490,7 @@ Só reorganização. Nenhuma feature nova.
 **Critério:** alguém que nunca viu a plataforma sabe dizer o que cada item da
 barra faz, sem abrir.
 
-### Fase 2 — Ligar o que está solto (2–3 dias)
+### Fase 2 — Ligar o que está solto — ✅ FEITA (2026-08-30)
 
 1. Arena e Routing gravam no store de conversas; `sessions.py` sai.
 2. Tool call passa a devolver mídia; as imagens aparecem na bolha.
@@ -498,11 +498,12 @@ barra faz, sem abrir.
 
 **Critério:** uma conversa com foto sobrevive a um F5, e a foto tem procedência.
 
-### Fase 3 — Fazer o roteamento se explicar sozinho (3–4 dias)
+### Fase 3 — Fazer o roteamento se explicar sozinho — 🟡 EM PARTE (2026-08-30)
 
 1. O controle de limiar re-etiqueta a conversa ao vivo.
 2. A curva atrás de "ver a conta".
 3. Bench vira aptidão dentro de **Models**; `delphi_app/eval/` é removido.
+   ❌ **NÃO FEITO** — o segundo pipeline continua lá.
 
 ### Fase 4 — O que torna a plataforma útil de verdade — ✅ FEITA (2026-08-30)
 
@@ -560,3 +561,26 @@ produto já usa a palavra em toda parte.
    sobre quais. Vale a pena e não é de graça.
 2. **Formato da exportação.** JSONL de pares é o mínimo. Formato de preferência
    pronto para treino é mais útil e amarra a plataforma a uma convenção.
+
+---
+
+## 11. O que sobrou (2026-08-31)
+
+Quatro coisas, e nenhuma bloqueia a PoC.
+
+| Peça | Por quê ainda importa |
+|---|---|
+| **Bench → aptidão** | `delphi_app/eval/` é um segundo pipeline: sem swap, sem júri, sem artefato. Quando a bateria mudar, a versão que ninguém roda quebra em silêncio |
+| **Retomar conversa ao dar F5** | Os dados sobrevivem e a tela não. Achado ao verificar, não estava em fase nenhuma |
+| **"Rodar os três" com etapa bloqueada** | Gera por horas e falha ao julgar — a mesma família de problema que o `doctor` atacou |
+| **`docs/ARQUITETURA.md`** | Não existe. A ontologia cobre entidades; falta o fluxo |
+
+E o que não é código, que é o que de fato trava a PoC:
+
+```
+ollama create morada-aug ...
+models.yaml: b → aug
+profiles/morada: remote:
+2 chaves de jurado          (Claude via Foundry já está; falta a 2ª família)
+uv run delphi doctor --profile profiles/morada
+```

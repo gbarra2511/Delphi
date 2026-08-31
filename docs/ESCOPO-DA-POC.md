@@ -18,7 +18,7 @@ resultado parecia uma proposta de apagar software que funciona. Não era. Não �
 | Estado | O que é | Nesta PoC |
 |---|---|---|
 | **Pronto** | Postgres · Bench · Arena · ferramentas · Assets · store de conversas | **Fica. Nada a fazer** |
-| **Pronto menos uma ligação** | Conversations (falta o escritor) · Assets vindo de tool call (falta o produtor) | Pequeno. Você decide se entra |
+| ~~**Pronto menos uma ligação**~~ | ✅ os dois fechados em 2026-08-30 | — |
 | **Não existe** | ECE (verificado hoje) · `docs/ARQUITETURA.md` | Fica para depois |
 
 **Nada é removido.** A única pergunta de escopo é: *o que precisa de trabalho
@@ -134,9 +134,9 @@ bloqueia a PoC, porque ela roda pelo CLI.
 | Gap | Custo | Serve à PoC? |
 |---|---|---|
 | ~~**Conversations ganha escritor**~~ | ✅ feito em 2026-08-30 | — |
-| **Assets vindo de tool call** — ferramenta passa a devolver mídia | ~1 dia | A Morada **não declara ferramenta nenhuma** hoje. Serve ao perfil de referência |
+| ~~**Assets vindo de tool call**~~ | ✅ feito em 2026-08-30 | As ferramentas **estão** declaradas no registro, e o modelo foi fine-tunado para chamá-las |
 
-Se você quiser fechar os dois, são +2 dias e a plataforma para de ter buraco.
+**Os dois foram fechados.** A plataforma deixou de ter esses buracos.
 
 ---
 
