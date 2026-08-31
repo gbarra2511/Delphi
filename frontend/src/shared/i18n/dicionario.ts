@@ -1367,6 +1367,10 @@ const EN = {
       digest: "SHA-256",
       copiar: "Copy the full digest",
       copiou: "Digest copied.",
+      //: Digest sem bytes. Estado legitimo — o vinculo e digest e nao chave
+      //: estrangeira —, e o padrao do navegador para ele (imagem quebrada) le
+      //: como defeito da TELA em vez de fato sobre o acervo.
+      semBytes: "not in the store",
       naoCopiou: "The browser refused access to the clipboard.",
       miniaturaAlt: (nome: string): string => `Asset ${nome}`,
       noAcervo: (quantos: string): string => `${quantos} in the collection`,
@@ -2592,6 +2596,7 @@ const PT: Dicionario = {
       digest: "SHA-256",
       copiar: "Copiar o digest inteiro",
       copiou: "Digest copiado.",
+      semBytes: "fora do acervo",
       naoCopiou: "O navegador recusou o acesso à área de transferência.",
       miniaturaAlt: (nome: string): string => `Ativo ${nome}`,
       noAcervo: (quantos: string): string => `${quantos} no acervo`,

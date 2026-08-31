@@ -37,8 +37,20 @@ export const TEXTOS = {
     tema: (escuro: boolean) => (escuro ? "Dark" : "Light"),
     temaTitulo: (escuro: boolean): string =>
       escuro ? "Switch to the light theme" : "Switch to the dark theme",
-    /** Uma linha, e ela é a tese. Nada de manchete de marketing. */
-    tese: "Which of these models is better — and how much you can believe it.",
+    /**
+     * Uma linha, e ela é a tese. Nada de manchete de marketing.
+     *
+     * Era "Which of these models is better — and how much you can believe it."
+     * Boa frase, e descrevia um INSTRUMENTO: você aponta, ele mede, acabou.
+     *
+     * A tese é um CICLO. As três orações são as três voltas dele — qual ganha,
+     * onde perde, e o que fazer com isso —, e é a terceira que separa o Delphi
+     * de uma ferramenta de teste: a medida VOLTA para o modelo.
+     *
+     * A honestidade não se perde no corte: ela desceu para a legenda da cúpula,
+     * que é onde o intervalo é desenhado em vez de prometido.
+     */
+    tese: "Which model is better, where it fails, and what to do about it.",
     /**
      * A legenda do campo de pontos. Sem ela a cúpula é textura; com ela é a
      * distribuição — e a diferença entre as duas é o produto inteiro.
@@ -101,7 +113,17 @@ export const TEXTOS = {
       },
     },
     autoria: "Gustavo Felizardo · 2026",
-    rodape: "A measurement instrument, not a leaderboard.",
+    /*
+      "A measurement instrument, not a leaderboard."
+
+      A segunda metade continua verdadeira e a primeira era o enquadramento que
+      a plataforma deixou para trás — instrumento tem fim natural na medida, e
+      aqui a medida alimenta a volta seguinte.
+
+      "Oráculo" não é enfeite: é o nome do produto, e o que um oráculo faz é
+      RESPONDER. Um ranking ordena e não responde nada.
+    */
+    rodape: "An oracle answers. It does not rank.",
   },
   pt: {
     entrar: "Entrar",
@@ -111,7 +133,7 @@ export const TEXTOS = {
     tema: (escuro: boolean) => (escuro ? "Escuro" : "Claro"),
     temaTitulo: (escuro: boolean): string =>
       escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro",
-    tese: "Qual destes modelos é melhor — e o quanto dá para acreditar nisso.",
+    tese: "Qual modelo é melhor, onde ele falha, e o que fazer com isso.",
     cupula: "2000 reamostragens da taxa de vitória, por bootstrap hierárquico",
     jurados: "Jurados de quatro famílias distintas · candidatos locais",
     regraDoAssento:
@@ -156,7 +178,7 @@ export const TEXTOS = {
       },
     },
     autoria: "Gustavo Felizardo · 2026",
-    rodape: "Um instrumento de medição, não um ranking.",
+    rodape: "Um oráculo responde. Não classifica.",
   },
 } as const satisfies Record<
   Idioma,

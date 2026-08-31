@@ -178,6 +178,19 @@ function Catalogar({ sha }: { sha: string }) {
 
 function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
   const t = useT();
+  /*
+    DIGEST SEM BYTES É ESTADO LEGÍTIMO, e a grade não o tratava.
+
+    O vínculo entre linha e arquivo é o digest, não uma chave estrangeira: o
+    metadado pode existir com os bytes fora do acervo — foi o que aconteceu com
+    um ativo cadastrado enquanto `DELPHI_ASSETS_DIR` apontava para outro lugar.
+
+    O padrão do navegador para isso é o ícone de imagem quebrada com o texto
+    alternativo, que lê como DEFEITO DA TELA. O `MidiasDaResposta` já resolvia
+    isso na bolha da conversa; aqui a mesma falha ficava crua — a mesma condição
+    tratada num lugar e não no outro.
+  */
+  const [semBytes, setSemBytes] = useState(false);
 
   function copiar() {
     navigator.clipboard
@@ -194,14 +207,31 @@ function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
         rebaixado: `cover` cortaria a imagem, e uma miniatura que corta faz
         duas fotos diferentes parecerem a mesma.
       */}
-      <img
-        src={bytesDoAtivo(ativo.sha256)}
-        alt={t.armazenamento.ativos.miniaturaAlt(
-          ativo.source ?? hashCurto(ativo.sha256)
-        )}
-        loading="lazy"
-        className="aspect-[4/3] w-full bg-sunken object-contain"
-      />
+      {semBytes ? (
+        /*
+          O quadro ocupa o MESMO espaço da miniatura e afirma o que houve.
+          Sumir com o cartão faria o acervo mentir sobre o próprio tamanho: a
+          linha existe, e a ausência é informação sobre os BYTES, não sobre ela.
+        */
+        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-sunken px-3 text-center">
+          <span className="text-xs font-medium text-secondary">
+            {t.armazenamento.ativos.semBytes}
+          </span>
+          <code className="font-mono text-[11px] text-tertiary">
+            {hashCurto(ativo.sha256)}
+          </code>
+        </div>
+      ) : (
+        <img
+          src={bytesDoAtivo(ativo.sha256)}
+          alt={t.armazenamento.ativos.miniaturaAlt(
+            ativo.source ?? hashCurto(ativo.sha256)
+          )}
+          loading="lazy"
+          onError={() => setSemBytes(true)}
+          className="aspect-[4/3] w-full bg-sunken object-contain"
+        />
+      )}
 
       <div className="min-w-0 space-y-2 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
