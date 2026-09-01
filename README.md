@@ -122,7 +122,16 @@ statistical cut months later, with no GPU and no API, for free.
 
 ---
 
-## Before you spend anything: `delphi doctor`
+## Before you spend anything: what happens if I run this now
+
+The **Study** screen answers it **above the button**, before you click: what is
+blocked, what is a decision of yours, how big the study is, and how far you can
+get today. The gates used to be discovered in series — you clicked, went to the
+terminal, took the contamination refusal, fixed it, ran again, took the
+preregistration refusal. Each wall cost a trip to the terminal to learn a rule
+the platform had known all along.
+
+The terminal answers the same question, through the **same pure function**:
 
 ```bash
 uv run delphi doctor --profile profiles/my-study
@@ -352,6 +361,66 @@ configuration, never by health.** If you configure a database and it stops
 answering, storage becomes unavailable and the screen tells you — it does *not*
 quietly fall back to disk. Falling back would leave half your history in each
 place with nothing saying which half.
+
+---
+
+## Media and tool calls: cataloguing what the model searches
+
+A tool that returns an image is the one place where the battery stops measuring
+text generation and starts measuring **retrieval** — and it fails in a way that
+looks like success.
+
+### How the model actually searches
+
+In two steps. It asks for a property's catalogue and gets back **text**, one line
+per medium:
+
+```
+- T: photo, O: 1, C: House front;
+- T: photo, O: 2, C: Fitted kitchen;
+```
+
+Then it picks the **orders** that answer the customer's question and calls
+`present_property(orders=[...])`.
+
+**The category is the search index.** It is the only part of the line that
+describes the content, and therefore the only thing the model can decide on. A
+category that does not describe — `photo`, `img`, `IMG_2043`, the filename pasted
+into the field — **breaks nothing**: the tool answers, the model picks some
+order, the round finishes, and the number that comes out measures its luck rather
+than its ability to match meaning against an index. It is the expensive defect of
+this domain, and the quietest.
+
+That wire format is **byte-for-byte immutable**: the models were fine-tuned
+reading exactly that shape, and changing a comma would measure their ability to
+read a new format instead of measuring the effect of the training.
+
+### Cataloguing, in three moves
+
+1. **Upload** the image in `/assets`, by drag and drop. It is content-addressed —
+   `assets/sha256/ab/cd/<digest>` — which is what lets run N prove it showed the
+   same image as run M.
+2. **Catalogue** it on the card itself: property, order, type, category.
+3. **Curate by property**, at the bottom of `/config/tools`. There you see the
+   whole property at once: the thumbnails, the fields, **the literal line the
+   model reads**, and the warnings.
+
+Cataloguing one asset in isolation is typing inside an object without seeing it —
+you do not know which orders already exist, nor what categories the siblings got.
+The per-property view is where that is visible, and the asset screen links
+straight to it after a save.
+
+| Warning | What would happen without it |
+|---|---|
+| **weak category** | the round measures luck. Nothing breaks, nothing errors, and a number comes out |
+| **gap in the sequence** | the model reads the orders it is given, and never asks for a missing one |
+| **order taken** | saving replaces the line already there, silently |
+
+Moving a medium is a write to the new position followed by a delete of the old
+one, in that order — the screen does it for you. Removing it from the catalogue
+**does not remove the bytes**: yesterday's conversations still assert that digest,
+which is the whole reason the audit trail stores a digest instead of a foreign
+key.
 
 ---
 

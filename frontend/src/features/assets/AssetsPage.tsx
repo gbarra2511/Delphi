@@ -458,7 +458,7 @@ export function AssetsPage() {
           <p className="text-sm text-secondary">
             {t.armazenamento.comum.indisponivelDica}{" "}
             <Link
-              to="/store"
+              to="/config/storage"
               className="font-medium text-accent hover:underline"
             >
               {t.armazenamento.comum.irParaArmazenamento}

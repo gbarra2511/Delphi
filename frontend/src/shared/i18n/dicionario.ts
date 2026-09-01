@@ -98,6 +98,10 @@ const EN = {
 
   naoEncontrado: {
     titulo: "This page does not exist",
+    // A frase estava cravada em inglês dentro do componente, e o caminho é o
+    // único dado dela — por isso é função, e não string com interpolação feita
+    // na tela.
+    descricao: (caminho: string) => `Nothing answers at ${caminho}.`,
     acao: "Go to runs",
   },
 
@@ -1517,6 +1521,7 @@ const PT: Dicionario = {
 
   naoEncontrado: {
     titulo: "Esta página não existe",
+    descricao: (caminho: string) => `Nada responde em ${caminho}.`,
     acao: "Ir para as rodadas",
   },
 

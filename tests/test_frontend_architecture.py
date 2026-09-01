@@ -1495,3 +1495,64 @@ def test_o_turno_que_falhou_APARECE_e_nao_vira_contexto():
     assert "error: resposta.error" in _sem_comentario(
         (SRC / "features/arena/useArena.ts").read_text(encoding="utf-8")
     ), "a arena remonta o turno sem o erro gravado"
+
+
+# ── as URLs internas resolvem ───────────────────────────────────────────────
+
+#: `<Link to="…">` e `navegar("…")` com destino literal e absoluto. Destino
+#: montado com template (`` `/runs/${id}` ``) fica de fora de proposito: o
+#: prefixo dele e o que se pode conferir, e conferir prefixo daria falso
+#: positivo em toda rota com parametro.
+_DESTINO = re.compile(r"""(?:to|navegar|navigate)[=\(]\s*["'](/[^"'${]*)["']""")
+
+
+def _rotas_declaradas() -> set[str]:
+    """Todo `path:` de `routes.tsx`, normalizado para caminho absoluto."""
+    fonte = (SRC / "app" / "routes.tsx").read_text(encoding="utf-8")
+    rotas = set()
+    for caminho in re.findall(r"""path:\s*["']([^"']+)["']""", fonte):
+        if caminho == "*":
+            continue
+        rotas.add("/" + caminho.strip("/") if caminho != "/" else "/")
+    return rotas
+
+
+def _casa(destino: str, rotas: set[str]) -> bool:
+    """O destino bate com alguma rota, tratando `:param` como coringa."""
+    partes = destino.strip("/").split("/") if destino != "/" else [""]
+    for rota in rotas:
+        alvo = rota.strip("/").split("/") if rota != "/" else [""]
+        if len(alvo) != len(partes):
+            continue
+        if all(a.startswith(":") or a == p for a, p in zip(alvo, partes)):
+            return True
+    return False
+
+
+def test_todo_link_interno_aponta_para_uma_rota_que_existe():
+    """Um `to=` que nao casa com rota nenhuma cai no `*` e vira "esta pagina nao
+    existe" — sem erro de compilacao, sem aviso, sem teste.
+
+    Foi assim que `to="/store"` sobreviveu em DUAS telas depois de a rota virar
+    `/config/storage`. E ele aparecia no pior lugar possivel: no estado de erro
+    do armazenamento, que e exatamente o momento em que a pessoa precisa chegar
+    a tela de configurar o armazenamento.
+    """
+    rotas = _rotas_declaradas()
+    assert "/models" in rotas, "o leitor de rotas parou de achar as rotas"
+
+    quebrados = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        if arquivo.name == "routes.tsx":
+            continue
+        fonte = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for destino in _DESTINO.findall(fonte):
+            # Rota externa da API ou download: nao e navegacao do react-router.
+            if destino.startswith("/api/"):
+                continue
+            if not _casa(destino.split("?")[0], rotas):
+                quebrados.append(f"{arquivo.relative_to(SRC)} -> {destino}")
+
+    assert not quebrados, "link interno para rota inexistente: " + "; ".join(
+        sorted(quebrados)
+    )

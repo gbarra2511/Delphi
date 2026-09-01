@@ -22,12 +22,7 @@ export function NotFound() {
       <EmptyState
         icon={<RunsIcon size={24} strokeWidth={1.75} />}
         title={t.naoEncontrado.titulo}
-        description={
-          <>
-            Nothing answers at{" "}
-            <code className="font-mono text-secondary">{pathname}</code>.
-          </>
-        }
+        description={t.naoEncontrado.descricao(pathname)}
       >
         <ActionButton onClick={() => navegar("/runs")}>
           {t.naoEncontrado.acao}
