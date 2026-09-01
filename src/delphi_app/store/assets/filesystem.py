@@ -199,7 +199,34 @@ class FsAssetStore:
             }
         )
         catalogo[property_id] = sorted(itens, key=lambda m: m["ordem"])
+        self._gravar_catalogo(catalogo)
 
+    async def remover_midia(self, property_id: str, *, ordem: int) -> None:
+        """Tira a linha da posicao. Idempotente: apagar o que nao existe e sucesso.
+
+        O imovel some do arquivo quando fica sem midia nenhuma, e nao vira lista
+        vazia: `CatalogoEmMemoria.imoveis` alimenta a lista da tela de curadoria, e
+        um imovel que aparece la e abre sem nada e um caminho para lugar nenhum.
+        """
+        catalogo = self._ler_catalogo()
+        if property_id not in catalogo:
+            return
+        itens = [m for m in catalogo[property_id] if m["ordem"] != ordem]
+        if itens:
+            catalogo[property_id] = itens
+        else:
+            del catalogo[property_id]
+        self._gravar_catalogo(catalogo)
+
+    def _gravar_catalogo(self, catalogo: dict[str, list[dict]]) -> None:
+        """Escrita ATOMICA: arquivo temporario e `os.replace`.
+
+        O catalogo inteiro mora num arquivo so, entao toda gravacao o reescreve —
+        e um `write_text` direto interrompido no meio deixaria um `catalog.json`
+        truncado, que `_ler_catalogo` trata como catalogo VAZIO. Perder o
+        `property_media` inteiro por um Ctrl-C e caro demais para o que custa um
+        `os.replace`.
+        """
         destino = self._caminho_do_catalogo()
         destino.parent.mkdir(parents=True, exist_ok=True)
         temporario = destino.with_name(f".{CATALOGO}.tmp")

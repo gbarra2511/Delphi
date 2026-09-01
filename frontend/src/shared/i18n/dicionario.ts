@@ -1050,6 +1050,11 @@ const EN = {
     titulo: "Tools",
     descricao:
       "With no active tool, the models answer from what they know — and the comparison stops measuring what you wanted to measure.",
+    // O parágrafo do topo. Estava CRAVADO em inglês dentro do componente, e
+    // aparecia assim no meio de uma tela em português — o mesmo defeito que a
+    // `Prontidao` levou pela rede, aqui pela via mais simples de todas.
+    intro:
+      "The active set is always identical between the models being compared. The executors are mocked and deterministic — a varying result would invalidate the comparison. What is observed here is which tool each model chose to call, and with which arguments.",
     semParametro: "no parameters",
     contrato: "Contract",
     deNome: "Give it a name.",
@@ -1394,7 +1399,59 @@ const EN = {
         `Linked as order ${ordem} of ${imovel}.`,
       catalogarFalhou: "Could not catalogue this asset.",
       catalogarIncompleto: "Fill in property, order, type and category.",
+      // O caminho para a visão por imóvel, que é onde a entrada digitada aqui
+      // pode ser conferida ao lado das irmãs.
+      verCatalogo: (imovel: string): string => `See ${imovel}'s catalogue →`,
     },
+  },
+
+  // O catálogo visto POR IMÓVEL, que é a forma da busca agêntica: o modelo pede
+  // o catálogo do imóvel, lê as CATEGORIAS, e escolhe as ordens. Namespace
+  // próprio e não dentro de `ferramentas` porque a seção é sobre o dado que a
+  // ferramenta devolve, e o acervo também aponta para ela.
+  catalogo: {
+    titulo: "Catalogue by property",
+    descricao:
+      "The model asks for a property's catalogue, reads the categories, and picks the orders that answer the question. The category is the search index — it is the only part of the line that describes the content.",
+    imovel: "Property",
+    imovelNaLista: (imovel: string, quantas: number): string =>
+      `${imovel} — ${quantas} ${quantas === 1 ? "media" : "medias"}`,
+
+    ordem: "Order",
+    tipo: "Type",
+    categoria: "Category",
+
+    linhaDoModelo: "Line the model reads",
+    // Diz que a linha é a GRAVADA, e não a digitada. Sem isso alguém edita a
+    // categoria, vê a linha antiga logo abaixo e conclui que a tela travou.
+    linhaDesatualizada: "Unsaved — this line still shows what is stored.",
+
+    // O aviso mais valioso da tela, e o mais silencioso sem ela: uma categoria
+    // que não descreve não quebra nada, só faz a rodada medir sorte.
+    categoriaFraca:
+      "This category does not describe the content, so it cannot be searched for. The model picks orders by category alone.",
+    ordemOcupada: (ordem: number): string =>
+      `Order ${ordem} already belongs to another media of this property. Saving replaces it.`,
+    buracoNaSequencia: (faltando: string): string =>
+      `Gaps in the sequence: ${faltando}. The model reads the orders it is given, and never asks for one that is missing.`,
+
+    miniaturaAlt: (ordem: number, categoria: string): string =>
+      `Order ${ordem}: ${categoria}`,
+
+    incompleto: "Fill in order, type and category.",
+    salvo: (imovel: string, ordem: number): string =>
+      `Saved as order ${ordem} of ${imovel}.`,
+    falhouAoSalvar: "Could not save this media.",
+
+    vazioTitulo: "No property has a catalogue yet",
+    vazioDescricao:
+      "Catalogue an image in Storage › Assets to say which property and which order it is. It shows up here right after.",
+    imovelVazioTitulo: "This property has no media",
+    imovelVazioDescricao:
+      "Every media of this property was uncatalogued. The bytes are still in the store.",
+
+    erroListar: "Could not list the catalogued properties",
+    erroImovel: "Could not load this property's catalogue",
   },
 
   // As imagens que uma resposta mostrou. Namespace próprio porque quatro telas
@@ -2322,6 +2379,8 @@ const PT: Dicionario = {
     titulo: "Ferramentas",
     descricao:
       "Sem nenhuma ferramenta ativa, os modelos respondem do que já sabem — e a comparação deixa de medir o que você queria medir.",
+    intro:
+      "O conjunto ativo é sempre idêntico entre os modelos comparados. Os executores são simulados e determinísticos — um resultado que variasse invalidaria a comparação. O que se observa aqui é qual ferramenta cada modelo escolheu chamar, e com quais argumentos.",
     semParametro: "sem parâmetros",
     contrato: "Contrato",
     deNome: "Dê um nome a ela.",
@@ -2617,7 +2676,50 @@ const PT: Dicionario = {
         `Vinculado como ordem ${ordem} de ${imovel}.`,
       catalogarFalhou: "Não foi possível catalogar este ativo.",
       catalogarIncompleto: "Preencha imóvel, ordem, tipo e categoria.",
+      verCatalogo: (imovel: string): string =>
+        `Ver o catálogo de ${imovel} →`,
     },
+  },
+
+  catalogo: {
+    titulo: "Catálogo por imóvel",
+    descricao:
+      "O modelo pede o catálogo do imóvel, lê as categorias, e escolhe as ordens que respondem à pergunta. A categoria é o índice de busca — é a única parte da linha que descreve o conteúdo.",
+    imovel: "Imóvel",
+    imovelNaLista: (imovel: string, quantas: number): string =>
+      `${imovel} — ${quantas} ${quantas === 1 ? "mídia" : "mídias"}`,
+
+    ordem: "Ordem",
+    tipo: "Tipo",
+    categoria: "Categoria",
+
+    linhaDoModelo: "Linha que o modelo lê",
+    linhaDesatualizada: "Não salvo — esta linha ainda é a que está gravada.",
+
+    categoriaFraca:
+      "Esta categoria não descreve o conteúdo, então não há como buscar por ela. O modelo escolhe as ordens só pela categoria.",
+    ordemOcupada: (ordem: number): string =>
+      `A ordem ${ordem} já é de outra mídia deste imóvel. Salvar substitui.`,
+    buracoNaSequencia: (faltando: string): string =>
+      `Furos na sequência: ${faltando}. O modelo lê as ordens que recebe, e nunca pede uma que não está lá.`,
+
+    miniaturaAlt: (ordem: number, categoria: string): string =>
+      `Ordem ${ordem}: ${categoria}`,
+
+    incompleto: "Preencha ordem, tipo e categoria.",
+    salvo: (imovel: string, ordem: number): string =>
+      `Salvo como ordem ${ordem} de ${imovel}.`,
+    falhouAoSalvar: "Não foi possível salvar esta mídia.",
+
+    vazioTitulo: "Nenhum imóvel tem catálogo ainda",
+    vazioDescricao:
+      "Catalogue uma imagem em Armazenamento › Acervo para dizer de que imóvel e de que ordem ela é. Ela aparece aqui logo depois.",
+    imovelVazioTitulo: "Este imóvel está sem mídia",
+    imovelVazioDescricao:
+      "Todas as mídias deste imóvel foram descatalogadas. Os bytes continuam no acervo.",
+
+    erroListar: "Não foi possível listar os imóveis catalogados",
+    erroImovel: "Não foi possível carregar o catálogo deste imóvel",
   },
 
   midias: {

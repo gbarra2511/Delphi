@@ -308,8 +308,20 @@ def test_a_listagem_de_ativos_pagina(cliente):
 
 
 def test_o_catalogo_de_um_imovel_sem_midia_e_lista_vazia(cliente):
+    """Imovel desconhecido responde 200 com as listas vazias, e nunca 404.
+
+    `lines` e `warnings` sao DERIVADOS de `media`, entao vazio e a unica resposta
+    coerente para as tres: sem midia nao ha linha para o modelo ler nem defeito
+    para avisar. Omiti-los quando nao ha nada obrigaria a tela a distinguir
+    ausente de vazio para desenhar uma secao que estaria vazia dos dois jeitos.
+    """
     corpo = cliente.get("/api/catalog/im-999").json()
-    assert corpo == {"property_id": "im-999", "media": []}
+    assert corpo == {
+        "property_id": "im-999",
+        "media": [],
+        "lines": [],
+        "warnings": [],
+    }
 
 
 # ── indisponibilidade ───────────────────────────────────────────────────────

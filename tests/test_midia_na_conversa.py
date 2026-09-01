@@ -427,6 +427,116 @@ def test_pedir_os_bytes_de_um_digest_que_nao_esta_no_acervo_e_404(acervo):
     assert acervo.get(f"/api/assets/{SHA_A}/bytes").status_code == 404
 
 
+# ── a visao POR IMOVEL: a linha, os avisos, e mover uma midia ───────────────
+
+
+def _catalogar(cliente, imovel: str, ordem: int, categoria: str, sha: str) -> None:
+    resposta = cliente.put(
+        f"/api/catalog/{imovel}/{ordem}",
+        json={"tipo": "foto", "categoria": categoria, "asset_sha": sha},
+    )
+    assert resposta.status_code == 200, resposta.text
+
+
+def test_a_rota_devolve_a_LINHA_que_o_modelo_le_byte_a_byte(acervo):
+    """A tela de curadoria mostra a linha; ela nao pode monta-la.
+
+    Uma segunda interpolacao no TypeScript seria uma segunda definicao do formato
+    de fio, e o modo de falha de uma divergencia e mudo: a tela mostraria uma
+    linha e o modelo leria outra, que e pior do que a tela nao mostrar nada.
+    """
+    sha = _subir(acervo)
+    _catalogar(acervo, "P1", 1, "Fachada", sha)
+
+    corpo = acervo.get("/api/catalog/P1").json()
+    assert corpo["lines"] == ["- T: foto, O: 1, C: Fachada;"]
+
+
+def test_lines_e_PARALELO_a_media_e_na_mesma_ordem(acervo):
+    """A tela casa `lines[i]` com `media[i]`. Um desalinhamento poria a linha de
+    uma midia embaixo da miniatura de outra — e as duas continuariam bem
+    formadas, que e o que faz ninguem perceber."""
+    sha = _subir(acervo)
+    outro = _subir(acervo, png(40, 30))
+    _catalogar(acervo, "P1", 2, "Sala", outro)
+    _catalogar(acervo, "P1", 1, "Fachada", sha)
+
+    corpo = acervo.get("/api/catalog/P1").json()
+    assert len(corpo["lines"]) == len(corpo["media"])
+    for midia, linha in zip(corpo["media"], corpo["lines"]):
+        assert f"O: {midia['ordem']}" in linha
+        assert f"C: {midia['categoria']};" in linha
+
+
+def test_a_rota_avisa_a_categoria_fraca_e_o_furo_na_sequencia(acervo):
+    sha = _subir(acervo)
+    outro = _subir(acervo, png(40, 30))
+    _catalogar(acervo, "P1", 1, "IMG_2043", sha)
+    _catalogar(acervo, "P1", 3, "Sacada", outro)
+
+    avisos = acervo.get("/api/catalog/P1").json()["warnings"]
+    assert {"code": "buraco-na-sequencia", "missing": [2]} in avisos
+    assert {"code": "categoria-fraca", "ordem": 1} in avisos
+
+
+def test_a_lista_de_imoveis_traz_a_contagem_de_midias(acervo):
+    """Sem ela a tela so abriria um imovel cujo identificador a pessoa soubesse
+    de cor — e quem cataloga as cegas hoje e exatamente quem nao sabe."""
+    sha = _subir(acervo)
+    outro = _subir(acervo, png(40, 30))
+    _catalogar(acervo, "P1", 1, "Fachada", sha)
+    _catalogar(acervo, "P1", 2, "Sala", outro)
+    _catalogar(acervo, "P2", 1, "Fachada", sha)
+
+    lista = acervo.get("/api/catalog").json()["properties"]
+    assert {i["property_id"]: i["media"] for i in lista} == {"P1": 2, "P2": 1}
+
+
+def test_descatalogar_tira_a_midia_da_posicao_e_NAO_toca_nos_bytes(acervo):
+    """Os bytes ficam. As conversas de ontem continuam afirmando aquele digest —
+    e a razao inteira de `answer_asset` guardar digest em vez de chave
+    estrangeira."""
+    sha = _subir(acervo)
+    _catalogar(acervo, "P1", 1, "Fachada", sha)
+
+    assert acervo.delete("/api/catalog/P1/1").status_code == 204
+    assert acervo.get("/api/catalog/P1").json()["media"] == []
+    assert acervo.get(f"/api/assets/{sha}/bytes").status_code == 200
+
+
+def test_descatalogar_o_que_nao_existe_e_204_e_nao_404(acervo):
+    """Apagar e idempotente. O unico efeito de distinguir seria a tela mostrar
+    erro para quem clicou duas vezes no que ja estava do jeito que ele queria."""
+    assert acervo.delete("/api/catalog/NAO-EXISTE/9").status_code == 204
+
+
+def test_o_imovel_sem_midia_nenhuma_SAI_da_lista(acervo):
+    """Um imovel que aparece no seletor e abre vazio e um caminho para lugar
+    nenhum."""
+    sha = _subir(acervo)
+    _catalogar(acervo, "P1", 1, "Fachada", sha)
+    acervo.delete("/api/catalog/P1/1")
+
+    assert acervo.get("/api/catalog").json()["properties"] == []
+
+
+def test_MOVER_uma_midia_nao_a_deixa_em_duas_posicoes(acervo):
+    """A sequencia que a tela executa: PUT na posicao nova, DELETE na antiga.
+
+    Sem o DELETE, corrigir a ordem de uma midia — dizer que a planta e a 3 e nao
+    a 2 — deixaria a mesma foto em duas posicoes, e a tela que existe para achar
+    catalogo errado seria a que o produz.
+    """
+    sha = _subir(acervo)
+    _catalogar(acervo, "P1", 2, "Planta", sha)
+
+    _catalogar(acervo, "P1", 3, "Planta", sha)
+    acervo.delete("/api/catalog/P1/2")
+
+    lido = acervo.get("/api/catalog/P1").json()["media"]
+    assert [m["ordem"] for m in lido] == [3]
+
+
 # ── o turno grava o que a resposta MOSTROU ──────────────────────────────────
 
 
@@ -582,7 +692,7 @@ def test_catalogar_no_meio_da_sessao_vale_no_turno_seguinte_sem_reiniciar(arena)
 # ── a bolha ─────────────────────────────────────────────────────────────────
 
 
-def test_a_bolha_trata_digest_SEM_bytes_em_vez_de_mostrar_imagem_quebrada():
+def test_a_miniatura_trata_digest_SEM_bytes_em_vez_de_mostrar_imagem_quebrada():
     """O unico gancho que o `<img>` oferece para um 404 e `onError`.
 
     Sem ele o navegador desenha o icone de imagem quebrada, que le como defeito
@@ -591,21 +701,44 @@ def test_a_bolha_trata_digest_SEM_bytes_em_vez_de_mostrar_imagem_quebrada():
 
     Le a FORMA da correcao: nao ha runner de JS aqui, e e o bastante para a
     proxima limpeza que apagar o `onError` falhar em vez de passar.
-    """
-    fonte = _sem_comentario("shared/ui/MidiasDaResposta.tsx")
-    assert "onError={" in fonte, "a miniatura perdeu o tratamento de bytes ausentes"
 
-    # SO o corpo da miniatura. O componente de fora devolve `null` de forma
-    # legitima — resposta sem imagem nenhuma nao desenha cabecalho —, e conferir
-    # o arquivo inteiro deixaria passar a miniatura sumindo em silencio.
-    corpo = fonte[fonte.index("function Miniatura(") : fonte.index("export function")]
-    assert "t.midias.semBytes" in corpo, (
+    O tratamento SAIU da bolha quando uma terceira tela passou a desenhar
+    miniatura de ativo — a visao por imovel do catalogo. Este teste seguiu o
+    codigo: apontar para a bolha depois da extracao seria um guarda olhando para
+    um arquivo que nao tem mais o que ele guarda.
+    """
+    fonte = _sem_comentario("shared/ui/MiniaturaDeAtivo.tsx")
+    assert "onError={" in fonte, "a miniatura perdeu o tratamento de bytes ausentes"
+    assert "t.midias.semBytes" in fonte, (
         "a frase de ativo ausente saiu do dicionario ou do estado de falha"
     )
-    assert "return null" not in corpo, (
+    assert "return null" not in fonte, (
         "a miniatura passou a SUMIR quando os bytes faltam. Isso faz a conversa "
         "afirmar que a resposta nao mostrou nada — e ela mostrou; a ausencia dos "
         "bytes e informacao sobre o acervo, nao sobre o turno"
+    )
+
+
+@pytest.mark.parametrize(
+    "tela",
+    [
+        "shared/ui/MidiasDaResposta.tsx",
+        "features/assets/AssetsPage.tsx",
+        "features/tools/CatalogoDeMidias.tsx",
+    ],
+)
+def test_nenhuma_tela_desenha_ativo_com_img_CRU(tela):
+    """As tres passam por `MiniaturaDeAtivo`, e nao por um `<img>` proprio.
+
+    Escrito tres vezes, o `onError` e o que a terceira copia esquece — e o modo
+    de falha de esquece-lo e o pior possivel, porque a imagem quebrada faz a
+    pessoa desconfiar da TELA em vez do acervo.
+    """
+    fonte = _sem_comentario(tela)
+    assert "MiniaturaDeAtivo" in fonte, f"{tela} deixou de usar a miniatura comum"
+    assert "bytesDoAtivo(" not in fonte, (
+        f"{tela} voltou a montar a URL dos bytes por conta propria, e um `<img>` "
+        "cru desenha o icone de imagem quebrada quando o digest nao tem bytes"
     )
 
 
