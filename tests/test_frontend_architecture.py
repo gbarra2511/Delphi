@@ -894,9 +894,9 @@ def test_configuracao_distingue_instalado_de_atribuido_ao_estudo():
         encoding="utf-8"
     )
 
-    assert "MapaDosModelos" in configuracao
-    assert "foraDosAssentos" in configuracao
-    assert "alteracaoPendente" in configuracao
+    assert "SeletorInstalado" in configuracao
+    assert "setupApi.save" in configuracao
+    assert "modeloNoAssento" in configuracao
 
 
 def test_nenhum_SVG_pinta_por_classe_fill_ou_stroke():

@@ -90,38 +90,17 @@ def test_an_unanalysed_run_has_an_empty_log(tmp_path):
     assert read_analyses(store) == []
 
 
-def test_um_juri_de_UM_jurado_e_recusado_no_perfil():
-    """Ele produz `inconsistente` em TODO par, e o estudo sai inteiro nulo.
+def test_um_jurado_e_uma_avaliacao_individual_valida():
+    """Um assento não é painel, mas continua sendo um juiz útil para a PoC.
 
-    ## O defeito, achado ao vivo e confirmado no lote
-
-    `JuryProtocol.aggregate` exige `QUORUM_MINIMO = 2` consistentes. Com um
-    assento so, `len(consistentes)` nunca alcanca dois, entao o veredito e
-    sempre `inconsistente` — inclusive quando aquele juiz concordou consigo
-    mesmo nas duas ordens de apresentacao.
-
-    Conferido: um jurado coerente, sozinho, devolve
-    `winner='inconsistente', position_consistent=False`.
-
-    A constante esta certa e o motivo dela esta escrito: "com um voto nao existe
-    maioria, e chamar o voto unico de veredito do juri esconderia que os outros
-    assentos falharam". Ela e sobre um painel que PERDEU assentos. O que faltava
-    era recusar a CONFIGURACAO que so pode produzir nada.
-
-    Recusar na carga, e nao no meio do lote: `delphi generate` gasta GPU por
-    minutos antes de chegar no julgamento, e descobrir la que nenhum par vai
-    valer e descobrir depois de pagar.
-
-    A sala ao vivo trata o caso de outro jeito — com um assento ela usa o
-    veredito DAQUELE juiz e etiqueta "nao e painel" —, porque la a pessoa esta
-    olhando um par e nao produzindo um artefato.
+    O CLI escolhe `PairwiseProtocol` diretamente quando há um jurado, portanto
+    o quorum do `JuryProtocol` não se aplica. O artefato não terá concordância
+    entre jurados — exatamente porque ela não existe —, mas terá o veredito
+    consistente daquele avaliador.
     """
-    import pytest
+    from delphi.profile import _validate_jurors, Juror
 
-    from delphi.profile import ProfileError, _validate_jurors, Juror
-
-    with pytest.raises(ProfileError, match="dois|two|painel|panel"):
-        _validate_jurors([Juror(key="j1", backend="anthropic")])
+    _validate_jurors([Juror(key="j1", backend="anthropic")])
 
 
 def test_um_juri_de_dois_passa():

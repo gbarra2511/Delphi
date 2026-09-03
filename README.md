@@ -127,8 +127,8 @@ which. Comparing your label against the judge's gives its error rate, and step
 and a measurement.
 
 For the 15-minute PoC, the Study launcher makes this handoff explicit: the
-`morada-controle` profile creates only three pairs, and the live script labels
-one. If judge credentials are not ready, the launcher can stop after
+`morada-poc` profile creates one pair, and the live script labels that pair. If
+judge credentials are not ready, the launcher can stop after
 `generate`; the blind pairs are still available, while paid judging stays
 pending.
 
@@ -477,9 +477,10 @@ control with different weights, and `study_design` is recorded in the manifest.
 `profiles/delphi/` is the reference profile — **Aurora Fibra**, a fictional
 internet provider, with 16 cases (8 objective, 8 conversational).
 `profiles/morada/` is also versioned for the fictional Morada PoC, and
-`profiles/morada-controle/` is its three-case identity-control rehearsal. Other
-profile directories are ignored by default, and no profile containing sensitive
-or real client data belongs in the repository.
+`profiles/morada-controle/` is its three-case identity-control rehearsal, while
+`profiles/morada-poc/` is the one-pair live demonstration. Other profile
+directories are ignored by default, and no profile containing sensitive or
+real client data belongs in the repository.
 
 ---
 

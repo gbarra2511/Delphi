@@ -4,7 +4,6 @@ import type { Panorama } from "../../home/panorama";
 import { useT } from "../../../shared/i18n";
 import {
   Assento,
-  MapaDosModelos,
   VAZIO,
   type Rascunho,
 } from "../../../features/setup/SetupPage";
@@ -38,15 +37,18 @@ export function PassoModelos({
   const [instalados, setInstalados] = useState<ModeloLocal[]>([]);
   const [sugestoes, setSugestoes] = useState<Sugestao[]>([]);
   const [slots, setSlots] = useState<Rascunho[]>(() =>
-    panorama.setup.configured.length > 0
-      ? panorama.setup.configured.map((m) => ({
-          key: m.key,
-          label: m.label,
-          ollama_name: m.ollama_name,
-          gguf_path: m.gguf_path,
-          origem: "instalado" as const,
-        }))
-      : [VAZIO("a", ""), VAZIO("b", "")]
+    ["a", "b"].map((key) => {
+      const m = panorama.setup.configured.find((item) => item.key === key);
+      return m
+        ? {
+            key: m.key,
+            label: m.label,
+            ollama_name: m.ollama_name,
+            gguf_path: m.gguf_path,
+            origem: "instalado" as const,
+          }
+        : VAZIO(key, "");
+    })
   );
   const [salvando, setSalvando] = useState(false);
 
@@ -106,26 +108,16 @@ export function PassoModelos({
         </p>
       </header>
 
-      <div className="space-y-4">
-        <MapaDosModelos
-          slots={slots}
-          instalados={instalados}
-          configurados={panorama.setup.configured}
-        />
-
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {slots.map((r, i) => (
           <Assento
             key={r.key}
             rascunho={r}
             instalados={instalados}
             sugestoes={sugestoes}
-            podeRemover={slots.length > 1}
             aoAtualizarInstalados={carregar}
             onChange={(novo) =>
               setSlots((atual) => atual.map((x, j) => (j === i ? novo : x)))
-            }
-            onRemover={() =>
-              setSlots((atual) => atual.filter((_, j) => j !== i))
             }
           />
         ))}

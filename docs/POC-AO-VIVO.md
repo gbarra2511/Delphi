@@ -1,11 +1,9 @@
 # PoC ao vivo — roteiro operacional
 
 **Data da apresentação:** 2026-09-04  
-**Perfil ao vivo:** `profiles/morada-controle`  
-**Objetivo:** demonstrar que o Delphi verifica o próprio instrumento antes de
-comparar modelos: com o mesmo peso nos dois assentos, o resultado correto é
-**controle**, sem vencedor, acompanhado dos diagnósticos de empate, consistência
-e viés de posição.
+**Perfil ao vivo:** `profiles/morada-poc`
+**Objetivo:** gerar uma resposta de cada modelo, compará-las por um Judge
+opcional e fazer uma anotação humana cega — tudo dentro de 15 minutos.
 
 Este é o documento de operação da demonstração. O escopo metodológico está em
 [`ESCOPO-DA-POC.md`](ESCOPO-DA-POC.md), os conceitos em
@@ -17,10 +15,10 @@ Este é o documento de operação da demonstração. O escopo metodológico est�
 ## A decisão mais importante
 
 **Não rode o estudo de 117 casos durante a apresentação.** A demonstração ao
-vivo usa exclusivamente `profiles/morada-controle`: ele existe para criar uma
-rodada nova diante da audiência, mostrar o estado vazio e chegar à rotulagem
-cega sem transformar quinze minutos em espera. Mantenha um run curto já pronto
-somente como plano B.
+vivo usa exclusivamente `profiles/morada-poc`: ele existe para criar uma rodada
+nova diante da audiência, mostrar o estado vazio e chegar à anotação cega sem
+transformar quinze minutos em espera. Mantenha um run curto já pronto somente
+como plano B.
 
 O perfil Morada contém 117 casos, 3 amostras e 2 modelos:
 
@@ -31,17 +29,17 @@ O perfil Morada contém 117 casos, 3 amostras e 2 modelos:
 Essas operações consomem tempo de GPU, dinheiro e atenção humana. Não cabem numa
 demo cujo compromisso principal é comunicar a tese do produto.
 
-Use `profiles/morada-controle` para a demonstração curta: 3 casos,
-`n_samples: 1`, 6 gerações locais, 12 chamadas do júri pareado e 3 pares
-humanos. Se quiser demonstrar também o `delphi label`, ele avalia apenas as 6
-respostas locais desse run. O perfil curto não declara `remote`; Roteamento só
-entra ao vivo se outro perfil com alvo remoto tiver sido preparado e ensaiado.
-Não execute `label` sobre os 117 casos da Morada durante a apresentação.
+Use `profiles/morada-poc` para a demonstração curta: 1 caso, `n_samples: 1`, 2
+gerações locais, até 2 chamadas do Judge nas ordens AB e BA e 1 par humano. O
+Judge é opcional para chegar à anotação cega. O perfil curto não declara
+`remote`; Roteamento só entra ao vivo se outro perfil com alvo remoto tiver
+sido preparado e ensaiado. Não execute `label` sobre os 117 casos da Morada
+durante a apresentação.
 
-Para a rotulagem humana, deixe um run com 3 pares completos e um nome de
-anotador novo. Na apresentação, rotule **1 par**; 2 somente se a conversa estiver
-adiantada. Isso demonstra o cegamento em 60–90 segundos. Os 29 pares do gold set
-real são trabalho posterior e não cabem no palco.
+Para a anotação humana, deixe um run com o par completo e use um nome de
+anotador novo. A tela mostra somente **Primeira resposta** e **Segunda resposta**;
+você escolhe a melhor ou empate em 30–60 segundos. Os 29 pares do gold set real
+são trabalho posterior e não cabem no palco.
 
 > **Atenção ao `--quick`:** na implementação atual ele marca o run como rápido e
 > impede que a análise o trate como publicável, mas não reduz sozinho a bateria,
@@ -53,16 +51,16 @@ real são trabalho posterior e não cabem no palco.
 
 ## A história em uma frase
 
-> Antes de dizer que um modelo é melhor, o Delphi prova que seu juiz não inventa
-> diferença quando recebe duas cópias do mesmo modelo.
+> O Delphi põe dois modelos sob a mesma pergunta, esconde suas identidades e
+> separa a opinião automática do Judge da escolha humana.
 
 Três limites devem ser ditos com clareza:
 
 1. Os runs usados na demo são **sintéticos**: demonstram o produto e a aritmética,
    não provam desempenho da Morada.
-2. Em uma comparação real, um intervalo que cruza o empate é **inconclusivo**.
-   No controle de identidade, porém, o desfecho é sempre **controle**, nunca
-   vitória de A ou B; o que se lê são os diagnósticos do instrumento.
+2. Com apenas um par, qualquer vencedor é uma demonstração da mecânica, não uma
+   estimativa do desempenho dos modelos. Um intervalo que cruza o empate é
+   **inconclusivo** em uma rodada com tamanho adequado.
 3. Um run rápido, exploratório, contaminado ou reprovado pelo instrumento é
    **não publicável**, mesmo que mostre um vencedor aparente.
 
@@ -95,30 +93,20 @@ ignorados**, o TypeScript compilou, o bundle de produção foi gerado e o
 
 ```bash
 ollama serve
-uv run delphi doctor --profile profiles/morada-controle
+uv run delphi doctor --profile profiles/morada-poc
 ```
 
 O `doctor` é o gate oficial. Antes de seguir, ele deve confirmar:
 
 - Ollama acessível;
-- `morada-base` instalado;
-- `a` e `b` resolvendo para o mesmo digest;
-- mesma arquitetura, quantização e template;
+- os dois modelos escolhidos em A e B instalados;
+- `a` e `b` resolvendo para pesos distintos;
 - orçamento esperado do estudo;
 - credenciais necessárias somente para as etapas que serão demonstradas.
 
-Em 2026-09-03 o `doctor` confirmou Ollama, os dois assentos do controle de
-identidade e o orçamento curto de 6 gerações, 12 chamadas do júri e 3 pares
-humanos. `generate` está pronto após a decisão de contaminação; `judge` continua
-bloqueado enquanto os dois slots do Foundry não estiverem configurados;
-`analyze` exige a decisão de pré-registro.
-
-O `models.yaml` aponta os dois assentos deliberadamente para `morada-base`, com
-rótulos de **Controle nulo A** e **Controle nulo B**. Os manifests locais foram
-inspecionados em 2026-09-03 e confirmam o blob
-`sha256:edf6e46f95f3…`. Isso é um controle de identidade: mesma seed e mesmo peso
-devem produzir respostas idênticas ou quase, muitos empates e nenhuma preferência
-sistemática por lado. Ele não mede o efeito do data augmentation.
+O `doctor` deve mostrar o orçamento curto de 2 gerações, 2 chamadas opcionais do
+Judge e 1 par humano. `generate` fica pronto após a decisão de contaminação;
+`judge` pode permanecer bloqueado sem impedir a anotação humana cega.
 
 ### 3. Runs de demonstração — sem GPU e sem API paga
 
@@ -175,9 +163,9 @@ Confira manualmente:
 
 Prepare também, fora do horário da demo, como contingência:
 
-- um run de `profiles/morada-controle`, com seus 3 casos e `n_samples: 1`, para
+- um run de `profiles/morada-poc`, com 1 caso e `n_samples: 1`, para
   abrir apenas se a execução ao vivo falhar;
-- os 3 pares ainda não rotulados pelo nome que será usado na apresentação;
+- o par ainda não rotulado pelo nome que será usado na apresentação;
 - um perfil com `remote:` separado e ensaiado, somente se Roteamento for ao vivo;
 - a pergunta já copiada para evitar digitação longa.
 
@@ -187,26 +175,23 @@ Nunca teste uma chamada paga “só para ver” sem declarar a quantidade. Para 
 estudo completo, a configuração atual prevê até **2.106 chamadas de juiz**.
 
 - Uma credencial remota permite demonstrar o roteamento ao vivo.
-- O perfil curto usa **GPT Sol via Foundry** (`foundry-openai`) e **Sonnet 5 via
-  Foundry** (`foundry-claude`). São duas famílias diferentes e fazem 6 chamadas
-  cada, 12 no total.
+- O perfil curto usa **um Judge**: GPT Sol via Foundry (`foundry-openai`) por
+  padrão. São 2 chamadas, uma por ordem de apresentação. Sonnet 5 pode ser usado
+  no lugar dele; configurar os dois é opcional e útil para um painel posterior.
 - Credenciais entram por **Configuração › Chaves de API** ou variáveis de
   ambiente e nunca devem ser copiadas para arquivos versionados.
 
 Para esse par específico, configure na máquina que fará a apresentação:
 
-- pela interface: **Configuração › Juiz**. Configure ali os dois cartões da PoC:
-  **GPT · Microsoft Foundry** e **Claude Sonnet 5 · Microsoft Foundry**. A tela
-  aplica as chaves imediatamente e nunca devolve seus valores pela API;
+- pela interface: **Configuração › Juiz**. Configure o cartão
+  **GPT · Microsoft Foundry**. A tela aplica a chave imediatamente e nunca
+  devolve seu valor pela API;
 - ou pelo terminal, antes de iniciar o servidor:
 
 ```bash
 export JUDGE_BASE_URL='<base OpenAI-compatible do deployment GPT Sol>'
 export JUDGE_API_KEY='<chave do GPT Sol>'
 export JUDGE_MODEL='<nome exato do deployment GPT Sol>'
-export ANTHROPIC_FOUNDRY_API_KEY='<chave do Sonnet 5>'
-export ANTHROPIC_FOUNDRY_RESOURCE='<recurso do Sonnet 5>'
-export JUDGE_CLAUDE_MODEL='<nome exato do deployment Sonnet 5>'
 ```
 
 O endpoint do GPT deve ser a base anterior a `/chat/completions`. Para o Claude,
@@ -222,28 +207,27 @@ Roteamento com esse perfil.
 
 ### 0:00–1:30 — tese
 
-Abra `/` e diga a frase central: o juiz é um instrumento medido, não uma fonte
-infalível de verdade. Nesta demonstração, a hipótese nula é literal — A e B são
-o mesmo peso — e qualquer vencedor seria um erro do instrumento.
+Abra `/` e diga a frase central: o Judge automático ajuda a escalar a avaliação,
+mas a referência humana continua separada e cega.
 
 ### 1:30–3:00 — Modelos
 
-Abra `/models`. Mostre que o Delphi registra proveniência e reconhece que os dois
-assentos são o mesmo peso. Apresente-o como **controle de identidade**: a pergunta
-é se o instrumento inventa diferença onde não existe. Não o apresente como base
-versus augmentation.
+Abra `/models`. Mostre A e B lado a lado: esses são os dois modelos que vão
+responder. Baixar só instala na biblioteca; selecionar e salvar é o que atribui
+o modelo ao assento. O Judge é configurado em outra tela.
 
 ### 3:00–4:00 — Juiz e custo
 
-Abra **Configuração › Juiz**. Mostre os dois deployments do Foundry já verdes e
-a conta antes de iniciar: **6 gerações locais, 12 chamadas pagas e 3 pares
-disponíveis para rotular**. Só um par será rotulado no palco.
+Abra **Configuração › Juiz**. Mostre um deployment do Foundry já verde e a conta
+antes de iniciar: **2 gerações locais, 2 chamadas pagas opcionais e 1 par para
+anotação cega**. Explique que um Judge dá avaliação individual; duas famílias
+independentes seriam necessárias para medir concordância de painel.
 
 ### 4:00–8:00 — rodada curta ao vivo
 
 Abra `/runs`. A seção de rodadas reais começa vazia quando ainda não há estudo;
 os exemplos sintéticos ficam separados e não contam como resultado. Clique em
-**Rodar o estudo**, escolha `morada-controle` e confirme o painel de prontidão.
+**Rodar o estudo**, escolha `morada-poc` e confirme o painel de prontidão.
 
 O fluxo para antes da análise. Se os jurados estiverem prontos, gera e julga;
 se estiverem bloqueados, o botão muda para **Gerar para rotulagem cega** e cria
@@ -252,10 +236,9 @@ identidade e os custos mostrados na tela.
 
 ### 8:00–9:30 — rotulagem cega
 
-No fim, clique em **Rotular um par**. A tela mostra apenas **Primeira resposta**
+No fim, clique em **Anotação cega**. A tela mostra apenas **Primeira resposta**
 e **Segunda resposta**: não mostra modelo, assento original nem voto automático.
-Envie um único rótulo e pare. Os outros dois pares existem para o ensaio, não
-para serem consumidos no palco.
+Escolha a melhor ou empate, envie o único rótulo e pare.
 
 ### 9:30–11:00 — Arena e Tool Calling
 
@@ -292,16 +275,15 @@ paga previamente autorizada.
 Não compare uma decisão ao vivo em **antes** com a curva de **depois** como se
 fossem a mesma medição.
 
-Se mostrar o pipeline em batch, use exclusivamente `profiles/morada-controle`.
-O `label` desse ensaio faz 6 julgamentos pontuais. Como esse perfil não declara
-alvo remoto, não prometa a curva a partir dele. No palco, mostre o resultado já
-preparado ou no máximo uma chamada previamente autorizada.
+Se mostrar o pipeline em batch, use exclusivamente `profiles/morada-poc`. Como
+esse perfil não declara alvo remoto, não prometa a curva a partir dele. No palco,
+mostre o resultado já preparado ou no máximo uma chamada previamente autorizada.
 
 ### 12:00–14:00 — resultado
 
-Abra primeiro o run curto de controle e mostre que a decisão é **controle**, sem
-modelo vencedor. Empates, inconsistência do swap e viés de posição são o
-resultado relevante. Depois, se houver tempo, abra
+Abra primeiro o run curto da PoC e mostre a decisão para o par. Deixe explícito
+que uma observação demonstra o mecanismo, não sustenta conclusão estatística.
+Depois, se houver tempo, abra
 `/runs/2026-08-25T09-14-02--demo-efeito-forte` apenas como exemplo sintético de
 uma futura comparação real e explique:
 
@@ -351,15 +333,14 @@ rota principal da apresentação continua sendo criar a rodada curta ao vivo.
 
 Só faça interação real se todos os itens aplicáveis estiverem verdes:
 
-- [ ] `uv run delphi doctor --profile profiles/morada-controle` terminou e foi lido;
+- [ ] `uv run delphi doctor --profile profiles/morada-poc` terminou e foi lido;
 - [ ] Ollama e os modelos necessários estão carregados;
-- [ ] no controle, `a` e `b` resolvem para o mesmo digest e têm rótulos de
-      controle; nenhuma tela ou fala os apresenta como modelos diferentes;
+- [ ] `a` e `b` apontam para os dois modelos que serão comparados;
 - [ ] os quatro runs sintéticos abrem sem erro;
 - [ ] `/` mostra a SPA e `/api/docs` mostra o Swagger — nunca o contrário;
 - [ ] a pergunta da Arena foi ensaiada;
-- [ ] o run de `label` veio de `profiles/morada-controle` (3 casos, 1 amostra);
-- [ ] o run de anotação tem 3 pares e um anotador novo;
+- [ ] o run veio de `profiles/morada-poc` (1 caso, 1 amostra);
+- [ ] o run de anotação tem 1 par e um anotador novo;
 - [ ] qualquer chamada paga tem quantidade e autorização explícitas;
 - [ ] o destino `remote:` existe, se Roteamento estiver no roteiro;
 - [ ] nenhuma credencial aparece na tela, terminal ou histórico;

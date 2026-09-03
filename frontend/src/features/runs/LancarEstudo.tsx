@@ -303,6 +303,8 @@ export function LancarEstudo({
                 {t.estudo.qualPerfil}
               </span>
               <select
+                id="study-profile"
+                name="study-profile"
                 value={escolhido ?? ""}
                 onChange={(e) => setEscolhido(e.target.value || null)}
                 className="w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary"

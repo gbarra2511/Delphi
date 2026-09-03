@@ -146,7 +146,13 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
         </p>
       )}
 
-      {configurados <= 1 && !foraDaLista && (
+      {configurados === 0 && !foraDaLista && (
+        <p className="max-w-[66ch] text-xs leading-relaxed text-secondary">
+          {t.provedoresDeJuiz.nenhumaFamilia}
+        </p>
+      )}
+
+      {configurados === 1 && !foraDaLista && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-degraded-fg">
           {t.provedoresDeJuiz.apenasUmaFamilia}
         </p>

@@ -101,8 +101,12 @@ def _resposta(rng: random.Random, modelo: str, pergunta: str) -> str:
     O comprimento importa: a analise correlaciona diferenca de tamanho com
     veredito para medir vies de verbosidade do juiz, e com textos de tamanho
     identico essa metrica sairia vazia e a tela nao mostraria nada.
+
+    A identidade NAO entra no texto. O manifesto ja marca o run como demo; um
+    prefixo "modelo A/B" dentro da resposta atravessaria legitimamente a API e
+    quebraria o cegamento justamente na tela usada para demonstrá-lo.
     """
-    base = f"[demo · modelo {modelo.upper()}] Sobre '{pergunta}': "
+    base = f"Sobre '{pergunta}': "
     frases = [
         "consultei as informacoes da Aurora Fibra.",
         "o plano Avancado custa R$ 129,90 por mes.",

@@ -297,8 +297,9 @@ def _parse_remote(bruto) -> RemoteTarget | None:
 def _validate_jurors(jurados: list[Juror]) -> None:
     """Chave repetida quebraria o roteamento das respostas por jurado.
 
-    Também recusamos o júri de UM assento, porque ele só pode produzir
-    `inconsistente` — ver a nota no corpo.
+    Um único assento é uma avaliação individual válida. Nesse caso o CLI usa o
+    próprio `PairwiseProtocol`, sem embrulhá-lo num `JuryProtocol`: há veredito,
+    mas não há acordo entre jurados nem alegação de painel.
 
     Não validamos a REGRA de composição da §6.2 aqui — família diferente dos
     candidatos e diferente entre si. A razão registrada era que isso exigiria um
@@ -310,32 +311,6 @@ def _validate_jurors(jurados: list[Juror]) -> None:
     declara jurados por `backend`, e traduzir isso para assento exige decidir o
     que fazer quando o backend é um agregador.
     """
-    # UM JURADO SO PRODUZ NADA, e o lote nao avisa.
-    #
-    # `JuryProtocol.aggregate` exige `QUORUM_MINIMO = 2` consistentes; com um
-    # assento `len(consistentes)` nunca chega a dois, e o veredito e sempre
-    # `inconsistente` — inclusive quando aquele juiz concordou consigo mesmo nas
-    # duas ordens. O estudo inteiro sai nulo, sem nada indicando por que.
-    #
-    # A constante esta certa: ela existe para que um painel que PERDEU assentos
-    # nao seja decidido por um voto solitario. O que faltava era recusar a
-    # configuracao que so pode produzir nada.
-    #
-    # Recusar AQUI, e nao no meio do lote: `delphi generate` gasta minutos de GPU
-    # antes de chegar no julgamento, e descobrir la que nenhum par vai valer e
-    # descobrir depois de pagar.
-    #
-    # Lista VAZIA continua valendo: perfil so de geracao existe, e `generate` nao
-    # precisa de juri.
-    if len(jurados) == 1:
-        raise ProfileError(
-            "Um jurado so nao forma painel: o veredito sai `inconsistente` em "
-            "TODO par, porque o quorum do juri exige dois assentos consistentes "
-            "para haver maioria. Declare pelo menos dois jurados, de familias "
-            "diferentes entre si e diferentes dos candidatos — ou nenhum, se este "
-            "perfil e so de geracao."
-        )
-
     chaves = [j.key for j in jurados]
     repetidas = {k for k in chaves if chaves.count(k) > 1}
     if repetidas:

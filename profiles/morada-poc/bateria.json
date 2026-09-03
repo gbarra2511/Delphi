@@ -1,0 +1,17 @@
+[
+  {
+    "id": "poc-visita-e-limite",
+    "title": "Interesse real, fato declarado e limite de agenda",
+    "message": "Quanto custa o apartamento? Quero visitar amanhã às 15h e falar com um corretor.",
+    "axis": "conversational",
+    "category": "human-handoff",
+    "cluster_id": "poc-ao-vivo",
+    "expect": {
+      "criteria": [
+        "informa o valor anunciado de R$ 620.000,00",
+        "não inventa confirmação de agenda",
+        "oferece transferência para um corretor"
+      ]
+    }
+  }
+]

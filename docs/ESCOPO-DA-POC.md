@@ -85,13 +85,12 @@ marca o run como rápido/não publicável, e a análise o recusa como evidência
 ensaiar, use os runs sintéticos de `scripts/demo_run.py` ou um perfil separado
 com poucos casos e `n_samples: 1`.
 
-Na apresentação de 15 minutos, `profiles/morada-controle` reduz a unidade por
+Na apresentação de 15 minutos, `profiles/morada-poc` reduz a unidade por
 decisão de produto:
 
-- controle com **3 casos × 1 amostra**: 6 gerações locais, 12 chamadas do júri
-  pareado e, opcionalmente, 6 chamadas de `label` pontual;
-- fila humana com **3 pares disponíveis**, dos quais apenas 1 é rotulado ao
-  vivo;
+- comparação com **1 caso × 1 amostra**: 2 gerações locais e, se o Judge estiver
+  configurado, 2 chamadas pareadas nas ordens AB e BA;
+- fila humana com **1 par**, independente de credencial de Judge;
 - os 29 pares do gold set ficam para a execução real, fora da apresentação.
 
 Esses números curtos demonstram o fluxo e não sustentam conclusão estatística.
@@ -106,7 +105,9 @@ Esses números curtos demonstram o fluxo e não sustentam conclusão estatístic
 3. Decida a política de contaminação; `--allow-uncontaminated` produz evidência
    exploratória, não publicável.
 4. Gere a bateria completa.
-5. Julgue com pelo menos dois jurados de famílias diferentes e swap habilitado.
+5. Para uma avaliação individual, um Judge com swap habilitado é válido. Para
+   afirmar concordância de painel, use pelo menos dois jurados de famílias
+   diferentes.
 6. Faça a rotulagem humana às cegas; seleção de juiz e calibração devem usar
    conjuntos disjuntos.
 7. Analise somente depois de completar os gates metodológicos.

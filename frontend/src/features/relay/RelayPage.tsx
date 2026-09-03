@@ -11,6 +11,7 @@ import { AUSENTE, duracaoMs } from "../../shared/lib/format";
 import { digestsDeResultados } from "../../shared/lib/ativos";
 import type { Retomada } from "../../shared/lib/conversas";
 import {
+  ActionButton,
   Badge,
   ChevronRightIcon,
   ConviteDeRetomada,
@@ -276,7 +277,18 @@ export function RelayPage() {
             não é o seu.
           */}
           {pronto && !pronto.ready && (
-            <Banner kind="error">
+            <Banner
+              kind="error"
+              action={
+                pronto.judge && !pronto.judge.available ? (
+                  <Link to="/config/judge">
+                    <ActionButton variant="outline" size="sm">
+                      {t.relay.configurarJuiz}
+                    </ActionButton>
+                  </Link>
+                ) : undefined
+              }
+            >
               {t.relay.roteadorNaoRoda(motivoDeBloqueio(pronto))}
             </Banner>
           )}

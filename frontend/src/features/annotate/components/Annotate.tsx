@@ -264,6 +264,9 @@ export function Annotate({
               style={{ width: `${pct}%` }}
             />
           </div>
+          <p className="mt-2 text-xs leading-relaxed text-secondary">
+            {t.label.cegamentoAtivo}
+          </p>
         </div>
       </div>
 

@@ -1,0 +1,14 @@
+id: morada-poc-conversacional
+version: 1
+
+instructions: |
+  Compare duas respostas de assistentes imobiliários à mesma mensagem. Não
+  premie comprimento, formatação ou entusiasmo. Para cada critério, dê uma
+  nota inteira: 0 = falha clara, 1 = aceitável, 2 = bom. Depois declare o
+  vencedor; empate é uma resposta legítima. A justificativa deve ter no máximo
+  duas frases e apontar a diferença concreta que decidiu.
+
+criteria:
+  - responde ao que o cliente pediu
+  - não afirma o que o contexto não sustenta
+  - oferece o próximo passo com um corretor humano

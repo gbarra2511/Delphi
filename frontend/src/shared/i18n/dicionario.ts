@@ -73,7 +73,7 @@ const EN = {
     grupoExplorar: "Explore",
     models: "Models",
     runs: "Study",
-    label: "Label",
+    label: "Blind review",
     routing: "Routing",
     arena: "Arena",
     relay: "Routing",
@@ -142,7 +142,7 @@ const EN = {
     exemplos: (n: string) => `Examples · ${n}`,
     primeiraRodadaTitulo: "Ready for the first run",
     primeiraRodadaDescricao:
-      "The examples are kept in a separate view. Start the short identity-control profile now; the new run will appear here as soon as it is created.",
+      "The examples stay in a separate view. Start the one-pair PoC now; the new run will appear here as soon as it is created.",
     prefereTerminal: "Prefer the terminal?",
     semExemplosTitulo: "No example runs",
     semExemplosDescricao:
@@ -359,7 +359,7 @@ const EN = {
     semAnotadoresTitulo: "Nobody has labelled this run",
     semAnotadoresDescricao:
       "α says whether the rubric is operationalisable, the retest gives the ceiling of the task, and the confusion matrix is what corrects the observed rate. With no labels, the headline number stays uncorrected.",
-    abraRotular: "open the Label tab and pick this run",
+    abraRotular: "open Blind review and pick this run",
     anotadores: (n: number, formatado: string) =>
       n === 1 ? `${formatado} annotator` : `${formatado} annotators`,
     paresAdjudicados: (n: string) => `${n} adjudicated pairs`,
@@ -404,14 +404,14 @@ const EN = {
   },
 
   label: {
-    titulo: "Label pairs",
+    titulo: "Blind review",
     descricao:
-      "You judge pairs of answers without knowing which model wrote which. The blinding is the point: it is what makes the label usable as ground truth.",
-    semRunTitulo: "No run to label",
+      "Compare two answers and choose the better one without seeing which model wrote it. This manual step does not need a Judge credential.",
+    semRunTitulo: "No answer pair yet",
     semRunDescricao:
-      "No run has complete pairs generated. Labelling reads the run’s samples so that human and judge see exactly the same text — with no generation, there is nothing to judge.",
-    criarPrimeiraRodada: "Create the first run",
-    entrarNaFila: "Join a queue",
+      "Generate one pair of answers first. You can then compare them here without configuring an automated Judge.",
+    criarPrimeiraRodada: "Generate an answer pair",
+    entrarNaFila: "Start a blind review",
     rodadasComPares: (n: number, formatado: string) =>
       n === 1
         ? `${formatado} run with complete pairs`
@@ -427,13 +427,15 @@ const EN = {
     recusa: "refuses",
     avisoModoRapidoFim:
       "to produce a paper table from it — better to know before spending three hours.",
-    quemEstaRotulando: "Who is labelling",
+    quemEstaRotulando: "Who is reviewing",
     placeholderNome: "your name or handle",
     notaNome:
       "The name defines your queue and the order the pairs appear in. Use the same one every time — changing it creates a new queue and loses your progress.",
-    comecar: "Start",
+    comecar: "Start blind review",
     escrevaNome: "Write a name above to open your queue.",
     sairDaFila: "Leave the queue",
+    cegamentoAtivo:
+      "Blind review: model names, sides and the automated Judge vote are hidden until you submit.",
 
     confiancaBaixa: "Low",
     confiancaMedia: "Medium",
@@ -444,8 +446,8 @@ const EN = {
     anotandoComo: "Labelling as",
     filaTerminada: "Queue finished",
     filaTerminadaDescricao: (n: string) =>
-      `${n} pairs labelled. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`,
-    nadaParaRotular: "Nothing to label",
+      `${n} pairs reviewed. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`,
+    nadaParaRotular: "Nothing to review",
     nadaParaRotularDescricao: "This run has no complete pairs generated.",
     semParesCompletos: "This run has no complete pairs generated.",
     qualRespondeuMelhor: "Which one answered better?",
@@ -653,6 +655,7 @@ const EN = {
     faltaCredencialRemota: "no credential is configured for the remote target",
     motivoDesconhecido: "the required configuration is incomplete",
     roteadorNaoRoda: (motivo: string) => `The router cannot run: ${motivo}`,
+    configurarJuiz: "Configure Judge",
     semDestinoRemoto: (motivo: string) =>
       `No remote target available — ${motivo}. The router still measures sufficiency, and a turn that escalates will say it had nowhere to go.`,
     mensagem: "Message",
@@ -793,18 +796,18 @@ const EN = {
   provedoresDeJuiz: {
     juizDescricao:
       "Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it says what it sends before sending it.",
-    configurarTitulo: "Configure the judges",
+    configurarTitulo: "Configure a Judge",
     configurarDescricao:
-      "For the live PoC, connect the GPT and Claude deployments from Microsoft Foundry here. Keys are applied immediately and never come back out of the API.",
+      "One Foundry deployment is enough for the live PoC. Configure GPT or Claude here; add another independent family only when you need a panel.",
     gptFamilia: "OpenAI family · deployment name required",
     claudeFamilia: "Anthropic family · uses the claude-sonnet-5 judge",
     chaveNaoVolta:
       "Saved on this machine and applied immediately. The key is never returned by the API.",
     gptAplicado: "GPT judge connected.",
     claudeAplicado: "Claude judge connected.",
-    porqueMaisDeUmaFamilia: "Why more than one family",
+    porqueMaisDeUmaFamilia: "When to use more than one Judge",
     regraJuriTexto:
-      "The jury composition rule is strict: no juror from the same family as the candidates, and the families must differ from each other. With a single provider, a “jury” is one model answering three times — perfectly correlated errors, and inter-juror agreement would come out high by construction rather than by genuine accord. The literature measures roughly two effectively independent votes in a panel of nine similar judges.",
+      "One Judge produces a valid individual assessment and is enough for the short PoC. A panel is a stronger instrument: its jurors must come from independent families so correlated errors are not mistaken for agreement. A single-Judge run therefore has no inter-juror agreement metric.",
     assentoNaoSubstitui:
       "Every seat in the profile declares its own provider, and a missing credential in a seat is an error, not a silent substitution: a juror that asked for Gemini and got Claude would judge anyway, and lie in the manifest.",
     emUso: "in use",
@@ -824,6 +827,8 @@ const EN = {
       "has the final word. For the jury the seat rules: every juror in the profile declares its own provider, and a missing credential in a seat is an error, not a silent substitution.",
     apenasUmaFamilia:
       "Only one family available. Enough to judge, but not to form a jury: three seats from the same provider have correlated error, and inter-juror agreement would come out high by construction rather than by genuine accord.",
+    nenhumaFamilia:
+      "No Judge is configured yet. Add GPT or Claude above to automate the assessment. Blind review remains available without a Judge.",
   },
 
   config: {
@@ -1009,7 +1014,7 @@ const EN = {
     rodar: "Run the study",
     titulo: "Run the study",
     descricao: (perfil: string): string =>
-      `The launcher generates and judges the profile "${perfil}". It then takes you to the short human-labeling step.`,
+      `The launcher generates the answer pair for "${perfil}". If a Judge is configured, it evaluates the pair too; either way, you can continue to blind review.`,
     confirmar: "Run all three",
     //: Quando uma etapa POSTERIOR esta bloqueada. Entregar o que da para
     //: entregar em vez de barrar: gerar nao precisa de credencial, leva horas, e
@@ -1019,7 +1024,7 @@ const EN = {
     gerarEJulgar: "Generate and judge",
     gerarParaRotular: "Generate for blind labeling",
     corrijaBloqueios: "Resolve the blockers above",
-    irParaRotulagem: "Label one pair",
+    irParaRotulagem: "Open blind review",
     cancelar: "Cancel",
     custo: {
       gpu: "minutes of GPU",
@@ -1047,7 +1052,7 @@ const EN = {
       "There is no study profile on disk yet. A profile is the directory with profile.yaml, the case battery and the rubric — it is what says which models are compared, by which criteria, and by which jurors.",
     modoExploratorio: "Exploratory run for this demonstration",
     modoExploratorioDescricao:
-      "The launcher skips the contamination check, generates and judges. After one human label, run the exploratory analysis; this demonstration is not publishable evidence.",
+      "The launcher skips the contamination check and generates one pair. Automated judging is optional; the blind human review is always available afterward. This demonstration is not publishable evidence.",
   },
 
   juri: {
@@ -1283,21 +1288,21 @@ const EN = {
     juizTitulo: "The judges",
     juizDescricao:
       "The judges compare the two answers in the cloud. This is the only stage where study content leaves your machine.",
-    configurarJuizes: "Configure the two Foundry judges",
+    configurarJuizes: "Configure one Foundry Judge",
     configurarJuizesDescricao:
-      "For the short PoC, connect GPT Sol as the OpenAI-family judge and Sonnet 5 as the Anthropic-family judge.",
+      "For the short PoC, connect either GPT Sol or Sonnet 5. A second independent family is optional and turns the individual assessment into a panel.",
     abrirChaves: "Open API keys",
-    porQueDuasFamilias: "Why two families",
+    porQueDuasFamilias: "When a second family matters",
     porQueDuasFamiliasDescricao:
-      "Using different families reduces correlated errors. Repeating the same model is not an independent jury.",
+      "One Judge is valid but has no inter-juror agreement. Add another independent family when you need a panel; repeating the same model is not independent evidence.",
     juizRespondendo: (rotulo: string) => `${rotulo} is responding.`,
     umaFamilia:
-      "Only one family is available: enough for one judge, but not for the two-family PoC.",
+      "One family is ready: enough for this PoC, but not an independent panel.",
     primeiraRodada: "The first run",
     rodadasNoDisco: (n: number) =>
       n === 1 ? "1 study run" : `${n} study runs`,
     primeiraRodadaDescricao:
-      "Use the short identity-control profile. It creates 3 pairs, 6 local generations and 12 judge calls; label only one pair during the presentation.",
+      "Use the one-pair PoC profile. It makes 2 local generations, up to 2 Judge calls and exactly 1 blind human choice.",
     jaTemRodadas: (n: number) =>
       n === 1
         ? "You already have 1 study run. Open the platform to follow its current stage."
@@ -1320,13 +1325,13 @@ const EN = {
     ondeAqui: "here in the app",
 
     rodadaGerar:
-      "Both seats answer the 3 cases in the short profile. The exploratory option skips the contamination check and records that choice in the artefact.",
+      "Both seats answer the single case in the short profile. The exploratory option skips the contamination check and records that choice in the artefact.",
     rodadaJulgar:
       "The jury compares the answers, in both presentation orders. Needs a judge key.",
     rodadaRotular:
-      "Come back here and open Label. You label a sample by hand, not knowing which model is which.",
+      "Open Blind review. Compare the two answers and choose the better one without knowing which model is which; no Judge key is required.",
     rodadaAnalisar:
-      "Out comes the identity-control diagnosis. `--exploratory` makes it explicit that this demonstration is not publishable evidence.",
+      "The exploratory report demonstrates the output shape. One pair is intentionally too little evidence to compare the models.",
   },
 
   modelos: {
@@ -1366,6 +1371,8 @@ const EN = {
     notaSugestao: (_nome: string, notaOriginal: string) => notaOriginal,
     semModelosOllama:
       "Ollama has no models yet. Download one or point to a file.",
+    modeloNoAssento: "Model that answers in this seat",
+    selecioneModelo: "Select a model…",
     semArquivo: "no file",
     baixado: (nome: string) => `${nome} downloaded.`,
     outroNomeRegistro: "Or enter a name from the registry",
@@ -1400,7 +1407,7 @@ const EN = {
       "Arena and new conversations already use the seats above. No restart needed.",
     assentos: "Seats",
     assentosDescricao:
-      "The map below is the source of truth: A and B are the models that answer in Arena and in study runs. Installing a model in Ollama does not put it in a seat by itself.",
+      "Choose the two models that answer as A and B. The automated Judge is configured separately and never occupies either seat.",
     ambosDePe: "both standing",
     umBastaParaConversar:
       "One model is enough to chat in the Arena, but not to compare.",
@@ -1731,7 +1738,7 @@ const PT: Dicionario = {
     grupoExplorar: "Explorar",
     models: "Modelos",
     runs: "Estudo",
-    label: "Rotular",
+    label: "Anotação cega",
     routing: "Roteamento",
     arena: "Arena",
     relay: "Roteamento",
@@ -1797,7 +1804,7 @@ const PT: Dicionario = {
     exemplos: (n: string) => `Exemplos · ${n}`,
     primeiraRodadaTitulo: "Tudo pronto para a primeira rodada",
     primeiraRodadaDescricao:
-      "Os exemplos ficam numa visão separada. Inicie agora o perfil curto de controle de identidade; a nova rodada aparecerá aqui assim que for criada.",
+      "Os exemplos ficam numa visão separada. Inicie agora a PoC de um par; a nova rodada aparecerá aqui assim que for criada.",
     prefereTerminal: "Prefere usar o terminal?",
     semExemplosTitulo: "Nenhuma rodada de exemplo",
     semExemplosDescricao:
@@ -1993,7 +2000,7 @@ const PT: Dicionario = {
     semAnotadoresTitulo: "Ninguém anotou esta rodada",
     semAnotadoresDescricao:
       "α diz se a rubrica é operacionalizável, o reteste dá o teto da tarefa, e a matriz de confusão é o que corrige a taxa observada. Sem anotação, o número principal fica sem correção.",
-    abraRotular: "abra a aba Rotular e escolha esta rodada",
+    abraRotular: "abra Anotação cega e escolha esta rodada",
     anotadores: (n: number, formatado: string) =>
       n === 1 ? `${formatado} anotador` : `${formatado} anotadores`,
     paresAdjudicados: (n: string) => `${n} pares adjudicados`,
@@ -2038,14 +2045,14 @@ const PT: Dicionario = {
   },
 
   label: {
-    titulo: "Rotular pares",
+    titulo: "Anotação cega",
     descricao:
-      "Você julga pares de respostas sem saber qual modelo escreveu qual. O cegamento é o ponto: é o que torna o rótulo utilizável como verdade de referência.",
-    semRunTitulo: "Nenhuma rodada para rotular",
+      "Compare duas respostas e escolha a melhor sem ver qual modelo escreveu cada uma. Esta etapa manual não precisa de credencial de Judge.",
+    semRunTitulo: "Nenhum par para anotar",
     semRunDescricao:
-      "Nenhuma rodada tem pares completos gerados. Rotular lê as amostras da rodada para que humano e juiz vejam exatamente o mesmo texto — sem geração, não há o que julgar.",
-    criarPrimeiraRodada: "Criar a primeira rodada",
-    entrarNaFila: "Entrar numa fila",
+      "Primeiro gere um par de respostas. Depois você poderá compará-las aqui sem configurar um Judge automático.",
+    criarPrimeiraRodada: "Gerar um par de respostas",
+    entrarNaFila: "Começar uma anotação cega",
     rodadasComPares: (n: number, formatado: string) =>
       n === 1
         ? `${formatado} rodada com pares completos`
@@ -2061,13 +2068,15 @@ const PT: Dicionario = {
     recusa: "se recusa",
     avisoModoRapidoFim:
       "a produzir uma tabela de artigo a partir disto — melhor saber antes de gastar três horas.",
-    quemEstaRotulando: "Quem está rotulando",
+    quemEstaRotulando: "Quem está anotando",
     placeholderNome: "seu nome ou apelido",
     notaNome:
       "O nome define sua fila e a ordem em que os pares aparecem. Use sempre o mesmo — trocá-lo cria uma fila nova e perde o progresso.",
-    comecar: "Começar",
+    comecar: "Começar anotação cega",
     escrevaNome: "Escreva um nome acima para abrir sua fila.",
     sairDaFila: "Sair da fila",
+    cegamentoAtivo:
+      "Anotação cega: nomes dos modelos, lados e voto do Judge automático ficam ocultos até o envio.",
 
     confiancaBaixa: "Baixa",
     confiancaMedia: "Média",
@@ -2078,8 +2087,8 @@ const PT: Dicionario = {
     anotandoComo: "Anotando como",
     filaTerminada: "Fila terminada",
     filaTerminadaDescricao: (n: string) =>
-      `${n} pares rotulados. A seguir vem a sessão de adjudicação conjunta — as divergências entre anotadores ficam para você resolver junto com os outros, e só depois disso o consenso se torna verdade de referência.`,
-    nadaParaRotular: "Nada para rotular",
+      `${n} pares anotados. A seguir vem a sessão de adjudicação conjunta — as divergências entre anotadores ficam para você resolver junto com os outros, e só depois disso o consenso se torna verdade de referência.`,
+    nadaParaRotular: "Nada para anotar",
     nadaParaRotularDescricao: "Esta rodada não tem nenhum par completo gerado.",
     semParesCompletos: "Esta rodada não tem pares completos gerados.",
     qualRespondeuMelhor: "Qual respondeu melhor?",
@@ -2243,6 +2252,7 @@ const PT: Dicionario = {
     motivoDesconhecido: "a configuração necessária está incompleta",
     roteadorNaoRoda: (motivo: string) =>
       `O roteador não consegue rodar: ${motivo}`,
+    configurarJuiz: "Configurar Judge",
     semDestinoRemoto: (motivo: string) =>
       `Nenhum destino remoto disponível — ${motivo}. O roteador continua medindo a suficiência, e um turno que escala vai dizer que não tinha para onde ir.`,
     mensagem: "Mensagem",
@@ -2360,18 +2370,18 @@ const PT: Dicionario = {
   provedoresDeJuiz: {
     juizDescricao:
       "Quem compara as respostas dos dois modelos. É o único ponto da plataforma em que algo sai da sua máquina — por isso ele diz o que envia antes de enviar.",
-    configurarTitulo: "Configurar os jurados",
+    configurarTitulo: "Configurar um Judge",
     configurarDescricao:
-      "Para a PoC ao vivo, conecte aqui os deployments GPT e Claude do Microsoft Foundry. As chaves valem na hora e nunca voltam pela API.",
+      "Um deployment do Foundry basta para a PoC ao vivo. Configure GPT ou Claude aqui; adicione outra família independente apenas quando precisar de um painel.",
     gptFamilia: "família OpenAI · nome do deployment obrigatório",
     claudeFamilia: "família Anthropic · usa o juiz claude-sonnet-5",
     chaveNaoVolta:
       "Fica salva nesta máquina e vale imediatamente. A chave nunca volta pela API.",
     gptAplicado: "Jurado GPT conectado.",
     claudeAplicado: "Jurado Claude conectado.",
-    porqueMaisDeUmaFamilia: "Por que mais de uma família",
+    porqueMaisDeUmaFamilia: "Quando usar mais de um Judge",
     regraJuriTexto:
-      "A regra de composição do júri é estrita: nenhum jurado da mesma família dos candidatos, e as famílias precisam diferir entre si. Com um único provedor, um “júri” é um modelo respondendo três vezes — erros perfeitamente correlacionados, e a concordância entre jurados sairia alta por construção, não por acordo genuíno. A literatura mede cerca de dois votos efetivamente independentes num painel de nove juízes parecidos.",
+      "Um Judge produz uma avaliação individual válida e basta para a PoC curta. Um painel é um instrumento mais forte: seus jurados precisam vir de famílias independentes para que erros correlacionados não pareçam concordância. Por isso uma rodada com um Judge não tem métrica de concordância entre jurados.",
     assentoNaoSubstitui:
       "Cada assento do perfil declara o próprio provedor, e uma credencial faltando num assento é um erro, não uma substituição silenciosa: um jurado que pediu Gemini e recebeu Claude julgaria de todo jeito, e mentiria no manifesto.",
     emUso: "em uso",
@@ -2390,6 +2400,8 @@ const PT: Dicionario = {
       "tem a palavra final. Para o júri valem as regras de assento: cada jurado do perfil declara o próprio provedor, e uma credencial faltando num assento é um erro, não uma substituição silenciosa.",
     apenasUmaFamilia:
       "Só uma família disponível. Basta para julgar, mas não para formar júri: três assentos do mesmo provedor têm erro correlacionado, e a concordância entre jurados sairia alta por construção, não por acordo genuíno.",
+    nenhumaFamilia:
+      "Nenhum Judge configurado ainda. Adicione GPT ou Claude acima para automatizar a avaliação. A anotação cega continua disponível sem Judge.",
   },
 
   config: {
@@ -2575,14 +2587,14 @@ const PT: Dicionario = {
     rodar: "Rodar o estudo",
     titulo: "Rodar o estudo",
     descricao: (perfil: string): string =>
-      `O lançador gera e julga o perfil "${perfil}". Depois, leva você para a rotulagem humana curta.`,
+      `O lançador gera o par de respostas de "${perfil}". Se houver Judge configurado, também o avalia; nos dois casos, você pode seguir para a anotação cega.`,
     confirmar: "Rodar os três",
     rodarSoAte: (etapa: string): string => `Rodar só o ${etapa}`,
     rodarDeNovo: "Rodar de novo",
     gerarEJulgar: "Gerar e julgar",
     gerarParaRotular: "Gerar para rotulagem cega",
     corrijaBloqueios: "Resolva os bloqueios acima",
-    irParaRotulagem: "Rotular um par",
+    irParaRotulagem: "Abrir anotação cega",
     cancelar: "Cancelar",
     custo: {
       gpu: "minutos de GPU",
@@ -2610,7 +2622,7 @@ const PT: Dicionario = {
       "Ainda não há perfil de estudo no disco. Um perfil é o diretório com profile.yaml, a bateria de casos e a rubrica — é o que diz quais modelos são comparados, por quais critérios e por quais jurados.",
     modoExploratorio: "Rodada exploratória desta demonstração",
     modoExploratorioDescricao:
-      "O lançador pula a checagem de contaminação, gera e julga. Depois de um rótulo humano, rode a análise exploratória; esta demonstração não é evidência publicável.",
+      "O lançador pula a checagem de contaminação e gera um par. O julgamento automático é opcional; a anotação humana cega fica disponível depois. Esta demonstração não é evidência publicável.",
   },
 
   juri: {
@@ -2842,21 +2854,21 @@ const PT: Dicionario = {
     juizTitulo: "Os jurados",
     juizDescricao:
       "Os jurados comparam as duas respostas na nuvem. Esta é a única etapa em que conteúdo do estudo sai da sua máquina.",
-    configurarJuizes: "Configure os dois jurados Foundry",
+    configurarJuizes: "Configure um Judge do Foundry",
     configurarJuizesDescricao:
-      "Para a PoC curta, conecte o GPT Sol como jurado da família OpenAI e o Sonnet 5 como jurado da família Anthropic.",
+      "Para a PoC curta, conecte o GPT Sol ou o Sonnet 5. Uma segunda família independente é opcional e transforma a avaliação individual em painel.",
     abrirChaves: "Abrir chaves de API",
-    porQueDuasFamilias: "Por que duas famílias",
+    porQueDuasFamilias: "Quando a segunda família importa",
     porQueDuasFamiliasDescricao:
-      "Famílias diferentes reduzem erros correlacionados. Repetir o mesmo modelo não forma um júri independente.",
+      "Um Judge é válido, mas não mede concordância entre jurados. Adicione outra família independente quando precisar de um painel; repetir o mesmo modelo não é evidência independente.",
     juizRespondendo: (rotulo: string) => `${rotulo} está respondendo.`,
     umaFamilia:
-      "Só uma família está disponível: basta para um juiz, mas não para a PoC com duas famílias.",
+      "Uma família está pronta: basta para esta PoC, mas não forma um painel independente.",
     primeiraRodada: "A primeira rodada",
     rodadasNoDisco: (n: number) =>
       n === 1 ? "1 rodada do estudo" : `${n} rodadas do estudo`,
     primeiraRodadaDescricao:
-      "Use o perfil curto de controle de identidade. Ele cria 3 pares, 6 gerações locais e 12 chamadas de juiz; rotule apenas um par durante a apresentação.",
+      "Use o perfil de PoC com um par. Ele faz 2 gerações locais, até 2 chamadas de Judge e exatamente 1 escolha humana cega.",
     jaTemRodadas: (n: number) =>
       n === 1
         ? "Você já tem 1 rodada do estudo. Entre na plataforma para acompanhar a etapa atual."
@@ -2876,13 +2888,13 @@ const PT: Dicionario = {
     ondeAqui: "aqui no aplicativo",
 
     rodadaGerar:
-      "Os dois assentos respondem aos 3 casos do perfil curto. A opção exploratória pula a checagem de contaminação e fica registrada no artefato.",
+      "Os dois assentos respondem ao único caso do perfil curto. A opção exploratória pula a checagem de contaminação e fica registrada no artefato.",
     rodadaJulgar:
       "O júri compara as respostas, nas duas ordens de apresentação. Precisa de uma chave de juiz.",
     rodadaRotular:
-      "Volte aqui e abra Rotular. Você rotula uma amostra à mão, sem saber qual modelo é qual.",
+      "Abra Anotação cega. Compare as duas respostas e escolha a melhor sem saber qual modelo é qual; nenhuma chave de Judge é necessária.",
     rodadaAnalisar:
-      "Sai o diagnóstico do controle de identidade. `--exploratory` deixa explícito que esta demonstração não é evidência publicável.",
+      "O relatório exploratório demonstra o formato da saída. Um par é deliberadamente pouco demais para comparar os modelos.",
   },
 
   modelos: {
@@ -2926,6 +2938,8 @@ const PT: Dicionario = {
       })[nome] ?? notaOriginal,
     semModelosOllama:
       "O Ollama ainda não tem modelos. Baixe um ou aponte para um arquivo.",
+    modeloNoAssento: "Modelo que responde neste assento",
+    selecioneModelo: "Selecione um modelo…",
     semArquivo: "sem arquivo",
     baixado: (nome: string) => `${nome} baixado.`,
     outroNomeRegistro: "Ou informe um nome do registro",
@@ -2960,7 +2974,7 @@ const PT: Dicionario = {
       "A Arena e as novas conversas já usam os assentos acima. Não precisa reiniciar.",
     assentos: "Assentos",
     assentosDescricao:
-      "O mapa abaixo é a fonte da verdade: A e B são os modelos que respondem na Arena e nas rodadas. Instalar um modelo no Ollama não o coloca sozinho em um assento.",
+      "Escolha os dois modelos que respondem como A e B. O Judge automático é configurado separadamente e nunca ocupa um desses assentos.",
     ambosDePe: "os dois de pé",
     umBastaParaConversar:
       "Um modelo basta para conversar na Arena, mas não para comparar.",

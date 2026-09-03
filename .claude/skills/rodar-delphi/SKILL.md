@@ -119,8 +119,9 @@ mostrar o resultado.
   persistem. Banco de dados é opcional e **não é pré-requisito de nada**
 - **As 5 ferramentas** já vêm registradas (elas se auto-semeiam; não existe
   `tools.json` num clone novo e não precisa existir)
-- **Três perfis de estudo** versionados: `delphi` (referência), `morada` e
-  `morada-controle` (ensaio curto de 3 casos)
+- **Quatro perfis de estudo** versionados: `delphi` (referência), `morada`,
+  `morada-controle` (controle de identidade) e `morada-poc` (ensaio ao vivo de
+  um par)
 - **Acervo e catálogo de mídias**: dá para subir imagem, catalogá-la por imóvel
   e ver a linha que o modelo vai ler — tudo sem modelo nenhum
 
@@ -187,31 +188,31 @@ curl -s localhost:8000/api/credentials | grep -o '"source":"[a-z]*"'
 arquivo global da máquina — esse sim a pessoa terá amanhã. Se for `shell` e a
 sessão for sua, diga a ela que precisa configurar a própria.
 
-### Degrau 4 — duas credenciais, de **famílias diferentes**
+### Degrau 4 — uma credencial de Judge; duas para um painel
 
-**Habilita:** **Estudo** — a bateria completa com júri.
+**Habilita:** **Estudo** — o julgamento automático da bateria.
 
-Por que duas: um jurado só é **recusado por construção** (o veredito sairia
-`inconsistente` em todo par). E precisam ser de fabricantes diferentes — três da
-mesma família é *um jurado contado três vezes*, e a concordância sairia alta por
-construção em vez de por acordo.
+Um jurado produz uma avaliação individual válida e não calcula concordância
+entre jurados. Para formar um painel, use duas ou mais famílias independentes:
+três assentos da mesma família são *um jurado contado três vezes*, e a
+concordância sairia alta por construção em vez de por acordo.
 
 Antes de escolher um jurado, `/probe` (**Aptidão**) responde se o modelo
 consegue devolver o JSON do veredito no formato exigido. Um modelo que não
 consegue não é um juiz ruim — é um juiz que não funciona, e descobrir isso no
 meio da bateria custa a bateria.
 
-Na PoC Morada curta, os dois assentos são GPT Sol e Sonnet 5 via Microsoft
-Foundry. O primeiro usa `JUDGE_BASE_URL`, `JUDGE_API_KEY` e `JUDGE_MODEL`; o
-segundo usa `ANTHROPIC_FOUNDRY_API_KEY`, um de
+Na PoC Morada curta, escolha GPT Sol **ou** Sonnet 5 via Microsoft Foundry. O
+primeiro usa `JUDGE_BASE_URL`, `JUDGE_API_KEY` e `JUDGE_MODEL`; o segundo usa
+`ANTHROPIC_FOUNDRY_API_KEY`, um de
 `ANTHROPIC_FOUNDRY_RESOURCE`/`ANTHROPIC_FOUNDRY_BASE_URL`, e
-`JUDGE_CLAUDE_MODEL`. O perfil é `profiles/morada-controle`: 6 chamadas em cada
-deployment, 12 no total. `doctor` só verifica a configuração; não chama nenhum
-dos dois.
+`JUDGE_CLAUDE_MODEL`. O perfil é `profiles/morada-poc`: são 2 chamadas no
+deployment escolhido. `doctor` só verifica a configuração; não chama o modelo.
 
 ### Degrau 5 — anotação humana
 
-A pessoa julga pares às cegas em **Rotular**.
+A pessoa compara duas respostas e escolhe a melhor em **Anotação cega**. Esta
+etapa não depende de credencial de Judge.
 
 **Habilita:** a **correção do erro do juiz** (o número deixa de ser cru) e o peso
 nos dados exportados. É o degrau que transforma o juiz em instrumento com erro

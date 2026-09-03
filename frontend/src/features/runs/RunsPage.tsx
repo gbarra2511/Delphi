@@ -337,7 +337,7 @@ export function RunsPage() {
             <div className="flex flex-col items-center gap-3">
               <LancarEstudo
                 aoTerminar={recurso.refresh}
-                perfilInicial="morada-controle"
+                perfilInicial="morada-poc"
               />
               <details className="w-full max-w-xl text-left">
                 <summary className="mx-auto w-fit cursor-pointer text-xs font-medium text-secondary hover:text-primary">
@@ -345,7 +345,7 @@ export function RunsPage() {
                 </summary>
                 <div className="mt-2">
                   <Comando>
-                    delphi generate --profile profiles/morada-controle
+                    delphi generate --profile profiles/morada-poc
                     --allow-uncontaminated
                   </Comando>
                 </div>

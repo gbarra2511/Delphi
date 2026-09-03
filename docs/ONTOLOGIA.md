@@ -299,6 +299,12 @@ reportaria isso como evidência.
 `None` significa "não dá para afirmar", **não** "pode passar". O painel exige a
 afirmação positiva de que as famílias diferem.
 
+Um único `Juror` também é uma configuração válida: o Delphi usa diretamente o
+protocolo pareado daquele Judge e registra uma avaliação individual. Nesse caso
+não existe concordância entre jurados e o resultado não deve ser apresentado
+como painel. A regra de famílias disjuntas começa quando há dois ou mais
+assentos.
+
 ### 3.3 Protocolos de julgamento
 
 `src/delphi/protocols/`

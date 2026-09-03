@@ -136,7 +136,12 @@ def test_com_varios_perfis_a_leitura_nao_adivinha_qual(app):
     colar algo que nao roda.
     """
     plano = app.get("/api/study/plan").json()
-    assert sorted(plano["available"]) == ["delphi", "morada", "morada-controle"]
+    assert sorted(plano["available"]) == [
+        "delphi",
+        "morada",
+        "morada-controle",
+        "morada-poc",
+    ]
     assert plano["profile"] is None
     assert plano["steps"] == []
 

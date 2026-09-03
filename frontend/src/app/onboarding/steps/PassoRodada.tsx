@@ -24,12 +24,12 @@ const SEQUENCIA = [
   {
     n: 1,
     comando:
-      "delphi generate --profile profiles/morada-controle --allow-uncontaminated",
+      "delphi generate --profile profiles/morada-poc --allow-uncontaminated",
     texto: "rodadaGerar" as const,
   },
   {
     n: 2,
-    comando: "delphi judge --run runs/<id> --profile profiles/morada-controle",
+    comando: "delphi judge --run runs/<id> --profile profiles/morada-poc",
     texto: "rodadaJulgar" as const,
   },
   { n: 3, comando: null, texto: "rodadaRotular" as const },

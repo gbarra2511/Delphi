@@ -80,96 +80,6 @@ function nomeCanonico(nome: string): string {
   return nome.replace(/:latest$/, "");
 }
 
-/**
- * O mapa responde a pergunta que a lista de controles não respondia: o que
- * está apenas instalado e o que realmente participa do estudo.
- */
-export function MapaDosModelos({
-  slots,
-  instalados,
-  configurados,
-}: {
-  slots: Rascunho[];
-  instalados: ModeloLocal[];
-  configurados: SetupStatus["configured"];
-}) {
-  const t = useT();
-  const escolhidos = new Set(
-    slots.filter((s) => s.ollama_name).map((s) => nomeCanonico(s.ollama_name))
-  );
-  const foraDosAssentos = instalados.filter(
-    (m) => !escolhidos.has(nomeCanonico(m.name))
-  );
-
-  return (
-    <DataCard padding="none">
-      <ul className="divide-y divide-subtle">
-        {slots.map((slot) => {
-          const gravado = configurados.find((m) => m.key === slot.key);
-          const alterado =
-            nomeCanonico(gravado?.ollama_name ?? "") !==
-              nomeCanonico(slot.ollama_name) ||
-            (gravado?.gguf_path ?? "") !== slot.gguf_path ||
-            (gravado?.label ?? "") !== slot.label;
-          const preenchido = Boolean(slot.ollama_name);
-          return (
-            <li
-              key={slot.key}
-              className="flex flex-wrap items-center gap-3 px-4 py-3"
-            >
-              <span
-                className={`grid h-7 w-7 flex-none place-items-center rounded font-bold ${
-                  slot.key === "a"
-                    ? "bg-action text-action-fg"
-                    : "border-2 border-[color:var(--text-primary)] text-primary"
-                }`}
-              >
-                {slot.key.toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs font-medium text-secondary">
-                  {t.modelos.assento(slot.key.toUpperCase())}
-                </span>
-                <code className="mono block truncate text-sm text-primary">
-                  {slot.ollama_name || t.modelos.nenhumNoAssento}
-                </code>
-              </span>
-              {preenchido && (
-                <StatusBadge status={alterado ? "degradado" : "dado"} size="sm">
-                  {alterado
-                    ? t.modelos.alteracaoPendente
-                    : t.modelos.configurado}
-                </StatusBadge>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      {foraDosAssentos.length > 0 && (
-        <div className="space-y-2 border-t border-default bg-sunken px-4 py-3">
-          <p className="text-xs font-medium text-secondary">
-            {t.modelos.foraDosAssentos}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {foraDosAssentos.map((m) => (
-              <code
-                key={m.name}
-                className="mono rounded-md border border-default bg-card px-2 py-1 text-xs text-primary"
-              >
-                {m.name}
-              </code>
-            ))}
-          </div>
-          <p className="text-xs leading-relaxed text-tertiary">
-            {t.modelos.foraDosAssentosDica}
-          </p>
-        </div>
-      )}
-    </DataCard>
-  );
-}
-
 /* ── pré-requisito: o Ollama ─────────────────────────────────────────────── */
 
 /**
@@ -295,14 +205,16 @@ function EscolhaDeOrigem({
 
 /* ── origem: já instalado ───────────────────────────────────────────────── */
 
-function ListaInstalados({
+function SeletorInstalado({
+  assento,
   modelos,
   escolhido,
   onEscolher,
 }: {
+  assento: string;
   modelos: ModeloLocal[];
   escolhido: string;
-  onEscolher: (m: ModeloLocal) => void;
+  onEscolher: (m: ModeloLocal | null) => void;
 }) {
   const t = useT();
   if (modelos.length === 0) {
@@ -311,54 +223,44 @@ function ListaInstalados({
     );
   }
 
-  /*
-   * Lista dividida por filetes, não linhas soltas.
-   *
-   * Sem os filetes as linhas não pareciam escolháveis: eram dois blocos de
-   * texto com uma borda transparente esperando hover, e no toque não existe
-   * hover. A escolhida ganha fundo recuado e a marca à direita.
-   */
+  const selecionado = modelos.find(
+    (m) => nomeCanonico(m.name) === nomeCanonico(escolhido)
+  );
+
   return (
-    <ul className="max-h-72 divide-y divide-subtle overflow-y-auto scrollbar-thin rounded-lg border border-default">
-      {modelos.map((m) => {
-        const ativo = nomeCanonico(m.name) === nomeCanonico(escolhido);
-        return (
-          <li key={m.name}>
-            <button
-              type="button"
-              onClick={() => onEscolher(m)}
-              disabled={!m.usable}
-              className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
-                ativo ? "bg-sunken" : "hover:bg-raised"
-              }`}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-mono text-sm text-primary">
-                  {m.name}
-                </span>
-                <span className="block text-xs text-secondary">
-                  {[m.parameter_size, m.quantization, tamanho(m.size_bytes)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </span>
-              {/* Sem `.gguf` resolvido o modelo conversa mas não entra no
-                  estudo: `delphi generate` precisa do arquivo para a impressão
-                  digital. Dizer isso aqui evita a descoberta três passos
-                  adiante. */}
-              {!m.usable && (
-                <StatusBadge status="degradado" title={t.modelos.ggufNaoAchado}>
-                  {t.modelos.semArquivo}
-                </StatusBadge>
-              )}
-              {ativo && m.usable && (
-                <CheckCircleIcon size={16} className="flex-none text-primary" />
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-2">
+      <label htmlFor={`model-seat-${assento}`} className={LABEL}>
+        {t.modelos.modeloNoAssento}
+      </label>
+      <select
+        id={`model-seat-${assento}`}
+        name={`model-seat-${assento}`}
+        value={selecionado?.name ?? ""}
+        onChange={(e) =>
+          onEscolher(modelos.find((m) => m.name === e.target.value) ?? null)
+        }
+        className={`${CAMPO} font-mono`}
+      >
+        <option value="">{t.modelos.selecioneModelo}</option>
+        {modelos.map((m) => (
+          <option key={m.name} value={m.name} disabled={!m.usable}>
+            {m.name}
+            {!m.usable ? ` — ${t.modelos.semArquivo}` : ""}
+          </option>
+        ))}
+      </select>
+      {selecionado && (
+        <p className="text-xs text-secondary">
+          {[
+            selecionado.parameter_size,
+            selecionado.quantization,
+            tamanho(selecionado.size_bytes),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -637,18 +539,14 @@ function ApontarArquivo({
 export function Assento({
   rascunho,
   onChange,
-  onRemover,
   instalados,
   sugestoes,
-  podeRemover,
   aoAtualizarInstalados,
 }: {
   rascunho: Rascunho;
   onChange: (r: Rascunho) => void;
-  onRemover: () => void;
   instalados: ModeloLocal[];
   sugestoes: Sugestao[];
-  podeRemover: boolean;
   aoAtualizarInstalados: () => void;
 }) {
   const t = useT();
@@ -682,7 +580,6 @@ export function Assento({
             </h3>
             {rascunho.ollama_name && (
               <p className="truncate text-xs text-secondary">
-                {rascunho.label && `${rascunho.label} · `}
                 <code className="mono text-tertiary">
                   {rascunho.ollama_name}
                 </code>
@@ -693,11 +590,6 @@ export function Assento({
             <StatusBadge status="dado">{t.modelos.pronto}</StatusBadge>
           )}
         </div>
-        {podeRemover && (
-          <ActionButton variant="ghost" size="sm" onClick={onRemover}>
-            {t.modelos.remover}
-          </ActionButton>
-        )}
       </div>
 
       <EscolhaDeOrigem
@@ -706,19 +598,20 @@ export function Assento({
       />
 
       {rascunho.origem === "instalado" && (
-        <ListaInstalados
+        <SeletorInstalado
+          assento={rascunho.key}
           modelos={instalados}
           escolhido={rascunho.ollama_name}
           onEscolher={(m) => {
-            const mesmoModelo =
-              nomeCanonico(m.name) === nomeCanonico(rascunho.ollama_name);
+            if (!m) {
+              onChange(VAZIO(rascunho.key, ""));
+              return;
+            }
             onChange({
               ...rascunho,
               ollama_name: m.name,
               gguf_path: m.gguf_path ?? "",
-              label: mesmoModelo
-                ? rascunho.label || nomeCanonico(m.name)
-                : nomeCanonico(m.name),
+              label: nomeCanonico(m.name),
             });
           }}
         />
@@ -843,13 +736,18 @@ export function SetupPage() {
     if (status.status !== "ready" || status.data.configured.length === 0)
       return;
     setSlots(
-      status.data.configured.map((m) => ({
-        key: m.key,
-        label: m.label,
-        ollama_name: m.ollama_name,
-        gguf_path: m.gguf_path,
-        origem: "instalado" as Origem,
-      }))
+      ["a", "b"].map((key) => {
+        const m = status.data.configured.find((item) => item.key === key);
+        return m
+          ? {
+              key: m.key,
+              label: m.label,
+              ollama_name: m.ollama_name,
+              gguf_path: m.gguf_path,
+              origem: "instalado" as Origem,
+            }
+          : VAZIO(key, "");
+      })
     );
   }, [status.status]);
 
@@ -963,30 +861,19 @@ export function SetupPage() {
               ) : undefined
             }
           >
-            <div className="space-y-4">
-              <MapaDosModelos
-                slots={slots}
-                instalados={instalados}
-                configurados={s.configured}
-              />
-
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {slots.map((r, i) => (
                 <Assento
                   key={r.key}
                   rascunho={r}
                   instalados={instalados}
                   sugestoes={sugestoes}
-                  podeRemover={slots.length > 1}
                   aoAtualizarInstalados={recarregarInstalados}
                   onChange={(novo) => {
                     setSalvo(false);
                     setSlots((atual) =>
                       atual.map((x, j) => (j === i ? novo : x))
                     );
-                  }}
-                  onRemover={() => {
-                    setSalvo(false);
-                    setSlots((atual) => atual.filter((_, j) => j !== i));
                   }}
                 />
               ))}
