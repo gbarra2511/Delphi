@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" fill="none" role="img" aria-label="Delphi">
+  <!-- Selo: circulo BRANCO, marca tinta. Para fundo escuro ou foto. -->
+  <circle cx="16" cy="16" r="16" fill="#FFFFFF"/>
+  <g fill="#0E131F" stroke="#0E131F" transform="translate(16,16) scale(0.95) translate(-12,-13.7)">
+    <circle cx="3.6" cy="13.4" r="1.55"/>
+    <circle cx="6.4" cy="8.6" r="1.55"/>
+    <circle cx="12" cy="6.9" r="1.55"/>
+    <circle cx="17.6" cy="8.6" r="1.55"/>
+    <circle cx="20.4" cy="13.4" r="1.55"/>
+    <path d="M5.5 19h13" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M5.5 16.9v4.2M18.5 16.9v4.2" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="12" cy="19" r="2.5"/>
+  </g>
+</svg>

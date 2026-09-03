@@ -35,6 +35,11 @@ class CaseRecord:
     #: Conversa de origem. Alimenta o bootstrap por cluster (spec §8.3) —
     #: varios casos saem da mesma conversa e nao sao independentes.
     cluster_id: str | None = None
+    #: O recorte declarado na bateria, COPIADO junto com o resto do caso.
+    #: Copiar importa mais aqui do que parece: quem reagrupar as categorias da
+    #: bateria amanha nao pode mudar retroativamente o que este run reportou —
+    #: era esse o recorte quando o numero foi produzido.
+    category: str | None = None
 
     @classmethod
     def from_case(cls, case: Case, cluster_id: str | None = None) -> CaseRecord:
@@ -47,6 +52,7 @@ class CaseRecord:
             history=bruto["history"],
             expect=bruto["expect"],
             cluster_id=cluster_id,
+            category=bruto.get("category"),
         )
 
     def to_dict(self) -> dict:
@@ -58,6 +64,7 @@ class CaseRecord:
             "history": self.history,
             "expect": self.expect,
             "cluster_id": self.cluster_id,
+            "category": self.category,
         }
 
     @classmethod
@@ -70,6 +77,7 @@ class CaseRecord:
             history=d.get("history", []),
             expect=d.get("expect", {}),
             cluster_id=d.get("cluster_id"),
+            category=d.get("category"),
         )
 
 
@@ -238,6 +246,8 @@ class RunManifest:
     git_dirty: bool
     platform: dict
     acceleration: dict
+    #: Intencao experimental declarada no perfil. Default preserva runs antigos.
+    study_design: str = "comparison"
     finished_at: str | None = None
     ollama_version: str | None = None
     #: Digests dos ativos que a rodada podia mostrar (spec §21). Fica FORA de
@@ -291,6 +301,7 @@ class RunManifest:
             "git_dirty": self.git_dirty,
             "platform": self.platform,
             "acceleration": self.acceleration,
+            "study_design": self.study_design,
             "ollama_version": self.ollama_version,
             "assets": self.assets,
             "rubric_id": self.rubric_id,
@@ -316,6 +327,7 @@ class RunManifest:
             git_dirty=d.get("git_dirty", False),
             platform=d.get("platform", {}),
             acceleration=d.get("acceleration", {}),
+            study_design=d.get("study_design", "comparison"),
             ollama_version=d.get("ollama_version"),
             assets=d.get("assets", []),
             rubric_id=d.get("rubric_id"),

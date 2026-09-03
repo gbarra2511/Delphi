@@ -165,11 +165,22 @@ def build_assignments(
         rng.shuffle(itens)
 
         for posicao, ((case_id, index, respostas), eh_reteste) in enumerate(itens):
-            ordem = rng.choice((ORDER_AB, ORDER_BA))
-            if ordem == ORDER_AB:
-                primeiro, segundo = respostas["a"], respostas["b"]
+            # Os assentos saem da ORDEM ALFABETICA das chaves de modelo, que e a
+            # mesma regra de `PairwiseProtocol._assentos`. Tem de ser a mesma:
+            # `adjudicate` compara o rotulo humano com o veredito do juiz, e se
+            # os dois traduzissem chave em assento de jeitos diferentes a
+            # comparacao inverteria em silencio — o juiz pareceria errar
+            # exatamente onde acertou.
+            #
+            # Antes era `respostas["a"]` cravado. Com `model_keys: [base, tuned]`
+            # isto levantava `KeyError: 'a'`, e era o terceiro nivel de `a`/`b`
+            # cravado no caminho da anotacao: a listagem escondia o run, a fila
+            # vinha vazia, e aqui quebrava.
+            chave_a, chave_b = sorted(respostas)
+            if (ordem := rng.choice((ORDER_AB, ORDER_BA))) == ORDER_AB:
+                primeiro, segundo = respostas[chave_a], respostas[chave_b]
             else:
-                primeiro, segundo = respostas["b"], respostas["a"]
+                primeiro, segundo = respostas[chave_b], respostas[chave_a]
 
             saida.append(
                 Assignment(

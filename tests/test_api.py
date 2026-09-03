@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -7,10 +8,10 @@ from fastapi.testclient import TestClient
 
 import delphi_app.api as api
 from delphi_app.api import create_app, event_to_sse
+from delphi_app import setup_api
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
 from delphi_app.runtime.ollama import AccelerationReport
-from delphi_app.sessions import SessionStore
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 from tests.fakes import FakeRuntime
 
@@ -25,7 +26,7 @@ class ArenaRuntime(FakeRuntime):
         return AccelerationReport(using_gpu=True)
 
 
-def _client(runtime=None, scenarios_path: Path | None = None, sessions_dir: Path | None = None):
+def _client(runtime=None, scenarios_path: Path | None = None, store_runtime=None):
     cfg = AppConfig(models=[MODEL_A, MODEL_B], params=GenerationParams())
     rt = runtime or ArenaRuntime(scripts={"a": ["Ola"], "b": ["Oi"]})
     app = create_app(
@@ -33,7 +34,7 @@ def _client(runtime=None, scenarios_path: Path | None = None, sessions_dir: Path
         rt,
         ToolRegistry(),
         scenarios_path or Path("/tmp/nao_existe_arena.json"),
-        sessions_dir or Path("/tmp/arena_sessions_test"),
+        store_runtime=store_runtime,
     )
     return TestClient(app)
 
@@ -102,22 +103,30 @@ def test_second_session_request_gets_catalog_reference_from_first_trace(tmp_path
         _enabled={"catalog_search": True},
     )
     runtime = SearchThenAnswer()
+    from delphi_app.store.runtime import StoreRuntime
+    from delphi_app.store.settings import StoreSettings
+
     app = create_app(
         AppConfig(models=[MODEL_A], params=GenerationParams()),
         runtime,
         registry,
         Path("/tmp/nao_existe_arena.json"),
-        tmp_path,
+        store_runtime=StoreRuntime(
+            StoreSettings(conversations_dir=tmp_path / "conversations")
+        ),
     )
     client = TestClient(app)
 
-    _drain(client, {"message": "search", "targets": ["a"], "session_id": "s1", "seed": 1})
+    first = _payloads(
+        _drain(client, {"message": "search", "targets": ["a"], "seed": 1})
+    )
+    conversation_id = next(p["id"] for p in first if p["type"] == "conversation")
     _drain(
         client,
         {
             "message": "detail the second property",
             "targets": ["a"],
-            "session_id": "s1",
+            "conversation_id": conversation_id,
             "seed": 1,
         },
     )
@@ -170,6 +179,53 @@ def test_get_models_lists_configured_models():
     assert resp.status_code == 200
     assert [m["key"] for m in resp.json()] == ["a", "b"]
     assert resp.json()[0]["label"] == "Sem aug"
+
+
+def test_saving_model_seats_applies_them_to_arena_immediately(monkeypatch, tmp_path):
+    """O seletor nao pode salvar Phi e deixar a Arena no modelo anterior."""
+    monkeypatch.setattr(
+        setup_api,
+        "inspect_gguf",
+        lambda _path: SimpleNamespace(
+            error=None, architecture="phi3", quantization="Q4_K_M"
+        ),
+    )
+    models_yaml = tmp_path / "models.yaml"
+    app = create_app(
+        AppConfig(models=[MODEL_A, MODEL_B], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"], "b": ["Oi"]}),
+        ToolRegistry(),
+        Path("/tmp/nao_existe_arena.json"),
+        models_yaml=models_yaml,
+    )
+    client = TestClient(app)
+
+    resposta = client.put(
+        "/api/setup/models",
+        json={
+            "slots": [
+                {
+                    "key": "a",
+                    "label": "Morada",
+                    "ollama_name": "morada-base:latest",
+                    "gguf_path": "/tmp/morada.gguf",
+                },
+                {
+                    "key": "b",
+                    "label": "Phi",
+                    "ollama_name": "phi4-mini:latest",
+                    "gguf_path": "/tmp/phi.gguf",
+                },
+            ]
+        },
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["restart_required"] is False
+    assert client.get("/api/models").json() == [
+        {"key": "a", "label": "Morada", "ollama_name": "morada-base:latest"},
+        {"key": "b", "label": "Phi", "ollama_name": "phi4-mini:latest"},
+    ]
 
 
 def test_get_config_exposes_active_params():
@@ -278,52 +334,6 @@ def test_health_never_leaks_the_database_address():
         assert segredo not in bruto, f"{segredo} vazou em /api/health"
 
 
-def test_chat_persists_session_when_id_given(tmp_path: Path):
-    client = _client(runtime=ArenaRuntime(scripts={"a": ["Ola"]}), sessions_dir=tmp_path)
-    with client.stream(
-        "POST", "/api/chat", json={"message": "oi", "targets": ["a"], "session_id": "s1"}
-    ) as resp:
-        "".join(resp.iter_text())
-
-    turns = SessionStore(tmp_path).load("s1")
-    assert len(turns) == 1
-    assert turns[0]["responses"]["a"]["text"] == "Ola"
-
-
-def test_get_session_returns_persisted_turns_only_for_existing_session(tmp_path: Path):
-    client = _client(sessions_dir=tmp_path)
-    SessionStore(tmp_path).append_turn(
-        "s1",
-        {
-            "message": "oi",
-            "targets": ["a"],
-            "canonical_target": "a",
-            "responses": {"a": {"text": "ola", "tool_trace": []}},
-        },
-    )
-
-    response = client.get("/api/sessions/s1")
-
-    assert response.status_code == 200
-    assert response.json()["turns"][0]["message"] == "oi"
-    assert client.get("/api/sessions/missing").status_code == 404
-
-
-def test_chat_keeps_sse_response_when_context_snapshot_cannot_be_saved(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    client = _client(sessions_dir=tmp_path)
-
-    def fail_save_context(self, session_id, snapshot):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(SessionStore, "save_context", fail_save_context)
-
-    body = _drain(client, {"message": "oi", "targets": ["a"], "session_id": "s1"})
-
-    assert any(frame["type"] == "done" for frame in _payloads(body))
-
-
 def test_get_tools_lists_registry():
     body = _client().get("/api/tools").json()
     assert "searchPlans" in {t["name"] for t in body}
@@ -413,6 +423,26 @@ def test_lifespan_composes_search_and_detail_catalog_operations(tmp_path: Path, 
     assert set(constructed[-1]["catalog_executors"]) == {"search", "details"}
 
 
+def test_tool_changes_from_the_ui_are_persisted(tmp_path):
+    tools_path = tmp_path / "tools.json"
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        ToolRegistry(),
+        Path("/tmp/nao_existe_arena.json"),
+        tools_path=tools_path,
+    )
+    client = TestClient(app)
+
+    assert client.post(
+        "/api/tools/searchPlans/toggle", json={"enabled": False}
+    ).status_code == 200
+    assert tools_path.is_file()
+
+    recarregado = ToolRegistry.load(tools_path)
+    assert recarregado.is_enabled("searchPlans") is False
+
+
 def test_toggle_unknown_tool_returns_404():
     assert _client().post("/api/tools/fantasma/toggle", json={"enabled": True}).status_code == 404
 
@@ -450,6 +480,22 @@ def test_index_page_is_served():
     resp = _client().get("/")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
+    assert '<div id="root"></div>' in resp.text
+    assert "swagger-ui" not in resp.text
+
+
+def test_product_docs_are_not_hijacked_by_swagger():
+    """`/docs` e uma tela React; a documentacao da API mora em `/api/docs`."""
+    client = _client()
+
+    produto = client.get("/docs")
+    assert produto.status_code == 200
+    assert '<div id="root"></div>' in produto.text
+    assert "swagger-ui" not in produto.text
+
+    api = client.get("/api/docs")
+    assert api.status_code == 200
+    assert "swagger-ui" in api.text
 
 
 def test_get_config_exposes_seed():
@@ -527,12 +573,19 @@ def test_a_client_route_falls_back_to_the_bundle_or_says_how_to_build_it():
 # ── provedores do juiz ───────────────────────────────────────────────────
 
 
-def test_the_battery_lists_every_judge_provider():
-    """A tela precisa poder dizer o que falta exportar para usar cada um."""
-    corpo = _client().get("/api/eval/battery").json()
-    nomes = [p["name"] for p in corpo["judge"]["providers"]]
+def test_the_judge_route_lists_every_provider():
+    """A tela precisa poder dizer o que falta exportar para usar cada um.
+
+    O endereco era `/api/eval/battery`, que devolvia isto num campo `judge` ao
+    lado da lista de casos do Bench. As duas coisas nunca tiveram relacao: o
+    Bench saiu, e a metade do juiz virou `/api/aptitude/judge` — mesmo contrato,
+    endereco novo, e um consumidor a menos carregando a bateria inteira para ler
+    seis campos dela.
+    """
+    corpo = _client().get("/api/aptitude/judge").json()
+    nomes = [p["name"] for p in corpo["providers"]]
     assert nomes == ["anthropic", "openai", "gemini"]
-    for p in corpo["judge"]["providers"]:
+    for p in corpo["providers"]:
         assert set(p) == {
             "name", "label", "family", "configured",
             "key_env", "model_env", "default_model", "selected",
@@ -544,7 +597,7 @@ def test_the_battery_lists_every_judge_provider():
 #: `detect_backend`/`build_backend`, entao qualquer uma pode crescer um campo de
 #: diagnostico com a chave dentro.
 ROTAS_QUE_VEEM_CREDENCIAL = [
-    "/api/eval/battery",
+    "/api/aptitude/judge",
     "/api/relay/status",
     "/api/setup/status",
 ]
@@ -558,10 +611,10 @@ def test_no_credential_ever_crosses_the_api(monkeypatch, rota):
     Sem este teste, acrescentar um campo de diagnostico com a chave dentro
     passaria numa revisao distraida.
 
-    Parametrizado em tres rotas depois de uma auditoria notar que ele varria so
-    `/api/eval/battery`: o nome afirmava uma propriedade da API e verificava um
-    endpoint. Nao havia vazamento nas outras duas — mas a garantia era menor do
-    que o nome dizia, e e o nome que faz alguem confiar.
+    Parametrizado em tres rotas depois de uma auditoria notar que ele varria uma
+    so: o nome afirmava uma propriedade da API e verificava um endpoint. Nao
+    havia vazamento nas outras duas — mas a garantia era menor do que o nome
+    dizia, e e o nome que faz alguem confiar.
     """
     segredo = "sk-NUNCA-DEVE-APARECER-NA-RESPOSTA"
     monkeypatch.setenv("OPENAI_API_KEY", segredo)
@@ -578,7 +631,7 @@ def test_a_configured_provider_is_reported_as_configured(monkeypatch):
         monkeypatch.delenv(nome, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-teste")
 
-    juiz = _client().get("/api/eval/battery").json()["judge"]
+    juiz = _client().get("/api/aptitude/judge").json()
     por_nome = {p["name"]: p for p in juiz["providers"]}
     assert por_nome["openai"]["configured"] is True
     assert por_nome["openai"]["selected"] is True

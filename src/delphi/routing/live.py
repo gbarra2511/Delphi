@@ -1,22 +1,19 @@
 """Roteamento ao vivo: a decisao de um turno, sem I/O.
 
-A diferenca para `policy.py` e o tempo, nao a regra. La as decisoes sao
-tomadas sobre um run congelado, para varrer o orcamento de escalacao inteiro.
-Aqui e uma mensagem, agora, com um limiar que a pessoa move na tela.
+Ha dois momentos, e mistura-los faria a tela afirmar mais do que mediu:
 
-**A REGRA E A MESMA, e isso e um requisito.** `SlmConfidencePolicy` compara a
-confianca do modelo local com um limiar; este modulo faz o mesmo calculo, sobre
-o mesmo sinal — a nota do julgamento pontual dividida pela nota maxima. Se a
-tela ao vivo decidisse por outro criterio, a curva medida deixaria de descrever
-o que a pessoa viu acontecer, e as duas telas passariam a discordar sobre a
-mesma pergunta.
+* ``depois`` usa a mesma regra de `SlmConfidencePolicy`: o modelo local responde,
+  o juiz mede a resposta e a confianca e comparada ao limiar. E o mecanismo que
+  a curva sobre um run congelado descreve. A geracao local sempre acontece; uma
+  escalada acrescenta a remota.
+* ``antes`` aplica a mesma comparacao entre confianca e limiar a uma previsao
+  feita a partir da mensagem. Apenas o destino escolhido gera, portanto uma
+  escalada evita a geracao local. Em troca, e uma previsao, nao a medicao que
+  alimenta a curva.
 
-Sobre o custo: **a resposta local e sempre gerada.** O sinal de confianca E um
-julgamento da resposta local, entao nao existe como decidir antes de ter a
-resposta — decidir antes exigiria um classificador treinado, que e outro
-capitulo. O que se economiza escalando pouco e a chamada REMOTA, nao as duas.
-Vender isto como "o roteador evita rodar o modelo pequeno" seria mentira sobre
-o mecanismo.
+Aqui e um turno, agora, com o limiar que a pessoa move na tela. `policy.py`
+varre o orcamento inteiro sobre dados congelados. O tipo `MOMENTOS` preserva
+essa diferenca no artefato e impede que predicao e medicao parecam equivalentes.
 """
 
 from __future__ import annotations

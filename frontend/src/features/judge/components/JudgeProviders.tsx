@@ -13,6 +13,10 @@ import { useT } from "../../../shared/i18n";
  * A família aparece porque não é detalhe de fornecedor: a regra do júri exige
  * assentos de famílias diferentes, e com um provedor só o "júri" é o mesmo
  * modelo respondendo N vezes — erros correlacionados, painel de fachada.
+ *
+ * **Mudou de casa junto com a rota.** Vivia em `features/eval/`, que era a
+ * feature do Bench — e o Bench foi removido. Ele nunca teve nada a ver com
+ * bateria: estava lá porque foi ali que a lista de provedores nasceu.
  */
 export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
   const t = useT();
@@ -56,13 +60,15 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
                 : "ANTHROPIC_FOUNDRY_API_KEY"}
             </span>
           </span>
-          <StatusBadge status="dado">{t.bench.emUso}</StatusBadge>
+          <StatusBadge status="dado">{t.provedoresDeJuiz.emUso}</StatusBadge>
         </div>
       )}
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-          {foraDaLista ? t.bench.outrasFamilias : t.bench.provedoresJuiz}
+          {foraDaLista
+            ? t.provedoresDeJuiz.outrasFamilias
+            : t.provedoresDeJuiz.provedoresJuiz}
         </p>
         {/*
           O contador diz o que CONTA. "0 de 3 com credencial" sozinho parecia
@@ -70,13 +76,16 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
           outra coisa — e é a que decide se dá para formar júri.
         */}
         <p className="text-xs tabular-nums text-secondary">
-          {t.bench.familiasComChave(configurados, judge.providers.length)}
+          {t.provedoresDeJuiz.familiasComChave(
+            configurados,
+            judge.providers.length
+          )}
         </p>
       </div>
 
       {foraDaLista && (
         <p className="max-w-[62ch] text-xs leading-relaxed text-secondary">
-          {t.bench.provedorNaoConta}
+          {t.provedoresDeJuiz.provedorNaoConta}
         </p>
       )}
 
@@ -103,7 +112,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
               >
                 {p.label}
                 <span className="ml-2 text-xs font-normal text-tertiary">
-                  {t.bench.familiaRotulo(p.family)}
+                  {t.provedoresDeJuiz.familiaRotulo(p.family)}
                 </span>
               </span>
               <span className="block font-mono text-xs text-secondary">
@@ -111,7 +120,7 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
                   <>
                     {p.default_model}
                     <span className="text-tertiary">
-                      {t.bench.trocaCom(p.model_env)}
+                      {t.provedoresDeJuiz.trocaCom(p.model_env)}
                     </span>
                   </>
                 ) : (
@@ -121,8 +130,8 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
             </span>
 
             {p.selected && (
-              <StatusBadge status="dado" title={t.bench.emUsoDica}>
-                {t.bench.emUso}
+              <StatusBadge status="dado" title={t.provedoresDeJuiz.emUsoDica}>
+                {t.provedoresDeJuiz.emUso}
               </StatusBadge>
             )}
           </li>
@@ -131,15 +140,15 @@ export function JudgeProviders({ judge }: { judge: JudgeInfo }) {
 
       {configurados > 1 && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-secondary">
-          {t.bench.precedenciaPrefixo}{" "}
+          {t.provedoresDeJuiz.precedenciaPrefixo}{" "}
           <code className="font-mono">JUDGE_PROVIDER</code>{" "}
-          {t.bench.precedenciaSufixo}
+          {t.provedoresDeJuiz.precedenciaSufixo}
         </p>
       )}
 
       {configurados <= 1 && !foraDaLista && (
         <p className="max-w-[66ch] text-xs leading-relaxed text-degraded-fg">
-          {t.bench.apenasUmaFamilia}
+          {t.provedoresDeJuiz.apenasUmaFamilia}
         </p>
       )}
     </div>

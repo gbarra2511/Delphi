@@ -44,6 +44,45 @@ def perfis(tmp_path):
     return tmp_path
 
 
+@pytest.fixture
+def perfil_valido(tmp_path):
+    """Um perfil que `load_profile` CARREGA de verdade.
+
+    O fixture `perfis` acima declara `jurors: [anthropic]` — uma lista de
+    strings. Isso basta para `/plan`, que so monta comandos e nunca abre o
+    perfil, e nao basta para o preflight, que abre. Reusar aquele aqui testaria
+    o caminho de erro achando que testa o caminho feliz.
+    """
+    raiz = tmp_path / "estudo"
+    raiz.mkdir()
+    (raiz / "profile.yaml").write_text(
+        "name: estudo\n"
+        "models: [a, b]\n"
+        "n_samples: 3\n"
+        "swap: true\n"
+        "gold_fraction: 0.25\n"
+        "jurors:\n"
+        "  - key: j1\n"
+        "    backend: anthropic\n"
+        "  - key: j2\n"
+        "    backend: openai\n",
+        encoding="utf-8",
+    )
+    (raiz / "rubrica.yaml").write_text(
+        "id: r\nversion: '1'\ninstructions: compare\ncriteria: [clareza]\n",
+        encoding="utf-8",
+    )
+    # `title` e obrigatorio: `load_battery` levanta `KeyError('title')` sem ele.
+    # O fixture `perfis` omite e passa, porque `/plan` nunca abre a bateria.
+    (raiz / "bateria.json").write_text(
+        json.dumps(
+            [{"id": f"c{i}", "title": f"caso {i}", "message": "oi"} for i in range(10)]
+        ),
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
 def _app(perfis, executor=None):
     from delphi_app.study_api import create_study_router
 
@@ -80,6 +119,39 @@ def test_o_plano_diz_o_comando_EXATO_e_o_que_cada_passo_custa(perfis):
     assert gerar["argv"][:2] == ["delphi", "generate"]
     assert "--profile" in gerar["argv"]
     assert str(perfis / "meu-estudo") in gerar["argv"]
+
+
+def test_o_plano_exploratorio_torna_as_duas_decisoes_explicitas(perfis):
+    """O lançador não pode prometer três etapas e falhar no primeiro portão."""
+    cliente = _app(perfis)
+    corpo = cliente.get(
+        "/api/study/plan?profile=meu-estudo&exploratory=true"
+    ).json()
+
+    gerar, _, analisar = corpo["steps"]
+    assert "--allow-uncontaminated" in gerar["argv"]
+    assert "--exploratory" in analisar["argv"]
+
+
+def test_rodar_exploratorio_repassa_os_flags_ao_cli(perfis):
+    executados = []
+
+    def executor(argv, ao_sair=None, **k):
+        executados.append(argv)
+        if argv[1] == "generate":
+            yield "run_id: 20260827-exploratorio"
+        if ao_sair:
+            ao_sair(0)
+
+    cliente = _app(perfis, executor=executor)
+    resp = cliente.post(
+        "/api/study/run",
+        json={"profile": "meu-estudo", "exploratory": True},
+    )
+
+    assert resp.status_code == 200
+    assert "--allow-uncontaminated" in executados[0]
+    assert "--exploratory" in executados[2]
 
 
 def test_o_plano_usa_o_perfil_QUE_EXISTE_e_nao_um_chute(perfis):
@@ -465,3 +537,166 @@ def test_nenhuma_credencial_atravessa_o_stream_do_estudo(perfis, monkeypatch):
     resp = cliente.post("/api/study/run", json={"profile": "meu-estudo"})
     assert SEGREDO not in resp.text, "a chave vazou no log do estudo"
     assert "[redigido]" in resp.text or "[redacted]" in resp.text
+
+
+# ── PREFLIGHT: tudo que impede, de uma vez, antes de gastar ────────────────
+
+
+def test_o_preflight_responde_200_com_o_ambiente_QUEBRADO(perfil_valido, monkeypatch):
+    """O primeiro uso desta rota e justamente com tudo por configurar.
+
+    Levantar 503 quando o Ollama esta fora deixaria a tela sem nada a desenhar
+    exatamente para quem mais precisa dela — e devolveria, de novo, a experiencia
+    de descobrir um problema por vez.
+    """
+    import delphi_app.prontidao as prontidao
+
+    async def sem_ollama():
+        return None
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", sem_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    resp = _app(perfil_valido).get("/api/study/preflight?profile=estudo")
+    assert resp.status_code == 200
+
+    corpo = resp.json()
+    codigos = {c["code"] for c in corpo["checks"]}
+    assert "ollama-parado" in codigos
+    assert "jurado-sem-credencial" in codigos
+
+
+def test_o_preflight_orca_mesmo_sem_poder_rodar(perfil_valido, monkeypatch):
+    """Saber o tamanho do estudo NAO depende de ele poder comecar agora.
+
+    E com tudo por configurar que a pessoa decide se vale a pena; negar o numero
+    ate o ambiente estar pronto inverteria a ordem da decisao.
+    """
+    import delphi_app.prontidao as prontidao
+
+    async def sem_ollama():
+        return None
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", sem_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    corpo = _app(perfil_valido).get("/api/study/preflight?profile=estudo").json()
+    assert corpo["budget"]["cases"] == 10
+    assert corpo["budget"]["judge_calls"] > 0
+
+
+def test_o_preflight_exploratorio_resolve_os_portoes_metodologicos(
+    perfil_valido, monkeypatch
+):
+    """A tela e o comando precisam concordar sobre as escolhas da demonstracao."""
+    import delphi_app.prontidao as prontidao
+
+    async def sem_ollama():
+        return None
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", sem_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    corpo = _app(perfil_valido).get(
+        "/api/study/preflight?profile=estudo&exploratory=true"
+    ).json()
+    codigos = {c["code"] for c in corpo["checks"]}
+
+    assert "contaminacao-nao-checada" not in codigos
+    assert "preregistro-ausente" not in codigos
+
+
+def test_o_preflight_separa_o_que_TRAVA_do_que_se_DECIDE(perfil_valido, monkeypatch):
+    """A distincao que faz a tela nao mentir.
+
+    Sem credencial de jurado, `judge` esta quebrado — nao ha o que escolher. Sem
+    pre-registro, `analyze` esta apenas esperando uma decisao que ja esta na mao
+    de quem le. Achatar os dois em "bloqueado" manda a pessoa procurar defeito
+    onde nao ha.
+    """
+    import delphi_app.prontidao as prontidao
+
+    async def com_ollama():
+        return {}
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", com_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    etapas = _app(perfil_valido).get("/api/study/preflight?profile=estudo").json()["stages"]
+    assert etapas["judge"]["ready"] is False
+    assert etapas["analyze"]["ready"] is True
+    assert etapas["analyze"]["decisions"] == ["preregistro-ausente"]
+
+
+def test_o_preflight_sem_perfil_resolvido_nao_inventa_relatorio(perfis):
+    """Mesma regra do `/plan`: com varios perfis, ler nao adivinha qual."""
+    (perfis / "outro").mkdir()
+    (perfis / "outro" / "profile.yaml").write_text("name: outro\n", encoding="utf-8")
+
+    corpo = _app(perfis).get("/api/study/preflight").json()
+    assert corpo["profile"] is None
+    assert corpo["checks"] == []
+    assert corpo["budget"] is None
+
+
+# ── `until`: entregar o que DA para entregar ───────────────────────────────
+
+
+def test_o_estudo_pode_parar_numa_etapa(perfis):
+    """O botao "rodar os tres" ficava habilitado com o `judge` BLOQUEADO.
+
+    Sem credencial de jurado, a sequencia gerava por HORAS e morria no segundo
+    passo. Tempo de GPU perdido por um impedimento que a plataforma conhecia
+    antes de comecar — e que o painel de prontidao, logo acima do botao, ja
+    estava exibindo.
+
+    Desabilitar o botao seria a correcao obvia e a errada: `generate` nao precisa
+    de chave nenhuma, e a pessoa pode resolver a credencial ENQUANTO a GPU
+    trabalha. Entregar o que da para entregar e melhor que recusar.
+    """
+    executados = []
+    cliente = _app(
+        perfis, executor=lambda argv, **k: executados.append(argv[1]) or iter(())
+    )
+    resp = cliente.post(
+        "/api/study/run", json={"profile": "meu-estudo", "until": "generate"}
+    )
+    assert resp.status_code == 200
+    resp.read()
+
+    assert executados == ["generate"], (
+        f"parou em {executados} — `until` tem de cortar DEPOIS da etapa pedida"
+    )
+
+
+def test_sem_until_o_estudo_roda_as_tres(perfis):
+    """O padrao nao muda: quem nao pede corte continua rodando tudo.
+
+    O executor precisa IMPRIMIR o run id: sem ele na saida do `generate`, a
+    sequencia para ali de proposito — julgar um run que nao se sabe qual e daria
+    tres erros para um problema. A primeira versao deste teste devolvia saida
+    vazia e media esse comportamento achando que media o `until`.
+    """
+    executados = []
+
+    def executor(argv, **kwargs):
+        executados.append(argv[1])
+        if argv[1] == "generate":
+            yield "run_id: runs/2026-01-01T00-00-00--meu-estudo"
+
+    cliente = _app(perfis, executor=executor)
+    cliente.post("/api/study/run", json={"profile": "meu-estudo"}).read()
+    assert executados == ["generate", "judge", "analyze"]
+
+
+def test_etapa_inexistente_e_recusada_com_a_lista(perfis):
+    """`until` vem do cliente, e um valor errado nao pode virar corte silencioso.
+
+    Cortar em nada — ou pior, rodar tudo — esconderia o erro de quem chamou.
+    """
+    cliente = _app(perfis, executor=lambda argv, **k: iter(()))
+    resp = cliente.post(
+        "/api/study/run", json={"profile": "meu-estudo", "until": "julgar"}
+    )
+    assert resp.status_code == 422
+    assert "generate" in resp.text and "judge" in resp.text

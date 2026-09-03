@@ -18,7 +18,7 @@ import type { TEXTOS } from "../textos";
  *
  * ## Duas ações, e uma delas não é opcional por acaso
  *
- * `Enter` é sólido e `Step by step` é contornado. Um botão sólido por tela é a
+ * `Enter` é sólido e `Guided setup` é contornado. Um botão sólido por tela é a
  * regra desta aplicação, e a hierarquia diz o que a tela quer que você faça.
  * Mas o segundo existe porque o passo a passo estava ESCONDIDO: ele vivia no
  * `README.md` do repositório, e o servidor serve a interface e a API — nenhum
@@ -32,7 +32,7 @@ export function Acoes({ t }: { t: (typeof TEXTOS)[keyof typeof TEXTOS] }) {
           {t.entrar}
         </ActionButton>
       </Link>
-      <Link to="/docs">
+      <Link to="/start">
         <ActionButton variant="outline" size="md" icon={<DocsIcon size={15} />}>
           {t.docs}
         </ActionButton>

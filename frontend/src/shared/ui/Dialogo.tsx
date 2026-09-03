@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { XIcon } from "./Icons";
+import { useT } from "../i18n";
 
 /**
  * Um diálogo modal, com as quatro coisas que fazem um modal se comportar.
@@ -45,6 +46,7 @@ export function Dialogo({
   rodape?: ReactNode;
   largura?: "md" | "lg";
 }) {
+  const t = useT();
   const painel = useRef<HTMLDivElement | null>(null);
   // Quem tinha o foco quando o diálogo abriu. Guardado num ref e não lido do
   // `document` no fechamento: até lá o elemento pode já ter sido desmontado, e
@@ -105,13 +107,13 @@ export function Dialogo({
       aria-label={titulo}
     >
       {/*
-        O overlay é `<button>` e não `<div onClick>`: um `div` clicável não
-        recebe foco nem responde a `Enter`, e leitores de tela não o anunciam.
-        O rótulo fica no `aria-label` porque o botão não tem texto visível.
+        O overlay aceita clique do ponteiro, mas fica fora da navegação e da
+        árvore acessível: o botão X é a única ação de fechar anunciada. Expor os
+        dois produziria dois controles idênticos sem diferença perceptível.
       */}
       <button
         type="button"
-        aria-label={titulo}
+        aria-hidden="true"
         tabIndex={-1}
         onClick={aoFechar}
         className="absolute inset-0 bg-action/40 backdrop-blur-sm"
@@ -137,7 +139,7 @@ export function Dialogo({
           <button
             type="button"
             onClick={aoFechar}
-            aria-label={titulo}
+            aria-label={`${t.comum.fechar}: ${titulo}`}
             className="-mr-1 -mt-1 grid h-8 w-8 flex-none place-items-center rounded-lg text-tertiary transition-colors duration-200 hover:bg-raised hover:text-primary"
           >
             <XIcon size={16} />

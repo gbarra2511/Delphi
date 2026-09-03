@@ -159,6 +159,7 @@ def build_manifest(
     acceleration: dict,
     repo: Path,
     quick: bool = False,
+    study_design: str = "comparison",
     ollama_version: str | None = None,
     assets: list[str] | None = None,
 ) -> RunManifest:
@@ -191,6 +192,7 @@ def build_manifest(
         git_dirty=git_dirty,
         platform=platform_info(),
         acceleration=acceleration,
+        study_design=study_design,
         ollama_version=ollama_version,
         # Ordenado e sem repeticao: a lista responde QUAIS ativos a rodada
         # podia mostrar, nao quantas vezes cada um apareceu.

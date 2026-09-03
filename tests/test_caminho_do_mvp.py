@@ -59,7 +59,6 @@ def app(tmp_path):
             RuntimeDeArena(scripts={"a": ["oi"], "b": ["ola"]}),
             ToolRegistry(),
             tmp_path / "cenarios.json",
-            sessions_dir=tmp_path / "sessions",
             runs_dir=tmp_path / "runs",
             models_yaml=tmp_path / "models.yaml",
         )
@@ -83,7 +82,7 @@ CAMINHO = [
     ("montar o comando do estudo", "/api/study/plan", ("profile", "steps")),
     ("ler os runs", "/api/runs", None),
     ("rotular a mao", "/api/annotate/runs", None),
-    ("ver o juiz", "/api/eval/battery", ("judge",)),
+    ("ver o juiz", "/api/aptitude/judge", ("available", "providers")),
 ]
 
 
@@ -137,7 +136,7 @@ def test_com_varios_perfis_a_leitura_nao_adivinha_qual(app):
     colar algo que nao roda.
     """
     plano = app.get("/api/study/plan").json()
-    assert sorted(plano["available"]) == ["delphi", "morada"]
+    assert sorted(plano["available"]) == ["delphi", "morada", "morada-controle"]
     assert plano["profile"] is None
     assert plano["steps"] == []
 

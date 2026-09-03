@@ -14,8 +14,10 @@ import {
   BackIcon,
   ArenaSkeleton,
   ChevronRightIcon,
+  ConviteDeRetomada,
   ErrorState,
   IconButton,
+  MessageIcon,
   RAIL,
   SegmentedControl,
   SendIcon,
@@ -53,7 +55,17 @@ export function ArenaPage() {
   const [target, setTarget] = useState<Target>("both");
   const [input, setInput] = useState("");
 
-  const { exchanges, busy, error, send, reset, setError } = useArena();
+  const {
+    exchanges,
+    busy,
+    error,
+    aviso,
+    send,
+    reset,
+    setError,
+    retomada,
+    retomar,
+  } = useArena();
   const juri = useJuri();
 
   /*
@@ -80,6 +92,9 @@ export function ArenaPage() {
 
   const models: ModelInfo[] = base.status === "ready" ? base.data[0] : [];
   const config: Config | null = base.status === "ready" ? base.data[1] : null;
+  const controleIdentidade =
+    models.length >= 2 &&
+    new Set(models.map((model) => model.ollama_name)).size === 1;
 
   useEffect(() => {
     if (models.length > 0) setTarget(models.length > 1 ? "both" : "a");
@@ -183,7 +198,26 @@ export function ArenaPage() {
           </Link>
         )}
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
+          {/*
+            O HISTÓRICO ENTRA POR AQUI, e não mais por uma linha na barra.
+
+            "Conversations" numa coluna de 224px não diz de quais conversas se
+            trata, e a resposta é: destas. Quem acabou de conversar e quer a
+            anterior procura no canto da tela em que está — não num item de menu
+            que parece anunciar uma feature separada.
+
+            `Link` e não botão: é navegação, e um botão aqui competiria com o
+            seletor de modelo, que é o controle que a faixa existe para carregar.
+          */}
+          <Link
+            to="/conversations"
+            title={t.armazenamento.conversas.historicoDica}
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+          >
+            <MessageIcon size={13} className="flex-none" />
+            {t.armazenamento.conversas.historico}
+          </Link>
           <IconButton
             icon={<TrashIcon size={15} />}
             size="sm"
@@ -196,9 +230,16 @@ export function ArenaPage() {
         </div>
       </div>
 
-      {(warning || error) && (
+      {(warning || aviso || error) && (
         <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
           {warning && <Banner kind="warning">{warning}</Banner>}
+          {/*
+            Falha de gravação é AVISO e não erro: a conversa aconteceu e está
+            na tela, só não vai sobreviver ao F5. Pintá-la de vermelho junto
+            com "o modelo não respondeu" faria as duas parecerem a mesma coisa,
+            e uma delas custou a resposta e a outra não.
+          */}
+          {aviso && <Banner kind="warning">{aviso}</Banner>}
           {error && <Banner kind="error">{error}</Banner>}
         </div>
       )}
@@ -219,13 +260,26 @@ export function ArenaPage() {
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-6">
           <div className="w-full max-w-xl space-y-6 text-center">
             <div className="space-y-2">
-              <h2 className="text-xl font-semibold tracking-tight text-primary">
+              <h1 className="text-xl font-semibold tracking-tight text-primary">
                 {t.arena.tituloAbertura}
-              </h2>
+              </h1>
               <p className="mx-auto max-w-[46ch] text-sm leading-relaxed text-secondary">
-                {t.arena.descricaoAbertura}
+                {controleIdentidade
+                  ? t.arena.descricaoControle
+                  : t.arena.descricaoAbertura}
               </p>
             </div>
+
+            {/*
+              O CONVITE PARA RETOMAR mora aqui, acima dos cenários.
+
+              A ordem é a das perguntas: "continuo o que eu já estava fazendo?"
+              vem antes de "começo de qual cenário?", e é a única das duas que
+              some quando não há o que continuar. Retomar sozinho ao montar
+              apagaria esta tela inteira — a explicação e os cenários — em toda
+              abertura; ver `ConviteDeRetomada` para o resto do argumento.
+            */}
+            <ConviteDeRetomada retomada={retomada} aoRetomar={retomar} />
 
             {scenarios.length > 0 && (
               <div className="space-y-2 text-left">

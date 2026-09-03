@@ -2,6 +2,7 @@ import type { Panorama } from "../../home/panorama";
 import { Comando } from "../../../shared/ui";
 import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
 import { useT } from "../../../shared/i18n";
+import { runDeDemonstracao } from "../../../shared/lib/runs";
 
 /**
  * Passo 5. A primeira rodada.
@@ -22,46 +23,44 @@ import { useT } from "../../../shared/i18n";
 const SEQUENCIA = [
   {
     n: 1,
-    comando: "delphi generate --profile profiles/delphi --quick",
+    comando:
+      "delphi generate --profile profiles/morada-controle --allow-uncontaminated",
     texto: "rodadaGerar" as const,
   },
   {
     n: 2,
-    comando: "delphi judge --run runs/<id> --profile profiles/delphi",
+    comando: "delphi judge --run runs/<id> --profile profiles/morada-controle",
     texto: "rodadaJulgar" as const,
   },
   { n: 3, comando: null, texto: "rodadaRotular" as const },
   {
     n: 4,
-    comando:
-      "delphi analyze --run runs/<id> --preregistration preregistro.yaml",
+    comando: "delphi analyze --run runs/<id> --exploratory",
     texto: "rodadaAnalisar" as const,
   },
 ] as const;
 
 export function PassoRodada({ panorama }: { panorama: Panorama }) {
   const t = useT();
-  const temRodada = panorama.runs.length > 0;
+  const rodadas = panorama.runs.filter((run) => !runDeDemonstracao(run));
+  const temRodada = rodadas.length > 0;
 
   return (
     <div className="space-y-6">
       <header className="space-y-3">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Step 5 of 5
+          {t.onboarding.passoDe(5, 5)}
         </p>
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-          The first run
+          {t.onboarding.primeiraRodada}
           {temRodada && (
             <StatusBadge status="dado">
-              {panorama.runs.length} on disk
+              {t.onboarding.rodadasNoDisco(rodadas.length)}
             </StatusBadge>
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          From here on the terminal does the heavy lifting, and that is not
-          interface laziness: a &ldquo;Generate&rdquo; button would produce a
-          run whose origin nobody can rebuild six months later. Provenance only
-          exists where the command runs.
+          {t.onboarding.primeiraRodadaDescricao}
         </p>
       </header>
 
@@ -98,17 +97,12 @@ export function PassoRodada({ panorama }: { panorama: Panorama }) {
             className="mt-0.5 flex-none text-primary"
           />
           <span className="min-w-0 max-w-[62ch]">
-            You already have {panorama.runs.length} run
-            {panorama.runs.length === 1 ? "" : "s"} on disk. Go into the
-            platform — the Runs list shows each interval without opening
-            anything.
+            {t.onboarding.jaTemRodadas(rodadas.length)}
           </span>
         </p>
       ) : (
         <p className="max-w-[62ch] rounded-lg border border-dashed border-strong bg-sunken p-4 text-sm leading-relaxed text-secondary">
-          No run yet. You can go into the platform now and come back to the
-          terminal whenever you like — the Runs screen repeats these commands
-          with the identifier already filled in.
+          {t.onboarding.semRodada}
         </p>
       )}
     </div>

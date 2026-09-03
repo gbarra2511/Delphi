@@ -28,25 +28,51 @@ type Feature = { diz: string; saida: string };
 export const TEXTOS = {
   en: {
     entrar: "Enter",
-    /** "Step by step" e não "Docs": o que está do outro lado é uma sequência
-     *  que se lê do início ao fim, e "Docs" prometeria uma referência. */
-    docs: "Step by step",
+    /** Leva ao onboarding executável; a documentação continua dentro do app. */
+    docs: "Guided setup",
     /** O rótulo é o idioma ATUAL. Ver a nota em `Controles`. */
     idioma: "EN",
     idiomaTitulo: "Mudar para português",
     tema: (escuro: boolean) => (escuro ? "Dark" : "Light"),
     temaTitulo: (escuro: boolean): string =>
       escuro ? "Switch to the light theme" : "Switch to the dark theme",
-    /** Uma linha, e ela é a tese. Nada de manchete de marketing. */
-    tese: "Which of these models is better — and how much you can believe it.",
-    /**
-     * A legenda do campo de pontos. Sem ela a cúpula é textura; com ela é a
-     * distribuição — e a diferença entre as duas é o produto inteiro.
-     */
-    cupula: "2000 hierarchical bootstrap resamples of the win rate",
-    jurados: "Jurors from four distinct families · local candidates",
+    /** A tese começa pela dúvida que o Delphi resolve, não pela técnica usada. */
+    tese: "Find out whether a difference between models is real — before acting on it.",
+    /** Método suficiente para sustentar a promessa, sem abrir pela estatística. */
+    cupula:
+      "Blind comparison · explicit uncertainty · judge calibration with human labels",
+    jurados: "Local candidates · independent jurors by model family",
     regraDoAssento:
       "any of them can hold a seat — what a jury refuses is two jurors of the same family, or a juror from the family of a candidate",
+    /**
+     * O MOCK espelha o relatório de verdade, e ele mudou.
+     *
+     * Ele mostrava a taxa de vitória como manchete, com o intervalo ao lado e um
+     * selo "decisive". Era o layout anterior — e uma vitrine que anuncia uma tela
+     * que a plataforma não tem mais promete errado logo na porta.
+     *
+     * O relatório abre com a DECISÃO em uma frase, e as trinta medições ficam
+     * recolhidas. O mock passa a abrir igual.
+     *
+     * E estava tudo cravado em inglês dentro de uma página que fala os dois
+     * idiomas — "WIN RATE", "decisive", "publishable" apareciam assim no modo
+     * português.
+     */
+    mock: {
+      estudo: "Study",
+      decisao: "qwen3-4b-aug is better.",
+      fracao: "Wins in 3 out of every 5 conversations.",
+      selo: "decisive",
+      ondeGanha: "Where it wins",
+      ondePerde: "Where it loses",
+      comoFoiMedido: "How this was measured",
+      categorias: {
+        agendamento: "scheduling",
+        objecoes: "objections",
+        recusa: "out-of-scope refusal",
+        preco: "price",
+      },
+    },
     telas: "What each screen is for",
     /**
      * O texto dos cards, e ele é o MÉTODO — não o rótulo outra vez.
@@ -57,6 +83,16 @@ export const TEXTOS = {
      * informação dita duas vezes, e a barra real não tem dica nenhuma.
      */
     features: {
+      /*
+       * Models ganhou card porque ganhou lugar na barra: ela morava em
+       * `/config/models`, onde o endereço afirmava que escolher o modelo é
+       * ajuste de preferência. É o primeiro trabalho da plataforma, e a vitrine
+       * que não o anuncia deixa a primeira visita começar procurando.
+       */
+      Models: {
+        diz: "The two seats of the comparison. Each model needs a .gguf on disk, because the fingerprint of that file is what lets someone else re-run the same study and get the same numbers.",
+        saida: "models.yaml · sha256 per seat",
+      },
       Runs: {
         diz: "Every number ships with its interval. The bootstrap resamples cases and judges, so the bar counts both sources of error instead of one.",
         saida: "report.md · decision.json",
@@ -77,12 +113,12 @@ export const TEXTOS = {
         diz: "The router deciding turn by turn, in the open: score, threshold, escalate or not — with the context carried across the handoff.",
         saida: "local ⇄ remote",
       },
-      Bench: {
-        diz: "A quick batch on the bench: no jury, no swap, no bootstrap. The screen says so, so nothing from here leaves as a finding.",
-        saida: "not publishable",
+      Aptitude: {
+        diz: "Three questions about a local model: does it answer, does it make a tool call, and does it produce the verdict schema. Strict on the last one — a model that almost produces it abstains in bulk in the batch.",
+        saida: "candidate · juror",
       },
       Conversations: {
-        diz: "Every Arena and Relay conversation, kept. Reopen one, read the turns, and see the score that decided each handoff — which is what makes moving the threshold cost nothing.",
+        diz: "Every Arena and Routing conversation, kept. Reopen one, read the turns, and see the score that decided each handoff — which is what makes moving the threshold cost nothing.",
         saida: "survives a refresh",
       },
       Assets: {
@@ -91,23 +127,53 @@ export const TEXTOS = {
       },
     },
     autoria: "Gustavo Felizardo · 2026",
-    rodape: "A measurement instrument, not a leaderboard.",
+    /*
+      "A measurement instrument, not a leaderboard."
+
+      A segunda metade continua verdadeira e a primeira era o enquadramento que
+      a plataforma deixou para trás — instrumento tem fim natural na medida, e
+      aqui a medida alimenta a volta seguinte.
+
+      "Oráculo" não é enfeite: é o nome do produto, e o que um oráculo faz é
+      RESPONDER. Um ranking ordena e não responde nada.
+    */
+    rodape: "An oracle answers. It does not rank.",
   },
   pt: {
     entrar: "Entrar",
-    docs: "Passo a passo",
+    docs: "Configuração guiada",
     idioma: "PT",
     idiomaTitulo: "Switch to English",
     tema: (escuro: boolean) => (escuro ? "Escuro" : "Claro"),
     temaTitulo: (escuro: boolean): string =>
       escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro",
-    tese: "Qual destes modelos é melhor — e o quanto dá para acreditar nisso.",
-    cupula: "2000 reamostragens da taxa de vitória, por bootstrap hierárquico",
-    jurados: "Jurados de quatro famílias distintas · candidatos locais",
+    tese: "Descubra se a diferença entre modelos é real — antes de tomar uma decisão.",
+    cupula:
+      "Comparação cega · incerteza explícita · calibração do juiz com rótulos humanos",
+    jurados: "Candidatos locais · jurados independentes por família de modelo",
     regraDoAssento:
       "qualquer um deles pode ocupar assento — o que o júri recusa é dois jurados da mesma família, ou um jurado da família de um candidato",
+    mock: {
+      estudo: "Estudo",
+      decisao: "qwen3-4b-aug é melhor.",
+      fracao: "Vence em 3 de cada 5 conversas.",
+      selo: "decisivo",
+      ondeGanha: "Onde ganha",
+      ondePerde: "Onde perde",
+      comoFoiMedido: "Como isso foi medido",
+      categorias: {
+        agendamento: "agendamento",
+        objecoes: "objeções",
+        recusa: "recusa fora do escopo",
+        preco: "preço",
+      },
+    },
     telas: "Para que serve cada tela",
     features: {
+      Models: {
+        diz: "Os dois assentos da comparação. Cada modelo precisa de um .gguf no disco, porque é a impressão digital desse arquivo que permite a outra pessoa refazer o mesmo estudo e chegar aos mesmos números.",
+        saida: "models.yaml · sha256 por assento",
+      },
       Runs: {
         diz: "Todo número sai com o intervalo dele. O bootstrap reamostra casos e juízes, então a barra conta as duas fontes de erro em vez de uma.",
         saida: "report.md · decision.json",
@@ -128,12 +194,12 @@ export const TEXTOS = {
         diz: "O roteador decidindo turno a turno, à vista: nota, limiar, escalar ou não — com o contexto atravessando a passagem de bastão.",
         saida: "local ⇄ remoto",
       },
-      Bench: {
-        diz: "Um lote na bancada: sem júri, sem troca de posição, sem bootstrap. A tela diz isso, e nada daqui sai como achado.",
-        saida: "não publicável",
+      Aptitude: {
+        diz: "Três perguntas sobre um modelo local: ele responde, ele faz tool call, e ele produz o schema de veredito. Estrita na última — um modelo que quase produz se abstém em massa no lote.",
+        saida: "candidato · jurado",
       },
       Conversations: {
-        diz: "Toda conversa de Arena e Relay, guardada. Reabra uma, leia os turnos, e veja a nota que decidiu cada passagem — é ela que faz mover o limiar não custar nada.",
+        diz: "Toda conversa de Arena e de Roteamento, guardada. Reabra uma, leia os turnos, e veja a nota que decidiu cada passagem — é ela que faz mover o limiar não custar nada.",
         saida: "sobrevive ao F5",
       },
       Assets: {
@@ -142,7 +208,7 @@ export const TEXTOS = {
       },
     },
     autoria: "Gustavo Felizardo · 2026",
-    rodape: "Um instrumento de medição, não um ranking.",
+    rodape: "Um oráculo responde. Não classifica.",
   },
 } as const satisfies Record<
   Idioma,

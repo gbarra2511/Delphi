@@ -13,6 +13,7 @@ import {
   ErrorState,
   IconButton,
   MessageIcon,
+  MidiasDaResposta,
   PageContainer,
   PageHeader,
   RelayIcon,
@@ -162,6 +163,15 @@ function Turnos({ id }: { id: string }) {
                 <p className="min-w-0 whitespace-pre-wrap break-words text-sm leading-relaxed text-secondary">
                   {resposta.text}
                 </p>
+                {/*
+                  Aqui os digests vêm GRAVADOS, e não derivados do rastro como
+                  na Arena e no Roteamento: esta tela lê o turno que já está no
+                  store, e `assets` é exatamente o que aquela resposta mostrou.
+                  Derivar de novo a partir de `tool_calls` produziria o mesmo
+                  valor hoje e passaria a divergir no dia em que um turno for
+                  importado sem rastro — e a versão gravada é a auditável.
+                */}
+                <MidiasDaResposta digests={resposta.assets} />
               </div>
             ))}
           </div>
@@ -493,7 +503,7 @@ export function ConversationsPage() {
           <p className="text-sm text-secondary">
             {t.armazenamento.comum.indisponivelDica}{" "}
             <Link
-              to="/store"
+              to="/config/storage"
               className="font-medium text-accent hover:underline"
             >
               {t.armazenamento.comum.irParaArmazenamento}
@@ -518,10 +528,12 @@ export function ConversationsPage() {
                 >
                   {t.nav.arena}
                 </ActionButton>
+                {/* `/routing` — o endereço do roteador ao vivo desde que
+                    "Relay" e "Routing" viraram um item só. */}
                 <ActionButton
                   variant="outline"
                   size="sm"
-                  onClick={() => navegar("/relay")}
+                  onClick={() => navegar("/routing")}
                 >
                   {t.nav.relay}
                 </ActionButton>

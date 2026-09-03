@@ -31,6 +31,7 @@ def ambiente(tmp_path, monkeypatch):
         "ANTHROPIC_FOUNDRY_API_KEY",
         "ANTHROPIC_FOUNDRY_RESOURCE",
         "ANTHROPIC_FOUNDRY_BASE_URL",
+        "JUDGE_CLAUDE_MODEL",
     )
     antes = {n: os.environ.get(n) for n in variaveis}
     for n in variaveis:
@@ -50,6 +51,15 @@ def test_guardar_o_foundry_grava_as_DUAS_variaveis(ambiente):
 
     assert os.environ["ANTHROPIC_FOUNDRY_API_KEY"] == "sk-foundry-teste"
     assert os.environ["ANTHROPIC_FOUNDRY_RESOURCE"] == "meu-recurso"
+
+
+def test_guardar_o_foundry_aplica_o_nome_do_deployment(ambiente):
+    ambiente.guardar_foundry(
+        "sk-foundry-teste", recurso="meu-recurso", modelo="sonnet-poc"
+    )
+
+    assert os.environ["JUDGE_CLAUDE_MODEL"] == "sonnet-poc"
+    assert ambiente.situacao_do_foundry().model == "sonnet-poc"
 
 
 def test_sem_recurso_e_recusado_no_FORMULARIO(ambiente):
@@ -106,13 +116,18 @@ def test_apagar_desliga_as_duas_variaveis(ambiente):
 def test_o_que_estava_salvo_volta_no_BOOT(ambiente):
     """Sem isto, configurar pela tela valeria so ate reiniciar."""
     ambiente.guardar_foundry("sk-foundry-teste", recurso="meu-recurso")
-    for n in ("ANTHROPIC_FOUNDRY_API_KEY", "ANTHROPIC_FOUNDRY_RESOURCE"):
+    for n in (
+        "ANTHROPIC_FOUNDRY_API_KEY",
+        "ANTHROPIC_FOUNDRY_RESOURCE",
+        "JUDGE_CLAUDE_MODEL",
+    ):
         os.environ.pop(n, None)
 
     ambiente.carregar_do_disco()
 
     assert os.environ["ANTHROPIC_FOUNDRY_API_KEY"] == "sk-foundry-teste"
     assert os.environ["ANTHROPIC_FOUNDRY_RESOURCE"] == "meu-recurso"
+    assert os.environ["JUDGE_CLAUDE_MODEL"] == "claude-sonnet-5"
 
 
 def test_o_ARQUIVO_ganha_do_shell_tambem_no_foundry(ambiente):

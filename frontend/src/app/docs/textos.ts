@@ -86,7 +86,10 @@ const PASSOS_EN: Passos = {
   analisar: {
     titulo: "Analyze",
     diz: "The statistical cut: hierarchical bootstrap over cases and judges, the judge-error correction, and the decision. Reads the disk only — no GPU, no API, free, months later.",
-    telaLabel: "Open Runs",
+    // "Open Study", e não "Open Runs": o rótulo tem de casar com o que a barra
+    // lateral diz, senão o passo manda abrir uma tela que não existe com esse
+    // nome. `/runs` continua sendo `/runs` — o que mudou foi o nome, não a URL.
+    telaLabel: "Open Study",
   },
 };
 
@@ -126,7 +129,7 @@ const PASSOS_PT: Passos = {
   analisar: {
     titulo: "Analise",
     diz: "O corte estatístico: bootstrap hierárquico sobre casos e juízes, a correção do erro do juiz, e a decisão. Só lê o disco — sem GPU, sem API, de graça, meses depois.",
-    telaLabel: "Abrir Rodadas",
+    telaLabel: "Abrir o Estudo",
   },
 };
 
@@ -146,7 +149,7 @@ const EN = {
 
   secaoRoteamento: "Routing — a separate study",
   secaoRoteamentoDiz:
-    "Over a frozen run, and it does not belong in the sequence above. To simply watch the router decide, open Relay; to publish the curve, run these three, in this order.",
+    "Over a frozen run, and it does not belong in the sequence above. To simply watch the router decide, open Routing; to publish the curve, run these three, in this order.",
 
   secaoDisco: "What stays on disk",
   secaoDiscoDiz:
@@ -166,8 +169,8 @@ const EN = {
   passos: PASSOS_EN,
 
   ensaio: {
-    titulo: "Rehearse before it costs",
-    diz: "Run the whole path at a fraction of the cost. The run comes out marked as quick mode, and the analysis refuses to produce a paper table from it — on purpose.",
+    titulo: "Mark rehearsals honestly",
+    diz: "`--quick` marks the run as non-publishable, but it does not reduce cases, samples, swap or jury calls by itself. Use the synthetic demo below for a no-cost rehearsal, or create a separate small profile before calling real providers.",
   },
   demonstracao: {
     titulo: "No key yet?",
@@ -212,7 +215,7 @@ const PT: TextosDosDocs = {
 
   secaoRoteamento: "Roteamento — um estudo separado",
   secaoRoteamentoDiz:
-    "Sobre uma rodada congelada, e não pertence à sequência acima. Para só ver o roteador decidindo, abra o Revezamento; para publicar a curva, rode estes três, nesta ordem.",
+    "Sobre uma rodada congelada, e não pertence à sequência acima. Para só ver o roteador decidindo, abra o Roteamento; para publicar a curva, rode estes três, nesta ordem.",
 
   secaoDisco: "O que fica no disco",
   secaoDiscoDiz:
@@ -232,8 +235,8 @@ const PT: TextosDosDocs = {
   passos: PASSOS_PT,
 
   ensaio: {
-    titulo: "Ensaie antes de custar",
-    diz: "Rode o caminho inteiro por uma fração do custo. A rodada sai marcada como modo rápido, e a análise recusa produzir tabela de artigo com ela — de propósito.",
+    titulo: "Marque ensaios com honestidade",
+    diz: "`--quick` marca a rodada como não publicável, mas não reduz sozinho casos, amostras, swap ou chamadas do júri. Use a demonstração sintética abaixo para ensaiar sem custo ou crie um perfil pequeno antes de chamar providers reais.",
   },
   demonstracao: {
     titulo: "Ainda sem chave?",

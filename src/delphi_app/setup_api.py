@@ -19,7 +19,9 @@ O que este modulo NAO faz, e por que:
 from __future__ import annotations
 
 import json
+from contextlib import aclosing
 from pathlib import Path
+from typing import Callable
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -114,7 +116,11 @@ def create_profiles_router(profiles_dir: Path) -> APIRouter:
     return router
 
 
-def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
+def create_setup_router(
+    models_yaml: Path,
+    runtime,
+    on_models_saved: Callable[[list[Slot]], None] | None = None,
+) -> APIRouter:
     router = APIRouter(prefix="/api/setup")
 
     @router.get("/status")
@@ -207,8 +213,13 @@ def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
         """
 
         async def stream():
-            async for evento in pull_model(pedido.name):
-                yield f"data: {json.dumps(evento, ensure_ascii=False)}\n\n"
+            # O AbortController do navegador fecha esta resposta. O `aclosing`
+            # garante que esse fechamento atravesse o proxy e encerre também a
+            # conexão HTTP aberta com o Ollama, em vez de apenas esconder a
+            # barra enquanto o modelo continua baixando em segundo plano.
+            async with aclosing(pull_model(pedido.name)) as fluxo:
+                async for evento in fluxo:
+                    yield f"data: {json.dumps(evento, ensure_ascii=False)}\n\n"
 
         return StreamingResponse(
             stream(),
@@ -240,14 +251,17 @@ def create_setup_router(models_yaml: Path, runtime) -> APIRouter:
         except OSError as exc:
             raise HTTPException(500, f"Could not write {models_yaml}: {exc}") from exc
 
+        # O servidor web mantem uma AppConfig em memoria para a Arena. Salvar
+        # apenas o YAML fazia a tela confirmar B=Phi enquanto a conversa ainda
+        # usava o modelo B antigo ate o proximo boot.
+        if on_models_saved is not None:
+            on_models_saved(slots)
+
         return {
             "ok": True,
             "models_yaml": str(models_yaml),
             "warnings": avisos,
-            # O servidor le `models.yaml` no boot. Trocar de modelo em memoria
-            # exigiria recarregar o runtime inteiro, e mentir dizendo que ja
-            # valeu seria pior que pedir o restart.
-            "restart_required": True,
+            "restart_required": on_models_saved is None,
         }
 
     return router

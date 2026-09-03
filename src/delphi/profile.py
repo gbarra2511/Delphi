@@ -46,9 +46,17 @@ class Juror:
     key: str
     backend: str = "anthropic"
     model: str | None = None
+    #: Familia declarada quando o transporte nao a identifica sozinho, como um
+    #: endpoint OpenAI-compatible do Foundry. Nunca e inferida do nome do modelo.
+    family: str | None = None
 
     def to_dict(self) -> dict:
-        return {"key": self.key, "backend": self.backend, "model": self.model}
+        return {
+            "key": self.key,
+            "backend": self.backend,
+            "model": self.model,
+            "family": self.family,
+        }
 
 
 @dataclass(frozen=True)
@@ -87,6 +95,9 @@ class Profile:
     name: str
     root: Path
     rubric: Rubric
+    #: `comparison` compara tratamentos; `identity_control` exige o mesmo peso
+    #: nos dois assentos e testa se o instrumento inventa uma preferencia.
+    design: str = "comparison"
     #: Rubrica do julgamento pontual de suficiencia, usada pelo roteamento.
     #: `None` quando o estudo nao faz roteamento — arquivo separado justamente
     #: para que editar uma nao invalide o cache da outra.
@@ -119,6 +130,7 @@ class Profile:
     def to_dict(self) -> dict:
         return {
             "name": self.name,
+            "design": self.design,
             "rubric": self.rubric.to_dict(),
             "sufficiency_rubric": (
                 self.sufficiency_rubric.to_dict() if self.sufficiency_rubric else None
@@ -154,6 +166,13 @@ def load_profile(root: Path) -> Profile:
 
     bruto = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
 
+    design = str(bruto.get("design", "comparison"))
+    if design not in {"comparison", "identity_control"}:
+        raise ProfileError(
+            "`design` must be `comparison` or `identity_control`, "
+            f"got {design!r}."
+        )
+
     caminho_rubrica = raiz / RUBRIC_FILE
     rubrica = load_rubric(caminho_rubrica) if caminho_rubrica.exists() else DEFAULT_RUBRIC
 
@@ -168,6 +187,7 @@ def load_profile(root: Path) -> Profile:
             key=j["key"],
             backend=j.get("backend", "anthropic"),
             model=j.get("model"),
+            family=j.get("family"),
         )
         for j in (bruto.get("jurors") or [])
     ]
@@ -177,6 +197,7 @@ def load_profile(root: Path) -> Profile:
         name=bruto.get("name") or raiz.name,
         root=raiz,
         rubric=rubrica,
+        design=design,
         sufficiency_rubric=suficiencia,
         remote=remoto,
         tools=ferramentas,

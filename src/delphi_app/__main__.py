@@ -30,6 +30,13 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 #: Subcomandos do pipeline. Qualquer outro argumento cai no servidor.
 #: `db` entra aqui porque `delphi db migrate` precisa rodar SEM subir o
 #: servidor — em pipeline de deploy, migrar e passo separado.
+#: `doctor` entra aqui pelo mesmo motivo que `db`: ele responde "o que acontece
+#: se eu rodar isto agora", e subir um servidor para responder inverteria a
+#: ordem — a pergunta e feita ANTES de a pessoa ter o ambiente de pe.
+#: `export` entra porque escreve em stdout quando nao recebe `--out`, e e isso
+#: que faz `delphi export ... > pares.jsonl` funcionar. Fora desta tupla o
+#: subcomando cai no servidor: a pessoa pede pares de treino e ganha uvicorn
+#: segurando o terminal, sem mensagem de erro nenhuma.
 PIPELINE = (
     "generate",
     "judge",
@@ -39,6 +46,8 @@ PIPELINE = (
     "route",
     "db",
     "catalog",
+    "doctor",
+    "export",
 )
 
 
@@ -176,13 +185,21 @@ def serve() -> int:
         runtime,
         registry,
         ROOT / "scenarios" / "example.json",
-        ROOT / "sessions",
-        ROOT / "battery" / "example.json",
-        ROOT / ".judge-cache.json",
-        ROOT / "runs",
-        config_path,
-        profile_dir,
+        # `battery_path` e `judge_cache_path` sairam junto com o Bench: a bateria
+        # e o cache de julgamento pertencem ao pipeline de verdade
+        # (`delphi generate/judge`), que le do PERFIL e nao da aplicacao web.
+        #
+        # Nomeados de agora em diante. Eram seis caminhos posicionais em fila, e
+        # a fila cobrou: a fixture de `test_api_edges` passava um argumento a
+        # mais e TODOS os caminhos depois dele ficaram deslocados por uma
+        # posicao — `runs_dir` apontava para um arquivo de cache e `annotators`
+        # recebia um `Path`. Nada falhou, porque nenhum daqueles testes toca os
+        # caminhos que sairam trocados.
+        runs_dir=ROOT / "runs",
+        models_yaml=config_path,
+        profile_path=ROOT / "profiles" / "delphi",
         store_runtime=store_runtime,
+        tools_path=ROOT / "tools.json",
     )
 
     print(f"\nDelphi em http://localhost:{porta}\n")

@@ -34,6 +34,7 @@ from delphi.contamination import (
     exclude_by_similarity,
     exclude_by_training_ids,
 )
+from delphi.export import FORMATS, PREFERENCE
 from delphi.profile import Profile, ProfileError, load_profile
 from delphi.protocols.jury import JuryProtocol
 from delphi.protocols.pairwise import PairwiseProtocol
@@ -196,6 +197,7 @@ def cmd_generate(args) -> int:
         acceleration=aceleracao,
         repo=Path.cwd(),
         quick=args.quick,
+        study_design=profile.design,
     )
     manifesto.rubric_id = profile.rubric.id
     manifesto.rubric_sha256 = profile.rubric.sha256
@@ -208,7 +210,15 @@ def cmd_generate(args) -> int:
     print(f"Run: {store.root}")
     print(f"  {len(registros)} cases · {args.n or profile.n_samples} samples per model")
 
-    registry = ToolRegistry()
+    # O perfil e a fonte mais especifica: quando declara ferramentas, elas sao
+    # parte do protocolo do estudo. Sem declaracao, usa o mesmo `tools.json`
+    # editado pela interface; antes o lote ignorava a tela e voltava sempre as
+    # sementes, portanto "Ferramentas" so configurava a conversa, nao o estudo.
+    registry = (
+        ToolRegistry.from_profile(profile.tools)
+        if profile.tools
+        else ToolRegistry.load(Path(args.models).resolve().parent / "tools.json")
+    )
     # `config`, nao `config.params`: o orquestrador resolve o modelo por chave
     # (`by_key`), o que exige o AppConfig inteiro. Passar so os parametros de
     # geracao rendia AttributeError na primeira mensagem.
@@ -364,7 +374,10 @@ def cmd_judge(args) -> int:
     except JudgeError as exc:
         return _fail(str(exc))
 
-    familias = {j.key: FAMILY_OF.get(j.backend, j.backend) for j in profile.jurors}
+    familias = {
+        j.key: j.family or FAMILY_OF.get(j.backend, j.backend)
+        for j in profile.jurors
+    }
     repetidas = {f for f in familias.values() if list(familias.values()).count(f) > 1}
     if repetidas and len(profile.jurors) > 1:
         # Aviso, nao erro: um perfil pode querer dois assentos da mesma familia
@@ -498,6 +511,171 @@ def _print_progress(evento: dict) -> None:
 # ── parser ───────────────────────────────────────────────────────────────
 
 
+# ── doctor ───────────────────────────────────────────────────────────────
+
+
+#: O simbolo de cada gravidade. ASCII de proposito: esta saida vai para print de
+#: terminal, log de CI e captura de tela colada em chat, e emoji quebra em pelo
+#: menos um dos tres.
+_SIMBOLO = {"impede": "x", "decida": "?", "avisa": "!", "ok": "."}
+
+#: `impede` e ambiente quebrado; `decida` e bifurcacao. O verbo muda porque a
+#: acao muda: "trava" manda procurar o que consertar, e nao ha nada quebrado
+#: quando a unica pendencia e escolher entre run publicavel e exploratorio.
+_VERBO = {"impede": "blocks", "decida": "decide before"}
+
+
+def cmd_doctor(args) -> int:
+    """Tudo que impede, dito de uma vez, antes de gastar.
+
+    Existe porque os portoes do Delphi eram descobertos EM SERIE: rode, leve a
+    recusa da contaminacao, resolva, rode de novo, leve a recusa do pre-registro.
+    Cada parede custava uma ida ao terminal para aprender uma regra que a
+    plataforma ja sabia desde o comeco.
+
+    **Nunca falha por estar tudo errado.** O codigo de saida e 0 mesmo com
+    impedimento, porque isto e um relatorio e nao um portao — o primeiro uso e
+    justamente com tudo por configurar. Sai diferente de zero so quando nao deu
+    para PRODUZIR o relatorio (perfil ilegivel, bateria ausente).
+    """
+    from delphi_app.config import load_config
+    from delphi_app.prontidao import (
+        avaliar,
+        coletar_modelos_do_ollama,
+        credenciais_configuradas,
+    )
+
+    try:
+        profile = load_profile(Path(args.profile))
+    except ProfileError as exc:
+        return _fail(str(exc))
+
+    try:
+        config = load_config(Path(args.models))
+    except (FileNotFoundError, ValueError) as exc:
+        return _fail(str(exc))
+
+    casos = load_battery(profile.battery_path)
+    if not casos:
+        return _fail(f"Bateria vazia ou ausente: {profile.battery_path}")
+
+    prontidao = avaliar(
+        perfil=profile,
+        casos=len(casos),
+        modelos=config.models,
+        modelos_no_ollama=asyncio.run(coletar_modelos_do_ollama()),
+        credenciais=credenciais_configuradas(),
+        tem_training_ids=bool(args.training_ids),
+        tem_preregistro=bool(args.preregistration),
+    )
+
+    print(f"\nStudy: {profile.name}  ({len(casos)} cases)\n")
+
+    for c in prontidao.checagens:
+        verbo = _VERBO.get(c.gravidade)
+        onde = f"  [{verbo} {c.etapa}]" if c.etapa and verbo else ""
+        print(f"  {_SIMBOLO.get(c.gravidade, '?')} {c.titulo}{onde}")
+        if c.acao:
+            print(f"      -> {c.acao}")
+
+    if not prontidao.checagens:
+        print("  . all clear")
+
+    o = prontidao.orcamento
+    print("\n  Size of the study")
+    print(f"    {o.geracoes:>6} local generations     GPU, which is time")
+    print(f"    {o.chamadas_de_juiz:>6} judge calls           usually costs money")
+    print(f"    {o.pares_para_anotar:>6} pairs to label        your own work")
+
+    # A ordem e a do PIPELINE, nao a alfabetica: a pergunta e "ate onde da para
+    # ir hoje", e isso e uma sequencia.
+    print("\n  Right now:")
+    for etapa in ("generate", "judge", "analyze"):
+        if not prontidao.pode_rodar(etapa):
+            print(f"    {etapa:<10} blocked")
+            continue
+        pendentes = prontidao.decisoes_de(etapa)
+        if pendentes:
+            print(f"    {etapa:<10} ready, once you decide: {pendentes[0].codigo}")
+        else:
+            print(f"    {etapa:<10} ready")
+    print()
+    return 0
+
+
+# ── export ───────────────────────────────────────────────────────────────
+
+
+def cmd_export(args) -> int:
+    """Os pares de preferência do run, no formato que uma biblioteca de treino lê.
+
+    **Sem `--out`, escreve em stdout**, e é por isso que o resumo vai para
+    stderr: `delphi export ... > pares.jsonl` tem de produzir um JSONL válido, e
+    uma linha de resumo no meio do arquivo o quebraria — silenciosamente, porque
+    o arquivo continuaria carregando até a linha ruim.
+
+    O resumo não é enfeite. Quem exporta 200 pares e recebe 160 sem saber por quê
+    treina achando que tem 200, e o que falta não é amostra aleatória: é
+    exatamente a região onde o juiz se contradisse.
+    """
+    from delphi.export import EXCLUSION_REASONS, UnknownFormat, export_preferences
+
+    store = _open_run(args.run)
+    if store is None:
+        return 1
+
+    try:
+        registros, relatorio = export_preferences(store, fmt=args.format)
+    except UnknownFormat as exc:
+        return _fail(str(exc))
+
+    linhas = "".join(
+        json.dumps(r, ensure_ascii=False) + "\n" for r in registros
+    )
+    if args.out:
+        destino = Path(args.out)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(linhas, encoding="utf-8")
+    else:
+        sys.stdout.write(linhas)
+
+    _imprimir_exportacao(relatorio, EXCLUSION_REASONS, destino=args.out)
+    return 0
+
+
+def _imprimir_exportacao(relatorio, motivos: dict, *, destino: str | None) -> None:
+    """O resumo, sempre em stderr. Ver `cmd_export` para o porquê."""
+    print(f"\n{relatorio.records} record(s) · {relatorio.pairs} pair(s)", file=sys.stderr)
+    for fonte, quantos in relatorio.by_source.items():
+        print(f"  {quantos:>6}  from {fonte}", file=sys.stderr)
+
+    peso = relatorio.weight
+    if peso.value is None:
+        # O aviso que impede o pior desfecho deste comando: treinar em par
+        # sintético como se fosse padrão-ouro porque ninguém mediu o juiz.
+        print(
+            f"\n  ! Synthetic pairs carry weight: null — {peso.explanation}.",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            f"\n  weight of the synthetic pairs: {peso.value} "
+            f"({peso.explanation}, n={peso.units})",
+            file=sys.stderr,
+        )
+
+    if relatorio.excluded:
+        print(f"\n  {relatorio.total_excluded} excluded:", file=sys.stderr)
+        for motivo, quantos in relatorio.excluded.items():
+            print(f"  {quantos:>6}  {motivo}", file=sys.stderr)
+            print(f"          {motivos.get(motivo, '')}", file=sys.stderr)
+
+    if destino:
+        print(f"\nWritten to {destino}\n", file=sys.stderr)
+    else:
+        print(file=sys.stderr)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="delphi",
@@ -564,6 +742,33 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--seed", type=int, default=20260821)
     a.add_argument("--iterations", type=int, default=10_000)
     a.set_defaults(func=cmd_analyze)
+
+    ex = sub.add_parser(
+        "export", help="the preference pairs, ready for training (costs nothing)"
+    )
+    ex.add_argument("--run", required=True)
+    # `dest="format"` porque `as` é palavra reservada: sem isto o valor cairia em
+    # `args.as`, que não é acessível de dentro do Python.
+    ex.add_argument(
+        "--as",
+        dest="format",
+        default=PREFERENCE,
+        choices=list(FORMATS),
+        help="TRL format of the records",
+    )
+    ex.add_argument(
+        "--out", default=None, help="destination file; without it, stdout"
+    )
+    ex.set_defaults(func=cmd_export)
+
+    dr = sub.add_parser(
+        "doctor", help="what happens if I run this study now (costs nothing)"
+    )
+    dr.add_argument("--profile", required=True, help="profile directory")
+    dr.add_argument("--models", default="models.yaml")
+    dr.add_argument("--training-ids", default=None)
+    dr.add_argument("--preregistration", default=None)
+    dr.set_defaults(func=cmd_doctor)
 
     db = sub.add_parser("db", help="the database, when there is one")
     db_sub = db.add_subparsers(dest="db_cmd", required=True)

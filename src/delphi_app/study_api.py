@@ -109,6 +109,21 @@ class PedidoDeEstudo(BaseModel):
     #: NOME do perfil, nunca caminho. Ver a nota do modulo.
     profile: str | None = Field(default=None, max_length=120)
     quick: bool = False
+    #: Ultima etapa a rodar. `None` roda as tres.
+    #:
+    #: Existe porque o botao "rodar os tres" ficava habilitado com o `judge`
+    #: BLOQUEADO — sem credencial de jurado, a sequencia gerava por horas e
+    #: falhava no segundo passo. O tempo de GPU ia embora por um impedimento que
+    #: a plataforma conhecia antes de comecar.
+    #:
+    #: Com isto a tela oferece "rodar so o generate" em vez de barrar: gerar nao
+    #: precisa de chave nenhuma, e a pessoa pode resolver a credencial enquanto a
+    #: GPU trabalha. Entregar o que DA para entregar e melhor que recusar.
+    until: str | None = Field(default=None, max_length=20)
+    #: A interface oferece um caminho exploratorio explicito para ensaios e
+    #: demonstracoes. O default continua estrito para clientes antigos: sem
+    #: esta escolha, os dois portoes metodologicos do CLI permanecem de pe.
+    exploratory: bool = False
 
 
 def _perfis_disponiveis(raiz: Path) -> list[str]:
@@ -177,7 +192,9 @@ def _resolver(
     return escolhido, caminho
 
 
-def plano_do_estudo(caminho: Path, quick: bool) -> list[Passo]:
+def plano_do_estudo(
+    caminho: Path, quick: bool, *, exploratory: bool = False
+) -> list[Passo]:
     """Os tres passos, com o comando exato de cada um.
 
     `--run` de `judge` e `analyze` fica como `<run-id>` porque o id so existe
@@ -188,6 +205,12 @@ def plano_do_estudo(caminho: Path, quick: bool) -> list[Passo]:
     gerar = ["delphi", "generate", "--profile", str(caminho)]
     if quick:
         gerar.append("--quick")
+    if exploratory:
+        gerar.append("--allow-uncontaminated")
+
+    analisar = ["delphi", "analyze", "--run", "<run-id>"]
+    if exploratory:
+        analisar.append("--exploratory")
 
     return [
         Passo("generate", gerar, CUSTOS["generate"]),
@@ -196,11 +219,7 @@ def plano_do_estudo(caminho: Path, quick: bool) -> list[Passo]:
             ["delphi", "judge", "--run", "<run-id>", "--profile", str(caminho)],
             CUSTOS["judge"],
         ),
-        Passo(
-            "analyze",
-            ["delphi", "analyze", "--run", "<run-id>"],
-            CUSTOS["analyze"],
-        ),
+        Passo("analyze", analisar, CUSTOS["analyze"]),
     ]
 
 
@@ -298,8 +317,117 @@ def create_study_router(
     guarda = UmPorVez()
     router.guarda = guarda  # type: ignore[attr-defined]  # o teste a segura
 
+    @router.get("/preflight")
+    async def preflight(
+        profile: str | None = Query(default=None, max_length=120),
+        models: str = Query(default="models.yaml", max_length=200),
+        exploratory: bool = Query(default=False),
+    ) -> dict:
+        """O que acontece se eu rodar este estudo agora.
+
+        A MESMA resposta do `delphi doctor`, pela mesma funcao pura — a tela e o
+        terminal nao podem discordar sobre se da para rodar. Duas implementacoes
+        da mesma pergunta divergem, e a divergencia aparece no pior momento.
+
+        Nunca levanta por ambiente ruim: 200 com a lista de problemas e a
+        resposta certa, porque o primeiro uso desta rota e justamente com tudo
+        por configurar. Levantar 503 deixaria a tela sem o que desenhar
+        exatamente para quem mais precisa dela.
+        """
+        from delphi.battery import load_battery
+        from delphi.profile import ProfileError, load_profile
+        from delphi_app.config import load_config
+        from delphi_app.prontidao import (
+            avaliar,
+            coletar_modelos_do_ollama,
+            credenciais_configuradas,
+        )
+
+        nome, caminho = _resolver(Path(profiles_dir), profile, exigir=False)
+        if caminho is None:
+            return {"profile": None, "checks": [], "budget": None, "stages": {}}
+
+        try:
+            perfil = load_profile(caminho)
+            casos = load_battery(perfil.battery_path)
+        # Captura AMPLA de proposito, e este e o unico lugar do modulo onde ela
+        # se justifica. Um perfil malformado atravessa `load_profile` como
+        # `TypeError` cru — `jurors: [anthropic]` em vez de uma lista de mapas ja
+        # produziu exatamente isso. Um diagnostico que responde 500 quando o
+        # ambiente esta ruim e pior que inutil: ele falha justamente no caso que
+        # existe para explicar, e a tela volta a nao ter o que desenhar.
+        except Exception as exc:  # noqa: BLE001 — vira linha do relatorio
+            return {
+                "profile": nome,
+                "checks": [
+                    {
+                        "code": "perfil-ilegivel",
+                        "severity": "impede",
+                        "title": f"O perfil nao carregou: {exc}",
+                        "action": "Confira profile.yaml, rubrica.yaml e bateria.json",
+                        "stage": "generate",
+                    }
+                ],
+                "budget": None,
+                "stages": {},
+            }
+
+        try:
+            config = load_config(Path(models))
+            modelos = config.models
+        except (FileNotFoundError, ValueError):
+            # `models.yaml` ausente e o estado inicial de quem acabou de clonar,
+            # e nao um erro: sem ele nao ha o que checar sobre modelo, e o resto
+            # do relatorio continua util.
+            modelos = []
+
+        p = avaliar(
+            perfil=perfil,
+            casos=len(casos),
+            modelos=modelos,
+            modelos_no_ollama=await coletar_modelos_do_ollama(),
+            credenciais=credenciais_configuradas(),
+            tem_training_ids=exploratory,
+            tem_preregistro=exploratory,
+        )
+
+        return {
+            "profile": nome,
+            "checks": [
+                {
+                    "code": c.codigo,
+                    "severity": c.gravidade,
+                    # `title` e `action` sao a frase pronta em ingles, e existem
+                    # para quem NAO tem dicionario. A tela usa `code` + `data` e
+                    # monta a frase no idioma dela — mandar prosa fazia o painel
+                    # aparecer em ingles no meio de uma interface em portugues.
+                    "title": c.titulo,
+                    "action": c.acao,
+                    "stage": c.etapa,
+                    "data": c.dados,
+                }
+                for c in p.checagens
+            ],
+            "budget": {
+                "cases": p.orcamento.casos,
+                "generations": p.orcamento.geracoes,
+                "judge_calls": p.orcamento.chamadas_de_juiz,
+                "pairs_to_label": p.orcamento.pares_para_anotar,
+            },
+            "stages": {
+                etapa: {
+                    "ready": p.pode_rodar(etapa),
+                    "decisions": [c.codigo for c in p.decisoes_de(etapa)],
+                }
+                for etapa in ("generate", "judge", "analyze")
+            },
+        }
+
     @router.get("/plan")
-    def plano(profile: str | None = Query(default=None, max_length=120)) -> dict:
+    def plano(
+        profile: str | None = Query(default=None, max_length=120),
+        exploratory: bool = Query(default=False),
+    ) -> dict:
         """O comando exato que rodaria, e o que cada passo custa."""
         nome, caminho = _resolver(Path(profiles_dir), profile, exigir=False)
         return {
@@ -310,7 +438,12 @@ def create_study_router(
             # um passo com placeholder: um comando incompleto na tela convida a
             # copiar e colar algo que nao roda.
             "steps": (
-                [p.to_dict() for p in plano_do_estudo(caminho, quick=False)]
+                [
+                    p.to_dict()
+                    for p in plano_do_estudo(
+                        caminho, quick=False, exploratory=exploratory
+                    )
+                ]
                 if caminho
                 else []
             ),
@@ -328,7 +461,21 @@ def create_study_router(
                 "misturado sem nada indicando isso.",
             )
 
-        passos = plano_do_estudo(caminho, quick=pedido.quick)
+        passos = plano_do_estudo(
+            caminho, quick=pedido.quick, exploratory=pedido.exploratory
+        )
+
+        if pedido.until:
+            nomes = [p.name for p in passos]
+            if pedido.until not in nomes:
+                raise HTTPException(
+                    422,
+                    f"Unknown stage {pedido.until!r}. The study has: "
+                    + ", ".join(nomes),
+                )
+            # Corta DEPOIS da etapa pedida, e nao antes: `until="generate"`
+            # significa "rode ate o generate, inclusive".
+            passos = passos[: nomes.index(pedido.until) + 1]
 
         def stream():
             try:

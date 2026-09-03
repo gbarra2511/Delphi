@@ -109,7 +109,19 @@ export type EventoRelay =
    * servidor nunca emite.
    */
   | { type: "delivered"; stage: Destino }
-  | { type: "error"; stage: Estagio; message: string };
+  | { type: "error"; stage: Estagio; message: string }
+  /**
+   * A conversa em que este turno foi GRAVADO — e o id vem do servidor.
+   *
+   * `kind: "relay"` no store: é o valor do `CHECK` do schema e o filtro de
+   * `/api/conversations?kind=`. A tela passou a se chamar Routing, o dado não —
+   * mudar o valor gravado invalidaria o histórico que já existe.
+   *
+   * Chega no FIM do stream. Não chega quando não há armazenamento.
+   */
+  | { type: "conversation"; id: string }
+  /** O turno não foi gravado. A resposta está na tela; o F5 é que a perde. */
+  | { type: "storage"; message: string };
 
 export type Timings = {
   ttft_ms: number;
@@ -134,6 +146,8 @@ export async function streamRelay(
     history: { role: string; content: string }[];
     threshold: number;
     moment: Momento;
+    /** Ausente no primeiro turno: quem cria a conversa é o servidor. */
+    conversation_id?: string | null;
   },
   onEvent: (e: EventoRelay) => void
 ): Promise<void> {

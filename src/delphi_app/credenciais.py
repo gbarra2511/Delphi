@@ -71,7 +71,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from delphi.backends import PROVIDERS
+from delphi.backends import CLAUDE_MODEL, PROVIDERS
 
 __all__ = [
     "ARQUIVO",
@@ -189,7 +189,10 @@ def carregar_do_disco() -> list[str]:
         if salvo:
             try:
                 guardar_foundry(
-                    salvo["key"], recurso=salvo.get("resource", ""), persistir=False
+                    salvo["key"],
+                    recurso=salvo.get("resource", ""),
+                    modelo=salvo.get("model"),
+                    persistir=False,
                 )
                 carregadas.append("foundry")
             except (KeyError, ValueError):
@@ -209,6 +212,7 @@ def carregar_do_disco() -> list[str]:
                     salvo["provider"],
                     salvo["key"],
                     modelo=salvo.get("model", ""),
+                    base_url=salvo.get("base_url"),
                     persistir=False,
                 )
                 carregadas.append(f"compat:{salvo['provider']}")
@@ -340,12 +344,18 @@ class SituacaoDoCompat:
 
 
 def guardar_compat(
-    provedor: str, chave: str, *, modelo: str, persistir: bool = True
+    provedor: str,
+    chave: str,
+    *,
+    modelo: str,
+    base_url: str | None = None,
+    persistir: bool = True,
 ) -> None:
     """Liga um provedor compativel, preenchendo a base URL pela tabela.
 
     Levanta `KeyError` para provedor desconhecido e `ValueError` quando o
-    provedor usa SDK proprio (nao ha base URL) ou quando falta modelo.
+    provedor usa SDK proprio ou quando faltam modelo/endpoint. Provedores com
+    endereco fixo usam a tabela; deployments por recurso recebem `base_url`.
     """
     from delphi.provedores import PROVEDORES
 
@@ -353,13 +363,22 @@ def guardar_compat(
     if alvo is None:
         raise KeyError(provedor)
 
-    if not alvo.compativel_openai or not alvo.base_url:
+    if not alvo.compativel_openai:
         # Aceitar gravaria `JUDGE_BASE_URL` vazio, e o erro apareceria na
         # primeira chamada falando de variavel em vez de da escolha.
         raise ValueError(
             f"{alvo.rotulo} usa SDK proprio, nao `chat/completions`. "
             "Conecte-o pelo provedor de mesmo nome."
         )
+
+    endereco = (alvo.base_url or base_url or "").strip().rstrip("/")
+    if not endereco:
+        raise ValueError(
+            f"Informe a URL base do {alvo.rotulo}: este endpoint pertence ao "
+            "seu recurso no Microsoft Foundry."
+        )
+    if not endereco.startswith(("http://", "https://")):
+        raise ValueError("A URL base precisa comecar com http:// ou https://.")
 
     modelo = modelo.strip()
     if not modelo:
@@ -371,7 +390,7 @@ def guardar_compat(
     if not chave:
         raise ValueError("a chave esta vazia")
 
-    os.environ["JUDGE_BASE_URL"] = alvo.base_url
+    os.environ["JUDGE_BASE_URL"] = endereco
     os.environ["JUDGE_API_KEY"] = chave
     os.environ["JUDGE_MODEL"] = modelo
     os.environ[_COMPAT_ESCOLHIDO] = provedor
@@ -379,7 +398,12 @@ def guardar_compat(
     if persistir:
         dados = _ler_arquivo()
         dados["_compat"] = json.dumps(
-            {"provider": provedor, "key": chave, "model": modelo}
+            {
+                "provider": provedor,
+                "key": chave,
+                "model": modelo,
+                "base_url": endereco,
+            }
         )
         _escrever_arquivo(dados)
 
@@ -389,7 +413,11 @@ def situacao_do_compat() -> SituacaoDoCompat:
     from delphi.provedores import PROVEDORES
 
     nome = os.environ.get(_COMPAT_ESCOLHIDO)
-    ligado = bool(os.environ.get("JUDGE_BASE_URL") and os.environ.get("JUDGE_API_KEY"))
+    ligado = bool(
+        os.environ.get("JUDGE_BASE_URL")
+        and os.environ.get("JUDGE_API_KEY")
+        and os.environ.get("JUDGE_MODEL")
+    )
     alvo = next((p for p in PROVEDORES if p.nome == nome), None)
 
     return SituacaoDoCompat(
@@ -428,6 +456,7 @@ def apagar_compat() -> SituacaoDoCompat:
 _FOUNDRY_KEY = "ANTHROPIC_FOUNDRY_API_KEY"
 _FOUNDRY_RECURSO = "ANTHROPIC_FOUNDRY_RESOURCE"
 _FOUNDRY_BASE_URL = "ANTHROPIC_FOUNDRY_BASE_URL"
+_FOUNDRY_MODEL = "JUDGE_CLAUDE_MODEL"
 
 
 @dataclass(frozen=True)
@@ -439,10 +468,17 @@ class SituacaoDoFoundry:
     resource: str | None
     #: A URL completa, quando foi assim. Um dos dois, nunca os dois.
     base_url: str | None
+    model: str
     source: str | None
 
 
-def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None:
+def guardar_foundry(
+    chave: str,
+    *,
+    recurso: str,
+    modelo: str | None = None,
+    persistir: bool = True,
+) -> None:
     """Liga o Claude via Microsoft Foundry.
 
     `recurso` aceita o NOME do recurso ou a URL completa — o backend ja lia as
@@ -455,6 +491,7 @@ def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None
     """
     chave = chave.strip()
     recurso = recurso.strip()
+    modelo = (modelo or CLAUDE_MODEL).strip()
 
     if not chave:
         raise ValueError("a chave esta vazia")
@@ -465,8 +502,11 @@ def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None
             "Falta o recurso do Foundry: o nome do recurso da Azure AI ou a URL "
             "completa do endpoint. So a chave nao liga nada."
         )
+    if not modelo:
+        raise ValueError("Falta o nome do deployment Claude no Foundry.")
 
     os.environ[_FOUNDRY_KEY] = chave
+    os.environ[_FOUNDRY_MODEL] = modelo
     e_url = recurso.startswith("http://") or recurso.startswith("https://")
     if e_url:
         os.environ[_FOUNDRY_BASE_URL] = recurso
@@ -477,7 +517,9 @@ def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None
 
     if persistir:
         dados = _ler_arquivo()
-        dados["_foundry"] = json.dumps({"key": chave, "resource": recurso})
+        dados["_foundry"] = json.dumps(
+            {"key": chave, "resource": recurso, "model": modelo}
+        )
         _escrever_arquivo(dados)
 
 
@@ -505,13 +547,19 @@ def situacao_do_foundry() -> SituacaoDoFoundry:
         configured=bool(chave and (recurso or base)),
         resource=recurso,
         base_url=base,
+        model=os.environ.get(_FOUNDRY_MODEL) or CLAUDE_MODEL,
         source=origem,
     )
 
 
 def apagar_foundry() -> SituacaoDoFoundry:
     """Desliga as duas variaveis e limpa o arquivo."""
-    for nome in (_FOUNDRY_KEY, _FOUNDRY_RECURSO, _FOUNDRY_BASE_URL):
+    for nome in (
+        _FOUNDRY_KEY,
+        _FOUNDRY_RECURSO,
+        _FOUNDRY_BASE_URL,
+        _FOUNDRY_MODEL,
+    ):
         os.environ.pop(nome, None)
 
     dados = _ler_arquivo()

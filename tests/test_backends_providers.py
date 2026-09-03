@@ -58,7 +58,9 @@ def test_each_provider_declares_a_distinct_family():
 
 
 def test_the_family_map_covers_every_provider():
-    assert set(FAMILY_OF) == {p.name for p in PROVIDERS}
+    assert {p.name for p in PROVIDERS} <= set(FAMILY_OF)
+    assert FAMILY_OF["foundry-openai"] == "openai"
+    assert FAMILY_OF["foundry-claude"] == "anthropic"
 
 
 # ── construcao por nome ──────────────────────────────────────────────────
@@ -98,6 +100,18 @@ def test_gemini_accepts_the_google_api_key_alias(env):
 def test_an_explicit_model_wins_over_the_default(env):
     env(OPENAI_API_KEY="sk-teste")
     assert build_backend("openai", "gpt-4.1-mini").model == "gpt-4.1-mini"
+
+
+def test_foundry_openai_is_a_named_compatible_backend(env):
+    env(
+        JUDGE_BASE_URL="https://example.services.ai.azure.com/openai/v1",
+        JUDGE_API_KEY="foundry-test",
+        JUDGE_MODEL="gpt-sol-deployment",
+    )
+    b = build_backend("foundry-openai")
+    assert isinstance(b, OpenAICompatBackend)
+    assert b.base_url == "https://example.services.ai.azure.com/openai/v1"
+    assert b.model == "gpt-sol-deployment"
 
 
 def test_the_env_override_wins_over_the_default(env):

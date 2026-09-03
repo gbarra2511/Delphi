@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from delphi_app.config import AppConfig
+from delphi_app.config import AppConfig, ModelSpec
 from delphi_app.conversation_context import ConversationContextPolicy
 from delphi_app.orchestrator import Orchestrator
 from delphi_app.runtime.base import (
@@ -27,11 +27,7 @@ from delphi_app.runtime.base import (
     ToolResultEvent,
 )
 from delphi_app.scenarios import load_scenarios
-from delphi.battery import load_battery
-from delphi.backends import PROVIDERS, detect_backend
-from delphi_app.eval.judge import JudgeCache, render_payload
-from delphi_app.eval.runner import DEFAULT_SEED, run_battery
-from delphi_app.sessions import SessionStore
+from delphi_app.aptidao_api import create_aptitude_router
 from delphi_app import credenciais
 from delphi_app.credenciais_api import create_credentials_router
 from delphi.profile import RUBRIC_FILE
@@ -45,7 +41,10 @@ from delphi_app.store.api import create_store_router
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
 from delphi_app.tools.execution import ToolExecutionRouter
+from delphi_app.tools.midias import aplicar_catalogo, digests_mostrados
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
+
+logger = logging.getLogger(__name__)
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -80,7 +79,14 @@ class ChatRequest(BaseModel):
     targets: list[str] = Field(min_length=1)
     history: list[MensagemDoHistorico] = Field(default_factory=list)
     seed: int | None = None
-    session_id: str | None = None
+    #: A conversa a que este turno pertence. **Ausente no primeiro turno**, e o
+    #: SERVIDOR devolve o id no evento `conversation` do stream — ver a nota de
+    #: `gravar_conversa` sobre por que o id nasce no store e nao no cliente.
+    #:
+    #: Isto se chamava `session_id` e era inventado pelo cliente
+    #: (`s${Date.now()}`), gravado em `sessions/<id>.json` por um store que
+    #: nenhuma rota lia. Eram 41 arquivos que o produto nunca conseguiu mostrar.
+    conversation_id: str | None = None
 
 
 class ConfigUpdate(BaseModel):
@@ -93,13 +99,6 @@ class ConfigUpdate(BaseModel):
     # turno), entao ele nao pode ser filtrado junto com os ausentes. Ver
     # `put_config`.
     seed: int | None = Field(default=None, ge=0)
-
-
-class EvalRunRequest(BaseModel):
-    """`use_judge` desligado por padrao: e ele que autoriza a saida de dados."""
-
-    use_judge: bool = False
-    seed: int | None = None
 
 
 class RelayRequest(BaseModel):
@@ -119,6 +118,9 @@ class RelayRequest(BaseModel):
     moment: str = Field(default="depois", pattern="^(antes|depois)$")
     local: str | None = None
     seed: int | None = Field(default=None, ge=0)
+    #: Mesma regra da Arena: ausente no primeiro turno, e o servidor devolve o id
+    #: no evento `conversation`. Ver `gravar_conversa`.
+    conversation_id: str | None = None
 
 
 class ToggleRequest(BaseModel):
@@ -169,19 +171,28 @@ def event_to_sse(event: StreamEvent) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+def _frame(tipo: str, **campos) -> str:
+    """Um frame SSE que nao vem de `StreamEvent`.
+
+    `event_to_sse` traduz os eventos da GERACAO, e os frames de armazenamento
+    (`conversation`, `storage`) nao sao geracao — nao tem `model_key`, nao vem do
+    runtime e nao existiriam num `StreamEvent` sem inventar um caso que o
+    orquestrador nunca emite. Ver a nota gemea de `relay._evento`.
+    """
+    return f"data: {json.dumps({'type': tipo, **campos}, ensure_ascii=False)}\n\n"
+
+
 def create_app(
     config: AppConfig,
     runtime,
     registry: ToolRegistry,
     scenarios_path: Path,
-    sessions_dir: Path = Path("sessions"),
-    battery_path: Path = Path("battery/example.json"),
-    judge_cache_path: Path = Path(".judge-cache.json"),
     runs_dir: Path = Path("runs"),
     models_yaml: Path = Path("models.yaml"),
     profile_path: Path = Path("profiles/delphi"),
     annotators: list[str] | None = None,
     store_runtime=None,
+    tools_path: Path | None = None,
 ) -> FastAPI:
     # `store_runtime=None` significa runtime explicitamente desabilitado, e nao
     # "leia o ambiente e descubra". `create_app` e sincrona e nao le ambiente
@@ -220,10 +231,19 @@ def create_app(
             if store_runtime is not None:
                 await store_runtime.stop()
 
-    app = FastAPI(title="Delphi", lifespan=lifespan)
+    # `/docs` pertence ao PRODUTO: e o passo a passo que a pessoa abre pela
+    # entrada e pela barra lateral. Deixar o Swagger no default do FastAPI
+    # sequestra essa rota antes de o fallback da SPA ter a chance de servi-la.
+    # A documentacao da API continua acessivel, mas sob o mesmo namespace das
+    # rotas que ela descreve.
+    app = FastAPI(
+        title="Delphi",
+        lifespan=lifespan,
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
+    )
     app.state.store_runtime = store_runtime
     state = {"config": config}
-    store = SessionStore(sessions_dir)
 
     # Rotas de anotacao em router proprio: a garantia que importa la e o que a
     # resposta NAO carrega, e concentrar isso num arquivo pequeno torna a
@@ -248,11 +268,40 @@ def create_app(
     # `models.yaml` —, e a excecao esta limitada a esse arquivo. Sobe SEMPRE,
     # inclusive quando nao ha modelo nenhum: e a tela que resolve exatamente
     # esse estado.
-    app.include_router(create_setup_router(models_yaml, runtime))
+    def aplicar_modelos(slots) -> None:
+        """Troca os assentos da Arena sem perder os parametros em vigor."""
+        state["config"] = AppConfig(
+            models=[
+                ModelSpec(
+                    key=s.key,
+                    label=s.label,
+                    ollama_name=s.ollama_name,
+                    gguf_path=s.gguf_path,
+                )
+                for s in slots
+            ],
+            params=state["config"].params,
+        )
+
+    app.include_router(
+        create_setup_router(models_yaml, runtime, on_models_saved=aplicar_modelos)
+    )
 
     # Perfis de estudo, somente leitura. A tela de nova rodada precisa deles
     # para montar o comando; o CONTEUDO dos casos nunca sai.
     app.include_router(create_profiles_router(_ROOT / "profiles"))
+
+    # APTIDAO: "este modelo serve para que?".
+    #
+    # Substitui o Bench, que era uma SEGUNDA implementacao de "rodar a bateria"
+    # — sem swap, sem juri, sem bootstrap e sem gravar artefato. Duas
+    # implementacoes da mesma coisa divergem em silencio: quando a bateria ou a
+    # rubrica mudam, a que ninguem roda quebra sem que nenhum teste reclame.
+    #
+    # A pergunta que sobrou e a que faltava. "Instalado" nao diz nada sobre
+    # produzir o schema de veredito, e descobrir isso na chamada 200 de 240
+    # custa a bateria inteira.
+    app.include_router(create_aptitude_router())
 
     # Credencial de provedor. A chave ENTRA por aqui e nunca sai — ver a nota do
     # modulo `credenciais`. O que estava salvo em `~/.delphi/credentials.json` e
@@ -299,6 +348,184 @@ def create_app(
             router=tool_state["router"],
             catalog_ready=catalog_ready,
         )
+
+    def _nome_resolvido(chave: str) -> str | None:
+        """A chave do `models.yaml` vira o nome que o Ollama de fato carregou.
+
+        `RespostaGravada.model` pede o modelo RESOLVIDO e nao o declarado: gravar
+        'a' deixaria a conversa dizendo "nao sei quem respondeu" seis meses
+        depois, quando 'a' ja apontar para outro peso.
+        """
+        return next(
+            (m.ollama_name for m in state["config"].models if m.key == chave), None
+        )
+
+    async def catalogar_no_registro() -> None:
+        """Leva os digests do store para dentro das ferramentas, UMA vez por turno.
+
+        ## Por que aqui e nao no boot
+
+        No boot, catalogar um ativo so faria efeito depois de reiniciar o
+        servidor — e a pessoa que acabou de subir a foto veria a ferramenta
+        responder sem digest, sem nada dizendo por que. Uma leitura indexada no
+        inicio do turno resolve, e ela nao cai no caminho quente: as ferramentas
+        sao chamadas dentro do laco da geracao, e consultar la seria uma ida ao
+        banco por chamada, no meio do streaming.
+
+        ## Continua sendo SNAPSHOT
+
+        `CatalogoEmMemoria` e resolvido antes do primeiro token e nao muda ate o
+        turno fechar. Subir uma foto no meio de uma geracao nao troca o catalogo
+        debaixo dela — que e a propriedade inteira do docstring de
+        `store/assets/catalogo.py`, preservada com a janela reduzida a um turno.
+
+        ## Falhar aqui NAO derruba o turno
+
+        Mesma fronteira de `gravar_conversa`: sem armazenamento, ou com o banco
+        fora do ar, as ferramentas respondem sem digest — que e o comportamento
+        de sempre, e e melhor que uma conversa que nao acontece.
+        """
+        alvo = store_runtime.assets() if store_runtime is not None else None
+        if alvo is None:
+            return
+        try:
+            aplicar_catalogo(registry, await alvo.catalogo())
+        except Exception as exc:  # noqa: BLE001 — a fronteira da persistencia
+            logger.warning("Catalogo de midias nao aplicado as ferramentas: %s", exc)
+
+    async def gravar_conversa(
+        conversa_id: str | None,
+        kind: str,
+        *,
+        question: str,
+        answers: list[dict],
+        route: dict | None = None,
+        delivered_by: str | None = None,
+        seed: int | None = None,
+    ) -> tuple[str | None, str | None]:
+        """Grava um turno e devolve `(id_da_conversa, aviso)`. NUNCA levanta.
+
+        ## O id nasce aqui, e o cliente ADOTA o que o servidor devolve
+
+        `criar()` gera o proprio id, e o cliente inventava o dele
+        (`s${Date.now()}`). Duas identidades para a mesma conversa exigiriam uma
+        terceira coisa — uma tabela de correspondencia — e a tela de Conversas
+        continuaria endereçando pela do store: `/api/conversations/<id>`,
+        renomear, arquivar, promover a caso de bateria. A do cliente nao
+        enderecaria nada.
+
+        Aceitar o id do cliente como PRIMARIO seria pior: o mesmo
+        `s${Date.now()}` sai igual em duas abas abertas no mesmo milissegundo, e
+        os dois turnos cairiam na mesma conversa. O store recusaria `../` mas nao
+        recusaria colisao, porque colisao e indistinguivel de "segundo turno".
+
+        Entao: o servidor cria, emite `{"type": "conversation", "id": ...}` no
+        stream, o cliente guarda e manda de volta no turno seguinte.
+
+        ## Cria e grava JUNTO, no fim do stream
+
+        Criar no inicio do turno daria o id mais cedo, e deixaria uma conversa
+        VAZIA na lista sempre que a gravacao do turno falhasse depois. O cliente
+        nao precisa do id enquanto os tokens chegam — ele precisa antes do
+        turno 2 —, entao as duas escritas acontecem juntas e a conversa so
+        aparece na lista tendo pelo menos um turno.
+
+        ## Falhar aqui NAO derruba a conversa
+
+        A pessoa esta conversando e a resposta ja esta na tela. Deixar uma
+        `OperationalError` do Postgres subir pelo gerador do SSE cortaria o
+        stream no meio: o cliente perderia a resposta que ja leu, e trocaria um
+        problema pequeno (um turno nao gravado) por um grande (o turno inteiro
+        perdido). Por isso `except Exception`, e por isso ele mora aqui e nao em
+        cada chamador.
+
+        Silenciar tambem nao serve. A falha vira DUAS coisas: log com o motivo,
+        para quem administra, e um frame `storage` no stream, para quem esta na
+        tela — sem ele o unico sintoma seria a conversa nao existir depois do F5,
+        que e o momento em que ja nao ha o que fazer.
+
+        `(None, None)` quando nao ha armazenamento: `conversations()` devolvendo
+        `None` e capability desligada, nao erro. A conversa funciona, so nao
+        sobrevive ao F5 — e avisar "falha ao gravar" sobre uma decisao de
+        configuracao mandaria a pessoa procurar defeito onde nao ha.
+        """
+        store = store_runtime.conversations() if store_runtime is not None else None
+        if store is None:
+            return None, None
+
+        try:
+            if conversa_id is None:
+                # `profile` pelo NOME e nao pelo caminho: e por nome que
+                # `study_api` e `create_profiles_router` resolvem um perfil, e um
+                # caminho absoluto gravado hoje nao resolveria nada na maquina de
+                # quem abrir o export amanha.
+                conversa_id = (
+                    await store.criar(kind, profile=profile_path.name)
+                ).id
+            await store.gravar_turno(
+                conversa_id,
+                question=question,
+                answers=answers,
+                route=route,
+                delivered_by=delivered_by,
+                seed=seed,
+            )
+            return conversa_id, None
+        except Exception as exc:  # noqa: BLE001 — a fronteira da persistencia
+            # O log leva o motivo CRU, e a tela leva a frase montada aqui — uma
+            # so, para os dois chamadores. Deixar cada rota escrever a sua daria
+            # duas mensagens diferentes para a mesma falha.
+            logger.warning(
+                "Turno de %s nao gravado (conversa %s): %s", kind, conversa_id, exc
+            )
+            # `None` mesmo quando `criar` passou e `gravar_turno` falhou. O id que
+            # o cliente guarda tem de nomear uma conversa que contem aquele turno;
+            # devolve-lo aqui faria o turno 2 aterrissar numa conversa cujo
+            # turno 1 nunca existiu, e a tela mostraria a conversa comecando no
+            # meio sem nada dizer que faltou pedaco. O custo e uma conversa vazia
+            # eventualmente na lista — visivel, com `turns: 0`, e apaga-la agora
+            # seria uma segunda escrita num store que acabou de provar que nao
+            # escreve.
+            return None, (
+                "This turn was not saved, and the conversation will not survive "
+                f"a reload: {exc}"
+            )
+
+    def _context_snapshot(turns) -> dict | None:
+        """Reconstrói o contexto compacto a partir do store canônico.
+
+        O snapshot JSON antigo pertencia ao `SessionStore`, removido pela
+        migração para `ConversationStore`. O conteúdo derivado continua útil,
+        então ele é reconstituído dos turnos persistidos sem criar uma segunda
+        fonte de verdade.
+        """
+        snapshot = None
+        policy = ConversationContextPolicy()
+        for turno in turns:
+            respostas = [a for a in turno.answers if not a.error and a.text]
+            if not respostas:
+                answer = ""
+                trace = []
+            else:
+                resposta = next(
+                    (a for a in respostas if a.role == turno.delivered_by),
+                    respostas[0],
+                )
+                trace = []
+                for chamada in resposta.tool_calls:
+                    try:
+                        operation = registry.get(chamada["tool"]).catalog_operation
+                    except (KeyError, TypeError):
+                        operation = None
+                    trace.append({**chamada, "catalog_operation": operation})
+                answer = resposta.text
+            snapshot = policy.advance(
+                snapshot,
+                message=turno.question,
+                answer=answer,
+                trace=trace,
+            )
+        return snapshot
 
     @app.get("/api/models")
     def get_models() -> list[dict]:
@@ -381,14 +608,31 @@ def create_app(
             seed = random.randint(1, 2**31 - 1)
 
         policy = ConversationContextPolicy()
-        previous_snapshot = store.load_context(req.session_id) if req.session_id else None
-        compiled_context = policy.compile(previous_snapshot, _historico(req.history))
-        canonical_target = req.targets[0]
+        bootstrap_history = _historico(req.history)
+        previous_snapshot = None
+        conversation_store = (
+            store_runtime.conversations() if store_runtime is not None else None
+        )
+        if req.conversation_id and conversation_store is not None:
+            try:
+                stored_turns = await conversation_store.turnos(req.conversation_id)
+                bootstrap_history = await conversation_store.historico_entregue(
+                    req.conversation_id
+                )
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Conversation not found.") from exc
+            previous_snapshot = _context_snapshot(stored_turns)
+        compiled_context = policy.compile(previous_snapshot, bootstrap_history)
 
         async def stream() -> AsyncIterator[str]:
+            # ANTES do primeiro token: fixa o catalogo do turno. Ver a nota de
+            # `catalogar_no_registro`.
+            await catalogar_no_registro()
+
             texts: dict[str, str] = {}
             traces: dict[str, list] = {}
             timings: dict[str, dict] = {}
+            errors: dict[str, str] = {}
             pending_args: dict[tuple[str, str], dict] = {}
 
             async for event in orchestrator().run_turn(
@@ -419,55 +663,59 @@ def create_app(
                     )
                 elif isinstance(event, DoneEvent):
                     timings[event.model_key] = event.timings.to_dict()
+                elif isinstance(event, ErrorEvent):
+                    # O erro era so retransmitido. Agora ele tambem e GRAVADO:
+                    # `RespostaGravada.error` existe porque geracao interrompida
+                    # no meio e dado, e o turno grava com `error` preenchido em
+                    # vez de nao gravar — um turno ausente some, um turno com
+                    # erro conta o que aconteceu.
+                    errors[event.model_key] = event.message
 
                 yield event_to_sse(event)
 
-            if req.session_id:
-                record = {
-                    "message": req.message,
-                    "targets": req.targets,
-                    "canonical_target": canonical_target,
-                    "seed": seed,
-                    "responses": {
-                        key: {
-                            "text": texts.get(key, ""),
-                            "timings": timings.get(key, {}),
-                            "tool_trace": traces.get(key, []),
-                        }
-                        for key in req.targets
-                    },
+            # A Arena manda para DOIS modelos, e `answers` e a lista dos dois no
+            # mesmo turno — nao dois turnos. E o que mantem a pergunta unica e as
+            # respostas comparaveis, que e a tela inteira.
+            #
+            # `role` e a chave do modelo ('a', 'b'), como manda `RespostaGravada`;
+            # na Relay ela vale 'local'|'remote'. Sem `route` nem `delivered_by`:
+            # aqui nao ha decisao nem entrega — as duas respostas valem igual, e
+            # e por isso que `_resposta_entregue` cai na primeira valida.
+            #
+            # `assets` sai do RESULTADO das ferramentas desta resposta, e nao de
+            # um evento proprio: quem mostrou a imagem foi a ferramenta, e o
+            # digest ja veio no retorno dela. Derivar aqui e o que garante que a
+            # trilha nunca afirme uma imagem que o modelo nao recebeu.
+            answers = [
+                {
+                    "role": chave,
+                    "text": texts.get(chave, ""),
+                    "model": _nome_resolvido(chave),
+                    "timings": timings.get(chave) or None,
+                    "error": errors.get(chave),
+                    "tool_calls": traces.get(chave, []),
+                    "assets": digests_mostrados(traces.get(chave, [])),
                 }
-                try:
-                    store.append_turn(req.session_id, record)
-                except OSError:
-                    LOGGER.exception("Could not append Arena session audit record")
-                next_snapshot = policy.advance(
-                    previous_snapshot,
-                    message=req.message,
-                    answer=texts.get(canonical_target, ""),
-                    trace=traces.get(canonical_target, []),
-                )
-                try:
-                    store.save_context(req.session_id, next_snapshot)
-                except OSError:
-                    LOGGER.exception("Could not save Arena session context snapshot")
+                for chave in req.targets
+            ]
+
+            conversa_id, falha = await gravar_conversa(
+                req.conversation_id,
+                "arena",
+                question=req.message,
+                answers=answers,
+                seed=seed,
+            )
+            if conversa_id is not None:
+                yield _frame("conversation", id=conversa_id)
+            elif falha is not None:
+                yield _frame("storage", message=falha)
 
         return StreamingResponse(
             stream(),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
-
-    @app.get("/api/sessions/{session_id}")
-    async def get_session(session_id: str) -> dict:
-        """Recupera a transcricao local sem executar modelos ou ferramentas."""
-        try:
-            turns = store.load(session_id)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail="Invalid session identifier.") from exc
-        if not turns:
-            raise HTTPException(status_code=404, detail="Session not found.")
-        return {"turns": turns}
 
     # ── roteamento ao vivo ───────────────────────────────────────────────
     #
@@ -667,21 +915,49 @@ def create_app(
             f"{state['config'].params.system_prompt}"
         )
 
+        # Quem VAI responder, para ir no `model` da resposta gravada. O `label`
+        # do estagio continua sendo o DECLARADO pelo perfil — trocar o que a tela
+        # mostra e outra decisao, e nao esta nesta tarefa —, mas o que se GRAVA e
+        # o resolvido, porque e ele que a conversa vai precisar afirmar depois.
+        na_tela = _remoto_para_tela(perfil)
+
+        # `kind="relay"`. E o valor do `CHECK` do schema e o filtro de
+        # `/api/conversations?kind=`; a tela passou a se chamar Routing, o dado
+        # nao. Mudar o valor gravado invalidaria o historico ja existente e
+        # exigiria migration para renomear um rotulo.
+        # O mesmo catalogo do turno da Arena, pela mesma razao. Aqui ele roda
+        # ANTES de `rodar_turno` — e o ultimo ponto sincrono antes do gerador.
+        await catalogar_no_registro()
+
+        async def gravar(registro) -> tuple[str | None, str | None]:
+            return await gravar_conversa(
+                req.conversation_id,
+                "relay",
+                question=registro.question,
+                answers=registro.answers,
+                route=registro.route,
+                delivered_by=registro.delivered_by,
+                seed=registro.seed,
+            )
+
         return StreamingResponse(
             rodar_turno(
                 turno,
                 orquestrador=orchestrator(),
                 local_key=local,
                 local_descricao=local_descricao,
+                local_modelo=_nome_resolvido(local),
                 juiz=info.backend,
                 rubric=perfil.sufficiency_rubric,
                 remoto=remoto,
                 remoto_label=perfil.remote.model if perfil.remote else "",
+                remoto_modelo=(na_tela or {}).get("model"),
                 # O motivo era calculado e descartado aqui. Ver a nota do
                 # parametro em `rodar_turno`.
                 motivo_do_remoto=motivo_do_remoto,
                 system_prompt=state["config"].params.system_prompt,
                 seed=seed,
+                gravar=gravar,
             ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
@@ -710,6 +986,8 @@ def create_app(
                 mock_result=body.mock_result,
             )
         )
+        if tools_path is not None:
+            registry.save(tools_path)
         return {"status": "ok", "name": name}
 
     @app.delete("/api/tools/{name}")
@@ -724,6 +1002,8 @@ def create_app(
         if not any(t.name == name for t in registry.list()):
             raise HTTPException(404, f"Ferramenta '{name}' nao registrada.")
         registry.delete(name)
+        if tools_path is not None:
+            registry.save(tools_path)
         return {"status": "ok"}
 
     @app.post("/api/tools/{name}/toggle")
@@ -732,103 +1012,13 @@ def create_app(
             registry.set_enabled(name, body.enabled)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if tools_path is not None:
+            registry.save(tools_path)
         return {"status": "ok", "enabled": body.enabled}
 
     @app.get("/api/scenarios")
     def get_scenarios() -> list[dict]:
         return [s.to_dict() for s in load_scenarios(scenarios_path)]
-
-    @app.get("/api/eval/battery")
-    def get_battery() -> dict:
-        """
-        A bateria e o estado do juiz.
-
-        `judge_available` distingue as duas razoes de o juiz nao poder rodar —
-        falta de credencial e falta de pacote — porque a acao do usuario e
-        diferente em cada caso.
-        """
-        cases = load_battery(battery_path)
-        info = detect_backend()
-        return {
-            "cases": [c.to_dict() for c in cases],
-            "seed": DEFAULT_SEED,
-            "judge": {
-                "model": info.model,
-                "available": info.backend is not None,
-                "provider": info.provider,
-                "provider_label": info.label,
-                "reason": info.reason,
-                # Quais provedores tem credencial, e o que cada um exigiria.
-                #
-                # NENHUMA credencial atravessa isto — so o nome da variavel e um
-                # booleano. A tela precisa poder dizer "OpenAI tambem esta
-                # configurado" e "para usar Gemini, exporte GEMINI_API_KEY" sem
-                # que a chave passe pela interface, que e a regra do §5.
-                "providers": [
-                    {
-                        "name": p.name,
-                        "label": p.label,
-                        "family": p.family,
-                        "configured": p.key() is not None,
-                        "key_env": p.key_envs[0],
-                        "model_env": p.model_env,
-                        "default_model": p.default_model,
-                        "selected": p.name == info.provider,
-                    }
-                    for p in PROVIDERS
-                ],
-            },
-        }
-
-    @app.post("/api/eval/preview-judge")
-    def preview_judge() -> dict:
-        """
-        O que sairia da maquina, sem enviar nada.
-
-        A fronteira de saida de dados precisa ser inspecionavel antes de ser
-        cruzada — com respostas de exemplo, para mostrar a FORMA do payload.
-        """
-        cases = [c for c in load_battery(battery_path) if c.axis == "conversational"]
-        if not cases:
-            return {"payload": None, "note": "No conversational case in the battery."}
-        caso = cases[0]
-        payload = render_payload(
-            caso.title, caso.message,
-            "<resposta do modelo A>", "<resposta do modelo B>",
-            caso.expect.criteria,
-        )
-        info = detect_backend()
-        return {
-            "payload": payload.to_dict(),
-            "case_id": caso.id,
-            "model": info.model,
-            "provider_label": info.label,
-        }
-
-    @app.post("/api/eval/run")
-    async def run_eval(req: EvalRunRequest) -> StreamingResponse:
-        cases = load_battery(battery_path)
-        if not cases:
-            raise HTTPException(status_code=400, detail="Bateria vazia.")
-
-        cache = JudgeCache(judge_cache_path)
-
-        async def stream() -> AsyncIterator[str]:
-            async for event in run_battery(
-                orchestrator(),
-                state["config"],
-                cases,
-                use_judge=req.use_judge,
-                judge_cache=cache,
-                seed=req.seed if req.seed is not None else DEFAULT_SEED,
-            ):
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-
-        return StreamingResponse(
-            stream(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
 
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

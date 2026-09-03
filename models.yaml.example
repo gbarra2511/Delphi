@@ -1,18 +1,19 @@
-# Copie para models.yaml e ajuste os caminhos.
-# models.yaml esta no .gitignore porque aponta para caminhos locais.
-
+# Identity-control template for the 15-minute PoC.
+# Copy this file to models.yaml, replace the placeholder with the absolute path
+# to the local GGUF, and keep BOTH seats pointed at the same file and Ollama
+# model. models.yaml is machine-local and intentionally ignored by git.
 models:
   - key: a
-    label: Sem augmentation
+    label: Controle nulo A (mesmo peso)
     ollama_name: morada-base
-    gguf_path: /Users/SEU_USUARIO/Downloads/qwen3-4B instruct_morada.Q4_K_M.gguf
-
+    gguf_path: /CAMINHO/ABSOLUTO/PARA/morada-base.gguf
   - key: b
-    label: Com augmentation
-    ollama_name: morada-aug
-    gguf_path: /Users/SEU_USUARIO/Downloads/MODELO_B.gguf
+    label: Controle nulo B (réplica de A)
+    ollama_name: morada-base
+    gguf_path: /CAMINHO/ABSOLUTO/PARA/morada-base.gguf
 
-# Opcional. Os defaults sao os valores gravados no GGUF do modelo A.
+# Opcional. Perfis podem sobrescrever estes valores para registrar os
+# parâmetros exatos do próprio estudo.
 params:
   temperature: 0.7
   top_p: 0.8

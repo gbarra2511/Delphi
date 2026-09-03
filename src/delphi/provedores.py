@@ -39,7 +39,7 @@ from dataclasses import dataclass
 
 from delphi.backends import ollama_base_url
 
-CONFERIDO_EM = "2026-08-27"
+CONFERIDO_EM = "2026-09-03"
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,8 @@ class Provedor:
     rotulo: str
     #: Onde a chave nasce. `None` so para o que e local.
     console: str | None
-    #: `None` quando o provedor usa SDK proprio em vez de `chat/completions`.
+    #: `None` quando usa SDK proprio ou quando o endpoint pertence ao recurso
+    #: da pessoa e precisa ser informado na configuracao.
     base_url: str | None
     compativel_openai: bool
     #: `None` em agregador. Ver a nota do modulo.
@@ -131,6 +132,19 @@ PROVEDORES: tuple[Provedor, ...] = (
         base_url=None,  # SDK proprio (`anthropic.AnthropicFoundry`)
         compativel_openai=False,
         familia="anthropic",
+        tem_camada_gratis=False,
+    ),
+    # Deployments OpenAI no Foundry falam `chat/completions`, mas cada recurso
+    # recebe seu proprio endpoint. `base_url=None` aqui significa "a pessoa
+    # informa o endpoint", nao SDK proprio; `compativel_openai` preserva a
+    # escolha correta do backend e `familia` preserva a lei do juri.
+    Provedor(
+        nome="foundry-openai",
+        rotulo="OpenAI via Microsoft Foundry",
+        console="https://ai.azure.com/",
+        base_url=None,
+        compativel_openai=True,
+        familia="openai",
         tem_camada_gratis=False,
     ),
     Provedor(

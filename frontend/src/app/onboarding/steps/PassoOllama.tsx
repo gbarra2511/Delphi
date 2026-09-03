@@ -39,12 +39,12 @@ export function PassoOllama({
     <div className="space-y-6">
       <header className="space-y-3">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Passo 2 de 5
+          {t.onboarding.passoDe(2, 5)}
         </p>
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-          O motor
+          {t.onboarding.motorTitulo}
           {ok ? (
-            <StatusBadge status="dado">up</StatusBadge>
+            <StatusBadge status="dado">{t.onboarding.noAr}</StatusBadge>
           ) : (
             <StatusBadge status="invalido">
               {t.onboarding.naoRodando}
@@ -52,10 +52,7 @@ export function PassoOllama({
           )}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          It is <strong className="font-semibold text-primary">Ollama</strong>{" "}
-          that loads the models and generates the answers. The platform never
-          talks to the GPU directly — it asks Ollama, which is why the same
-          study runs the same on a Mac and on a machine with an NVIDIA card.
+          {t.onboarding.motorDescricao}
         </p>
       </header>
 
@@ -66,14 +63,14 @@ export function PassoOllama({
             className="mt-0.5 flex-none text-primary"
           />
           <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-            It is answering. Nothing to do here — move on to picking the models.
+            {t.onboarding.motorOk}
           </p>
         </div>
       ) : (
         <div className="space-y-5">
           <div className="space-y-3 rounded-lg border border-default bg-card p-5">
             <p className="text-sm font-semibold text-primary">
-              1. Install it, if you have not already
+              {t.onboarding.instalarOllama}
             </p>
             <p className="text-sm text-secondary">
               <a
@@ -84,19 +81,18 @@ export function PassoOllama({
               >
                 ollama.com/download
               </a>{" "}
-              — or, on a Mac,
+              — {t.onboarding.ouNoMac}
             </p>
             <Comando>brew install ollama</Comando>
           </div>
 
           <div className="space-y-3 rounded-lg border border-default bg-card p-5">
             <p className="text-sm font-semibold text-primary">
-              2. Leave it running in a terminal
+              {t.onboarding.manterOllama}
             </p>
             <Comando>ollama serve</Comando>
             <p className="text-xs text-tertiary">
-              The terminal stays busy — that is expected. Leave that window
-              open.
+              {t.onboarding.terminalOcupado}
             </p>
           </div>
 
@@ -117,11 +113,11 @@ export function PassoOllama({
                 window.setTimeout(() => setChecando(false), 600);
               }}
             >
-              Verificar agora
+              {t.onboarding.verificarAgora}
             </ActionButton>
             <span className="inline-flex items-center gap-2 text-xs text-tertiary">
               <SpinnerIcon size={12} className="animate-spin" />
-              conferindo sozinho a cada 3 segundos
+              {t.onboarding.verificandoAutomaticamente}
             </span>
           </div>
         </div>

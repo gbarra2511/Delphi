@@ -194,7 +194,11 @@ class ToolRegistry:
         raw = json.loads(path.read_text(encoding="utf-8"))
         tools = {t["name"]: ToolDefinition(**t) for t in raw.get("tools", [])}
         enabled = raw.get("enabled", {})
-        reg = cls(_tools=tools, _enabled=enabled)
+        # Construir com dicionario vazio acionaria `__post_init__` e ressuscitaria
+        # as ferramentas-semente depois que a pessoa apagou todas pela tela.
+        reg = cls()
+        reg._tools = tools
+        reg._enabled = enabled
         for name in tools:
             reg._enabled.setdefault(name, True)
         return reg

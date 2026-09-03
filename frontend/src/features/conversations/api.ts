@@ -1,31 +1,34 @@
 import { asPatch, json } from "../../shared/lib/http";
+import type {
+  Conversa,
+  TipoDeConversa,
+  TurnoGravado,
+} from "../../shared/lib/conversas";
 
 /**
- * Contrato de `store/conversations/api.py`.
+ * Contrato de `store/conversations/api.py` — a parte que é DESTA tela.
  *
- * O que importa aqui é o que o tipo NÃO permite. `title` é `string | null`, e o
- * `null` é uma afirmação — ninguém nomeou — e não um buraco a preencher. Se este
- * tipo fosse `string`, a primeira tela a consumi-lo inventaria um título
- * provisório, gravaria-o sem querer no próximo `PATCH`, e renomear passaria a
- * parecer edição do que a pessoa escreveu.
+ * ## O que subiu para `shared/`, e por quê
+ *
+ * `Conversa`, `TurnoGravado` e `RespostaGravada` estavam declarados aqui, e
+ * passaram a ter três leitores: esta tela, a Arena e o Roteamento — as duas
+ * últimas porque agora retomam a conversa mais recente ao montar. `features/`
+ * não importa de `features/`, então o contrato de fio mora em
+ * `shared/lib/conversas.ts` e é reexportado aqui para quem já o importava deste
+ * caminho. Declará-lo duas vezes daria duas verdades sobre a mesma resposta
+ * HTTP, e a cópia esquecida seria a que continua prometendo
+ * `tool_calls: Record<string, unknown>[]` no dia em que o servidor mudar.
+ *
+ * O que NÃO subiu: renomear, arquivar, apagar e a paginação por cursor. São
+ * gestos de uma tela só.
  */
 
-export type TipoDeConversa = "arena" | "relay";
-
-export type Conversa = {
-  id: string;
-  /** Decide qual tela originou a conversa. */
-  kind: TipoDeConversa;
-  created_at: string;
-  updated_at: string;
-  /** `null` = ninguém nomeou. Ver a nota do módulo. */
-  title: string | null;
-  /** Qual perfil de estudo estava carregado. O único fio até a bateria. */
-  profile: string | null;
-  archived_at: string | null;
-  /** Vem da consulta, não de contador guardado. */
-  turns: number;
-};
+export type {
+  Conversa,
+  RespostaGravada,
+  TipoDeConversa,
+  TurnoGravado,
+} from "../../shared/lib/conversas";
 
 /**
  * Uma página, com o cursor da próxima.
@@ -38,32 +41,6 @@ export type Conversa = {
 export type PaginaDeConversas = {
   conversations: Conversa[];
   next_cursor: string | null;
-};
-
-export type RespostaGravada = {
-  /** `local`/`remote` no Relay; a chave do modelo (`a`, `b`) na Arena. */
-  role: string;
-  /** O modelo RESOLVIDO, não o declarado. */
-  model: string | null;
-  text: string;
-  timings: Record<string, number> | null;
-  /** Geração interrompida no meio é dado: o turno grava com `error` cheio. */
-  error: string | null;
-  tool_calls: Record<string, unknown>[];
-  /** Os digests das imagens que ESTA resposta mostrou. */
-  assets: string[];
-};
-
-export type TurnoGravado = {
-  /** 1-based, e por conversa. */
-  ordinal: number;
-  created_at: string;
-  question: string;
-  route: Record<string, unknown> | null;
-  /** Qual resposta foi entregue — a que entra no histórico do turno seguinte. */
-  delivered_by: string | null;
-  seed: number | null;
-  answers: RespostaGravada[];
 };
 
 type Filtro = {

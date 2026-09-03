@@ -11,9 +11,9 @@ mudaria sem ninguem notar.
 Tres recusas estao codificadas aqui, e as tres sao testadas em vez de confiadas
 a disciplina:
 
-- **Run `quick` nao gera tabela de artigo.** O modo rapido roda ordem unica e
-  sem juri; um numero saido dali com cara de resultado e pior que numero
-  nenhum.
+- **Run `quick` nao gera tabela de artigo.** Hoje `quick` e uma marcacao de
+  validade, nao uma reducao automatica de bateria, swap ou juri; um numero
+  saido dali com cara de resultado e pior que numero nenhum.
 - **Run em CPU nao reporta latencia.** Em CPU o throughput cai ordens de
   grandeza e o numero mentiria (R3 da v1).
 - **Sem pre-registro nao ha relatorio.** O desfecho primario tem que estar
@@ -38,7 +38,10 @@ from delphi.analysis.bias import (
 )
 from delphi.analysis.bootstrap import Unit, hierarchical_bootstrap
 from delphi.analysis.correction import confusion_matrix, observed_win_rate
+from delphi.analysis.decisao import decidir
+from delphi.analysis.por_categoria import win_rate_by_category
 from delphi.analysis.preregistration import Preregistration
+from delphi.protocols.base import PAIR_PROTOCOLS
 from delphi.run.store import REPORT_FILE, RunStore
 
 DEFAULT_ITERATIONS = 10_000
@@ -113,6 +116,30 @@ def _verbosity(store: RunStore) -> dict | None:
     return verbosity_correlation(observacoes)
 
 
+def _vereditos_de_par(store) -> dict[tuple[str, int], str | None]:
+    """O vencedor de cada par, por unidade — **so dos protocolos de preferencia**.
+
+    O filtro nao e detalhe. `verdicts.jsonl` e um arquivo so, e `delphi label`
+    grava ali os vereditos PONTUAIS de suficiencia, com a mesma chave
+    `(case_id, sample_index)` e `winner` em `{suficiente, insuficiente,
+    ambiguo}`.
+
+    Num run que rodou `judge` E `label` — o pipeline de roteamento que a
+    plataforma suporta — este dicionario ficava com o ULTIMO veredito lido,
+    tipicamente o pontual. O kappa do juiz passava a comparar `suficiente`
+    contra `a` e colapsava, e a matriz de confusao do gold set junto.
+
+    O pior do defeito era a direcao: o relatorio dizia que o JUIZ e pessimo,
+    quando o que houve foi mistura de vocabulario. Ninguem desconfia de um numero
+    ruim que confirma a suspeita que ja se tinha.
+    """
+    return {
+        (v.case_id, v.sample_index): (v.verdict or {}).get("winner")
+        for v in store.read_verdicts()
+        if v.protocol in PAIR_PROTOCOLS
+    }
+
+
 def _human_agreement(store: RunStore) -> dict:
     """alpha entre anotadores, teto do reteste, e kappa do juiz contra consenso.
 
@@ -137,10 +164,7 @@ def _human_agreement(store: RunStore) -> dict:
 
     # 3. consenso adjudicado, e so entao o kappa do juiz contra ele.
     consenso = adjudicate(anotacoes)
-    vereditos = {
-        (v.case_id, v.sample_index): (v.verdict or {}).get("winner")
-        for v in store.read_verdicts()
-    }
+    vereditos = _vereditos_de_par(store)
     comuns = sorted(set(consenso) & set(vereditos))
     kappa = (
         cohen_kappa([vereditos[u] for u in comuns], [consenso[u] for u in comuns])
@@ -171,8 +195,8 @@ def analyze(
     manifesto = store.read_manifest()
     if manifesto.quick:
         raise QuickRunRefused(
-            f"Run '{manifesto.run_id}' was generated in quick mode (single order, "
-            "no jury) and does not support a paper table. Run the full battery."
+            f"Run '{manifesto.run_id}' was marked as quick mode and does not "
+            "support a paper table. Run a publishable battery."
         )
 
     unidades = _units(store)
@@ -181,10 +205,7 @@ def analyze(
     # Gold set: pares em que juiz e consenso humano coexistem.
     anotacoes = store.read_annotations()
     consenso = adjudicate(anotacoes) if anotacoes else {}
-    vereditos = {
-        (v.case_id, v.sample_index): (v.verdict or {}).get("winner")
-        for v in store.read_verdicts()
-    }
+    vereditos = _vereditos_de_par(store)
     gold = [
         (vereditos[u], consenso[u]) for u in sorted(set(consenso) & set(vereditos))
     ]
@@ -202,18 +223,55 @@ def analyze(
     aceleracao = (manifesto.acceleration or {}).get("using_gpu")
     usando_gpu = aceleracao is True
 
+    # Icado para fora do dicionario: `decision` precisa do kappa, e chamar
+    # `_human_agreement` duas vezes releria as anotacoes e a adjudicacao inteiras
+    # so para pegar um numero que ja estava calculado.
+    calibracao = _human_agreement(store)
+
     return {
         "run_id": manifesto.run_id,
         "manifest_git_sha": manifesto.git_sha,
         "manifest_git_dirty": manifesto.git_dirty,
         "rubric_sha256": manifesto.rubric_sha256,
         "preregistration_sha256": preregistration.sha256,
+        # A RESPOSTA, em uma frase — e o unico bloco que quem foi decidir precisa
+        # ler. O resto do relatorio continua inteiro e vira auditoria, que e para
+        # quem foi conferir.
+        #
+        # Nao recalcula nada: le o intervalo que o bootstrap ja produziu e a
+        # saude do juiz que os diagnosticos ja produziram. Uma segunda conta
+        # divergiria da primeira algum dia, e a divergencia apareceria como a
+        # tela afirmando o contrario do relatorio.
+        "decision": decidir(
+            bootstrap=primario,
+            positive_model=positive,
+            other_model=next(
+                (m.key for m in manifesto.models if m.key != positive), None
+            ),
+            quick=manifesto.quick,
+            positional_bias=positional_bias(tabela),
+            judge_kappa=calibracao.get("judge_kappa"),
+            study_design=manifesto.study_design,
+        ).to_dict(),
         "primary_endpoint": {
             "definition": preregistration.primary_endpoint,
             "positive_model": positive,
             "observed": observed_win_rate(vereditos, positive=positive),
             "bootstrap": primario,
         },
+        # ONDE o modelo ganha e onde perde. Nao e um segundo desfecho: e o
+        # MESMO desfecho fatiado pelo recorte que a bateria declarou. Fica logo
+        # abaixo do primario de proposito — ler "77,7%" sem saber que a queda
+        # esta toda em prompt injection e o modo mais facil de terminar o
+        # estudo sem saber o que consertar. As linhas trazem o n e a recusa de
+        # reportar taxa sobre poucos pares; ver `analysis/por_categoria.py`.
+        "by_category": win_rate_by_category(
+            store.read_verdicts(),
+            store.read_cases(),
+            positive=positive,
+            seed=seed,
+            iterations=iterations,
+        ),
         "judge_health": {
             "inconsistency": inconsistency_rate(tabela, inconsistency_convention),
             "positional_bias": positional_bias(tabela),
@@ -231,7 +289,7 @@ def analyze(
         "jury_independence": inter_juror_agreement(
             [v.to_dict() for v in store.read_verdicts()]
         ),
-        "human_calibration": _human_agreement(store),
+        "human_calibration": calibracao,
         "gold_set": {
             "n": len(gold),
             "confusion_matrix": (

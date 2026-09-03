@@ -84,18 +84,22 @@ node_modules/
 
 # Perfis de estudo ficam fora do versionamento: eles carregam casos derivados
 # de dataset real. So perfil FICTICIO de ponta a ponta e versionado (spec 1
-# §9.3) — hoje sao dois:
+# §9.3) — hoje sao tres:
 #   - profiles/delphi/  o perfil de referencia da plataforma (Aurora Fibra).
 #   - profiles/morada/  a bateria de teste cego da POC da Morada: o imovel,
 #     o contexto e os criterios sao inventados, sem nenhum dado real de
 #     cliente. Fica versionado de proposito para rodar em outra maquina —
 #     quem monta a bateria nem sempre tem o modelo local para gerar/julgar.
+#   - profiles/morada-controle/  tres casos ficticios para o controle de
+#     identidade e a demonstracao curta; nao sustenta conclusao estatistica.
 /profiles/*
 !/profiles/delphi/
 !/profiles/delphi/**
 !/profiles/morada/
 !/profiles/morada/**
 /profiles/morada/ferramentas.json
+!/profiles/morada-controle/
+!/profiles/morada-controle/**
 
 # Briefs para ferramenta de design, e rascunho de spec. Ficam fora do
 # versionamento: sao material de trabalho endereçado a um agente externo, com
@@ -117,3 +121,9 @@ node_modules/
 # pasta inteira sairia do versionamento em silencio.
 /assets/
 /conversations/
+
+# Worktrees de agente e nota de retomada. A SKILL de operacao (`.claude/skills/`)
+# e versionada de proposito: ela viaja com o repositorio e e o que permite a
+# proxima pessoa — ou o proximo agente — subir a plataforma sem tutor.
+/.claude/worktrees/
+/.claude/RESUME.md

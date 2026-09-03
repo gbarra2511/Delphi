@@ -4,10 +4,7 @@ import {
   ArenaIcon,
   ChevronRightIcon,
   DocsIcon,
-  FileIcon,
-  GaugeIcon,
-  LayersIcon,
-  MessageIcon,
+  HubIcon,
   RelayIcon,
   RunsIcon,
   SettingsIcon,
@@ -16,7 +13,7 @@ import type { SetupStatus } from "../features/setup/api";
 import { useT, type Dicionario } from "../shared/i18n";
 
 /**
- * Navegação lateral, agrupada pelo método.
+ * Navegação lateral: CINCO destinos, lista plana.
  *
  * **Cada item carregava uma linha de dica, e agora não carrega.** A mudança
  * parece regressão e é o contrário: as dicas existiam porque nada mais
@@ -27,6 +24,28 @@ import { useT, type Dicionario } from "../shared/i18n";
  *
  * O que sobrou por item: um glifo, um rótulo, e um número quando ele significa
  * trabalho parado. Nada mais cabe numa coluna de 224px sem virar leitura.
+ *
+ * ## Eram oito itens em dois grupos, e cinco deles não passavam no teste básico
+ *
+ * "Relay", "Probe/Bench", "Conversations", "Assets" e um segundo "Routing":
+ * ninguém que abre a plataforma pela primeira vez sabe o que qualquer um deles
+ * faz. A causa não é o rótulo, é o CRITÉRIO — a barra estava organizada pelo que
+ * o sistema TEM (uma tela por feature, uma feature por diretório) e não pelo que
+ * a pessoa QUER FAZER. Escolher um modelo, comparar dois, rotear, estudar o
+ * resultado, rotular: são cinco intenções, e as outras três telas são degraus
+ * DENTRO de uma delas, não irmãs delas.
+ *
+ * Nenhuma tela some. `/probe` entra por Models — "este modelo serve para quê?" é
+ * pergunta sobre o modelo —, `/conversations` entra por Arena e por Routing, que
+ * é de onde as conversas saem, e `/assets` entra por Ferramentas.
+ *
+ * ## Sem títulos de grupo
+ *
+ * O próprio arquivo já tinha o argumento, escrito para o grupo "Preparo": um
+ * cabeçalho de seção é peso morto quando anuncia pouca coisa. Com cinco itens
+ * numa lista só, dois cabeçalhos gastariam duas linhas de cinza claro para
+ * dividir cinco linhas em três e duas — e a divisão que eles anunciavam era
+ * justamente a que parou de valer.
  */
 
 type Item = {
@@ -37,8 +56,6 @@ type Item = {
   contagem?: number;
 };
 
-type Grupo = { titulo: string; itens: Item[] };
-
 export type ContagensDaNavegacao = {
   /** Rodadas julgadas sem relatório — o passo que falta com mais frequência. */
   semAnalise: number;
@@ -46,65 +63,58 @@ export type ContagensDaNavegacao = {
   semGoldSet: number;
 };
 
-function grupos(c: ContagensDaNavegacao | null, t: Dicionario): Grupo[] {
+/**
+ * A ordem é a do MÉTODO, e ela também ensina.
+ *
+ * Escolher os modelos vem primeiro porque sem eles nada roda; comparar e rotear
+ * são as duas coisas que se fazem com modelos escolhidos; estudar o resultado e
+ * rotular vêm depois porque dependem de já haver rodada em disco.
+ */
+function itens(c: ContagensDaNavegacao | null, t: Dicionario): Item[] {
   return [
-    {
-      titulo: t.nav.grupoEstudo,
-      itens: [
-        {
-          to: "/runs",
-          label: t.nav.runs,
-          icon: RunsIcon,
-          contagem: c?.semAnalise,
-        },
-        {
-          to: "/annotate",
-          label: t.nav.label,
-          icon: AnnotateIcon,
-          contagem: c?.semGoldSet,
-        },
-        { to: "/routing", label: t.nav.routing, icon: LayersIcon },
-      ],
-    },
-    {
-      titulo: t.nav.grupoExplorar,
-      itens: [
-        { to: "/arena", label: t.nav.arena, icon: ArenaIcon },
-        /*
-         * "Relay" — o roteamento ao vivo.
-         *
-         * O nome descreve o mecanismo em vez de nomear a feature: num revezamento
-         * o bastao passa de um corredor para o outro SEM parar a corrida, que e
-         * exatamente o que acontece quando o roteador entrega o turno ao modelo
-         * remoto levando o contexto junto. "Routing" ja e a tela que MEDE a
-         * curva; usar a mesma palavra nas duas faria a navegacao ter dois itens
-         * que parecem o mesmo lugar.
-         */
-        { to: "/relay", label: t.nav.relay, icon: RelayIcon },
-        /*
-         * "Probe" saiu. Ele nomeava o ato de sondar e nao dizia o que a tela
-         * entrega: um lote de casos rodado rapido, sem swap, sem juri e sem
-         * bootstrap — modelo na bancada. "Bench" carrega as duas leituras que
-         * importam, bancada e benchmark, e diz que o resultado nao sai publicado.
-         */
-        { to: "/probe", label: t.nav.bench, icon: GaugeIcon },
-        /*
-         * `t.nav.*`, como todo item desta barra — e nao o titulo da propria
-         * tela, que foi a primeira tentativa. A vitrine da pagina inicial
-         * espelha a barra ATRAVES do bloco `nav` (ver `AppPreview`), entao um
-         * item que busca o nome em outro lugar sai da barra e nao chega la.
-         */
-        { to: "/conversations", label: t.nav.conversas, icon: MessageIcon },
-        { to: "/assets", label: t.nav.ativos, icon: FileIcon },
-      ],
-    },
     /*
-     * Não há grupo "Preparo".
+     * Models morava em `/config/models`, e o endereço afirmava algo falso: que
+     * escolher o modelo é ajuste de preferência. É o primeiro trabalho de
+     * verdade da plataforma — sem os dois assentos de pé, todas as outras telas
+     * são decorativas —, e enterrá-lo atrás de "Configuração" fazia a primeira
+     * visita começar procurando.
      *
-     * Configuração saiu da lista e foi para o pé, em preto — ver
-     * `Configuracao` abaixo. Um grupo com um item só é um cabeçalho de seção
-     * gasto para anunciar uma linha.
+     * `Boxes` é o mesmo glifo do catálogo de pesos: uma pilha de caixas é o que
+     * um repositório de modelo é.
      */
+    { to: "/models", label: t.nav.models, icon: HubIcon },
+    { to: "/arena", label: t.nav.arena, icon: ArenaIcon },
+    /*
+     * Um item "Routing", e antes eram dois: `/relay` ("Relay") e `/routing`
+     * ("Routing"). O comentário antigo defendia o par com o argumento de que
+     * "revezamento" nomeia o mecanismo — o bastão passa sem parar a corrida — e
+     * de que usar a mesma palavra nas duas faria a navegação ter dois itens que
+     * parecem o mesmo lugar. O argumento estava certo sobre o sintoma e errado
+     * sobre a cura: eles PARECIAM o mesmo lugar porque, para quem navega, são o
+     * mesmo lugar. Roteamento é um assunto, não duas features; a curva de
+     * deferral é uma medição feita dentro dele, e agora mora em `/routing/curve`.
+     *
+     * `Shuffle` fica: duas setas que trocam de faixa é o desenho do que a tela
+     * faz. `Layers`, que era da curva, deixa de aparecer na barra.
+     */
+    { to: "/routing", label: t.nav.relay, icon: RelayIcon },
+    /*
+     * `/runs` continua sendo `/runs` — a URL está documentada no README como a
+     * que se cola num chat —, mas o rótulo virou "Study". "Runs" nomeava o
+     * diretório em disco; "Study" nomeia o que se vem fazer aqui.
+     */
+    {
+      to: "/runs",
+      label: t.nav.runs,
+      icon: RunsIcon,
+      contagem: c?.semAnalise,
+    },
+    {
+      to: "/annotate",
+      label: t.nav.label,
+      icon: AnnotateIcon,
+      contagem: c?.semGoldSet,
+    },
   ];
 }
 
@@ -316,20 +326,17 @@ export function AppSidebar({
       className={`flex h-full flex-col bg-sunken ${compacto ? "w-16" : "w-60"}`}
     >
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin px-2 pb-3 pt-1">
-        {grupos(contagens, t).map((grupo, i) => (
-          <div key={grupo.titulo} className={i > 0 ? "mt-5" : ""}>
-            {!compacto && (
-              <p className="px-3 pb-1 pt-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-                {grupo.titulo}
-              </p>
-            )}
-            <div className="space-y-0.5">
-              {grupo.itens.map((item) => (
-                <ItemLink key={item.to} item={item} compacto={compacto} />
-              ))}
-            </div>
-          </div>
-        ))}
+        {/*
+          Uma lista, sem envelope de grupo. O `space-y` continua sendo `0.5`
+          porque a distância entre itens é a mesma de antes — o que sumiu foi o
+          salto de `mt-5` que separava os dois grupos, e ele sumiu junto com a
+          divisão que existia para anunciar.
+        */}
+        <div className="space-y-0.5">
+          {itens(contagens, t).map((item) => (
+            <ItemLink key={item.to} item={item} compacto={compacto} />
+          ))}
+        </div>
       </div>
 
       {/*
@@ -341,10 +348,10 @@ export function AppSidebar({
       {/*
         O PASSO A PASSO, acima de Configuração e em voz baixa.
 
-        Ele não entra nos grupos porque não é destino de trabalho: `Study` produz
-        artefato publicável e `Explore` se olha sem publicar; documentação não é
-        nenhum dos dois. Fica no pé, onde o olho vai quando não sabe o que fazer
-        em seguida — que é exatamente quando ela serve.
+        Ele não entra na lista porque não é destino de trabalho: os cinco itens
+        acima são coisas que se FAZEM, e documentação é o que se lê quando não se
+        sabe qual delas fazer. Fica no pé, onde o olho vai quando não sabe o que
+        fazer em seguida — que é exatamente quando ela serve.
 
         E é `ghost`, não preto: preto nesta aplicação é a ação que ela EXIGE, e
         só Configuração é. Duas coisas pretas no mesmo pé fariam as duas

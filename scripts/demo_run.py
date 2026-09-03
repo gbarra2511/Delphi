@@ -312,9 +312,9 @@ def main() -> int:
         linha = f"  {spec['sufixo']:<14}"
 
         if not spec["analisar"]:
-            # `quick` e recusado pelo `analyze` de proposito (ordem unica, sem
-            # juri), e o run sem analise existe para a tela mostrar o estado
-            # vazio com o comando que falta rodar.
+            # `quick` e recusado pelo `analyze` de proposito por estar marcado
+            # como nao publicavel; o run sem analise existe para a tela mostrar
+            # o estado vazio com o comando que falta rodar.
             print(linha + "sem relatorio" + (" · modo rapido" if spec["quick"] else ""))
             continue
 

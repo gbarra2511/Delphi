@@ -19,9 +19,8 @@ import type { AssentoDoJuri } from "../api";
  * ## Por que aqui, e não na Arena
  *
  * Os dois modelos da Arena vêm de `models.yaml`: `/api/chat` só aceita as chaves
- * configuradas, e trocá-las exige reescrever o arquivo e reiniciar o servidor.
- * Isso está **certo** — a Arena existe para prever os dois candidatos do estudo,
- * não para ser playground.
+ * configuradas, e trocá-las passa pelo seletor de assentos. A Arena existe para
+ * prever os dois candidatos do estudo, não para ser playground.
  *
  * O júri é o oposto: `/api/jury` aceita `provider` + `model` arbitrários, porque
  * um jurado não é candidato e não precisa entrar em `models.yaml`. Então é aqui
@@ -49,6 +48,8 @@ type ProvedorDoCatalogo = {
   can_be_juror: boolean;
 };
 
+const nomeCanonico = (nome: string) => nome.replace(/:latest$/, "");
+
 export function Convocacao({
   aoConvocar,
   ocupado,
@@ -75,12 +76,16 @@ export function Convocacao({
         modelosApi.instalados(),
         json<ProvedorConfigurado[]>("/api/credentials"),
         json<{ providers: ProvedorDoCatalogo[] }>("/api/credentials/catalog"),
-        // O FOUNDRY TEM SLOT PROPRIO, e por isso nao aparece em
+        // O FOUNDRY TEM SLOTS PROPRIOS, e por isso nao aparece em
         // `/api/credentials`: aquela lista sai de `delphi.backends.PROVIDERS`,
-        // que tem tres entradas. Sem esta quarta chamada, um Foundry ligado e
-        // funcionando nao apareceria como assento disponivel — e ele e o unico
-        // jurado remoto que esta maquina tem.
-        json<{ configured: boolean }>("/api/credentials/foundry"),
+        // que tem tres entradas. Sem estas chamadas, os deployments da PoC
+        // estariam configurados na tela de Judge e invisiveis justamente aqui.
+        json<{ configured: boolean; model: string }>(
+          "/api/credentials/foundry"
+        ),
+        json<{ configured: boolean; model: string | null }>(
+          "/api/credentials/compat"
+        ),
       ]),
     []
   );
@@ -90,7 +95,7 @@ export function Convocacao({
 
   const disponiveis = useMemo(() => {
     if (recurso.status !== "ready") return [];
-    const [locais, credenciais, catalogo, foundry] = recurso.data;
+    const [locais, credenciais, catalogo, foundry, compat] = recurso.data;
     const porNome = new Map(catalogo.providers.map((p) => [p.provider, p]));
 
     // Remotos que TÊM credencial e podem ser jurados. Oferecer um provedor sem
@@ -122,6 +127,23 @@ export function Convocacao({
         ]
       : [];
 
+    const doCompat = compat.configured
+      ? [
+          {
+            chave: "foundry-openai",
+            rotulo:
+              porNome.get("foundry-openai")?.label ??
+              "OpenAI via Microsoft Foundry",
+            familia: porNome.get("foundry-openai")?.family ?? null,
+            assento: {
+              provider: "foundry-openai",
+              model: compat.model,
+            } as AssentoDoJuri,
+            local: false,
+          },
+        ]
+      : [];
+
     // Locais: TODOS, mesmo sem `.gguf` resolvido. Um jurado não entra no
     // estudo — ele só precisa responder —, então a exigência de arquivo que
     // vale para candidato não vale aqui.
@@ -137,7 +159,7 @@ export function Convocacao({
       local: true,
     }));
 
-    return [...remotos, ...doFoundry, ...daMaquina];
+    return [...remotos, ...doFoundry, ...doCompat, ...daMaquina];
   }, [recurso]);
 
   /*
@@ -152,15 +174,20 @@ export function Convocacao({
   const assentosDosCandidatos = useMemo(() => {
     if (recurso.status !== "ready") return [];
     const [locais] = recurso.data;
-    const porNome = new Map(locais.map((m: ModeloLocal) => [m.name, m.family]));
+    const porNome = new Map(
+      locais.map((m: ModeloLocal) => [nomeCanonico(m.name), m.family])
+    );
     return candidatos.map((c) => ({
       provider: "ollama",
       model: c.ollama_name,
-      family: porNome.get(c.ollama_name) ?? null,
+      family: porNome.get(nomeCanonico(c.ollama_name)) ?? null,
     })) satisfies AssentoDoJuri[];
   }, [recurso, candidatos]);
 
   const candidatoSemFamilia = assentosDosCandidatos.some((c) => !c.family);
+  const familiasDosCandidatos = new Set(
+    assentosDosCandidatos.map((c) => c.family).filter(Boolean)
+  );
 
   if (recurso.status === "loading") {
     return <Skeleton className="h-24 rounded-2xl" />;
@@ -187,13 +214,13 @@ export function Convocacao({
           <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
             {t.juri.semJuradosDica}
           </p>
-          <Link to="/config/keys">
+          <Link to="/config/judge">
             <ActionButton
               variant="outline"
               size="sm"
               icon={<KeyIcon size={14} />}
             >
-              {t.procedencia.apiBotao}
+              {t.config.juiz}
             </ActionButton>
           </Link>
         </div>
@@ -201,12 +228,20 @@ export function Convocacao({
         <div className="flex flex-wrap gap-1.5">
           {disponiveis.map((d) => {
             const ativo = escolhidos[d.chave] !== undefined;
+            const mesmaFamiliaDoCandidato = Boolean(
+              d.familia && familiasDosCandidatos.has(d.familia)
+            );
             return (
               <button
                 key={d.chave}
                 type="button"
                 aria-pressed={ativo}
-                disabled={ocupado}
+                disabled={ocupado || mesmaFamiliaDoCandidato}
+                title={
+                  mesmaFamiliaDoCandidato
+                    ? t.juri.juradoDaFamiliaDoCandidato(d.familia ?? "")
+                    : undefined
+                }
                 onClick={() =>
                   setEscolhidos((atual) => {
                     const copia = { ...atual };
@@ -261,6 +296,14 @@ export function Convocacao({
           </StatusBadge>
         )}
       </div>
+
+      {disponiveis.some(
+        (d) => d.familia && familiasDosCandidatos.has(d.familia)
+      ) && (
+        <p className="max-w-[70ch] text-2xs leading-relaxed text-secondary">
+          {t.juri.familiasDosCandidatosDesabilitadas}
+        </p>
+      )}
 
       {candidatoSemFamilia && (
         <p className="max-w-[70ch] text-2xs leading-relaxed text-degraded-fg">

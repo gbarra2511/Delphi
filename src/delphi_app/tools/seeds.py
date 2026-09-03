@@ -69,7 +69,13 @@ SEED_TOOLS: list[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "nome": {"type": "string", "description": "Nome do plano"},
+                "nome": {
+                    "type": "string",
+                    "description": (
+                        "Nome comercial exato do plano. Omitir quando o cliente "
+                        "nao tiver preferencia por nome."
+                    ),
+                },
                 "preco": {"type": "number", "description": "Preco maximo em reais"},
                 "velocidade": {"type": "string", "description": "Velocidade desejada"},
             },

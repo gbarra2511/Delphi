@@ -1,6 +1,10 @@
-import { listarRuns, type RunListing } from "../../shared/lib/runs";
+import {
+  listarRuns,
+  runDeDemonstracao,
+  type RunListing,
+} from "../../shared/lib/runs";
 import { setupApi, type SetupStatus } from "../../features/setup/api";
-import { json } from "../../shared/lib/http";
+import { judgeApi, type JudgeInfo } from "../../features/judge/api";
 
 /**
  * O estado da plataforma, reunido de três rotas que já existiam.
@@ -15,14 +19,6 @@ import { json } from "../../shared/lib/http";
  * não saibam — ela precisa saber tudo AO MESMO TEMPO, que é justamente o que
  * nenhuma delas fazia.
  */
-
-type JuizBruto = {
-  available: boolean;
-  provider: string | null;
-  provider_label: string;
-  reason: string | null;
-  providers: { name: string; label: string; configured: boolean }[];
-};
 
 export type EstadoDoJuiz = {
   disponivel: boolean;
@@ -49,13 +45,22 @@ export type Panorama = {
 };
 
 export async function carregarPanorama(): Promise<Panorama> {
-  const [setup, runs, bateria] = await Promise.all([
+  /*
+   * O estado do juiz saiu de `/api/eval/battery` e virou `judgeApi.status()`.
+   *
+   * Aquela rota devolvia a lista de casos da bateria do Bench COM o estado do
+   * juiz dentro, e as duas coisas nunca tiveram relação: o Bench foi removido, e
+   * o estado do juiz continua com três consumidores. Aqui só o segundo
+   * interessava, e a tela inicial carregava a bateria inteira para ler seis
+   * campos dela.
+   */
+  const [setup, runs, juiz] = await Promise.all([
     setupApi.status(),
     listarRuns(),
-    json<{ judge: JuizBruto }>("/api/eval/battery"),
+    judgeApi.status(),
   ]);
 
-  const j = bateria.judge;
+  const j: JudgeInfo = juiz;
   const familias = j.providers.filter((p) => p.configured).length;
 
   return {
@@ -95,6 +100,7 @@ export type Passo = {
 };
 
 export function proximoPasso(p: Panorama): Passo {
+  const runs = p.runs.filter((run) => !runDeDemonstracao(run));
   if (!p.setup.ollama.available) {
     return {
       id: "ollama",
@@ -112,12 +118,14 @@ export function proximoPasso(p: Panorama): Passo {
       titulo: "Pick the two models",
       porque:
         "Delphi compares two. Each needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
-      para: "/config/models",
+      // `/models`, e nao mais `/config/models`: o passo bloqueante tem de levar
+      // ao destino final, nao a um redirecionamento.
+      para: "/models",
       bloqueio: true,
     };
   }
 
-  if (p.runs.length === 0) {
+  if (runs.length === 0) {
     return {
       id: "gerar",
       titulo: "Generate the first run",
@@ -127,7 +135,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const semJulgar = p.runs.filter((r) => r.stage === "generated");
+  const semJulgar = runs.filter((r) => r.stage === "generated");
   if (semJulgar.length > 0) {
     if (!p.juiz.disponivel) {
       return {
@@ -148,7 +156,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const julgadoSemGold = p.runs.filter(
+  const julgadoSemGold = runs.filter(
     (r) => r.stage === "judged" && r.counts.annotations === 0
   );
   if (julgadoSemGold.length > 0) {
@@ -161,7 +169,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const semAnalise = p.runs.filter((r) => r.stage === "judged");
+  const semAnalise = runs.filter((r) => r.stage === "judged");
   if (semAnalise.length > 0) {
     return {
       id: "analisar",
@@ -172,7 +180,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const analisado = p.runs.find((r) => r.stage === "analyzed");
+  const analisado = runs.find((r) => r.stage === "analyzed");
   return {
     id: "ler",
     titulo: "Read the report",

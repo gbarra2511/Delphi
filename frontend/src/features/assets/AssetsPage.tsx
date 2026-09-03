@@ -1,13 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  assetsApi,
-  bytesDoAtivo,
-  pesoDoAtivo,
-  RecusaDeEnvio,
-  type Ativo,
-} from "./api";
+import { assetsApi, pesoDoAtivo, RecusaDeEnvio, type Ativo } from "./api";
 import { useResource } from "../../shared/lib/useResource";
 import { AUSENTE, contagem, hashCurto } from "../../shared/lib/format";
 import {
@@ -19,6 +13,7 @@ import {
   FileIcon,
   Hash,
   IconButton,
+  MiniaturaDeAtivo,
   PageContainer,
   PageHeader,
   Skeleton,
@@ -46,6 +41,156 @@ import { useT } from "../../shared/i18n";
 /** Quantos ativos por página. O teto do servidor é 200. */
 const POR_PAGINA = 60;
 
+/**
+ * Catalogar: dizer que ESTE ativo é a ordem N de um imóvel.
+ *
+ * ## Por que mora aqui e não numa tela nova
+ *
+ * É o único caminho pelo qual uma foto chega a uma conversa. `discoverAvailableMedias`
+ * lista ordens, `present_property` recebe as ordens escolhidas, e o catálogo é o
+ * que transforma o número numa imagem — sem ele, ordem 3 é um índice apontando
+ * para nada. Uma tela separada faria "subir" e "dizer o que é" ficarem a dois
+ * cliques uma da outra, e a segunda seria a esquecida: subir sem catalogar
+ * produz exatamente o estado de hoje, o acervo cheio e a conversa sem imagem.
+ *
+ * ## Os quatro campos são obrigatórios
+ *
+ * `tipo` e `categoria` são o `T` e o `C` da linha que o modelo lê. Um default
+ * aqui inventaria metade do que ele vai ler, e a rodada mediria leitura de um
+ * catálogo que ninguém escreveu.
+ */
+function Catalogar({ sha }: { sha: string }) {
+  const t = useT();
+  const [aberto, setAberto] = useState(false);
+  const [imovel, setImovel] = useState("");
+  const [ordem, setOrdem] = useState("");
+  const [tipo, setTipo] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  /*
+    O IMÓVEL que este cartão acabou de catalogar, e por que ele fica na tela.
+
+    Catalogar um ativo aqui é digitar dentro de um objeto sem vê-lo: não se sabe
+    quais ordens o imóvel já tem, nem que categorias as irmãs receberam. A visão
+    por imóvel é onde isso se vê — e o `toast` some em segundos, o que faz o
+    caminho até ela depender de a pessoa já saber que ela existe.
+  */
+  const [catalogado, setCatalogado] = useState<string | null>(null);
+
+  const campo =
+    "min-w-0 rounded-lg border border-default bg-page px-2.5 py-1.5 text-xs text-primary placeholder:text-tertiary";
+
+  async function vincular() {
+    const n = Number.parseInt(ordem, 10);
+    if (!imovel.trim() || !tipo.trim() || !categoria.trim() || !(n >= 1)) {
+      toast.error(t.armazenamento.ativos.catalogarIncompleto);
+      return;
+    }
+    setSalvando(true);
+    try {
+      await assetsApi.catalogar({
+        property_id: imovel.trim(),
+        ordem: n,
+        tipo: tipo.trim(),
+        categoria: categoria.trim(),
+        asset_sha: sha,
+      });
+      toast.success(t.armazenamento.ativos.catalogarPronto(imovel.trim(), n));
+      setCatalogado(imovel.trim());
+      setAberto(false);
+    } catch (err) {
+      // A frase da tela E a mensagem do servidor: a primeira diz o que houve, a
+      // segunda traz o motivo exato, que só o servidor conhece.
+      toast.error(
+        `${t.armazenamento.ativos.catalogarFalhou} ${(err as Error).message}`
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <ActionButton
+          variant="outline"
+          size="sm"
+          onClick={() => setAberto(true)}
+          title={t.armazenamento.ativos.catalogarDica}
+        >
+          {t.armazenamento.ativos.catalogar}
+        </ActionButton>
+        {catalogado && (
+          <Link
+            to={`/config/tools?property=${encodeURIComponent(catalogado)}`}
+            className="text-xs font-medium text-accent hover:underline"
+          >
+            {t.armazenamento.ativos.verCatalogo(catalogado)}
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2 rounded-lg bg-sunken p-3">
+      <p className="m-0 text-2xs leading-relaxed text-secondary">
+        {t.armazenamento.ativos.catalogarDica}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          value={imovel}
+          autoFocus
+          spellCheck={false}
+          onChange={(e) => setImovel(e.target.value)}
+          aria-label={t.armazenamento.ativos.catalogarImovel}
+          placeholder={t.armazenamento.ativos.catalogarImovel}
+          className={campo}
+        />
+        <input
+          value={ordem}
+          inputMode="numeric"
+          onChange={(e) => setOrdem(e.target.value)}
+          aria-label={t.armazenamento.ativos.catalogarOrdem}
+          placeholder={t.armazenamento.ativos.catalogarOrdem}
+          className={campo}
+        />
+        <input
+          value={tipo}
+          spellCheck={false}
+          onChange={(e) => setTipo(e.target.value)}
+          aria-label={t.armazenamento.ativos.catalogarTipo}
+          placeholder={t.armazenamento.ativos.catalogarTipo}
+          className={campo}
+        />
+        <input
+          value={categoria}
+          onChange={(e) => setCategoria(e.target.value)}
+          aria-label={t.armazenamento.ativos.catalogarCategoria}
+          placeholder={t.armazenamento.ativos.catalogarCategoria}
+          className={campo}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <ActionButton
+          size="sm"
+          loading={salvando}
+          onClick={() => void vincular()}
+        >
+          {t.armazenamento.ativos.catalogarSalvar}
+        </ActionButton>
+        <ActionButton
+          variant="ghost"
+          size="sm"
+          onClick={() => setAberto(false)}
+        >
+          {t.comum.cancelar}
+        </ActionButton>
+      </div>
+    </div>
+  );
+}
+
 function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
   const t = useT();
 
@@ -59,18 +204,20 @@ function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
   return (
     <DataCard padding="none" className="overflow-hidden">
       {/*
-        `loading="lazy"` porque a grade pode ter centenas de linhas e o
-        navegador buscaria todas de uma vez. `object-contain` sobre fundo
-        rebaixado: `cover` cortaria a imagem, e uma miniatura que corta faz
-        duas fotos diferentes parecerem a mesma.
+        `MiniaturaDeAtivo` e não um `<img>` cru: ela é quem trata digest sem
+        bytes — o estado que a rota devolve como 404 quando alguém apagou
+        `DELPHI_ASSETS_DIR` sem apagar o banco. Cru, o navegador desenhava o
+        ícone de imagem quebrada, que lê como defeito da tela.
+
+        `object-contain` sobre fundo rebaixado: `cover` cortaria a imagem, e uma
+        miniatura que corta faz duas fotos diferentes parecerem a mesma.
       */}
-      <img
-        src={bytesDoAtivo(ativo.sha256)}
+      <MiniaturaDeAtivo
+        sha={ativo.sha256}
         alt={t.armazenamento.ativos.miniaturaAlt(
           ativo.source ?? hashCurto(ativo.sha256)
         )}
-        loading="lazy"
-        className="aspect-[4/3] w-full bg-sunken object-contain"
+        className="aspect-[4/3] w-full"
       />
 
       <div className="min-w-0 space-y-2 p-4">
@@ -106,6 +253,8 @@ function CartaoDeAtivo({ ativo }: { ativo: Ativo }) {
             onClick={copiar}
           />
         </div>
+
+        <Catalogar sha={ativo.sha256} />
       </div>
     </DataCard>
   );
@@ -259,7 +408,16 @@ export function AssetsPage() {
   return (
     <PageContainer maxWidth="wide">
       <PageHeader
-        eyebrow={t.armazenamento.ativos.secao}
+        eyebrow={t.nav.settings}
+        /*
+          O caminho de volta, porque o acervo saiu da barra lateral.
+
+          Ele entra por Ferramentas: as imagens sao o dado devolvido por
+          `discoverAvailableMedias` e `present_property`. Uma tela sem item de
+          menu e sem "Back" seria um beco.
+        */
+        backTo="/config/tools"
+        backLabel={t.config.ferramentas}
         title={t.armazenamento.ativos.titulo}
         description={t.armazenamento.ativos.descricao}
         meta={
@@ -300,7 +458,7 @@ export function AssetsPage() {
           <p className="text-sm text-secondary">
             {t.armazenamento.comum.indisponivelDica}{" "}
             <Link
-              to="/store"
+              to="/config/storage"
               className="font-medium text-accent hover:underline"
             >
               {t.armazenamento.comum.irParaArmazenamento}

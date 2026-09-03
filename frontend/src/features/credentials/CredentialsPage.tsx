@@ -174,6 +174,7 @@ function Linha({
           existe uma terceira cópia que ninguém controla.
         */}
         <input
+          name={`credential-${p.provider}`}
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -208,6 +209,7 @@ function Linha({
 
       <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-secondary">
         <input
+          name={`persist-${p.provider}`}
           type="checkbox"
           checked={persistir}
           onChange={(e) => setPersistir(e.target.checked)}
@@ -256,8 +258,16 @@ function SlotCompativel({
 }) {
   const recurso = useResource(() => credentialsApi.compat(), []);
   const [slot, setSlot] = useState<SlotCompat | null>(null);
-  const [provedor, setProvedor] = useState("");
+  // A PoC usa o deployment OpenAI do Foundry. Deixá-lo selecionado elimina
+  // uma decisão sem valor na hora da apresentação, sem impedir a troca para
+  // outro endpoint compatível.
+  const [provedor, setProvedor] = useState(() =>
+    catalogo.providers.some((p) => p.provider === "foundry-openai")
+      ? "foundry-openai"
+      : ""
+  );
   const [modelo, setModelo] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
   const [chave, setChave] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
@@ -273,14 +283,22 @@ function SlotCompativel({
   const atual = slot ?? (recurso.status === "ready" ? recurso.data : null);
 
   async function ligar() {
-    if (!escolhido || !chave.trim() || !modelo.trim() || ocupado) return;
+    if (
+      !escolhido ||
+      !chave.trim() ||
+      !modelo.trim() ||
+      (!escolhido.base_url && !baseUrl.trim()) ||
+      ocupado
+    )
+      return;
     setOcupado(true);
     try {
       setSlot(
         await credentialsApi.ligarCompat(
           escolhido.provider,
           chave,
-          modelo.trim()
+          modelo.trim(),
+          baseUrl.trim() || undefined
         )
       );
       setChave("");
@@ -308,9 +326,6 @@ function SlotCompativel({
     <DataCard padding="md" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="text-base font-semibold text-primary">
-            {t.chaves.compatTitulo}
-          </h3>
           {atual?.configured ? (
             <StatusBadge status="decisivo" size="sm">
               {atual.label ?? t.chaves.salva}
@@ -325,7 +340,9 @@ function SlotCompativel({
       </div>
 
       <p className="max-w-[70ch] text-sm leading-relaxed text-secondary">
-        {t.chaves.compatDescricao}
+        {escolhido?.provider === "foundry-openai"
+          ? t.chaves.compatFoundryDescricao
+          : t.chaves.compatDescricao}
       </p>
 
       {atual?.configured ? (
@@ -358,8 +375,12 @@ function SlotCompativel({
                 {t.chaves.compatProvedor}
               </span>
               <select
+                name="compat-provider"
                 value={provedor}
-                onChange={(e) => setProvedor(e.target.value)}
+                onChange={(e) => {
+                  setProvedor(e.target.value);
+                  setBaseUrl("");
+                }}
                 className="w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary"
               >
                 <option value="">{t.chaves.compatEscolha}</option>
@@ -374,12 +395,19 @@ function SlotCompativel({
 
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-secondary">
-                {t.chaves.compatModelo}
+                {escolhido?.provider === "foundry-openai"
+                  ? t.chaves.compatDeployment
+                  : t.chaves.compatModelo}
               </span>
               <input
+                name="compat-model"
                 value={modelo}
                 onChange={(e) => setModelo(e.target.value)}
-                placeholder={t.chaves.compatModeloPlaceholder}
+                placeholder={
+                  escolhido?.provider === "foundry-openai"
+                    ? t.chaves.compatDeploymentPlaceholder
+                    : t.chaves.compatModeloPlaceholder
+                }
                 spellCheck={false}
                 className="mono w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary placeholder:text-tertiary"
               />
@@ -400,8 +428,29 @@ function SlotCompativel({
             </p>
           )}
 
+          {escolhido && !escolhido.base_url && (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-secondary">
+                {t.chaves.compatBasePersonalizada}
+              </span>
+              <input
+                name="compat-base-url"
+                type="url"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder={t.chaves.compatBasePlaceholder}
+                spellCheck={false}
+                className="mono w-full rounded-lg border border-default bg-page px-3 py-2 text-sm text-primary placeholder:text-tertiary"
+              />
+              <span className="mt-1.5 block max-w-[70ch] text-2xs leading-relaxed text-tertiary">
+                {t.chaves.compatBasePersonalizadaDica}
+              </span>
+            </label>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
             <input
+              name="compat-api-key"
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -420,7 +469,11 @@ function SlotCompativel({
               size="md"
               icon={<CheckIcon size={15} />}
               disabled={
-                !escolhido || !chave.trim() || !modelo.trim() || ocupado
+                !escolhido ||
+                !chave.trim() ||
+                !modelo.trim() ||
+                ocupado ||
+                (!escolhido.base_url && !baseUrl.trim())
               }
               onClick={() => void ligar()}
             >
@@ -429,19 +482,27 @@ function SlotCompativel({
           </div>
 
           <p className="max-w-[70ch] text-2xs leading-relaxed text-tertiary">
-            {t.chaves.compatModeloDica}
+            {escolhido?.provider === "foundry-openai"
+              ? t.chaves.compatDeploymentDica
+              : t.chaves.compatModeloDica}
           </p>
         </div>
       )}
 
       <ul className="max-w-[70ch] space-y-1.5 border-t border-default pt-3 text-xs leading-relaxed text-secondary">
-        <li>{t.chaves.compatUmSo}</li>
+        {escolhido?.provider !== "foundry-openai" && (
+          <li>{t.chaves.compatUmSo}</li>
+        )}
         <li>
           <strong className="font-semibold text-primary">
-            {t.chaves.compatNaoJurado}
+            {escolhido?.can_be_juror
+              ? t.chaves.compatDiretoJurado
+              : t.chaves.compatNaoJurado}
           </strong>
         </li>
-        <li>{t.chaves.compatGratisAviso}</li>
+        {(!escolhido || escolhido.free_tier) && (
+          <li>{t.chaves.compatGratisAviso}</li>
+        )}
       </ul>
     </DataCard>
   );
@@ -520,9 +581,6 @@ function CartaoDoFoundry({
     <DataCard padding="md" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="text-base font-semibold text-primary">
-            {t.chaves.foundryTitulo}
-          </h3>
           {atual?.configured ? (
             <StatusBadge
               status={doShell ? "dado" : "decisivo"}
@@ -584,6 +642,7 @@ function CartaoDoFoundry({
               {t.chaves.foundryRecurso}
             </span>
             <input
+              name="foundry-resource"
               value={alvo}
               onChange={(e) => setAlvo(e.target.value)}
               placeholder={t.chaves.foundryRecursoPlaceholder}
@@ -597,6 +656,7 @@ function CartaoDoFoundry({
 
           <div className="flex flex-wrap items-center gap-2">
             <input
+              name="foundry-api-key"
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -667,6 +727,17 @@ export function CredentialsPage() {
     <PageContainer maxWidth="prose">
       {cabecalho}
 
+      {/* O caminho da demonstração vem primeiro. Quem abriu esta tela pelo
+          bloqueio da rodada encontra exatamente os dois jurados prometidos,
+          sem atravessar três integrações que não participam da PoC. */}
+      <Secao titulo={t.chaves.foundryTitulo}>
+        <CartaoDoFoundry cat={porNome.get("foundry")} t={t} />
+      </Secao>
+
+      <Secao titulo={t.chaves.compatTitulo}>
+        <SlotCompativel catalogo={catalogo} t={t} />
+      </Secao>
+
       <Secao
         titulo={t.chaves.provedores}
         descricao={t.chaves.provedoresDescricao}
@@ -685,14 +756,6 @@ export function CredentialsPage() {
         <p className="text-2xs text-tertiary">
           {t.chaves.conferido(catalogo.checked_at)}
         </p>
-      </Secao>
-
-      <Secao titulo={t.chaves.foundryTitulo}>
-        <CartaoDoFoundry cat={porNome.get("foundry")} t={t} />
-      </Secao>
-
-      <Secao titulo={t.chaves.compatTitulo}>
-        <SlotCompativel catalogo={catalogo} t={t} />
       </Secao>
 
       {/*

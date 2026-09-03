@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useResource } from "../../shared/lib/useResource";
 import { toolsApi, type Tool } from "./api";
+import { CatalogoDeMidias } from "./CatalogoDeMidias";
 import { useT } from "../../shared/i18n";
 import {
   ActionButton,
@@ -10,6 +12,7 @@ import {
   DataCard,
   DataCardHeader,
   EmptyState,
+  FileIcon,
   PlusIcon,
   ToolsIcon,
   TrashIcon,
@@ -71,6 +74,10 @@ function Contrato({
   parameters: unknown;
   mock: unknown;
 }) {
+  // `useT` faltava neste componente, e por isso os dois textos abaixo estavam
+  // cravados: "Contrato" em portugues dentro de uma interface que sai em ingles
+  // por padrao, e a interpolacao do `semParametro` escrita dentro das aspas.
+  const t = useT();
   return (
     <details className="group overflow-hidden rounded-md bg-sunken">
       <summary className="trace-summary flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-sunken">
@@ -78,11 +85,11 @@ function Contrato({
           size={14}
           className="flex-none transition-transform duration-200 group-open:rotate-90"
         />
-        Contrato
+        {t.ferramentas.contrato}
         <code className="ml-auto truncate font-mono text-tertiary">
           {Object.keys(
             (parameters as Record<string, unknown>)?.properties ?? {}
-          ).join(", ") || "{t.ferramentas.semParametro}"}
+          ).join(", ") || t.ferramentas.semParametro}
         </code>
       </summary>
 
@@ -147,6 +154,12 @@ export function ToolsPage() {
 
 function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   const t = useT();
+  const navegar = useNavigate();
+  // `?property=…` é como a tela de Ativos entrega o imóvel que a pessoa acabou
+  // de catalogar. Sem ele, o atalho de lá desembocaria numa lista onde ela teria
+  // de procurar o que acabou de digitar.
+  const [busca] = useSearchParams();
+  const imovelDaUrl = busca.get("property");
   const [draft, setDraft] = useState(BLANK);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(
     null
@@ -194,6 +207,17 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
     <PageContainer maxWidth="prose">
       <PageHeader
         title={t.ferramentas.titulo}
+        actions={
+          <ActionButton
+            variant="outline"
+            size="sm"
+            icon={<FileIcon size={14} />}
+            title={t.ferramentas.ativosDica}
+            onClick={() => navegar("/assets")}
+          >
+            {t.ferramentas.abrirAtivos}
+          </ActionButton>
+        }
         subtitle={
           tools.length > 0 ? (
             <span className="inline-flex items-center gap-2">
@@ -214,10 +238,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
       />
 
       <p className="max-w-[66ch] text-base leading-relaxed text-secondary">
-        The active set is always identical between the models being compared.
-        The executors are mocked and deterministic — a varying result would
-        invalidate the comparison. What is observed here is <em>which</em> tool
-        each model chose to call, and with which arguments.
+        {t.ferramentas.intro}
       </p>
 
       {tools.length === 0 ? (
@@ -225,7 +246,7 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
           <EmptyState
             icon={<ToolsIcon size={24} strokeWidth={1.75} />}
             title={t.ferramentas.nenhumaTitulo}
-            description="With no tools, the models answer from what they know. Register the first one in the form below."
+            description={t.ferramentas.nenhumaDescricao}
           />
         </DataCard>
       ) : (
@@ -370,6 +391,17 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
           {status && <StatusLine status={status} />}
         </div>
       </DataCard>
+
+      {/*
+        O catálogo de mídias, DEPOIS das ferramentas e não antes.
+
+        A tela declara quais ferramentas existem; o catálogo declara o que duas
+        delas devolvem. A ordem é a da dependência: `discoverAvailableMedias` e
+        `present_property` precisam existir para o catálogo significar alguma
+        coisa, e ler o contrato delas primeiro é o que explica por que a linha
+        abaixo tem a forma que tem.
+      */}
+      <CatalogoDeMidias inicial={imovelDaUrl} />
     </PageContainer>
   );
 }

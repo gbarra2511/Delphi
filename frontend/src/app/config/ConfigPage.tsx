@@ -55,7 +55,17 @@ export function ConfigPage() {
           : null,
     },
     {
-      to: "/config/models",
+      /*
+        Modelos SAIU de `/config/models` e virou `/models`, e o cartão continua
+        aqui apontando para fora.
+
+        Ele não é redundância com a barra lateral: quem chega nesta tela veio
+        conferir se o ambiente está de pé, e o estado do par de assentos é
+        metade dessa resposta. O que não pode é o cartão apontar para o endereço
+        VELHO — `/config/models` agora é um `Navigate`, e passar por ele daria
+        dois saltos de histórico para chegar no mesmo lugar.
+      */
+      to: "/models",
       icon: SettingsIcon,
       titulo: t.config.modelos,
       texto: t.config.modelosTexto,

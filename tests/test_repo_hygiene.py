@@ -62,10 +62,14 @@ def test_only_ficticious_profiles_are_tracked():
     """Perfil de estudo carrega caso derivado de dataset real.
 
     So perfil FICTICIO de ponta a ponta e versionado — a Aurora Fibra nao
-    existe, e o imovel de profiles/morada/ tambem nao. Nenhum dos dois deriva
-    de dado real de cliente.
+    existe, e os imoveis de profiles/morada/ e profiles/morada-controle/
+    tambem nao. Nenhum deles deriva de dado real de cliente.
     """
-    permitidos = ("profiles/delphi/", "profiles/morada/")
+    permitidos = (
+        "profiles/delphi/",
+        "profiles/morada/",
+        "profiles/morada-controle/",
+    )
     perfis = [f for f in _tracked_files() if f.startswith("profiles/")]
     assert all(f.startswith(permitidos) for f in perfis), perfis
 
@@ -210,9 +214,15 @@ def test_every_repo_file_the_readme_cites_exists():
         "models.yaml", "preregistro.yaml", "treino.txt", "tools.json",
         "bateria.json", "profile.yaml", "contexto.md", "rubrica.yaml",
         "rubrica-suficiencia.yaml", "ferramentas.json",
-        # Saidas de run.
+        "profiles/morada/ferramentas.json",
+        # Saidas de run. Existem DENTRO de `runs/<id>/`, nunca na raiz — e a
+        # lista estava incompleta: `deferral.json` e `decisions.jsonl` sao
+        # gravados pelo `route` do mesmo jeito que `report.json` pelo `analyze`,
+        # e o teste os acusava como citacao quebrada quando o README passou a
+        # mencionar de onde vem a curva.
         "report.json", "manifest.json", "cases.jsonl", "samples.jsonl",
-        "verdicts.jsonl", "annotations.jsonl",
+        "verdicts.jsonl", "annotations.jsonl", "deferral.json",
+        "decisions.jsonl",
     }
 
     faltando = sorted(

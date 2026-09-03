@@ -5,6 +5,7 @@ import { IntervalBar } from "./components/IntervalBar";
 import { StageRail } from "./components/StageRail";
 import { useResource } from "../../shared/lib/useResource";
 import { contagem, dataHora, shaCurto } from "../../shared/lib/format";
+import { runDeDemonstracao } from "../../shared/lib/runs";
 import {
   Comando,
   ActionButton,
@@ -98,7 +99,7 @@ function CartaoDeRun({ run }: { run: RunListing }) {
   const t = useT();
   const navegar = useNavigate();
   const { rotulo, carimbo } = partesDoId(run.run_id);
-  const avisos = ressalvas(run);
+  const avisos = ressalvas(run, t);
 
   return (
     <DataCard padding="lg" hoverable>
@@ -191,15 +192,21 @@ function CartaoDeRun({ run }: { run: RunListing }) {
 }
 
 type Filtro = "todos" | "publicavel" | "pendente";
+type Colecao = "estudo" | "exemplos";
 
 export function RunsPage() {
   const t = useT();
   const recurso = useResource(() => runsApi.list(), []);
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [colecao, setColecao] = useState<Colecao>("estudo");
+
+  const todas = recurso.status === "ready" ? recurso.data : [];
+  const exemplos = todas.filter(runDeDemonstracao);
+  const rodadasDoEstudo = todas.filter((r) => !runDeDemonstracao(r));
+  const base = colecao === "exemplos" ? exemplos : rodadasDoEstudo;
 
   const runs = useMemo(() => {
-    if (recurso.status !== "ready") return [];
-    return recurso.data.filter((r) => {
+    return base.filter((r) => {
       if (filtro === "todos") return true;
       // "Publicável" é a condição que a análise exige, não uma preferência:
       // modo rápido e CPU são recusados por `stages/analyze.py`.
@@ -207,18 +214,23 @@ export function RunsPage() {
         return r.stage === "analyzed" && !r.quick && r.using_gpu !== false;
       return r.stage !== "analyzed";
     });
-  }, [recurso, filtro]);
+  }, [base, filtro]);
 
-  const total = recurso.status === "ready" ? recurso.data.length : 0;
-  const semAnalise =
-    recurso.status === "ready"
-      ? recurso.data.filter((r) => r.stage !== "analyzed").length
-      : 0;
+  const total = base.length;
+  const semAnalise = base.filter((r) => r.stage !== "analyzed").length;
 
   return (
     <PageContainer maxWidth="wide">
+      {/*
+        SEM `eyebrow`, e a remoção é consequência direta do rótulo novo.
+
+        Ele era `t.nav.grupoEstudo` — "Study" — e o título passou a ser
+        `t.nav.runs`, que agora também diz "Study". O cabeçalho imprimiria a
+        mesma palavra duas vezes, em dois pesos, uma em cima da outra. O
+        `eyebrow` nomeia a seção de onde a página vem, e esta página não vem de
+        seção nenhuma: ela É um dos cinco destinos da barra.
+      */}
       <PageHeader
-        eyebrow={t.nav.grupoEstudo}
         title={t.nav.runs}
         description={t.runs.descricao}
         /*
@@ -230,17 +242,45 @@ export function RunsPage() {
           ficaria invisível até um F5.
         */
         actions={
-          <LancarEstudo
-            aoTerminar={recurso.status === "ready" ? recurso.refresh : () => {}}
-          />
+          rodadasDoEstudo.length > 0 ? (
+            <LancarEstudo
+              aoTerminar={
+                recurso.status === "ready" ? recurso.refresh : () => {}
+              }
+            />
+          ) : undefined
         }
         meta={
-          recurso.status === "ready" && total > 0 ? (
-            <>
-              <StatusBadge status="dado" size="sm">
-                {t.runs.noDisco(contagem(total))}
-              </StatusBadge>
-              {semAnalise > 0 && (
+          recurso.status === "ready" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {exemplos.length > 0 && (
+                <SegmentedControl
+                  ariaLabel={t.runs.colecaoAria}
+                  value={colecao}
+                  onChange={(v) => {
+                    setColecao(v as Colecao);
+                    setFiltro("todos");
+                  }}
+                  options={[
+                    {
+                      value: "estudo",
+                      label: t.runs.rodadasDoEstudo(
+                        contagem(rodadasDoEstudo.length)
+                      ),
+                    },
+                    {
+                      value: "exemplos",
+                      label: t.runs.exemplos(contagem(exemplos.length)),
+                    },
+                  ]}
+                />
+              )}
+              {total > 0 && (
+                <StatusBadge status="dado" size="sm">
+                  {t.runs.noDisco(contagem(total))}
+                </StatusBadge>
+              )}
+              {colecao === "estudo" && semAnalise > 0 && (
                 <StatusBadge
                   status="inconclusivo"
                   size="sm"
@@ -249,21 +289,23 @@ export function RunsPage() {
                   {t.runs.naoAnalisadas(contagem(semAnalise))}
                 </StatusBadge>
               )}
-              <SegmentedControl
-                ariaLabel={t.runs.filtroAria}
-                value={filtro}
-                onChange={(v) => setFiltro(v as Filtro)}
-                options={[
-                  { value: "todos", label: t.runs.filtroTodos },
-                  {
-                    value: "publicavel",
-                    label: t.runs.filtroPublicavel,
-                    hint: t.runs.filtroPublicavelDica,
-                  },
-                  { value: "pendente", label: t.runs.filtroPendente },
-                ]}
-              />
-            </>
+              {colecao === "estudo" && total > 0 && (
+                <SegmentedControl
+                  ariaLabel={t.runs.filtroAria}
+                  value={filtro}
+                  onChange={(v) => setFiltro(v as Filtro)}
+                  options={[
+                    { value: "todos", label: t.runs.filtroTodos },
+                    {
+                      value: "publicavel",
+                      label: t.runs.filtroPublicavel,
+                      hint: t.runs.filtroPublicavelDica,
+                    },
+                    { value: "pendente", label: t.runs.filtroPendente },
+                  ]}
+                />
+              )}
+            </div>
           ) : undefined
         }
       />
@@ -285,16 +327,41 @@ export function RunsPage() {
       )}
 
       {recurso.status === "ready" &&
-        (total === 0 ? (
+        (total === 0 && colecao === "estudo" ? (
           <EmptyState
             icon={<RunsIcon size={24} strokeWidth={1.75} />}
-            title={t.runs.semRunsTitulo}
-            description={t.runs.semRunsDescricao}
+            headingLevel={2}
+            title={t.runs.primeiraRodadaTitulo}
+            description={t.runs.primeiraRodadaDescricao}
           >
-            <Comando>delphi generate --profile profiles/delphi</Comando>
+            <div className="flex flex-col items-center gap-3">
+              <LancarEstudo
+                aoTerminar={recurso.refresh}
+                perfilInicial="morada-controle"
+              />
+              <details className="w-full max-w-xl text-left">
+                <summary className="mx-auto w-fit cursor-pointer text-xs font-medium text-secondary hover:text-primary">
+                  {t.runs.prefereTerminal}
+                </summary>
+                <div className="mt-2">
+                  <Comando>
+                    delphi generate --profile profiles/morada-controle
+                    --allow-uncontaminated
+                  </Comando>
+                </div>
+              </details>
+            </div>
           </EmptyState>
+        ) : total === 0 ? (
+          <EmptyState
+            icon={<RunsIcon size={24} strokeWidth={1.75} />}
+            headingLevel={2}
+            title={t.runs.semExemplosTitulo}
+            description={t.runs.semExemplosDescricao}
+          />
         ) : runs.length === 0 ? (
           <EmptyState
+            headingLevel={2}
             title={t.runs.semFiltroTitulo}
             description={
               filtro === "publicavel"
@@ -303,10 +370,17 @@ export function RunsPage() {
             }
           />
         ) : (
-          <div className="anim-stagger space-y-4">
-            {runs.map((run) => (
-              <CartaoDeRun key={run.run_id} run={run} />
-            ))}
+          <div className="space-y-4">
+            {colecao === "exemplos" && (
+              <p className="max-w-[70ch] rounded-lg border border-default bg-sunken px-4 py-3 text-sm leading-relaxed text-secondary">
+                {t.runs.exemplosAviso}
+              </p>
+            )}
+            <div className="anim-stagger space-y-4">
+              {runs.map((run) => (
+                <CartaoDeRun key={run.run_id} run={run} />
+              ))}
+            </div>
           </div>
         ))}
     </PageContainer>

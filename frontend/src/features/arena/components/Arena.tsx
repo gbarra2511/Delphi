@@ -1,7 +1,14 @@
 import { useEffect, useRef } from "react";
 import type { ModelInfo, Timings } from "../api";
 import type { Answer, Exchange, TraceEntry } from "../useArena";
-import { ArenaIcon, BoltIcon, EmptyState, RAIL } from "../../../shared/ui";
+import {
+  ArenaIcon,
+  BoltIcon,
+  EmptyState,
+  MidiasDaResposta,
+  RAIL,
+} from "../../../shared/ui";
+import { digestsDeResultados } from "../../../shared/lib/ativos";
 import { duracaoMs } from "../../../shared/lib/format";
 import { useT, type Dicionario } from "../../../shared/i18n";
 
@@ -77,7 +84,19 @@ function Metrics({
 }
 
 /** Resumo de uma linha para o cabecalho fechado do trace. */
-function summarize(payload: Record<string, unknown>): string {
+function summarize(payload: unknown): string {
+  /*
+    Resultado de ferramenta pode ser TEXTO — `discoverAvailableMedias` devolve o
+    catálogo em texto de propósito. `Object.entries("Nome do…")` não levanta, e
+    é pior por isso: devolve os CARACTERES indexados, e o cabeçalho do trace
+    mostrava `0: N  1: o  2: m  …` como se fosse um objeto de três campos.
+  */
+  if (typeof payload === "string") {
+    const limpo = payload.replace(/\s+/g, " ").trim();
+    return limpo.length > 60 ? limpo.slice(0, 60) + "…" : limpo;
+  }
+  if (typeof payload !== "object" || payload === null) return String(payload);
+
   const entries = Object.entries(payload);
   if (entries.length === 0) return "{}";
   const parts = entries.slice(0, 3).map(([k, v]) => {
@@ -92,13 +111,34 @@ function summarize(payload: Record<string, unknown>): string {
 }
 
 function Trace({ entry }: { entry: TraceEntry }) {
-  const isError = entry.kind === "result" && "error" in entry.payload;
+  /*
+    `in` SÓ VALE SOBRE OBJETO, e o resultado de ferramenta nem sempre é um.
+
+    `ToolRegistry.execute` devolve `dict | str`, e `discoverAvailableMedias`
+    devolve TEXTO de propósito — é assim que o dataset real responde, e os
+    modelos foram fine-tunados lendo essa forma. `"error" in "Nome do
+    empreendimento: …"` levanta `TypeError`, e o `ErrorBoundary` do router
+    trocava a Arena inteira por uma tela de erro.
+
+    O defeito é antigo e nunca tinha aparecido porque ninguém tinha exercitado
+    uma ferramenta de texto na Arena — só apareceu quando as fotos passaram a
+    chegar na conversa e alguém finalmente pediu o catálogo.
+  */
+  const payload: unknown = entry.payload;
+  const erroDaFerramenta =
+    entry.kind === "result" &&
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload
+      ? String((payload as { error: unknown }).error)
+      : null;
+  const isError = erroDaFerramenta !== null;
   const arrow = entry.kind === "call" ? "→" : isError ? "✕" : "←";
   const label =
     entry.kind === "call"
       ? `called ${entry.tool}`
       : isError
-        ? `${entry.tool} — ${String(entry.payload.error)}`
+        ? `${entry.tool} — ${erroDaFerramenta}`
         : `${entry.tool} replied`;
 
   return (
@@ -141,6 +181,33 @@ function AnswerView({
   best: boolean;
   t: Dicionario;
 }) {
+  /*
+    As imagens saem do RESULTADO das ferramentas desta resposta.
+
+    Não há evento próprio no stream, e não deveria haver: quem mostrou a imagem
+    foi a ferramenta, e o digest já veio no retorno dela (`medias[].sha256`).
+    Derivar aqui é o que garante que a bolha nunca desenhe uma foto que o modelo
+    não recebeu — e é a mesma derivação que o servidor faz para gravar
+    `RespostaGravada.assets`, contra o mesmo campo.
+  */
+  /*
+    A LISTA GRAVADA GANHA da derivada, quando ela existe.
+
+    `answer.assets` só existe em turno que voltou do disco, e ali ela é a fonte
+    melhor: é a mesma lista que a auditoria usa, ordenada e sem repetição nos
+    dois backends do store, e sobrevive a um `tool_calls` podado. Ao vivo não há
+    outra fonte que a derivação abaixo — o turno ainda não foi gravado.
+
+    Digest sem bytes não quebra a bolha: `MidiasDaResposta` troca a imagem por um
+    quadro do mesmo tamanho que mostra o digest e diz que os bytes saíram do
+    acervo.
+  */
+  const digests =
+    answer.assets ??
+    digestsDeResultados(
+      answer.trace.filter((e) => e.kind === "result").map((e) => e.payload)
+    );
+
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
@@ -149,6 +216,7 @@ function AnswerView({
           <span className="cursor-stream" aria-hidden="true" />
         )}
       </p>
+      <MidiasDaResposta digests={digests} />
       {answer.trace.map((entry, i) => (
         <Trace key={i} entry={entry} />
       ))}

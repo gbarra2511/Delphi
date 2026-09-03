@@ -78,7 +78,35 @@ def test_a_situacao_do_compat_diz_QUAL_provedor_esta_ligado(ambiente):
     assert s.model == "llama-3.1-8b-instant"
 
 
+def test_endpoint_e_chave_sem_modelo_nao_formam_um_slot_pronto(ambiente):
+    os.environ["JUDGE_BASE_URL"] = "https://example.invalid/openai/v1"
+    os.environ["JUDGE_API_KEY"] = "chave"
+
+    assert ambiente.situacao_do_compat().configured is False
+
+
 def test_a_chave_do_compat_nunca_volta_na_situacao(ambiente):
     """A mesma regra do resto: entra e nao sai."""
     ambiente.guardar_compat("groq", "gsk-SEGREDO", modelo="m")
     assert "gsk-SEGREDO" not in repr(ambiente.situacao_do_compat())
+
+
+def test_foundry_openai_aceita_endpoint_do_recurso(ambiente):
+    ambiente.guardar_compat(
+        "foundry-openai",
+        "chave-foundry",
+        modelo="gpt-sol",
+        base_url="https://recurso.services.ai.azure.com/models/",
+    )
+
+    assert os.environ["JUDGE_BASE_URL"] == (
+        "https://recurso.services.ai.azure.com/models"
+    )
+    assert ambiente.situacao_do_compat().provider == "foundry-openai"
+
+
+def test_foundry_openai_recusa_endpoint_ausente(ambiente):
+    with pytest.raises(ValueError, match="URL base"):
+        ambiente.guardar_compat(
+            "foundry-openai", "chave-foundry", modelo="gpt-sol"
+        )

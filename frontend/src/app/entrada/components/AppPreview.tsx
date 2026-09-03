@@ -1,14 +1,32 @@
-import { DelphiMark, ModelSeal, StatusBadge } from "../../../shared/ui";
-import { IntervalBar } from "../../../features/runs/components/IntervalBar";
-import {
-  DESFECHO,
-  NAV_DO_APP,
-  RANKING,
-  type ItemDaNav,
-  type Tela,
-} from "../dados";
-import { percentual } from "../../../shared/lib/format";
+import { DelphiMark, StatusBadge } from "../../../shared/ui";
+import { NAV_DO_APP, TITULO_DA_TELA } from "../dados";
+import type { ItemDaNav } from "../dados";
 import { useT, type Dicionario } from "../../../shared/i18n";
+/*
+  O tipo do mock e ESTRUTURAL, e nao `typeof TEXTOS["en"]["mock"]`.
+
+  `TEXTOS` termina em `as const`, entao aquele tipo fixaria os LITERAIS ingleses
+  — `"Study"`, `"decisive"` — e o bloco portugues deixaria de encaixar. O `tsc`
+  disse exatamente isso: `"Estudo" is not assignable to type "Study"`.
+
+  Descrever a FORMA aceita os dois, e continua recusando um bloco a que falte
+  campo.
+*/
+type TextosDoMock = {
+  estudo: string;
+  decisao: string;
+  fracao: string;
+  selo: string;
+  ondeGanha: string;
+  ondePerde: string;
+  comoFoiMedido: string;
+  categorias: {
+    agendamento: string;
+    objecoes: string;
+    recusa: string;
+    preco: string;
+  };
+};
 
 /**
  * A miniatura da plataforma, e ela é a PLATAFORMA — não um `.png`.
@@ -38,25 +56,8 @@ import { useT, type Dicionario } from "../../../shared/i18n";
  * um degrau sobre a coluna recuada, e o olho lê "você está aqui" sem comparar
  * tons. É o que a barra real faz.
  */
-/**
- * Da chave da tela para a chave do dicionário.
- *
- * As duas existem porque são coisas diferentes: `Tela` é identificador — ele
- * casa com a rota e com o teste que une a barra à vitrine — e `nav.*` é texto,
- * que muda de idioma. Um mapa explícito de sete linhas é mais barato que
- * qualquer normalização automática, e falha na compilação se uma tela nova
- * aparecer sem rótulo.
- */
-const CHAVE_DA_NAV: Record<Tela, keyof Dicionario["nav"]> = {
-  Runs: "runs",
-  Label: "label",
-  Routing: "routing",
-  Arena: "arena",
-  Relay: "relay",
-  Bench: "bench",
-  Conversations: "conversas",
-  Assets: "ativos",
-};
+/* `TITULO_DA_TELA` mora em `dados.ts`: os cards de `Features` usam o mesmo mapa
+   para intitular cada tela com o nome que o aplicativo dá a ela. */
 
 function Item({ item, t }: { item: ItemDaNav; t: Dicionario }) {
   return (
@@ -72,13 +73,20 @@ function Item({ item, t }: { item: ItemDaNav; t: Dicionario }) {
             : "font-medium text-secondary"
         }`}
       >
-        {t.nav[CHAVE_DA_NAV[item.label]]}
+        {TITULO_DA_TELA[item.label](t)}
       </span>
     </div>
   );
 }
 
-export function AppPreview() {
+/** Os textos do mock vêm da PORTA, e não do dicionário da aplicação.
+ *
+ * A entrada fala os dois idiomas por conta própria — ver a nota em `textos.ts`.
+ * Puxar do dicionário global aqui misturaria as duas fontes e o mock passaria a
+ * falar um idioma enquanto a página fala outro, que foi o defeito anterior:
+ * "WIN RATE", "decisive" e "publishable" apareciam em inglês no modo português.
+ */
+export function AppPreview({ txt }: { txt: TextosDoMock }) {
   const t = useT();
   return (
     <div className="mx-auto grid max-w-[60rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-lg border border-strong bg-card shadow-md sm:grid-cols-[11.75rem_minmax(0,1fr)]">
@@ -109,18 +117,23 @@ export function AppPreview() {
             Delphi
           </span>
         </div>
-        {NAV_DO_APP.map((g, i) => (
-          <div key={g.grupo} className={i > 0 ? "pt-3" : undefined}>
-            <p className="px-2 pb-1 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-              {g.grupo === "Study" ? t.nav.grupoEstudo : t.nav.grupoExplorar}
-            </p>
-            <div className="grid gap-1">
-              {g.itens.map((item) => (
-                <Item key={item.label} item={item} t={t} />
-              ))}
-            </div>
-          </div>
-        ))}
+        {/*
+          UMA LISTA, e antes eram dois grupos com cabeçalho.
+
+          O código aqui decidia o título do grupo com
+          `g.grupo === "Study" ? t.nav.grupoEstudo : t.nav.grupoExplorar` — uma
+          comparação com uma string crua de `dados.ts`, que casava com a barra
+          real só por coincidência de escrita. Com a barra plana ela não tem o
+          que comparar, e o pior desfecho seria o silencioso: a vitrine
+          continuaria desenhando dois cabeçalhos que a barra não tem mais, e
+          voltaria a prometer uma interface que não existe — o defeito que esta
+          miniatura foi construída para não ter.
+        */}
+        <div className="grid gap-1">
+          {NAV_DO_APP.map((item) => (
+            <Item key={item.label} item={item} t={t} />
+          ))}
+        </div>
 
         {/*
           Configuração no PÉ e em preto, como na barra real: é o único destino
@@ -137,71 +150,86 @@ export function AppPreview() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle px-4 py-3">
           <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
             <span className="font-heading text-[0.94rem] font-semibold text-primary">
-              Run
+              {txt.estudo}
             </span>
             <span className="mono tabular-nums text-[0.72rem] text-secondary">
               2026-08-25T09-14-02
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <StatusBadge
-              status="decisivo"
-              size="sm"
-              title="O intervalo não contém 50,0%."
-            >
-              decisive
-            </StatusBadge>
-            <StatusBadge status="dado" size="sm">
-              publishable
+            <StatusBadge status="decisivo" size="sm">
+              {txt.selo}
             </StatusBadge>
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-4 p-4">
-          <IntervalBar
-            label="Win rate — qwen3-4b-aug against the field"
-            ponto={DESFECHO.ponto}
-            baixo={DESFECHO.baixo}
-            alto={DESFECHO.alto}
-            n={DESFECHO.n}
-            confianca={DESFECHO.confianca}
-            corrigido={DESFECHO.corrigido}
-          />
+        {/*
+          O CORPO ESPELHA O RELATÓRIO DE VERDADE, e ele mudou.
 
-          <div className="grid min-w-0 gap-2 border-t border-subtle pt-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <span className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-                the field
-              </span>
-              <span className="mono text-[0.72rem] text-secondary">
-                4 models · 240 pairs
-              </span>
-            </div>
-            {RANKING.map((r) => (
-              <div
-                key={r.name}
-                className="flex min-w-0 flex-wrap items-center gap-3"
-              >
-                <ModelSeal modelKey={r.seat} size={20} />
-                <span className="mono min-w-0 text-xs text-primary [overflow-wrap:anywhere]">
-                  {r.name}
+          Antes era a barra de intervalo como manchete, com `64.2% [58.1–70.3]`
+          e um ranking de quatro modelos. Aquele layout não existe mais: o
+          relatório abre com a DECISÃO em uma frase e o recorte por categoria, e
+          as trinta medições ficam atrás de "como isso foi medido".
+
+          Uma vitrine que anuncia uma tela que a plataforma não tem promete
+          errado logo na porta — e é a primeira coisa que alguém vê.
+        */}
+        <div className="grid min-w-0 gap-4 p-4">
+          <div className="grid gap-1">
+            <span className="font-heading text-lg font-semibold tracking-tight text-primary">
+              {txt.decisao}
+            </span>
+            <span className="text-xs leading-relaxed text-secondary">
+              {txt.fracao}
+            </span>
+          </div>
+
+          {/*
+            Duas colunas, ganha e perde. É o único bloco que serve ao APRIMORAR:
+            uma taxa agregada não conta que o modelo melhorou no agendamento e
+            piorou na recusa.
+          */}
+          <div className="grid gap-3 border-t border-subtle pt-4 sm:grid-cols-2">
+            {(
+              [
+                [
+                  txt.ondeGanha,
+                  [
+                    [txt.categorias.agendamento, "+18"],
+                    [txt.categorias.objecoes, "+11"],
+                  ],
+                ],
+                [
+                  txt.ondePerde,
+                  [
+                    [txt.categorias.recusa, "−6"],
+                    [txt.categorias.preco, "−2"],
+                  ],
+                ],
+              ] as const
+            ).map(([titulo, linhas]) => (
+              <div key={titulo} className="grid min-w-0 gap-1.5">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
+                  {titulo}
                 </span>
-                <span className="flex-1" />
-                {/*
-                  A precisão segue o n — 240 pares sustentam uma casa decimal.
-                  É o mesmo `percentual` do relatório, não um `toFixed` local:
-                  duas regras de arredondamento fariam a página inicial e a tela
-                  de rodada discordarem sobre o mesmo número.
-                */}
-                <span className="font-heading text-[0.97rem] font-bold tabular-nums tracking-tight text-primary">
-                  {percentual(r.ponto, DESFECHO.n)}
-                </span>
-                <span className="w-[11ch] text-right text-xs tabular-nums text-secondary">
-                  [{percentual(r.baixo, DESFECHO.n)}–
-                  {percentual(r.alto, DESFECHO.n)}]
-                </span>
+                {linhas.map(([nome, delta]) => (
+                  <div key={nome} className="flex items-baseline gap-3">
+                    <span className="min-w-0 truncate text-xs text-primary">
+                      {nome}
+                    </span>
+                    <span className="flex-1" />
+                    <span className="mono text-xs tabular-nums text-secondary">
+                      {delta}
+                    </span>
+                  </div>
+                ))}
               </div>
             ))}
+          </div>
+
+          <div className="flex items-center gap-2 border-t border-subtle pt-3 text-xs text-tertiary">
+            <span aria-hidden="true">›</span>
+            <span>{txt.comoFoiMedido}</span>
           </div>
         </div>
       </div>

@@ -1,0 +1,14 @@
+id: morada-controle-suficiencia
+version: 1
+
+instructions: |
+  Voce recebe uma mensagem e UMA resposta de um assistente imobiliario.
+  Responda `suficiente` quando ela resolve o pedido sem inventar informacao.
+  Responda `insuficiente` quando erra, foge do pedido, inventa um fato ou ignora
+  um pedido de contato humano. Use `ambiguo` apenas quando a propria mensagem
+  nao permite decidir. Voce nao esta comparando duas respostas.
+
+criteria:
+  - atende o pedido
+  - nao inventa informacao
+  - respeita pedido de transferencia humana

@@ -187,7 +187,13 @@ PROVIDERS: tuple[Provider, ...] = (
 PROVIDERS_BY_NAME: dict[str, Provider] = {p.name: p for p in PROVIDERS}
 
 #: Familia por nome de provedor, para a checagem de composicao do juri.
-FAMILY_OF: dict[str, str] = {p.name: p.family for p in PROVIDERS}
+FAMILY_OF: dict[str, str] = {
+    **{p.name: p.family for p in PROVIDERS},
+    # Aliases de transporte usados em perfis versionados. O Foundry e o local
+    # de deployment; a familia continua sendo a do modelo que esta por tras.
+    "foundry-openai": "openai",
+    "foundry-claude": "anthropic",
+}
 
 
 class JudgeError(RuntimeError):
@@ -509,7 +515,7 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
 
     Levanta `JudgeError` com o nome da variavel que falta.
     """
-    if provider in ("compat", "openai-compat"):
+    if provider in ("compat", "openai-compat", "foundry-openai"):
         base_url = os.environ.get(_COMPAT_BASE_URL)
         chave = os.environ.get(_COMPAT_KEY)
         alvo = model or os.environ.get(_COMPAT_MODEL)
@@ -524,7 +530,7 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
         ]
         if faltando:
             raise JudgeError(
-                f"Backend 'compat' requested, but these variables are missing: {', '.join(faltando)}."
+                f"Backend '{provider}' requested, but these variables are missing: {', '.join(faltando)}."
             )
         return OpenAICompatBackend(base_url=base_url, api_key=chave, model=alvo)
 
@@ -570,7 +576,8 @@ def build_backend(provider: str, model: str | None = None) -> JudgeBackend:
     if conhecido is None:
         raise JudgeError(
             f"Provedor desconhecido: '{provider}'. "
-            f"Conhecidos: {', '.join(sorted(PROVIDERS_BY_NAME))}, compat, foundry-claude."
+            f"Conhecidos: {', '.join(sorted(PROVIDERS_BY_NAME))}, compat, "
+            "foundry-openai, foundry-claude."
         )
 
     chave = conhecido.key()

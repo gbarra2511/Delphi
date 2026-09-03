@@ -572,15 +572,6 @@ def test_the_relay_history_comes_from_a_ref_not_from_state():
     )
 
 
-def test_arena_session_identity_is_url_bound_without_history_in_url():
-    fonte = (SRC / "features/arena/useArena.ts").read_text(encoding="utf-8")
-
-    assert "useSearchParams" in fonte
-    assert '"session"' in fonte
-    assert "crypto.randomUUID" in fonte
-    assert "JSON.stringify(exchanges)" not in fonte
-
-
 def test_dark_is_the_default_and_the_two_places_agree():
     """O tema escuro e o padrao, e ele esta escrito em DOIS lugares.
 
@@ -661,7 +652,7 @@ def test_the_landing_shows_every_screen_of_the_platform():
     # documentado no README como a URL que se cola no chat, e um link ja
     # compartilhado que passa a dar 404 e a forma mais barata de fazer alguem
     # desconfiar da ferramenta inteira.
-    NOME_DA_TELA = {"annotate": "Label", "probe": "Bench"}
+    NOME_DA_TELA = {"annotate": "Label", "probe": "Aptitude"}
 
     faltando = sorted(
         r for r in rotas if NOME_DA_TELA.get(r, r).lower() not in nav.lower()
@@ -871,6 +862,43 @@ def test_existe_UM_cliente_de_download_de_modelo():
     )
 
 
+def test_download_de_modelo_pode_ser_cancelado_nas_duas_telas():
+    """Cancelar fecha a requisicao que liga o navegador ao pull do Ollama.
+
+    Nao basta esconder a barra: sem `AbortController`, o servidor continua
+    transferindo gigabytes depois que a pessoa acredita ter parado. A tela de
+    configuracao e o seletor compartilhado sao as duas entradas para o mesmo
+    download e ambas precisam repassar o sinal ao cliente unico.
+    """
+    cliente = (SRC / "shared/lib/modelos.ts").read_text(encoding="utf-8")
+    servidor = (ROOT / "src/delphi_app/setup_api.py").read_text(encoding="utf-8")
+    configuracao = (SRC / "features/setup/SetupPage.tsx").read_text(
+        encoding="utf-8"
+    )
+    seletor = (SRC / "shared/models/SeletorDeModelo.tsx").read_text(
+        encoding="utf-8"
+    )
+
+    assert "signal?: AbortSignal" in cliente
+    assert "signal," in cliente
+    assert "aclosing(pull_model(pedido.name))" in servidor
+    for nome, fonte in (("configuracao", configuracao), ("seletor", seletor)):
+        assert "new AbortController()" in fonte, f"{nome} nao cria cancelamento"
+        assert ".abort()" in fonte, f"{nome} nao oferece a acao de parar"
+        assert "controle.signal" in fonte, f"{nome} nao repassa o cancelamento"
+
+
+def test_configuracao_distingue_instalado_de_atribuido_ao_estudo():
+    """Um modelo no Ollama nao ocupa A ou B ate ser escolhido e salvo."""
+    configuracao = (SRC / "features/setup/SetupPage.tsx").read_text(
+        encoding="utf-8"
+    )
+
+    assert "MapaDosModelos" in configuracao
+    assert "foraDosAssentos" in configuracao
+    assert "alteracaoPendente" in configuracao
+
+
 def test_nenhum_SVG_pinta_por_classe_fill_ou_stroke():
     """No SVG a cor vem de `text-*` + `currentColor`. `fill-x` nao existe.
 
@@ -1004,6 +1032,13 @@ def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
     Ficou em 90%, que ainda tolera a chave escrita para um estado raro — apagar
     aquela seria pior — mas nao tolera uma tela voltando a cravar texto. Conferido
     reintroduzindo os mesmos nove.
+
+    ## `bench` saiu da lista, e nao por conveniencia
+
+    O Bench foi removido, e com ele o namespace. As chaves que sobreviveram sao
+    as que nunca foram dele: as do painel de provedores de juiz, agora em
+    `provedoresDeJuiz`. `aptidao` entrou no lugar — e entrar na lista e o que
+    impede a seção nova de repetir exatamente o defeito que fechou a antiga.
     """
     fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
     corte = fonte.index("const PT: Dicionario = {")
@@ -1015,7 +1050,15 @@ def test_uma_tela_nao_pode_IGNORAR_o_dicionario_que_tem():
     )
 
     ruins = []
-    for namespace in ("bench", "juri", "procedencia", "estudo", "chaves", "routing"):
+    for namespace in (
+        "aptidao",
+        "provedoresDeJuiz",
+        "juri",
+        "procedencia",
+        "estudo",
+        "chaves",
+        "routing",
+    ):
         inicio = en.index(f"  {namespace}: {{")
         fim = en.index("\n  },", inicio)
         chaves = re.findall(r"^\s{4}(\w+):", en[inicio:fim], re.M)
@@ -1070,4 +1113,483 @@ def test_a_entrada_nao_afirma_que_LOCAL_nao_pode_julgar():
     assert "regraDoAssento" in textos, (
         "a legenda deixou de dizer a regra (familias distintas) e voltou a "
         "pendurar um aviso num provedor especifico"
+    )
+
+
+def test_o_painel_de_prontidao_nao_mostra_a_FRASE_que_veio_do_servidor():
+    """Prosa vinda da API nao tem como ser traduzida.
+
+    ## O defeito
+
+    `/api/study/preflight` devolve `title` e `action` — frases prontas em ingles,
+    que existem para o `delphi doctor`, onde nao ha dicionario. O painel usou
+    esses campos direto, e apareceu inteiro em INGLES no meio de uma tela em
+    portugues: "blocks judge", "Contamination will not be checked", "pairs to
+    label" logo abaixo de "Rodar o estudo" e "custa dinheiro".
+
+    ## Por que os outros testes deste arquivo nao pegavam
+
+    `test_shared_ui_nao_crava_STRING_DO_DICIONARIO_PT` compara literais do JSX
+    com o dicionario. Aqui nao havia literal nenhum no componente — a string
+    chegava pela REDE, que e por onde nenhum teste de string olhava. O mesmo
+    defeito, por uma porta sem tranca.
+
+    ## A regra
+
+    A resposta traz `code` e `data`; a frase e montada aqui, no idioma ativo.
+    """
+    fonte = (SRC / "features/runs/Prontidao.tsx").read_text(encoding="utf-8")
+    limpo = _sem_comentario(fonte)
+
+    for campo in ("c.title", "c.action", ".title}", ".action}"):
+        assert campo not in limpo, (
+            f"o painel voltou a exibir `{campo}` — prosa do servidor nao "
+            "traduz. Use `code` + `data` e o dicionario (`t.prontidao`)."
+        )
+
+    assert "useT()" in limpo, "o painel precisa do dicionario para ter idioma"
+    assert "t.prontidao" in limpo or "= t.prontidao" in limpo, (
+        "as frases do painel moram em `prontidao` no dicionario"
+    )
+
+
+def test_o_bloco_de_prontidao_existe_nos_DOIS_idiomas():
+    """Chave so em EN faria o painel cair para `undefined` no modo portugues.
+
+    O `tsc` ja pega isso porque `Dicionario` e `typeof EN` — este teste existe
+    para a mensagem: quando falha, ele diz QUAL bloco faltou, em vez de um erro
+    de tipo a trinta linhas de distancia.
+    """
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    corte = fonte.index("const PT: Dicionario = {")
+
+    assert "prontidao: {" in fonte[:corte], "falta o bloco `prontidao` em EN"
+    assert "prontidao: {" in fonte[corte:], "falta o bloco `prontidao` em PT"
+
+
+def test_nenhuma_tela_escreve_a_INTERPOLACAO_dentro_das_aspas():
+    """`"{t.relay.notaLocal}"` renderiza as chaves na tela.
+
+    Alguem escreveu a interpolacao DENTRO da string, e o resultado apareceu para
+    o usuario com chave e caminho a mostra — no estado vazio do Relay, que e a
+    primeira coisa que se ve naquela tela.
+
+    Os outros testes deste arquivo comparam literal do JSX com o dicionario, e
+    este caso escapava dos dois: a string NAO esta no dicionario (entao nao
+    parece portugues cravado) e NAO e ingles cravado (entao nao parece texto
+    esquecido). Parece codigo, e por isso ninguem leu duas vezes.
+    """
+    ofensores = []
+    for caminho in SRC.rglob("*.tsx"):
+        limpo = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        for achado in re.finditer(r'"\{\s*t\.[\w.]+\s*\}"', limpo):
+            ofensores.append(f"{caminho.relative_to(SRC)}: {achado.group(0)}")
+
+    assert ofensores == [], (
+        "interpolacao escrita dentro das aspas — isto vai para a tela com as "
+        "chaves visiveis:\n  " + "\n  ".join(ofensores)
+    )
+
+
+#: Comentario de bloco e de linha. NAO come template literal, ao contrario de
+#: `_COMENTARIO`: o dicionario escreve boa parte das frases dentro de crases —
+#: `${formatado} run with no curve.` — e um detector de jargao que apagasse as
+#: crases ficaria cego justamente onde a frase e montada.
+_SO_COMENTARIO = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+#: O jargao nos dois idiomas. `deferimento` e a traducao que a tela chegou a
+#: usar, e ela nao e melhor que o original — e o mesmo conceito pedindo a mesma
+#: nota de rodape.
+_JARGAO = re.compile(r"deferral|deferimento", re.I)
+
+
+def test_a_palavra_DEFERRAL_nao_chega_na_INTERFACE():
+    """Jargao da literatura nao e nome de coisa na tela.
+
+    ## O defeito
+
+    A tela dizia "Deferral curve" / "Curva de deferral", e a resposta de quem a
+    usou foi literal: *"eu nem sei o que e deferral"*. A palavra nomeia, na
+    literatura, a curva de qualidade contra fracao escalada — e na interface ela
+    e um pedagio: quem le precisa traduzir antes de olhar, e quem nao consegue
+    traduzir desiste do numero inteiro.
+
+    A pergunta que a tela responde e "quanto isso economiza, e quanto custa em
+    qualidade?". "Escalar" ja e o verbo do eixo, do limiar e do selo do turno,
+    entao a curva passou a se chamar pelo mesmo verbo.
+
+    ## O que este teste NAO proibe
+
+    `deferral_curve` e o nome na literatura e continua no codigo: `deferral.py`,
+    `deferral.json`, a rota `/api/runs/{id}/deferral`, o componente
+    `DeferralChart`, o campo `has_deferral`. Trocar identificador nao ajuda
+    ninguem a ler a tela, e faria o codigo divergir do artigo que ele
+    implementa.
+
+    O que se protege e o que a PESSOA le: valor do dicionario, texto de JSX e
+    string de atributo. A fronteira e essa, e ela e verificavel.
+    """
+    ofensores = []
+
+    # 1. O dicionario: nem chave nem valor. As chaves entram porque `t.routing.
+    # curvaDeDeferral` com o valor "Escalation curve" e uma armadilha montada
+    # para o proximo a mexer aqui.
+    fonte = (SRC / "shared/i18n/dicionario.ts").read_text(encoding="utf-8")
+    for linha in _SO_COMENTARIO.sub("", fonte).splitlines():
+        if _JARGAO.search(linha):
+            ofensores.append(f"shared/i18n/dicionario.ts: {linha.strip()[:70]!r}")
+
+    # 2. As telas: texto entre tags e string de atributo. `import ... from
+    # "./components/DeferralChart"` fica de fora — caminho de modulo nao e
+    # texto de interface.
+    texto_de_jsx = re.compile(r">([^<>{}]+)<")
+    atributo = re.compile(r'=\s*"([^"]*)"')
+    for caminho in sorted(SRC.rglob("*.tsx")):
+        limpo = _SO_COMENTARIO.sub("", caminho.read_text(encoding="utf-8"))
+        visivel = [
+            m.group(1)
+            for linha in limpo.splitlines()
+            if not linha.lstrip().startswith("import")
+            for m in list(texto_de_jsx.finditer(linha)) + list(atributo.finditer(linha))
+        ]
+        for trecho in visivel:
+            if _JARGAO.search(trecho):
+                ofensores.append(f"{caminho.relative_to(SRC)}: {trecho.strip()[:70]!r}")
+
+    assert ofensores == [], (
+        "jargao na interface — 'deferral' nao diz nada para quem abre a tela:\n  "
+        + "\n  ".join(ofensores)
+        + "\n\nEm portugues, 'escalonamento'/'escalar'; em ingles, 'escalation'. "
+        "O nome da literatura continua valendo no codigo e nos arquivos."
+    )
+
+
+def test_o_detector_de_jargao_pega_a_frase_que_o_motivou():
+    """Meta-teste: um detector que nao pega o caso de origem nao vale nada.
+
+    A primeira versao deste arquivo tem um registro do mesmo erro — um teste de
+    portugues cravado que procurava acento, e "Tentar de novo" nao tem acento
+    nenhum. Verde nao chama atencao, entao o detector se verifica aqui.
+    """
+    assert _JARGAO.search('curvaDeDeferral: "Deferral curve"')
+    assert _JARGAO.search("a curva de deferimento varre")
+    assert _JARGAO.search('<h2 className="x">Deferral curve</h2>')
+    # E nao pode acusar o que ele nao proibe:
+    assert not _JARGAO.search("Curva de escalonamento")
+    assert not _JARGAO.search("fraction escalated to the remote model")
+
+
+#: As classes de FUNDO que o preset semantico deliberadamente NAO gera.
+#:
+#: `design-preset.js` separa os eixos — texto, superficie, borda — e explica por
+#: que: "uma chave `primary` em `colors` geraria `bg-primary` valendo a cor de
+#: TEXTO primaria. Utilitario que existe e nao quer dizer nada e pior que
+#: utilitario que falta — alguem vai usa-lo."
+_BG_FANTASMA = ("primary", "secondary", "tertiary", "muted", "default", "strong")
+
+
+def test_nenhuma_tela_pinta_FUNDO_com_classe_que_o_preset_nao_gera():
+    """Classe de cor inexistente nao quebra nada — ela some.
+
+    ## O defeito, e ele estava embarcado
+
+    O `RoutingTape` marcava a troca de destino com `bg-primary`, o `RouteCard`
+    desenhava a LINHA DO LIMIAR — o "nulo" daquele grafico — com `bg-primary`, o
+    `PipelineRail` ligava os estagios com `bg-default`/`bg-strong`, e o
+    `RelayPage` desenhava os filetes da passagem de bastao com `bg-default`.
+    Nenhuma dessas classes existe: `backgroundColor` no preset so tem `page`,
+    `card`, `sunken`, `raised`, `pressed`, `inverse`.
+
+    O Tailwind nao emite as regras, o navegador nao aplica nada, e o elemento
+    fica de 1px transparente. **A linha de referencia do grafico de decisao do
+    roteador estava invisivel**, e ninguem viu — porque o modo de falha de uma
+    classe que nao existe e a ausencia, nao o erro.
+
+    O preset previu exatamente isso por escrito e escolheu nao gerar os
+    utilitarios. Este teste e a outra metade da decisao: previsao sem
+    verificacao e so um comentario.
+
+    A cor de texto como FUNDO existe legitimamente — um filete da cor da tinta
+    principal. A forma correta e `bg-[color:var(--text-primary)]`, que e a mesma
+    ja usada por `border-[color:var(--text-primary)]` na fita.
+    """
+    ofensores = []
+    for caminho in sorted(SRC.rglob("*.tsx")):
+        limpo = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        for nome in _BG_FANTASMA:
+            # Fronteira a esquerda para nao pegar `hover:bg-...` inexistente
+            # como se fosse outra coisa, e a direita para nao pegar
+            # `bg-default-something` de um preset futuro.
+            if re.search(rf"(?<![\w-])bg-{nome}(?![\w-])", limpo):
+                ofensores.append(f"{caminho.relative_to(SRC)}: bg-{nome}")
+
+    assert ofensores == [], (
+        "classe de FUNDO que o Tailwind nao gera — o elemento fica invisivel:\n  "
+        + "\n  ".join(sorted(set(ofensores)))
+        + "\n\n`backgroundColor` no preset tem page/card/sunken/raised/pressed/"
+        "inverse. Para pintar com uma cor de texto ou de borda, use a forma "
+        "explicita: `bg-[color:var(--text-primary)]`."
+    )
+
+
+# ── A CONVERSA QUE SOBREVIVE AO F5 ──────────────────────────────────────────
+#
+# A spec de armazenamento define o MVP como "uma conversa de Arena ou Relay
+# sobrevive a um F5". Gravar era METADE: os turnos passaram a ir para o Postgres
+# com `route` e `delivered_by`, a tela de Conversas mostrava tudo, e recarregar
+# `/arena` ou `/routing` abria a tela VAZIA — com a conversa intacta a uma
+# consulta de distancia e nenhum caminho de volta para dentro dela.
+#
+# Os testes abaixo afirmam as propriedades da retomada que sobrevivem a leitura
+# da fonte. O que eles nao alcancam — que a fita re-etiqueta os turnos retomados
+# quando o limiar se move — foi verificado no navegador, nos dois idiomas.
+
+_HOOKS_DE_CONVERSA = {
+    "arena": SRC / "features/arena/useArena.ts",
+    "relay": SRC / "features/relay/useRelay.ts",
+}
+
+
+def test_as_duas_telas_de_conversa_retomam_a_conversa_gravada():
+    """Arena e Roteamento leem a conversa mais recente do PROPRIO tipo.
+
+    O `kind` errado e o defeito silencioso obvio aqui: `/arena` oferecendo uma
+    conversa de roteamento retomaria turnos com `route` gravado dentro de uma
+    tela que nao tem limiar, e `/routing` oferecendo uma de arena retomaria
+    turnos sem nota nenhuma — a fita inteira em "pendente". Nenhum dos dois
+    levanta erro, e os dois parecem tela quebrada sem dizer por que.
+
+    O leitor mora em `shared/lib/conversas.ts` e nao numa das features: tres
+    telas leem turno gravado — estas duas e a de Conversas —, e
+    `features/a -> features/b` e proibido. A regra geral ja tem teste; este
+    afirma que a retomada acontece, e com o tipo certo.
+    """
+    for kind, caminho in _HOOKS_DE_CONVERSA.items():
+        fonte = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        assert "conversaParaRetomar" in fonte, (
+            f"{caminho.name} nao busca a conversa gravada: a tela volta vazia "
+            "depois de um F5, que e exatamente o defeito"
+        )
+        assert f'conversaParaRetomar("{kind}")' in fonte, (
+            f"{caminho.name} nao pede o kind `{kind}` — a tela ofereceria a "
+            "conversa da OUTRA"
+        )
+        # O id da conversa e adotado do servidor, senao o turno seguinte cria
+        # uma conversa nova e a retomada vira uma copia visual do passado.
+        assert "retomada.conversa.id" in fonte, (
+            f"{caminho.name} retoma os turnos e nao adota o id da conversa: o "
+            "proximo turno cairia fora dela"
+        )
+
+
+def test_o_turno_retomado_do_roteador_traz_a_NOTA_do_juiz():
+    """Sem `route` no turno retomado, o limiar retroativo morre em silencio.
+
+    E o recurso mais convincente da tela: mover o corte reclassifica a conversa
+    inteira — fita, cartao de cada turno e a linha de resumo — por
+    `nota < limiar` sobre o que JA esta em disco, sem gerar nada. A nota vem
+    gravada em `route` (`Decisao.to_dict()` mais `predicted`), e um turno
+    remontado sem ela desenharia celulas "pendente" e uma conta de zero turnos,
+    com a tela parecendo inteira.
+
+    O cast e proibido pela mesma razao: `bruta as Rota` sobre o que chega do fio
+    faria `escalate: undefined` virar falso, e a conversa retomada apareceria
+    toda em "local" — uma afirmacao sobre o roteador, e falsa.
+    """
+    fonte = _sem_comentario(
+        (SRC / "features/relay/useRelay.ts").read_text(encoding="utf-8")
+    )
+
+    assert "rotaGravada(gravado.route)" in fonte, (
+        "o turno retomado nao le `route`: a fita e a conta do limiar ficariam "
+        "sobre turnos sem nota"
+    )
+    assert "as Rota" not in fonte, (
+        "cast no lugar de validacao campo por campo — `escalate: undefined` "
+        "viraria `false` e a conversa retomada apareceria inteira em local"
+    )
+    # O momento sai de `predicted`, que so existe no modo `antes`. Fixar um
+    # padrao poria o cartao do roteador depois de uma resposta local que nunca
+    # correu.
+    assert "predicted" in fonte, (
+        "o turno retomado perdeu `predicted`, que e a evidencia de qual momento "
+        "decidiu aquele turno"
+    )
+
+    # E o controle adota o limiar do ultimo turno decidido: parado no padrao do
+    # perfil, uma conversa retomada nasceria com o selo `simulacao` sobre a
+    # unica coisa que de fato aconteceu.
+    pagina = _sem_comentario(
+        (SRC / "features/relay/RelayPage.tsx").read_text(encoding="utf-8")
+    )
+    assert "limiarRetomado" in pagina, (
+        "o controle nao adota o limiar gravado, e a conversa retomada nasce "
+        "carimbada de simulacao"
+    )
+
+
+def test_retomar_e_uma_OFERTA_e_nao_acontece_sozinho():
+    """Retomar sozinho erra na direcao que deixa marca.
+
+    As duas opcoes custam o mesmo clique quando erram — o lixo comeca uma
+    conversa nova, o botao continua a antiga. O que nao e simetrico e a
+    consequencia: retomar sozinho e errar emenda o proximo turno numa conversa
+    de ontem EM DISCO, e a tela de Conversas passa a mostrar duas sessoes
+    coladas numa so. E o mesmo defeito que o comentario do `reset` ja teme,
+    chegando pela porta da frente.
+
+    O segundo argumento e o estado vazio: na Arena ele carrega os cenarios, e no
+    Roteamento ele e a `Abertura` que explica local, juiz e remoto. Retomar
+    automaticamente apagaria os dois em toda montagem.
+
+    A forma verificavel: os hooks nao chamam `retomar` — quem chama e o convite,
+    no clique.
+    """
+    for caminho in _HOOKS_DE_CONVERSA.values():
+        fonte = _sem_comentario(caminho.read_text(encoding="utf-8"))
+        assert "retomar()" not in fonte, (
+            f"{caminho.name} chama `retomar()` por conta propria: a tela passou "
+            "a retomar sozinha, e o proximo turno cai na conversa antiga sem "
+            "ninguem ter pedido"
+        )
+        # O convite nao volta depois do "nao". Duas ocorrencias: a do `retomar`
+        # (o convite cumpriu o papel) e a do `reset` (o clique no lixo E a
+        # resposta "nao").
+        assert fonte.count('setRetomada({ estado: "vazia" })') >= 2, (
+            f"{caminho.name}: limpar a conversa deixa o convite voltar, "
+            "oferecendo exatamente o que a pessoa acabou de dispensar"
+        )
+
+    for pagina in ("features/arena/ArenaPage.tsx", "features/relay/RelayPage.tsx"):
+        fonte = _sem_comentario((SRC / pagina).read_text(encoding="utf-8"))
+        assert "ConviteDeRetomada" in fonte, (
+            f"{pagina} nao oferece a retomada: os dados sobrevivem e a tela nao"
+        )
+
+
+def test_a_bolha_retomada_prefere_os_digests_GRAVADOS():
+    """Ao vivo a bolha deriva do rastro; retomada, ela le o que foi gravado.
+
+    Sao duas fontes para a mesma coisa, e cada uma vale no seu momento.
+    Enquanto o turno acontece nao existe registro nenhum, e o digest so existe
+    dentro do retorno da ferramenta (`digestsDeResultados`). Depois de gravado,
+    `answers[].assets` e melhor: e a lista que o servidor derivou e que a
+    auditoria usa, ordenada e sem repeticao nos DOIS backends do store, e
+    sobrevive a um `tool_calls` podado.
+
+    Derivar do rastro tambem no turno retomado deixaria a conversa gravada
+    mostrando menos fotos que a mesma conversa ao vivo, sem nada dizer que
+    faltou pedaco.
+    """
+    esperado = {
+        "features/arena/components/Arena.tsx": "answer.assets ??",
+        "features/relay/RelayPage.tsx": "resposta.assets ??",
+    }
+    for caminho, trecho in esperado.items():
+        fonte = _sem_comentario((SRC / caminho).read_text(encoding="utf-8"))
+        assert trecho in fonte, (
+            f"{caminho} ignora os digests gravados: as fotos do historico "
+            "retomado sumiriam se o rastro nao vier inteiro"
+        )
+        # A derivacao continua, porque ela e a unica fonte ao vivo.
+        assert "digestsDeResultados" in fonte, (
+            f"{caminho} perdeu a derivacao do rastro, que e a unica fonte "
+            "enquanto a resposta esta sendo transmitida"
+        )
+
+
+def test_o_turno_que_falhou_APARECE_e_nao_vira_contexto():
+    """Resposta gravada com `error` e dado, e as duas metades tem lados opostos.
+
+    Ela APARECE: esconder o turno faria a transcricao afirmar que a pergunta
+    nunca foi feita — e ela foi, custou a geracao, e no Roteamento ela tem
+    `route` gravado, que entra na conta do limiar retroativo.
+
+    E ela NAO vira contexto: o texto de uma falha nao e fala de modelo nenhum, e
+    manda-lo como `assistant` no turno seguinte poria palavras na boca do modelo
+    — o mais caro dos dois defeitos, porque muda a resposta seguinte e nao so a
+    leitura.
+
+    A regra e a do store (`_resposta_entregue`): a PERGUNTA entra sempre, e a
+    resposta so quando tem texto e nao tem erro.
+    """
+    fonte = _sem_comentario(
+        (SRC / "shared/lib/conversas.ts").read_text(encoding="utf-8")
+    )
+    assert "a.error === null && a.text" in fonte, (
+        "o historico deixou de filtrar a resposta que falhou: o texto de erro "
+        "iria ao modelo como se fosse fala dele"
+    )
+    assert 'role: "user"' in fonte, (
+        "a pergunta do turno que falhou nao entra no historico, e o modelo "
+        "recebe uma conversa em que ela nunca foi feita"
+    )
+
+    # E o erro chega na tela, nas duas telas.
+    assert "error: gravada.error" in _sem_comentario(
+        (SRC / "features/relay/useRelay.ts").read_text(encoding="utf-8")
+    ), "o roteador remonta o turno sem o erro gravado"
+    assert "error: resposta.error" in _sem_comentario(
+        (SRC / "features/arena/useArena.ts").read_text(encoding="utf-8")
+    ), "a arena remonta o turno sem o erro gravado"
+
+
+# ── as URLs internas resolvem ───────────────────────────────────────────────
+
+#: `<Link to="…">` e `navegar("…")` com destino literal e absoluto. Destino
+#: montado com template (`` `/runs/${id}` ``) fica de fora de proposito: o
+#: prefixo dele e o que se pode conferir, e conferir prefixo daria falso
+#: positivo em toda rota com parametro.
+_DESTINO = re.compile(r"""(?:to|navegar|navigate)[=\(]\s*["'](/[^"'${]*)["']""")
+
+
+def _rotas_declaradas() -> set[str]:
+    """Todo `path:` de `routes.tsx`, normalizado para caminho absoluto."""
+    fonte = (SRC / "app" / "routes.tsx").read_text(encoding="utf-8")
+    rotas = set()
+    for caminho in re.findall(r"""path:\s*["']([^"']+)["']""", fonte):
+        if caminho == "*":
+            continue
+        rotas.add("/" + caminho.strip("/") if caminho != "/" else "/")
+    return rotas
+
+
+def _casa(destino: str, rotas: set[str]) -> bool:
+    """O destino bate com alguma rota, tratando `:param` como coringa."""
+    partes = destino.strip("/").split("/") if destino != "/" else [""]
+    for rota in rotas:
+        alvo = rota.strip("/").split("/") if rota != "/" else [""]
+        if len(alvo) != len(partes):
+            continue
+        if all(a.startswith(":") or a == p for a, p in zip(alvo, partes)):
+            return True
+    return False
+
+
+def test_todo_link_interno_aponta_para_uma_rota_que_existe():
+    """Um `to=` que nao casa com rota nenhuma cai no `*` e vira "esta pagina nao
+    existe" — sem erro de compilacao, sem aviso, sem teste.
+
+    Foi assim que `to="/store"` sobreviveu em DUAS telas depois de a rota virar
+    `/config/storage`. E ele aparecia no pior lugar possivel: no estado de erro
+    do armazenamento, que e exatamente o momento em que a pessoa precisa chegar
+    a tela de configurar o armazenamento.
+    """
+    rotas = _rotas_declaradas()
+    assert "/models" in rotas, "o leitor de rotas parou de achar as rotas"
+
+    quebrados = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        if arquivo.name == "routes.tsx":
+            continue
+        fonte = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for destino in _DESTINO.findall(fonte):
+            # Rota externa da API ou download: nao e navegacao do react-router.
+            if destino.startswith("/api/"):
+                continue
+            if not _casa(destino.split("?")[0], rotas):
+                quebrados.append(f"{arquivo.relative_to(SRC)} -> {destino}")
+
+    assert not quebrados, "link interno para rota inexistente: " + "; ".join(
+        sorted(quebrados)
     )

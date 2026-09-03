@@ -15,22 +15,6 @@ export type Scenario = {
   history: ChatMessage[];
 };
 
-export type StoredToolTrace = {
-  tool: string;
-  arguments?: Record<string, unknown>;
-  result?: Record<string, unknown>;
-};
-
-export type StoredTurn = {
-  message: string;
-  targets: string[];
-  canonical_target?: string;
-  responses: Record<
-    string,
-    { text?: string; tool_trace?: StoredToolTrace[]; timings?: Timings }
-  >;
-};
-
 export type StreamEvent =
   | { type: "token"; model: string; text: string }
   | {
@@ -43,10 +27,29 @@ export type StreamEvent =
       type: "tool_result";
       model: string;
       tool: string;
-      result: Record<string, unknown>;
+      result: unknown;
     }
   | { type: "done"; model: string; timings: Timings }
-  | { type: "error"; model: string; message: string };
+  | { type: "error"; model: string; message: string }
+  /**
+   * A conversa em que este turno foi GRAVADO — e o id vem do servidor.
+   *
+   * O cliente inventava o seu (`s${Date.now()}`) e o mandava; o store novo gera
+   * o próprio em `criar()`, e é ele que a tela de Conversations endereça. Duas
+   * identidades para a mesma conversa exigiriam uma tabela de correspondência, e
+   * a do cliente não endereçaria nada. Ver `api.gravar_conversa`.
+   *
+   * Chega no FIM do stream, junto com a gravação. Não chega quando não há
+   * armazenamento — e aí a conversa funciona sem sobreviver ao F5.
+   */
+  | { type: "conversation"; id: string }
+  /**
+   * O turno não foi gravado. Não é erro da conversa: a resposta está na tela.
+   *
+   * Silenciar deixaria o único sintoma para depois do F5, quando já não há o que
+   * fazer.
+   */
+  | { type: "storage"; message: string };
 
 /**
  * Só os cenários. Modelos, config e health são recursos de PLATAFORMA e vivem
@@ -54,10 +57,6 @@ export type StreamEvent =
  */
 export const arenaApi = {
   scenarios: () => json<Scenario[]>("/api/scenarios"),
-  session: (sessionId: string) =>
-    json<{ turns: StoredTurn[] }>(
-      `/api/sessions/${encodeURIComponent(sessionId)}`
-    ),
 };
 
 /**
@@ -72,7 +71,8 @@ export async function streamChat(
     targets: string[];
     history: ChatMessage[];
     seed: number;
-    session_id: string;
+    /** Ausente no primeiro turno: quem cria a conversa é o servidor. */
+    conversation_id?: string | null;
   },
   onEvent: (event: StreamEvent) => void
 ): Promise<void> {

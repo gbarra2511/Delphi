@@ -250,7 +250,7 @@ export function EntradaPage() {
               transform: estagio >= 3 ? "none" : "translateY(1.25rem)",
             }}
           >
-            <AppPreview />
+            <AppPreview txt={t.mock} />
           </div>
 
           <Features t={t} />

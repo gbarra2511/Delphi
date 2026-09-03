@@ -103,10 +103,11 @@ def test_sample_round_trip_preserves_everything():
 
 
 def test_manifest_round_trip_preserves_the_fingerprint():
-    original = _manifest()
+    original = _manifest(study_design="identity_control")
     voltou = RunManifest.from_dict(original.to_dict())
     assert voltou == original
     assert voltou.models[0].quantization == "Q4_K_M"
+    assert voltou.study_design == "identity_control"
 
 
 def test_manifest_validate_accepts_a_complete_manifest():
