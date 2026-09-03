@@ -230,7 +230,7 @@ os exemplos sintéticos ficam separados e não contam como resultado. Clique em
 **Rodar o estudo**, escolha `morada-poc` e confirme o painel de prontidão.
 
 O fluxo para antes da análise. Se os jurados estiverem prontos, gera e julga;
-se estiverem bloqueados, o botão muda para **Gerar para rotulagem cega** e cria
+se estiverem bloqueados, o botão muda para **Gerar para anotação cega** e cria
 os pares sem gastar API. Enquanto a geração roda, explique o controle de
 identidade e os custos mostrados na tela.
 
