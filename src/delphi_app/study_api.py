@@ -120,6 +120,10 @@ class PedidoDeEstudo(BaseModel):
     #: precisa de chave nenhuma, e a pessoa pode resolver a credencial enquanto a
     #: GPU trabalha. Entregar o que DA para entregar e melhor que recusar.
     until: str | None = Field(default=None, max_length=20)
+    #: A interface oferece um caminho exploratorio explicito para ensaios e
+    #: demonstracoes. O default continua estrito para clientes antigos: sem
+    #: esta escolha, os dois portoes metodologicos do CLI permanecem de pe.
+    exploratory: bool = False
 
 
 def _perfis_disponiveis(raiz: Path) -> list[str]:
@@ -188,7 +192,9 @@ def _resolver(
     return escolhido, caminho
 
 
-def plano_do_estudo(caminho: Path, quick: bool) -> list[Passo]:
+def plano_do_estudo(
+    caminho: Path, quick: bool, *, exploratory: bool = False
+) -> list[Passo]:
     """Os tres passos, com o comando exato de cada um.
 
     `--run` de `judge` e `analyze` fica como `<run-id>` porque o id so existe
@@ -199,6 +205,12 @@ def plano_do_estudo(caminho: Path, quick: bool) -> list[Passo]:
     gerar = ["delphi", "generate", "--profile", str(caminho)]
     if quick:
         gerar.append("--quick")
+    if exploratory:
+        gerar.append("--allow-uncontaminated")
+
+    analisar = ["delphi", "analyze", "--run", "<run-id>"]
+    if exploratory:
+        analisar.append("--exploratory")
 
     return [
         Passo("generate", gerar, CUSTOS["generate"]),
@@ -207,11 +219,7 @@ def plano_do_estudo(caminho: Path, quick: bool) -> list[Passo]:
             ["delphi", "judge", "--run", "<run-id>", "--profile", str(caminho)],
             CUSTOS["judge"],
         ),
-        Passo(
-            "analyze",
-            ["delphi", "analyze", "--run", "<run-id>"],
-            CUSTOS["analyze"],
-        ),
+        Passo("analyze", analisar, CUSTOS["analyze"]),
     ]
 
 
@@ -313,6 +321,7 @@ def create_study_router(
     async def preflight(
         profile: str | None = Query(default=None, max_length=120),
         models: str = Query(default="models.yaml", max_length=200),
+        exploratory: bool = Query(default=False),
     ) -> dict:
         """O que acontece se eu rodar este estudo agora.
 
@@ -378,8 +387,8 @@ def create_study_router(
             modelos=modelos,
             modelos_no_ollama=await coletar_modelos_do_ollama(),
             credenciais=credenciais_configuradas(),
-            tem_training_ids=False,
-            tem_preregistro=False,
+            tem_training_ids=exploratory,
+            tem_preregistro=exploratory,
         )
 
         return {
@@ -415,7 +424,10 @@ def create_study_router(
         }
 
     @router.get("/plan")
-    def plano(profile: str | None = Query(default=None, max_length=120)) -> dict:
+    def plano(
+        profile: str | None = Query(default=None, max_length=120),
+        exploratory: bool = Query(default=False),
+    ) -> dict:
         """O comando exato que rodaria, e o que cada passo custa."""
         nome, caminho = _resolver(Path(profiles_dir), profile, exigir=False)
         return {
@@ -426,7 +438,12 @@ def create_study_router(
             # um passo com placeholder: um comando incompleto na tela convida a
             # copiar e colar algo que nao roda.
             "steps": (
-                [p.to_dict() for p in plano_do_estudo(caminho, quick=False)]
+                [
+                    p.to_dict()
+                    for p in plano_do_estudo(
+                        caminho, quick=False, exploratory=exploratory
+                    )
+                ]
                 if caminho
                 else []
             ),
@@ -444,7 +461,9 @@ def create_study_router(
                 "misturado sem nada indicando isso.",
             )
 
-        passos = plano_do_estudo(caminho, quick=pedido.quick)
+        passos = plano_do_estudo(
+            caminho, quick=pedido.quick, exploratory=pedido.exploratory
+        )
 
         if pedido.until:
             nomes = [p.name for p in passos]

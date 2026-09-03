@@ -13,15 +13,17 @@ pergunta, e recebia um instrumento inteiro para operar sozinho.
 Um oraculo responde. Este modulo produz a resposta; o resto do relatorio vira
 auditoria, que e para quem foi conferir e nao para quem foi decidir.
 
-## Os tres desfechos, e a ordem entre eles importa
+## Os quatro desfechos, e a ordem entre eles importa
 
 1. **`untrustworthy`** — o instrumento esta degradado. Vem PRIMEIRO, sempre:
    dizer "B e melhor" com um juiz viesado e pior que nao dizer nada, porque a
    frase e lembrada e a ressalva nao.
-2. **`inconclusive`** — o intervalo atravessa o nulo. NAO e fracasso: e o
+2. **`control`** — o run declarou um controle de identidade. Nenhum dos dois
+   assentos pode ser anunciado como melhor; os diagnosticos sao o resultado.
+3. **`inconclusive`** — o intervalo atravessa o nulo. NAO e fracasso: e o
    desfecho honesto de quase todo estudo pequeno, e a plataforma nasceu para
    dize-lo sem constrangimento.
-3. **`decisive`** — o intervalo exclui o nulo E o instrumento esta saudavel.
+4. **`decisive`** — o intervalo exclui o nulo E o instrumento esta saudavel.
 
 ## A frase nao carrega o numero, e isso e deliberado
 
@@ -39,11 +41,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-__all__ = ["Decisao", "decidir"]
+__all__ = [
+    "CONTROL",
+    "DECISIVE",
+    "INCONCLUSIVE",
+    "UNTRUSTWORTHY",
+    "Decisao",
+    "decidir",
+]
 
 DECISIVE = "decisive"
 INCONCLUSIVE = "inconclusive"
 UNTRUSTWORTHY = "untrustworthy"
+CONTROL = "control"
 
 #: Fracoes que a frase pode usar, e o alvo de cada uma.
 #:
@@ -147,6 +157,7 @@ def decidir(
     quick: bool = False,
     positional_bias: dict | None = None,
     judge_kappa: float | None = None,
+    study_design: str = "comparison",
     null: float = 0.5,
 ) -> Decisao:
     """O desfecho do run, a partir do que a analise ja mediu.
@@ -161,6 +172,14 @@ def decidir(
     )
     if motivos:
         return Decisao(verdict=UNTRUSTWORTHY, reasons=motivos)
+
+    # Um controle de identidade nao e uma disputa. Mesmo que o intervalo exclua
+    # 0,5 por ruido do runtime, amostra pequena ou comportamento inesperado do
+    # juiz, anunciar um dos aliases como "melhor" seria uma contradicao: os dois
+    # assentos apontam para o mesmo peso. O resultado mora na auditoria — empates,
+    # inconsistência e vies de posicao — e nao num vencedor.
+    if study_design == "identity_control":
+        return Decisao(verdict=CONTROL)
 
     baixo = (bootstrap or {}).get("ci_low")
     alto = (bootstrap or {}).get("ci_high")

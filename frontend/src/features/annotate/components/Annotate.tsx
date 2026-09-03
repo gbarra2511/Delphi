@@ -35,10 +35,10 @@ import {
  * decidiu, nem se aquele par é reteste.
  */
 
-const CONFIANCAS: { id: Confidence; label: string; tecla: string }[] = [
-  { id: "baixa", label: "Baixa", tecla: "q" },
-  { id: "media", label: "Medium", tecla: "w" },
-  { id: "alta", label: "Alta", tecla: "e" },
+const CONFIANCAS: { id: Confidence; tecla: string }[] = [
+  { id: "baixa", tecla: "q" },
+  { id: "media", tecla: "w" },
+  { id: "alta", tecla: "e" },
 ];
 
 const NOTAS = [0, 1, 2];
@@ -135,7 +135,7 @@ function Resposta({
                       type="button"
                       onClick={() => onNota(criterio, n)}
                       aria-pressed={ativo}
-                      aria-label={`${criterio}: nota ${n}`}
+                      aria-label={t.label.notaAriaLabel(criterio, String(n))}
                       className={`grid h-8 w-8 place-items-center rounded-md font-mono text-sm font-semibold tabular-nums transition-colors duration-200 ${
                         ativo
                           ? "bg-action text-action-fg"
@@ -218,7 +218,7 @@ export function Annotate({
         <EmptyState
           icon={<CheckCircleIcon size={24} />}
           title={t.label.filaTerminada}
-          description={`${a.completed} pairs labelled. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`}
+          description={t.label.filaTerminadaDescricao(String(a.completed))}
         />
       </div>
     );
@@ -245,7 +245,7 @@ export function Annotate({
         <div className="mx-auto w-full min-w-0 max-w-6xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className={LABEL}>
-              Anotando como{" "}
+              {t.label.anotandoComo}{" "}
               <span className="normal-case text-primary">{annotator}</span>
             </span>
             <span className="font-mono text-xs tabular-nums text-secondary">
@@ -310,29 +310,27 @@ export function Annotate({
                     onClick={() => a.setWinner("first")}
                     tecla="1"
                   >
-                    Primeira
+                    {t.label.primeira}
                   </Segmento>
                   <Segmento
                     ativo={a.winner === "empate"}
                     onClick={() => a.setWinner("empate")}
                     tecla="2"
                   >
-                    Empate
+                    {t.label.empate}
                   </Segmento>
                   <Segmento
                     ativo={a.winner === "second"}
                     onClick={() => a.setWinner("second")}
                     tecla="3"
                   >
-                    Segunda
+                    {t.label.segunda}
                   </Segmento>
                 </div>
               </div>
 
               <div>
-                <span className={LABEL}>
-                  How confident are you in that choice?
-                </span>
+                <span className={LABEL}>{t.label.confiancaPergunta}</span>
                 <div className="mt-2 flex gap-1 rounded-lg bg-sunken p-1">
                   {CONFIANCAS.map((c) => (
                     <Segmento
@@ -341,21 +339,27 @@ export function Annotate({
                       onClick={() => a.setConfidence(c.id)}
                       tecla={c.tecla}
                     >
-                      {c.label}
+                      {c.id === "baixa"
+                        ? t.label.confiancaBaixa
+                        : c.id === "media"
+                          ? t.label.confiancaMedia
+                          : t.label.confiancaAlta}
                     </Segmento>
                   ))}
                 </div>
                 <p className="mt-2 max-w-[66ch] text-xs text-secondary">
-                  Marking <strong>low</strong> is not weakness: it is what lets
-                  the analysis be redone without the doubtful cases, showing the
-                  conclusion does not depend on them.
+                  {t.label.marcarBaixaPrefixo}{" "}
+                  <strong>{t.label.baixaAdj}</strong>{" "}
+                  {t.label.marcarBaixaSufixo}
                 </p>
               </div>
 
               <div>
                 <label htmlFor="anot-nota" className={LABEL}>
-                  Note{" "}
-                  <span className="font-normal normal-case">(opcional)</span>
+                  {t.label.nota}{" "}
+                  <span className="font-normal normal-case">
+                    {t.label.opcionalParen}
+                  </span>
                 </label>
                 <textarea
                   id="anot-nota"
@@ -379,13 +383,13 @@ export function Annotate({
                   <kbd className="rounded bg-sunken px-1 font-mono">1</kbd>{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">2</kbd>{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">3</kbd>{" "}
-                  escolhe ·{" "}
+                  {t.label.tecladoEscolhe} ·{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">Q</kbd>{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">W</kbd>{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">E</kbd>{" "}
-                  confidence ·{" "}
+                  {t.label.tecladoConfianca} ·{" "}
                   <kbd className="rounded bg-sunken px-1 font-mono">Enter</kbd>{" "}
-                  envia
+                  {t.label.tecladoEnvia}
                 </span>
                 <ActionButton
                   onClick={() => void a.enviar()}

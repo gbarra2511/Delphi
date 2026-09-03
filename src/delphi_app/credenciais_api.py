@@ -103,6 +103,9 @@ class EnvioDeCompat(BaseModel):
     #: Obrigatorio: o backend compativel nao tem default de modelo, e sem ele a
     #: falha apareceria na primeira chamada do lote em vez de no formulario.
     model: str = Field(min_length=1)
+    #: Alguns provedores, como o Foundry, atribuem um endpoint por recurso.
+    #: Nos demais a tabela continua sendo a autoridade e este campo e ignorado.
+    base_url: str | None = None
     persist: bool = True
 
 
@@ -198,6 +201,7 @@ def create_credentials_router() -> APIRouter:
                 envio.provider,
                 envio.key,
                 modelo=envio.model,
+                base_url=envio.base_url,
                 persistir=envio.persist,
             )
         except KeyError:

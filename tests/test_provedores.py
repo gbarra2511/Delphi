@@ -13,15 +13,17 @@ def test_todo_provedor_remoto_tem_um_console_para_criar_a_chave():
     assert sem == [], f"provedor sem console: {sem}"
 
 
-def test_provedor_compativel_com_openai_tem_base_url():
-    """`openai-compat` precisa de endereco; SDK proprio nao.
+def test_provedor_compativel_com_openai_tem_base_url_ou_endpoint_por_recurso():
+    """`openai-compat` precisa de endereco conhecido ou informado pelo usuario.
 
     A Anthropic usa SDK e por isso `base_url` e `None` — e nao "" nem o
     endereco REST, que confundiria quem for preencher a mao.
     """
     for p in PROVEDORES:
         if p.compativel_openai:
-            assert p.base_url, f"{p.nome} e compativel e nao tem base_url"
+            assert p.base_url or p.nome == "foundry-openai", (
+                f"{p.nome} e compativel e nao tem base_url"
+            )
 
 
 def test_agregador_nao_declara_familia_e_isso_e_uma_RECUSA():
@@ -45,7 +47,14 @@ def test_podem_ser_jurados_exclui_agregador_e_local():
     propriedade do provedor, e por isso ele nao entra nesta lista por nome.
     """
     nomes = {p.nome for p in podem_ser_jurados()}
-    assert nomes == {"anthropic", "foundry", "openai", "gemini", "mistral"}
+    assert nomes == {
+        "anthropic",
+        "foundry",
+        "foundry-openai",
+        "openai",
+        "gemini",
+        "mistral",
+    }
 
     # `foundry` entra porque a familia dele E declarada — e e a MESMA da
     # Anthropic. Poder sentar nao significa poder sentar JUNTO: dois assentos com
@@ -114,3 +123,11 @@ def test_o_FOUNDRY_pode_ser_jurado():
     from delphi.provedores import podem_ser_jurados
 
     assert "foundry" in {p.nome for p in podem_ser_jurados()}
+
+
+def test_o_FOUNDRY_OPENAI_tem_familia_openai_e_endpoint_por_recurso():
+    f = por_nome("foundry-openai")
+    assert f.compativel_openai is True
+    assert f.base_url is None
+    assert f.familia == "openai"
+    assert "foundry-openai" in {p.nome for p in podem_ser_jurados()}

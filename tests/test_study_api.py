@@ -121,6 +121,39 @@ def test_o_plano_diz_o_comando_EXATO_e_o_que_cada_passo_custa(perfis):
     assert str(perfis / "meu-estudo") in gerar["argv"]
 
 
+def test_o_plano_exploratorio_torna_as_duas_decisoes_explicitas(perfis):
+    """O lançador não pode prometer três etapas e falhar no primeiro portão."""
+    cliente = _app(perfis)
+    corpo = cliente.get(
+        "/api/study/plan?profile=meu-estudo&exploratory=true"
+    ).json()
+
+    gerar, _, analisar = corpo["steps"]
+    assert "--allow-uncontaminated" in gerar["argv"]
+    assert "--exploratory" in analisar["argv"]
+
+
+def test_rodar_exploratorio_repassa_os_flags_ao_cli(perfis):
+    executados = []
+
+    def executor(argv, ao_sair=None, **k):
+        executados.append(argv)
+        if argv[1] == "generate":
+            yield "run_id: 20260827-exploratorio"
+        if ao_sair:
+            ao_sair(0)
+
+    cliente = _app(perfis, executor=executor)
+    resp = cliente.post(
+        "/api/study/run",
+        json={"profile": "meu-estudo", "exploratory": True},
+    )
+
+    assert resp.status_code == 200
+    assert "--allow-uncontaminated" in executados[0]
+    assert "--exploratory" in executados[2]
+
+
 def test_o_plano_usa_o_perfil_QUE_EXISTE_e_nao_um_chute(perfis):
     """Era `profiles/delphi` cravado na tela.
 
@@ -550,6 +583,27 @@ def test_o_preflight_orca_mesmo_sem_poder_rodar(perfil_valido, monkeypatch):
     corpo = _app(perfil_valido).get("/api/study/preflight?profile=estudo").json()
     assert corpo["budget"]["cases"] == 10
     assert corpo["budget"]["judge_calls"] > 0
+
+
+def test_o_preflight_exploratorio_resolve_os_portoes_metodologicos(
+    perfil_valido, monkeypatch
+):
+    """A tela e o comando precisam concordar sobre as escolhas da demonstracao."""
+    import delphi_app.prontidao as prontidao
+
+    async def sem_ollama():
+        return None
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", sem_ollama)
+    monkeypatch.setattr(prontidao, "credenciais_configuradas", dict)
+
+    corpo = _app(perfil_valido).get(
+        "/api/study/preflight?profile=estudo&exploratory=true"
+    ).json()
+    codigos = {c["code"] for c in corpo["checks"]}
+
+    assert "contaminacao-nao-checada" not in codigos
+    assert "preregistro-ausente" not in codigos
 
 
 def test_o_preflight_separa_o_que_TRAVA_do_que_se_DECIDE(perfil_valido, monkeypatch):

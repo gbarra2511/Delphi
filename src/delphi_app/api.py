@@ -204,7 +204,17 @@ def create_app(
             if store_runtime is not None:
                 await store_runtime.stop()
 
-    app = FastAPI(title="Delphi", lifespan=lifespan)
+    # `/docs` pertence ao PRODUTO: e o passo a passo que a pessoa abre pela
+    # entrada e pela barra lateral. Deixar o Swagger no default do FastAPI
+    # sequestra essa rota antes de o fallback da SPA ter a chance de servi-la.
+    # A documentacao da API continua acessivel, mas sob o mesmo namespace das
+    # rotas que ela descreve.
+    app = FastAPI(
+        title="Delphi",
+        lifespan=lifespan,
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
+    )
     app.state.store_runtime = store_runtime
     state = {"config": config}
 

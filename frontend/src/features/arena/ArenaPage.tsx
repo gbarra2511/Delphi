@@ -92,6 +92,9 @@ export function ArenaPage() {
 
   const models: ModelInfo[] = base.status === "ready" ? base.data[0] : [];
   const config: Config | null = base.status === "ready" ? base.data[1] : null;
+  const controleIdentidade =
+    models.length >= 2 &&
+    new Set(models.map((model) => model.ollama_name)).size === 1;
 
   useEffect(() => {
     if (models.length > 0) setTarget(models.length > 1 ? "both" : "a");
@@ -257,11 +260,13 @@ export function ArenaPage() {
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-6">
           <div className="w-full max-w-xl space-y-6 text-center">
             <div className="space-y-2">
-              <h2 className="text-xl font-semibold tracking-tight text-primary">
+              <h1 className="text-xl font-semibold tracking-tight text-primary">
                 {t.arena.tituloAbertura}
-              </h2>
+              </h1>
               <p className="mx-auto max-w-[46ch] text-sm leading-relaxed text-secondary">
-                {t.arena.descricaoAbertura}
+                {controleIdentidade
+                  ? t.arena.descricaoControle
+                  : t.arena.descricaoAbertura}
               </p>
             </div>
 

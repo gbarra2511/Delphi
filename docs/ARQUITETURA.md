@@ -173,7 +173,7 @@ síncrona de propósito.
 | Rota | Por que transmite |
 |---|---|
 | `POST /api/chat` | tokens da Arena, dois modelos em paralelo |
-| `POST /api/relay` | o turno do roteador: local gera, juiz avalia, remoto talvez |
+| `POST /api/relay` | o turno do roteador: em `antes`, juiz decide e só o destino gera; em `depois`, local gera, juiz mede e remoto talvez gera |
 | `POST /api/jury` | N jurados, os vereditos chegando um a um |
 | `POST /api/study/run` | horas de pipeline; sem progresso a tela fica muda |
 | `GET /api/setup/pull` | gigabytes de download |
@@ -310,3 +310,4 @@ dinheiro, `analyze` não custa nada — e o `doctor` imprime a conta antes. Um b
 | Regras para **construir** | `AGENTS.md` |
 | Requisitos numerados | `docs/superpowers/specs/` |
 | Escopo da PoC | `docs/ESCOPO-DA-POC.md` |
+| Operação da apresentação | `docs/POC-AO-VIVO.md` |

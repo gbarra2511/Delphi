@@ -48,4 +48,13 @@ export type RunListing = {
   stage: RunStage;
 };
 
+/**
+ * Rodadas criadas por `scripts/demo_run.py` são material de interface, não
+ * evidência do estudo. O prefixo faz parte do contrato público daquele script
+ * e permite separá-las sem apagar dados nem inventar estado no navegador.
+ */
+export function runDeDemonstracao(run: Pick<RunListing, "run_id">): boolean {
+  return run.run_id.includes("--demo-");
+}
+
 export const listarRuns = () => json<RunListing[]>("/api/runs");

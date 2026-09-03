@@ -246,6 +246,22 @@ def test_index_page_is_served():
     resp = _client().get("/")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
+    assert '<div id="root"></div>' in resp.text
+    assert "swagger-ui" not in resp.text
+
+
+def test_product_docs_are_not_hijacked_by_swagger():
+    """`/docs` e uma tela React; a documentacao da API mora em `/api/docs`."""
+    client = _client()
+
+    produto = client.get("/docs")
+    assert produto.status_code == 200
+    assert '<div id="root"></div>' in produto.text
+    assert "swagger-ui" not in produto.text
+
+    api = client.get("/api/docs")
+    assert api.status_code == 200
+    assert "swagger-ui" in api.text
 
 
 def test_get_config_exposes_seed():

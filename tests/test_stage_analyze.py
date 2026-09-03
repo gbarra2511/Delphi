@@ -40,10 +40,22 @@ def _reply(order: str, winner: str) -> dict:
     }
 
 
-def _run(tmp_path, *, n_clusters=6, quick=False, using_gpu=True, anotado=False):
+def _run(
+    tmp_path,
+    *,
+    n_clusters=6,
+    quick=False,
+    using_gpu=True,
+    anotado=False,
+    study_design="comparison",
+):
     store = RunStore.create(tmp_path / "runs", "r1")
     store.write_manifest(
-        _manifesto(quick=quick, acceleration={"using_gpu": using_gpu, "warning": None})
+        _manifesto(
+            quick=quick,
+            acceleration={"using_gpu": using_gpu, "warning": None},
+            study_design=study_design,
+        )
     )
     store.freeze_cases(
         [
@@ -95,6 +107,21 @@ def test_the_report_is_produced_without_gpu_or_api(tmp_path):
     assert r["run_id"] == "r1"
     assert r["primary_endpoint"]["observed"] == 4 / 6
     assert r["primary_endpoint"]["bootstrap"]["ci_low"] < 4 / 6
+
+
+def test_identity_control_report_never_names_a_winner(tmp_path):
+    r = analyze(
+        _run(tmp_path, study_design="identity_control"),
+        PREREG,
+        seed=1,
+        iterations=200,
+    )
+    assert r["decision"] == {
+        "verdict": "control",
+        "fraction": None,
+        "winner": None,
+        "reasons": [],
+    }
 
 
 def test_a_quick_run_refuses_to_produce_an_article_table(tmp_path):

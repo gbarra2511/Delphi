@@ -77,7 +77,6 @@ const LIMIAR_KAPPA = 0.6;
 const LIMIAR_VERBOSIDADE = 0.3; // |tau_b| a partir do qual o tamanho explica o voto
 const LIMIAR_P = 0.05;
 
-
 /**
  * BLOCO 2 — onde ganha e onde perde.
  *
@@ -158,6 +157,7 @@ function ADecisao({
     decisive: "decisivo",
     inconclusive: "inconclusivo",
     untrustworthy: "invalido",
+    control: "dado",
   };
 
   const vencedor =
@@ -176,7 +176,9 @@ function ADecisao({
             ? t.run.decisaoMelhor(vencedor)
             : decisao.verdict === "inconclusive"
               ? t.run.decisaoIndecisaTitulo
-              : t.run.decisaoNaoValeTitulo}
+              : decisao.verdict === "control"
+                ? t.run.decisaoControleTitulo
+                : t.run.decisaoNaoValeTitulo}
         </h2>
 
         {decisao.verdict === "decisive" && decisao.fraction && (
@@ -191,6 +193,12 @@ function ADecisao({
         {decisao.verdict === "inconclusive" && (
           <p className="max-w-[60ch] text-base leading-relaxed text-secondary">
             {t.run.decisaoIndecisaFrase}
+          </p>
+        )}
+
+        {decisao.verdict === "control" && (
+          <p className="max-w-[60ch] text-base leading-relaxed text-secondary">
+            {t.run.decisaoControleFrase}
           </p>
         )}
 
@@ -239,8 +247,8 @@ function OndeGanhaEPerde({
   }));
 
   type Linha = (typeof linhas)[number];
-  const comTaxa = linhas.filter((l): l is Linha & { delta: number } =>
-    typeof l.delta === "number"
+  const comTaxa = linhas.filter(
+    (l): l is Linha & { delta: number } => typeof l.delta === "number"
   );
 
   // Empate exato cai em "onde ganha" com `0` na frente: não é perda, e uma
@@ -688,6 +696,13 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
           <KeyValue label={t.run.perfil}>
             <Hash value={hashCurto(m.profile_sha256)} />
           </KeyValue>
+          <KeyValue label={t.run.desenhoDoEstudo}>
+            <span className="text-xs text-secondary">
+              {m.study_design === "identity_control"
+                ? t.run.controleIdentidade
+                : t.run.comparacao}
+            </span>
+          </KeyValue>
           {m.rubric_sha256 && (
             <KeyValue label={t.run.rubrica(m.rubric_id)}>
               <Hash value={hashCurto(m.rubric_sha256)} />
@@ -880,7 +895,7 @@ export function RunPage() {
 
   const detalhe = recurso.data;
   const { summary, report } = detalhe;
-  const avisos = ressalvas(summary);
+  const avisos = ressalvas(summary, t);
 
   /*
    * `decision` GOVERNA o desenho da página, e a ausência dela é um estado

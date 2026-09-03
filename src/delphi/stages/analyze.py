@@ -11,9 +11,9 @@ mudaria sem ninguem notar.
 Tres recusas estao codificadas aqui, e as tres sao testadas em vez de confiadas
 a disciplina:
 
-- **Run `quick` nao gera tabela de artigo.** O modo rapido roda ordem unica e
-  sem juri; um numero saido dali com cara de resultado e pior que numero
-  nenhum.
+- **Run `quick` nao gera tabela de artigo.** Hoje `quick` e uma marcacao de
+  validade, nao uma reducao automatica de bateria, swap ou juri; um numero
+  saido dali com cara de resultado e pior que numero nenhum.
 - **Run em CPU nao reporta latencia.** Em CPU o throughput cai ordens de
   grandeza e o numero mentiria (R3 da v1).
 - **Sem pre-registro nao ha relatorio.** O desfecho primario tem que estar
@@ -195,8 +195,8 @@ def analyze(
     manifesto = store.read_manifest()
     if manifesto.quick:
         raise QuickRunRefused(
-            f"Run '{manifesto.run_id}' was generated in quick mode (single order, "
-            "no jury) and does not support a paper table. Run the full battery."
+            f"Run '{manifesto.run_id}' was marked as quick mode and does not "
+            "support a paper table. Run a publishable battery."
         )
 
     unidades = _units(store)
@@ -251,6 +251,7 @@ def analyze(
             quick=manifesto.quick,
             positional_bias=positional_bias(tabela),
             judge_kappa=calibracao.get("judge_kappa"),
+            study_design=manifesto.study_design,
         ).to_dict(),
         "primary_endpoint": {
             "definition": preregistration.primary_endpoint,

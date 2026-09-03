@@ -8,8 +8,19 @@
 
 name: morada
 
-# Chaves dos modelos comparados, na ordem dos assentos a e b. PREENCHER em
-# models.yaml (fora do git) antes de rodar `generate` — ver NOTAS.md.
+# O artefato declara a intencao, em vez de depender apenas dos nomes na tela.
+# Troque para `comparison` quando o assento b receber o peso aumentado.
+design: identity_control
+
+# FASE ATUAL: CONTROLE DE IDENTIDADE.
+#
+# As duas chaves apontam deliberadamente para o MESMO peso em `models.yaml`.
+# Com a mesma seed e geracao sequencial, o esperado e resposta identica/quase
+# identica, empate e nenhum vencedor sistematico. Isto valida se o pipeline ou
+# o juiz inventam preferencia onde nao ha tratamento. NAO mede augmentation.
+#
+# Para o estudo final, troque `b` pelo peso aumentado, restaure os rotulos em
+# `models.yaml` e rode o `doctor` ate os digests aparecerem diferentes.
 model_keys: [a, b]
 
 # Amostras por (caso, modelo). Mais de uma e o que torna a variancia de

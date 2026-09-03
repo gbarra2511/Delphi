@@ -55,7 +55,8 @@ export function ConviteDeRetomada({
   // `buscando` não desenha esqueleto: são duas leituras curtas, e um bloco
   // pulsando no meio do estado vazio anunciaria carregamento de algo que a
   // pessoa não pediu.
-  if (retomada.estado === "buscando" || retomada.estado === "vazia") return null;
+  if (retomada.estado === "buscando" || retomada.estado === "vazia")
+    return null;
 
   if (retomada.estado === "indisponivel") {
     return (

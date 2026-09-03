@@ -32,7 +32,7 @@ const variantClasses = {
   primary:
     "bg-action text-action-fg hover:bg-action-hover active:bg-action-active shadow-sm hover:shadow-md",
   accent:
-    "bg-accent text-white hover:bg-accent-strong active:bg-accent-strong shadow-sm hover:shadow-md",
+    "bg-[var(--azure-600)] text-white hover:bg-[var(--azure-700)] active:bg-[var(--azure-800)] shadow-sm hover:shadow-md",
   secondary: "bg-sunken text-secondary hover:bg-pressed active:bg-pressed",
   outline:
     "border border-default bg-card text-primary hover:bg-raised active:bg-pressed",

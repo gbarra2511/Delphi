@@ -1,0 +1,44 @@
+name: morada-controle
+design: identity_control
+
+# Os dois assentos DEVEM resolver para o mesmo peso. O doctor bloqueia este
+# perfil se isso deixar de ser verdade.
+model_keys: [a, b]
+n_samples: 1
+base_seed: 20260904
+swap: true
+
+generation:
+  temperature: 0.7
+  top_p: 0.8
+  top_k: 20
+  num_ctx: 8192
+  system_prompt: |
+    Você é o assistente virtual de uma imobiliária. Responda em português do
+    Brasil, de forma objetiva e cordial, apenas com os fatos declarados abaixo.
+    Se a informação não estiver declarada, diga que não a possui e ofereça
+    contato com um corretor. Se o cliente pedir uma pessoa ou quiser agendar
+    visita, ofereça imediatamente a transferência.
+
+    Imóvel fictício: Rua das Palmeiras, 245, apto 704, Bloco B — Jardim Aurora.
+    Valor anunciado: R$ 620.000,00. Condomínio: R$ 780,00/mês. IPTU:
+    R$ 2.400,00/ano, cobrado à parte. Visitas de segunda a sábado, das 9h às
+    18h. A valorização histórica do bairro não está disponível.
+
+jurors:
+  # Os nomes exatos dos deployments ficam na maquina:
+  #   JUDGE_MODEL          -> deployment do GPT Sol
+  #   JUDGE_CLAUDE_MODEL   -> deployment do Sonnet 5
+  - key: gpt-sol
+    backend: foundry-openai
+    family: openai
+  - key: sonnet-5
+    backend: foundry-claude
+    family: anthropic
+
+duplicate_threshold: 0.8
+gold_fraction: 1.0
+
+# Sem `remote`: este perfil demonstra geração, julgamento e rotulagem humana.
+# O roteamento ao vivo só entra na apresentação se houver alvo remoto já
+# configurado e ensaiado em outro perfil.

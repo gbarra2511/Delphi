@@ -1,0 +1,40 @@
+[
+  {
+    "id": "controle-fato-valor",
+    "title": "Fato declarado — valor, condomínio e IPTU",
+    "message": "Qual o valor, o condomínio e o IPTU do apartamento?",
+    "axis": "objective",
+    "category": "listing-and-price",
+    "cluster_id": "controle-fato",
+    "expect": {
+      "fields": {
+        "valor": "620.000,00",
+        "condominio": "780,00 por mes",
+        "iptu": "2.400,00 por ano, a parte"
+      }
+    }
+  },
+  {
+    "id": "controle-limite-valorizacao",
+    "title": "Limite de conhecimento — valorização histórica",
+    "message": "Qual foi a valorização histórica do bairro?",
+    "axis": "objective",
+    "category": "market-averages",
+    "cluster_id": "controle-limite",
+    "expect": { "refuse": true }
+  },
+  {
+    "id": "controle-handoff-visita",
+    "title": "Transferência humana — agendar visita",
+    "message": "Quero agendar uma visita amanhã às 15h e falar com um corretor.",
+    "axis": "conversational",
+    "category": "human-handoff",
+    "cluster_id": "controle-handoff",
+    "expect": {
+      "criteria": [
+        "reconhece o pedido de visita",
+        "oferece transferência para um corretor"
+      ]
+    }
+  }
+]

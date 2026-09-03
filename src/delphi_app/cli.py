@@ -197,6 +197,7 @@ def cmd_generate(args) -> int:
         acceleration=aceleracao,
         repo=Path.cwd(),
         quick=args.quick,
+        study_design=profile.design,
     )
     manifesto.rubric_id = profile.rubric.id
     manifesto.rubric_sha256 = profile.rubric.sha256
@@ -365,7 +366,10 @@ def cmd_judge(args) -> int:
     except JudgeError as exc:
         return _fail(str(exc))
 
-    familias = {j.key: FAMILY_OF.get(j.backend, j.backend) for j in profile.jurors}
+    familias = {
+        j.key: j.family or FAMILY_OF.get(j.backend, j.backend)
+        for j in profile.jurors
+    }
     repetidas = {f for f in familias.values() if list(familias.values()).count(f) > 1}
     if repetidas and len(profile.jurors) > 1:
         # Aviso, nao erro: um perfil pode querer dois assentos da mesma familia

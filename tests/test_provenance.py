@@ -101,6 +101,12 @@ def test_platform_info_has_what_the_manifest_needs():
     assert info["python"].startswith("3.")
 
 
+def test_manifest_records_the_declared_study_design(tmp_path):
+    manifesto = _manifest(_git_repo(tmp_path), study_design="identity_control")
+    assert manifesto.study_design == "identity_control"
+    assert manifesto.to_dict()["study_design"] == "identity_control"
+
+
 def test_sha256_text_is_stable():
     assert sha256_text("abc") == sha256_text("abc")
     assert sha256_text("abc") != sha256_text("abd")

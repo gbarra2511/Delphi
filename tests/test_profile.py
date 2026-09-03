@@ -136,16 +136,44 @@ def test_the_profile_serializes_for_the_manifest(tmp_path):
     p = load_profile(EXEMPLO)
     d = p.to_dict()
     assert d["name"] == "delphi"
+    assert d["design"] == "comparison"
     assert d["rubric"]["sha256"] == p.rubric.sha256
     assert d["jurors"][0]["key"] == "j1"
+
+
+def test_identity_control_is_explicit_and_serialized(tmp_path):
+    raiz = _escrever(tmp_path / "controle", "name: controle\ndesign: identity_control\n")
+    p = load_profile(raiz)
+    assert p.design == "identity_control"
+    assert p.to_dict()["design"] == "identity_control"
+
+
+def test_unknown_study_design_is_refused(tmp_path):
+    raiz = _escrever(tmp_path / "p", "name: p\ndesign: talvez\n")
+    with pytest.raises(ProfileError, match="identity_control"):
+        load_profile(raiz)
 
 
 def test_a_juror_never_carries_a_credential():
     """Credencial sai do ambiente. E o que permite versionar o perfil."""
     campos = Juror(key="j1").to_dict()
-    assert set(campos) == {"key", "backend", "model"}
+    assert set(campos) == {"key", "backend", "model", "family"}
     for chave in campos:
         assert "key" not in chave or chave == "key"  # nao existe api_key aqui
+
+
+def test_juror_can_declare_the_family_of_a_compatible_endpoint(tmp_path):
+    raiz = _escrever(
+        tmp_path / "foundry",
+        "name: foundry\njurors:\n"
+        "  - key: gpt\n    backend: foundry-openai\n    family: openai\n"
+        "  - key: sonnet\n    backend: foundry-claude\n    family: anthropic\n",
+    )
+    p = load_profile(raiz)
+    assert [(j.backend, j.family) for j in p.jurors] == [
+        ("foundry-openai", "openai"),
+        ("foundry-claude", "anthropic"),
+    ]
 
 
 def test_defaults_are_conservative(tmp_path):

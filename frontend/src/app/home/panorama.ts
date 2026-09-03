@@ -1,4 +1,8 @@
-import { listarRuns, type RunListing } from "../../shared/lib/runs";
+import {
+  listarRuns,
+  runDeDemonstracao,
+  type RunListing,
+} from "../../shared/lib/runs";
 import { setupApi, type SetupStatus } from "../../features/setup/api";
 import { judgeApi, type JudgeInfo } from "../../features/judge/api";
 
@@ -96,6 +100,7 @@ export type Passo = {
 };
 
 export function proximoPasso(p: Panorama): Passo {
+  const runs = p.runs.filter((run) => !runDeDemonstracao(run));
   if (!p.setup.ollama.available) {
     return {
       id: "ollama",
@@ -120,7 +125,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  if (p.runs.length === 0) {
+  if (runs.length === 0) {
     return {
       id: "gerar",
       titulo: "Generate the first run",
@@ -130,7 +135,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const semJulgar = p.runs.filter((r) => r.stage === "generated");
+  const semJulgar = runs.filter((r) => r.stage === "generated");
   if (semJulgar.length > 0) {
     if (!p.juiz.disponivel) {
       return {
@@ -151,7 +156,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const julgadoSemGold = p.runs.filter(
+  const julgadoSemGold = runs.filter(
     (r) => r.stage === "judged" && r.counts.annotations === 0
   );
   if (julgadoSemGold.length > 0) {
@@ -164,7 +169,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const semAnalise = p.runs.filter((r) => r.stage === "judged");
+  const semAnalise = runs.filter((r) => r.stage === "judged");
   if (semAnalise.length > 0) {
     return {
       id: "analisar",
@@ -175,7 +180,7 @@ export function proximoPasso(p: Panorama): Passo {
     };
   }
 
-  const analisado = p.runs.find((r) => r.stage === "analyzed");
+  const analisado = runs.find((r) => r.stage === "analyzed");
   return {
     id: "ler",
     titulo: "Read the report",

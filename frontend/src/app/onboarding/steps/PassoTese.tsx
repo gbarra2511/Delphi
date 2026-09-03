@@ -64,17 +64,13 @@ export function PassoTese() {
     <div className="space-y-8">
       <header className="space-y-4">
         <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-          Step 1 of 5
+          {t.onboarding.passoDe(1, 5)}
         </p>
         <h1 className="balance max-w-[20ch] text-3xl font-semibold leading-tight tracking-tight text-primary sm:text-4xl">
-          Which of two models is better — and how much you can believe it
+          {t.onboarding.teseTitulo}
         </h1>
         <p className="max-w-[62ch] text-base leading-relaxed text-secondary">
-          Evaluation tools hand back a number. Delphi hands back a number{" "}
-          <strong className="font-semibold text-primary">
-            with an error bar
-          </strong>{" "}
-          — and measures how wrong the judge itself is before believing it.
+          {t.onboarding.teseDescricao}
         </p>
       </header>
 
@@ -86,22 +82,21 @@ export function PassoTese() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-default bg-sunken p-4">
           <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-            A typical tool says
+            {t.onboarding.ferramentaComumDiz}
           </p>
           <p className="mt-2 text-lg font-semibold tabular-nums text-tertiary">
-            model B won 62%
+            {t.onboarding.ferramentaComumResultado}
           </p>
         </div>
         <div className="rounded-lg border border-default bg-card p-4">
           <p className="text-2xs font-semibold uppercase tracking-wider text-tertiary">
-            Delphi says
+            {t.onboarding.delphiDiz}
           </p>
           <p className="mt-2 text-lg font-semibold tabular-nums text-primary">
             62% [48–75]
           </p>
           <p className="mt-1 text-xs leading-snug text-secondary">
-            corrected for a judge that agrees with humans on 87% of cases and
-            favours the first position on 5% of them
+            {t.onboarding.delphiResultadoNota}
           </p>
         </div>
       </div>
@@ -109,13 +104,10 @@ export function PassoTese() {
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold text-primary">
-            How that happens
+            {t.onboarding.comoFunciona}
           </h2>
           <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
-            Four steps. The first two produce data, the third measures the
-            instrument, and the fourth puts it together. They are separate
-            commands because their costs differ — a single command would force
-            you to pay for all three just to redo the third.
+            {t.onboarding.comoFuncionaDescricao}
           </p>
         </div>
 
@@ -159,15 +151,10 @@ export function PassoTese() {
       */}
       <div className="rounded-lg border-l-[3px] border-l-accent border-default bg-accent-soft p-4">
         <p className="text-sm font-semibold text-accent-on">
-          Why you will label by hand
+          {t.onboarding.porQueRotular}
         </p>
         <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-accent-on">
-          What judges in step 2 is an LLM — and an LLM errs, prefers the longer
-          answer, and prefers whoever comes first. Without step 3, the result of
-          the study is one model&rsquo;s opinion about another model, with
-          nobody having checked whether it is worth anything. Comparing your
-          label against the judge&rsquo;s gives its error rate, and step 4
-          corrects the result by it.
+          {t.onboarding.porQueRotularDescricao}
         </p>
       </div>
     </div>

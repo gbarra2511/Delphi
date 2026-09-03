@@ -160,7 +160,9 @@ export function dataHora(iso: string | null | undefined): string {
   if (!iso) return AUSENTE;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-GB", {
+  const idioma =
+    typeof document === "undefined" ? "en-GB" : document.documentElement.lang;
+  return new Intl.DateTimeFormat(idioma || "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",

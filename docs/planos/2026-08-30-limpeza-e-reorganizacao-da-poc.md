@@ -1,6 +1,12 @@
 # Limpeza e reorganização da PoC
 
-**Estado:** proposta · **Data:** 2026-08-30 · **Revisão 2**
+**Estado:** histórico — reorganização executada; não usar como guia operacional
+· **Data:** 2026-08-30 · **Atualizado:** 2026-09-03 · **Revisão 3**
+
+> Este plano registra as decisões que levaram à interface atual. Bench foi
+> removido, Relay foi absorvido por Routing e a navegação já foi reorganizada.
+> Para a apresentação use `docs/POC-AO-VIVO.md`; para o estado conceitual atual,
+> use `docs/ONTOLOGIA.md`.
 
 ---
 

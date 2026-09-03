@@ -201,7 +201,13 @@ def avaliar(
     checagens: list[Checagem] = []
 
     checagens.extend(_checar_ollama(modelos, modelos_no_ollama))
-    checagens.extend(_checar_modelos_identicos(modelos, modelos_no_ollama))
+    checagens.extend(
+        _checar_modelos_identicos(
+            modelos,
+            modelos_no_ollama,
+            design=getattr(perfil, "design", "comparison"),
+        )
+    )
     checagens.extend(_checar_jurados(perfil, credenciais))
     checagens.extend(_checar_portoes(tem_training_ids, tem_preregistro))
 
@@ -253,7 +259,25 @@ def credenciais_configuradas() -> dict[str, bool]:
     """
     from delphi_app import credenciais
 
-    return {s.provider: s.configured for s in credenciais.situacao()}
+    resultado = {s.provider: s.configured for s in credenciais.situacao()}
+
+    # Os dois slots do Foundry nao aparecem em `situacao()`: Claude precisa de
+    # chave + recurso, e o endpoint OpenAI-compatible precisa de URL + chave.
+    # Sem estes aliases, o backend funcionava mas o doctor continuava dizendo
+    # que faltava credencial — exatamente o tipo de falso bloqueio que torna a
+    # preparacao da PoC impossivel de confiar.
+    foundry_claude = credenciais.situacao_do_foundry().configured
+    foundry_openai = credenciais.situacao_do_compat().configured
+    resultado.update(
+        {
+            "foundry": foundry_claude,
+            "foundry-claude": foundry_claude,
+            "compat": foundry_openai,
+            "openai-compat": foundry_openai,
+            "foundry-openai": foundry_openai,
+        }
+    )
+    return resultado
 
 
 # ── as checagens ────────────────────────────────────────────────────────────
@@ -315,7 +339,10 @@ def _checar_ollama(modelos: list, no_ollama: dict[str, str] | None) -> list[Chec
 
 
 def _checar_modelos_identicos(
-    modelos: list, no_ollama: dict[str, str] | None
+    modelos: list,
+    no_ollama: dict[str, str] | None,
+    *,
+    design: str = "comparison",
 ) -> list[Checagem]:
     """Os dois lados da comparacao sao o MESMO modelo.
 
@@ -337,13 +364,15 @@ def _checar_modelos_identicos(
     2. **`gguf_path` igual** — o atalho que funciona com o Ollama fora do ar, que
        e justamente quando a pessoa ainda esta montando o estudo.
 
-    NAO e impedimento. Comparar um modelo com ele mesmo e um **controle nulo**
-    legitimo, e ate valioso: dois modelos identicos devem dar ~50% com o
-    intervalo cruzando o nulo, e se derem 70% o instrumento esta viesado. Barrar
-    isso proibiria o teste mais barato de credibilidade que existe.
+    NAO e impedimento. Comparar um modelo com ele mesmo e um **controle de
+    identidade** legitimo, e ate valioso. Com o mesmo peso, a mesma seed e
+    geracao sequencial, ele deve produzir respostas identicas ou quase, muitos
+    empates e nenhum vencedor sistematico. Se o juiz inventar preferencia ou
+    mudar com a posicao, o instrumento falhou. Barrar isso proibiria o teste
+    mais barato de credibilidade que existe.
     """
     if len(modelos) < 2:
-        return []
+        return [_controle_identidade_invalido()] if design == "identity_control" else []
 
     def _dup(pares: list[tuple[str, str]]) -> tuple[str, str] | None:
         vistos: dict[str, str] = {}
@@ -361,13 +390,48 @@ def _checar_modelos_identicos(
         ]
         achado = _dup(digests)
         if achado:
-            return [_aviso_identicos(achado, "same digest in Ollama", "digest")]
+            return [
+                _controle_identidade_confirmado(achado, "same digest in Ollama", "digest")
+                if design == "identity_control"
+                else _aviso_identicos(achado, "same digest in Ollama", "digest")
+            ]
 
     achado = _dup([(m.key, m.gguf_path) for m in modelos if m.gguf_path])
     if achado:
-        return [_aviso_identicos(achado, "same GGUF file", "gguf")]
+        return [
+            _controle_identidade_confirmado(achado, "same GGUF file", "gguf")
+            if design == "identity_control"
+            else _aviso_identicos(achado, "same GGUF file", "gguf")
+        ]
 
-    return []
+    return [_controle_identidade_invalido()] if design == "identity_control" else []
+
+
+def _controle_identidade_confirmado(
+    par: tuple[str, str], evidencia: str, prova: str
+) -> Checagem:
+    a, b = par
+    return Checagem(
+        codigo="controle-identidade-confirmado",
+        gravidade=OK,
+        titulo=f"Identity control confirmed: '{a}' and '{b}' are the same model ({evidencia})",
+        acao=None,
+        dados={"a": a, "b": b, "prova": prova},
+    )
+
+
+def _controle_identidade_invalido() -> Checagem:
+    return Checagem(
+        codigo="controle-identidade-invalido",
+        gravidade=IMPEDE,
+        titulo="Identity control declared, but the two seats do not resolve to the same weights",
+        acao=(
+            "Point both seats at the same GGUF and Ollama model, or change "
+            "`design` to `comparison`."
+        ),
+        dados={},
+        etapa="generate",
+    )
 
 
 def _aviso_identicos(par: tuple[str, str], evidencia: str, prova: str) -> Checagem:
@@ -377,9 +441,10 @@ def _aviso_identicos(par: tuple[str, str], evidencia: str, prova: str) -> Checag
         gravidade=AVISA,
         titulo=f"'{a}' and '{b}' are the same model ({evidencia})",
         acao=(
-            "The study will measure judge noise, not a difference between "
-            "models. Point one of them at other weights — or go ahead on "
-            "purpose, as a null control: expect ~50% crossing the null."
+            "This is an identity control, not a model comparison. With the same "
+            "weights and seed, expect identical or near-identical answers, ties, "
+            "and no systematic side preference. Point one seat at other weights "
+            "before claiming an augmentation effect."
         ),
         dados={"a": a, "b": b, "prova": prova},
     )
@@ -397,12 +462,27 @@ def _checar_jurados(perfil, credenciais: dict[str, bool]) -> list[Checagem]:
         return []
 
     total = len({j.backend for j in perfil.jurors})
+    instrucoes: list[str] = []
+    if "foundry-openai" in sem:
+        instrucoes.append(
+            "For foundry-openai, set JUDGE_BASE_URL, JUDGE_API_KEY and JUDGE_MODEL."
+        )
+    if "foundry-claude" in sem:
+        instrucoes.append(
+            "For foundry-claude, set ANTHROPIC_FOUNDRY_API_KEY, "
+            "ANTHROPIC_FOUNDRY_RESOURCE (or ANTHROPIC_FOUNDRY_BASE_URL) and "
+            "JUDGE_CLAUDE_MODEL."
+        )
+    if not instrucoes:
+        instrucoes.append(
+            "Set it in Settings > Keys, or export the environment variable."
+        )
     return [
         Checagem(
             codigo="jurado-sem-credencial",
             gravidade=IMPEDE,
             titulo=f"No credential for {len(sem)} of {total} jurors: {', '.join(sem)}",
-            acao="Set it in Settings > Keys, or export the environment variable",
+            acao=" ".join(instrucoes),
             dados={"faltando": sem, "total": total},
             etapa="judge",
         )

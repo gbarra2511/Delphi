@@ -1,6 +1,12 @@
 # Arena, Relay e a procedência dos modelos — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **HISTÓRICO — NÃO EXECUTAR COMO PLANO ATUAL.** A implementação foi incorporada
+> e a superfície Relay passou a ser Routing. Alguns comandos, estimativas de
+> custo e nomes abaixo descrevem o estado de 2026-08-27. Consulte
+> `docs/POC-AO-VIVO.md`, `docs/ONTOLOGIA.md` e o código atual.
+
+> A instrução original para agentes era executar as tarefas marcadas com
+> checkbox. Ela também é histórica e não se aplica ao estado atual.
 
 **Goal:** Tornar funcionais as três telas do design `Arena Relay Telas.dc.html`:
 escolher modelos de cinco procedências (incluindo Hugging Face), conversar no

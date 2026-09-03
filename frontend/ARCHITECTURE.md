@@ -82,11 +82,12 @@ run is talk about it with someone else. `?tab=eval` does not address a run;
 /runs/:runId               report, judge health, calibration, provenance
 /annotate                  pick a run and an annotator
 /annotate/:runId           the blind queue
-/routing                   runs that have a deferral curve
+/routing                   live routing, in before or after mode
+/routing/curve             runs that have an escalation curve
 /routing/:runId            the curve, with its baselines
 /arena                     side-by-side conversation
-/relay                     live routing, turn by turn
-/probe                     the in-memory battery ("Bench")
+/relay                     legacy redirect to /routing
+/probe                     judge capability probe ("Aptidão")
 /config                    the settings hub
 /config/keys               API keys — Claude, OpenAI, Gemini
 /config/models             which two models enter the comparison
@@ -103,12 +104,11 @@ Rules:
 - **No route has a mandatory origin state.** Pasting `/runs/x` into a fresh tab
   works; there is no "you have to go through the list first".
 - **Two paths do not match their screen name, and that is deliberate.**
-  `/annotate` is labelled *Label* and `/probe` is labelled *Bench*. The old names
-  described the act rather than what the screen delivers, so the labels changed;
-  the paths did not, because the README documents them as the URL you paste into
-  a chat, and a shared link that starts 404-ing is the cheapest way to make
-  someone distrust the whole tool. The join between the two is an explicit map in
-  `tests/test_frontend_architecture.py`.
+  `/annotate` is labelled *Label* and `/probe` is labelled *Aptidão*. Paths stay
+  stable because they are URLs pasted into conversations; a shared link that
+  starts 404-ing is the cheapest way to make someone distrust the whole tool.
+  The old Bench behind `/probe` was removed, and the path now opens the judge
+  capability probe.
 - **Paths stay in English, and so do labels.** This note used to say labels were
   in Portuguese ("the person always reads *Rodadas*"). That went stale when the
   platform moved to English, and survived because a comment does not compile. It
@@ -144,8 +144,8 @@ src/
       RunPage.tsx         route /runs/:runId
       api.ts              calls and types belonging to THIS feature
       components/         components that only make sense here
-    annotate/  arena/  credentials/  eval/  relay/  routing/  settings/
-    setup/  tools/
+    annotate/  arena/  assets/  conversations/  credentials/  judge/
+    relay/  routing/  runs/  settings/  setup/  store/  tools/
 
   shared/
     ui/                   design system — blind to the domain

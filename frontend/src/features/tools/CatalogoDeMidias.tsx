@@ -125,7 +125,8 @@ function Linha({
     rascunho.categoria !== midia.categoria;
 
   const colide =
-    ordemValida && ordemOcupada(irmas, { ordem: ordemNova, exceto: midia.ordem });
+    ordemValida &&
+    ordemOcupada(irmas, { ordem: ordemNova, exceto: midia.ordem });
 
   async function salvar() {
     if (!ordemValida || !rascunho.tipo.trim() || !rascunho.categoria.trim()) {
@@ -174,7 +175,10 @@ function Linha({
 
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
           <div>
-            <label htmlFor={`ordem-${imovel}-${midia.ordem}`} className={ROTULO}>
+            <label
+              htmlFor={`ordem-${imovel}-${midia.ordem}`}
+              className={ROTULO}
+            >
               {c.ordem}
             </label>
             <input
@@ -195,7 +199,9 @@ function Linha({
               id={`tipo-${imovel}-${midia.ordem}`}
               value={rascunho.tipo}
               spellCheck={false}
-              onChange={(e) => setRascunho({ ...rascunho, tipo: e.target.value })}
+              onChange={(e) =>
+                setRascunho({ ...rascunho, tipo: e.target.value })
+              }
               className={`${CAMPO} mt-1`}
             />
           </div>
@@ -240,7 +246,11 @@ function Linha({
 
       {sujo && (
         <div className="flex flex-wrap items-center gap-2">
-          <ActionButton size="sm" loading={salvando} onClick={() => void salvar()}>
+          <ActionButton
+            size="sm"
+            loading={salvando}
+            onClick={() => void salvar()}
+          >
             {t.comum.salvar}
           </ActionButton>
           <ActionButton

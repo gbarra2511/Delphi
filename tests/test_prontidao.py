@@ -13,7 +13,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from delphi_app.prontidao import AVISA, DECIDA, IMPEDE, avaliar, orcar
+from delphi_app.prontidao import (
+    AVISA,
+    DECIDA,
+    IMPEDE,
+    avaliar,
+    credenciais_configuradas,
+    orcar,
+)
 
 
 @dataclass
@@ -36,6 +43,7 @@ class FakePerfil:
     n_samples: int = 3
     swap: bool = True
     gold_fraction: float = 0.25
+    design: str = "comparison"
 
 
 TRES_JURADOS = (
@@ -131,15 +139,18 @@ def test_dois_modelos_com_o_mesmo_digest_avisam_antes_de_gastar():
 
 
 def test_modelos_identicos_NAO_impedem_o_estudo():
-    """Comparar um modelo com ele mesmo e um controle nulo legitimo.
+    """Comparar um modelo com ele mesmo e um controle de identidade legitimo.
 
-    Dois modelos identicos devem dar ~50% com o intervalo cruzando o nulo; se
-    derem 70%, o instrumento esta viesado e isso e um achado. Barrar seria
-    proibir o teste de credibilidade mais barato que existe.
+    Mesmo peso + mesma seed + execucao sequencial deve dar respostas iguais,
+    empates e nenhum vencedor sistematico. Preferencia por um lado seria falha
+    do instrumento. Barrar seria proibir o teste de credibilidade mais barato.
     """
     p = _avaliar(modelos_no_ollama={"m-a": "MESMO", "m-b": "MESMO"})
     assert p.pode_rodar("generate")
     assert p.impedimentos == []
+    aviso = next(c for c in p.checagens if c.codigo == "modelos-identicos")
+    assert "identity control" in aviso.acao
+    assert "ties" in aviso.acao
 
 
 def test_o_mesmo_gguf_e_pego_com_o_ollama_FORA_do_ar():
@@ -175,6 +186,54 @@ def test_o_digest_ganha_do_caminho():
 
 def test_modelos_de_verdade_diferentes_nao_avisam_nada():
     assert "modelos-identicos" not in _codigos(_avaliar())
+
+
+def test_controle_de_identidade_declarado_confirma_o_mesmo_digest():
+    perfil = FakePerfil(jurors=TRES_JURADOS, design="identity_control")
+    p = _avaliar(
+        perfil=perfil,
+        modelos_no_ollama={"m-a": "MESMO", "m-b": "MESMO"},
+    )
+
+    assert "modelos-identicos" not in _codigos(p)
+    controle = next(
+        c for c in p.checagens if c.codigo == "controle-identidade-confirmado"
+    )
+    assert controle.gravidade == "ok"
+    assert controle.acao is None
+    assert p.pode_rodar("generate")
+
+
+def test_controle_de_identidade_recusa_pesos_diferentes():
+    perfil = FakePerfil(jurors=TRES_JURADOS, design="identity_control")
+    p = _avaliar(perfil=perfil)
+
+    controle = next(
+        c for c in p.checagens if c.codigo == "controle-identidade-invalido"
+    )
+    assert controle.gravidade == IMPEDE
+    assert controle.etapa == "generate"
+    assert not p.pode_rodar("generate")
+
+
+def test_doctor_reconhece_os_dois_slots_do_foundry(monkeypatch):
+    from delphi_app import credenciais
+
+    monkeypatch.setattr(credenciais, "situacao", lambda: [])
+    monkeypatch.setattr(
+        credenciais,
+        "situacao_do_compat",
+        lambda: type("Status", (), {"configured": True})(),
+    )
+    monkeypatch.setattr(
+        credenciais,
+        "situacao_do_foundry",
+        lambda: type("Status", (), {"configured": True})(),
+    )
+
+    configuradas = credenciais_configuradas()
+    assert configuradas["foundry-openai"] is True
+    assert configuradas["foundry-claude"] is True
 
 
 # ── Ollama ──────────────────────────────────────────────────────────────────

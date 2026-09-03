@@ -1,5 +1,6 @@
 import { json } from "../../shared/lib/http";
 import { listarRuns, type RunListing } from "../../shared/lib/runs";
+import type { Dicionario } from "../../shared/i18n";
 
 /**
  * Contrato de `arena/runs_api.py`.
@@ -61,7 +62,7 @@ export type ConfusionMatrix = {
  * [65,1–89,0]` é informação para quem sabe lê-lo e ruído para quem não sabe.
  */
 export type Decisao = {
-  verdict: "decisive" | "inconclusive" | "untrustworthy";
+  verdict: "decisive" | "inconclusive" | "untrustworthy" | "control";
   fraction: [number, number] | null;
   /** A CHAVE do modelo (`b`), não o rótulo. O rótulo legível vem do manifesto. */
   winner: string | null;
@@ -206,6 +207,7 @@ export type RunManifestRaw = {
   git_dirty: boolean;
   platform: Record<string, string>;
   acceleration: { using_gpu: boolean | null; warning: string | null };
+  study_design?: "comparison" | "identity_control";
   ollama_version: string | null;
   rubric_id: string | null;
   rubric_sha256: string | null;
@@ -244,17 +246,14 @@ export type Ressalva = {
  * recusa a produzir tabela de artigo a partir de um run assim, a tela precisa
  * dizer isso ANTES de a pessoa passar meia hora lendo os números.
  */
-export function ressalvas(run: RunListing): Ressalva[] {
+export function ressalvas(run: RunListing, t: Dicionario): Ressalva[] {
   const saida: Ressalva[] = [];
 
   if (run.quick) {
     saida.push({
       status: "invalido",
-      rotulo: "quick mode",
-      porque:
-        "Ran in a single order and with no jury. Analysis refuses to produce a " +
-        "paper table from it — a number out of here wearing the face of a " +
-        "result is worse than no number at all.",
+      rotulo: t.runs.ressalvaRapida,
+      porque: t.runs.ressalvaRapidaDica,
     });
   }
 
@@ -262,28 +261,21 @@ export function ressalvas(run: RunListing): Ressalva[] {
     saida.push({
       status: "invalido",
       rotulo: "CPU",
-      porque:
-        "On CPU, throughput drops by orders of magnitude. The latency endpoints " +
-        "are suppressed, because any number from them would lie.",
+      porque: t.runs.ressalvaCpuDica,
     });
   } else if (run.using_gpu === null) {
     saida.push({
       status: "degradado",
-      rotulo: "acceleration not measured",
-      porque:
-        "Whether a GPU was used here is unknown. Latency without that is " +
-        "comparable to nothing — which is a different reason from having run " +
-        "on CPU.",
+      rotulo: t.runs.ressalvaAceleracao,
+      porque: t.runs.ressalvaAceleracaoDica,
     });
   }
 
   if (run.git_dirty) {
     saida.push({
       status: "degradado",
-      rotulo: "dirty tree",
-      porque:
-        "There were uncommitted changes when the run was generated. The SHA in " +
-        "the manifest does not rebuild the code that produced these numbers.",
+      rotulo: t.runs.ressalvaArvoreSuja,
+      porque: t.runs.ressalvaArvoreSujaDica,
     });
   }
 

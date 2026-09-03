@@ -4,6 +4,7 @@ import { annotateApi } from "./api";
 import { Annotate } from "./components/Annotate";
 import { useResource } from "../../shared/lib/useResource";
 import { contagem, dataHora } from "../../shared/lib/format";
+import { runDeDemonstracao } from "../../shared/lib/runs";
 import {
   ActionButton,
   AlertTriangleIcon,
@@ -104,7 +105,10 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
     );
   }
 
-  const runs = recurso.data;
+  // Os exemplos sintéticos exercitam a interface, mas não devem virar a fila
+  // padrão de uma pessoa — muito menos na PoC, em que têm até 120 pares. A
+  // rodada criada ao vivo aparece sozinha aqui assim que o júri termina.
+  const runs = recurso.data.filter((run) => !runDeDemonstracao(run));
   if (runs.length === 0) {
     return (
       <PageContainer maxWidth="narrow">
@@ -113,9 +117,14 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             objeto. O `EmptyState` já se centra sozinho. */}
         <EmptyState
           icon={<AnnotateIcon size={24} strokeWidth={1.75} />}
+          headingLevel={2}
           title={t.label.semRunTitulo}
           description={t.label.semRunDescricao}
-        />
+        >
+          <ActionButton onClick={() => navegar("/runs")}>
+            {t.label.criarPrimeiraRodada}
+          </ActionButton>
+        </EmptyState>
       </PageContainer>
     );
   }
@@ -135,14 +144,12 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
         */}
         <DataCardHeader
           title={t.label.entrarNaFila}
-          subtitle={`${contagem(runs.length)} ${
-            runs.length === 1 ? "run" : "runs"
-          } with complete pairs`}
+          subtitle={t.label.rodadasComPares(runs.length, contagem(runs.length))}
         />
 
         <div>
           <label htmlFor="anot-run" className={LABEL}>
-            Run
+            {t.label.campoRun}
           </label>
           <select
             id="anot-run"
@@ -152,8 +159,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           >
             {runs.map((r) => (
               <option key={r.run_id} value={r.run_id}>
-                {r.run_id} — {r.pairs} {r.pairs === 1 ? "pair" : "pairs"}
-                {r.quick ? " (quick mode)" : ""}
+                {r.run_id} — {t.label.paresContagem(r.pairs, contagem(r.pairs))}
+                {r.quick ? t.label.modoRapidoSufixo : ""}
               </option>
             ))}
           </select>
@@ -162,11 +169,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-secondary">
               <span>{dataHora(escolhido.created_at)}</span>
               {escolhido.quick && (
-                <StatusBadge
-                  status="invalido"
-                  title="Single order and no jury: analysis refuses to produce a paper table from it."
-                >
-                  quick mode
+                <StatusBadge status="invalido" title={t.label.modoRapidoDica}>
+                  {t.label.modoRapido}
                 </StatusBadge>
               )}
             </p>
@@ -176,9 +180,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             <p className="mt-2 flex max-w-[66ch] items-start gap-2 text-xs text-degraded-fg">
               <AlertTriangleIcon size={14} className="mt-0.5 flex-none" />
               <span>
-                Fine for practising, but the report <strong>refuses</strong> to
-                produce a paper table from it — better to know before spending
-                three hours.
+                {t.label.avisoModoRapido} <strong>{t.label.recusa}</strong>{" "}
+                {t.label.avisoModoRapidoFim}
               </span>
             </p>
           )}
@@ -186,7 +189,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
 
         <div>
           <label htmlFor="anot-quem" className={LABEL}>
-            Who is labelling
+            {t.label.quemEstaRotulando}
           </label>
           <input
             id="anot-quem"
@@ -197,9 +200,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
             className={CAMPO}
           />
           <p className="mt-2 max-w-[66ch] text-xs text-secondary">
-            The name defines your queue and the order the pairs appear in. Use
-            the same one every time — changing it creates a new queue and loses
-            your progress.
+            {t.label.notaNome}
           </p>
         </div>
 
@@ -222,11 +223,11 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
               )
             }
           >
-            Start
+            {t.label.comecar}
           </ActionButton>
           {!annotator.trim() && (
             <span className="text-xs text-secondary">
-              Write a name above to open your queue.
+              {t.label.escrevaNome}
             </span>
           )}
         </div>

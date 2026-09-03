@@ -150,9 +150,7 @@ function Resultado({ aptidao }: { aptidao: Aptidao }) {
       <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
         <Linha
           passou={Boolean(responde?.passed)}
-          titulo={
-            responde?.passed ? t.aptidao.responde : t.aptidao.naoResponde
-          }
+          titulo={responde?.passed ? t.aptidao.responde : t.aptidao.naoResponde}
           motivo={frase(responde)}
         />
         <Linha

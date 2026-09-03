@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { json } from "../../shared/lib/http";
 import { useResource } from "../../shared/lib/useResource";
 import {
@@ -25,10 +26,10 @@ import { Prontidao, usarProntidao } from "./Prontidao";
  *
  * ## A CONFIRMAÇÃO MOSTRA O COMANDO, e discrimina o custo
  *
- * São três passos de naturezas diferentes — `generate` gasta minutos de GPU,
- * `judge` gasta dinheiro de provedor, `analyze` não gasta nada. Um botão "rodar"
- * com um "ok?" genérico pediria autorização para as três coisas de uma vez, e a
- * pessoa descobriria a segunda pela fatura.
+ * Antes da pausa humana são dois passos de naturezas diferentes — `generate`
+ * gasta minutos de GPU e `judge` gasta dinheiro de provedor. Um botão "rodar"
+ * com um "ok?" genérico pediria autorização para ambos de uma vez, e a pessoa
+ * descobriria o segundo pela fatura. `analyze` só entra depois da rotulagem.
  *
  * O comando aparece por extenso porque ele é auditável: é a mesma linha que
  * roda, e quem quiser continuar rodando no terminal pode copiá-la.
@@ -69,14 +70,28 @@ const CUSTO: Record<string, "degradado" | "invalido" | "dado"> = {
   none: "dado",
 };
 
-export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
+export function LancarEstudo({
+  aoTerminar,
+  perfilInicial,
+}: {
+  aoTerminar: () => void;
+  perfilInicial?: string;
+}) {
   const t = useT();
-  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const navegar = useNavigate();
+  // O lançador visual é o caminho de ensaio: deixa a decisão explícita na
+  // tela e passa os dois flags correspondentes ao CLI. Estudos publicáveis,
+  // com training IDs e pré-registro, continuam no fluxo auditável do terminal.
+  const exploratorio = true;
+  const [escolhido, setEscolhido] = useState<string | null>(
+    perfilInicial ?? null
+  );
   const plano = useResource(
     () =>
       json<Plano>(
         "/api/study/plan" +
-          (escolhido ? `?profile=${encodeURIComponent(escolhido)}` : "")
+          `?exploratory=${exploratorio}` +
+          (escolhido ? `&profile=${encodeURIComponent(escolhido)}` : "")
       ),
     [escolhido]
   );
@@ -92,7 +107,8 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
     divergiriam, e a tela passaria a discordar de si mesma.
   */
   const prontidao = usarProntidao(
-    escolhido ?? (plano.status === "ready" ? plano.data.profile : null)
+    escolhido ?? (plano.status === "ready" ? plano.data.profile : null),
+    exploratorio
   );
   const [aberto, setAberto] = useState(false);
   const [rodando, setRodando] = useState(false);
@@ -117,7 +133,13 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
       const resp = await fetch("/api/study/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: dados?.profile, until: ateOnde }),
+        body: JSON.stringify({
+          profile: dados?.profile,
+          // A rotulagem humana acontece entre o júri e a análise. Parar aqui
+          // mantém a ordem do método e deixa a próxima ação visível na tela.
+          until: "judge",
+          exploratory: exploratorio,
+        }),
         signal: controle.signal,
       });
       if (!resp.ok || !resp.body) {
@@ -181,27 +203,18 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
   const semPerfil = dados !== null && dados.profile === null;
 
   /*
-    ATÉ ONDE DÁ PARA IR HOJE — e a resposta é entregar, não barrar.
+    O LANÇADOR PREPARA A FILA, não pula o trabalho humano.
 
-    Com o `judge` bloqueado (sem credencial de jurado), a sequência inteira
-    gerava por horas e morria no segundo passo. Desabilitar o botão seria a
-    correção óbvia e a errada: `generate` não precisa de chave nenhuma, leva
-    horas, e a pessoa pode resolver a credencial ENQUANTO a GPU trabalha.
-
-    `null` quando as três etapas estão livres — aí o botão volta a dizer
-    "rodar os três". Só a última etapa VIÁVEL entra: parar no `judge` bloqueado
-    significa rodar até o `generate`.
+    Generate e judge precisam estar prontos antes de gastar GPU: uma geração
+    solta, sem caminho para retomar o júri pela interface, seria um beco sem
+    saída. A execução para em `judge`; o próximo botão abre a rotulagem, e só
+    depois vem `analyze`, como o onboarding ensina.
   */
-  const etapas = ["generate", "judge", "analyze"] as const;
   const prontas =
     prontidao.status === "ready" ? prontidao.data.stages : undefined;
-  const primeiraTravada = prontas
-    ? etapas.find((e) => prontas[e] && !prontas[e].ready)
-    : undefined;
-  const ateOnde =
-    primeiraTravada && primeiraTravada !== etapas[0]
-      ? etapas[etapas.indexOf(primeiraTravada) - 1]
-      : null;
+  const podePreparar = Boolean(
+    dados?.profile && prontas?.generate?.ready && prontas?.judge?.ready
+  );
 
   return (
     <>
@@ -238,17 +251,27 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
               >
                 {t.estudo.cancelar}
               </ActionButton>
+            ) : fim?.ok && fim.run_id ? (
+              <ActionButton
+                size="md"
+                onClick={() =>
+                  navegar(`/annotate/${encodeURIComponent(fim.run_id ?? "")}`)
+                }
+              >
+                {t.estudo.irParaRotulagem}
+              </ActionButton>
             ) : (
               <ActionButton
                 size="md"
                 icon={<PlayIcon size={15} />}
+                disabled={!podePreparar}
                 onClick={() => void rodar()}
               >
                 {fim
                   ? t.estudo.rodarDeNovo
-                  : ateOnde
-                    ? t.estudo.rodarSoAte(ateOnde)
-                    : t.estudo.confirmar}
+                  : podePreparar
+                    ? t.estudo.gerarEJulgar
+                    : t.estudo.corrijaBloqueios}
               </ActionButton>
             )}
           </>
@@ -294,6 +317,17 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
             </p>
           )}
 
+          {dados?.profile && (
+            <div className="rounded-lg border border-default bg-sunken px-4 py-3">
+              <p className="text-sm font-semibold text-primary">
+                {t.estudo.modoExploratorio}
+              </p>
+              <p className="mt-1 max-w-[70ch] text-xs leading-relaxed text-secondary">
+                {t.estudo.modoExploratorioDescricao}
+              </p>
+            </div>
+          )}
+
           {/*
             O QUE ACONTECE SE EU RODAR AGORA — antes dos passos, não depois.
 
@@ -302,44 +336,48 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
             vale a pena começar. Embaixo, seria a nota de rodapé de algo que a
             pessoa já decidiu fazer.
           */}
-          {!rodando && <Prontidao dados={prontidao} />}
+          {!rodando && (
+            <Prontidao dados={prontidao} etapas={["generate", "judge"]} />
+          )}
 
           <ol className="space-y-2">
-            {(dados?.steps ?? []).map((p) => (
-              <li
-                key={p.name}
-                className={`rounded-xl border px-3.5 py-2.5 ${
-                  passoAtual === p.name
-                    ? "border-strong bg-sunken"
-                    : "border-default"
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-sm font-semibold text-primary">
-                    {p.name}
-                  </span>
-                  <StatusBadge status={CUSTO[p.cost] ?? "dado"} size="sm">
-                    {t.estudo.custo[p.cost]}
-                  </StatusBadge>
-                  {passoAtual === p.name && (
-                    <SpinnerIcon
-                      size={13}
-                      className="animate-spin text-tertiary"
-                    />
-                  )}
-                  {fim?.failed_step === p.name && (
-                    <StatusBadge status="invalido" size="sm">
-                      {t.estudo.falhou}
+            {(dados?.steps ?? [])
+              .filter((p) => p.name !== "analyze")
+              .map((p) => (
+                <li
+                  key={p.name}
+                  className={`rounded-xl border px-3.5 py-2.5 ${
+                    passoAtual === p.name
+                      ? "border-strong bg-sunken"
+                      : "border-default"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-sm font-semibold text-primary">
+                      {p.name}
+                    </span>
+                    <StatusBadge status={CUSTO[p.cost] ?? "dado"} size="sm">
+                      {t.estudo.custo[p.cost]}
                     </StatusBadge>
-                  )}
-                </div>
-                {/* O comando por extenso: é a mesma linha que roda, e quem
+                    {passoAtual === p.name && (
+                      <SpinnerIcon
+                        size={13}
+                        className="animate-spin text-tertiary"
+                      />
+                    )}
+                    {fim?.failed_step === p.name && (
+                      <StatusBadge status="invalido" size="sm">
+                        {t.estudo.falhou}
+                      </StatusBadge>
+                    )}
+                  </div>
+                  {/* O comando por extenso: é a mesma linha que roda, e quem
                     preferir o terminal pode copiá-la. */}
-                <code className="mono mt-1 block select-all break-all text-2xs text-secondary">
-                  {p.argv.join(" ")}
-                </code>
-              </li>
-            ))}
+                  <code className="mono mt-1 block select-all break-all text-2xs text-secondary">
+                    {p.argv.join(" ")}
+                  </code>
+                </li>
+              ))}
           </ol>
 
           {erro && <p className="text-sm text-invalid-fg">{erro}</p>}
@@ -367,8 +405,8 @@ export function LancarEstudo({ aoTerminar }: { aoTerminar: () => void }) {
               </div>
               {/*
                 O AVISO DO `--quick` NÃO ENTRA AQUI, e o motivo é que ele não se
-                aplica: o plano não passa `--quick`. Um estudo rodado daqui é
-                publicável, e é `stages/analyze.py` quem recusa o contrário.
+                aplica: o plano não passa `--quick`. O ensaio ainda é marcado
+                como exploratório porque pulou a checagem de contaminação.
               */}
               <p className="max-w-[70ch] text-xs leading-relaxed text-secondary">
                 {fim.ok ? t.estudo.prontoTexto : t.estudo.falhouTexto}

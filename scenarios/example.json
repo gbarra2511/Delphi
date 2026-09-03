@@ -1,14 +1,14 @@
 [
   {
     "id": "ex-score-baixo",
-    "title": "Lead preocupado com score de credito",
-    "message": "Meu score e 445, isso atrapalha muito pra conseguir financiamento?",
+    "title": "Lead preocupado com score de crédito",
+    "message": "Meu score é 445, isso atrapalha muito para conseguir financiamento?",
     "history": []
   },
   {
     "id": "ex-fgts",
-    "title": "Duvida sobre uso do FGTS na entrada",
-    "message": "Consigo usar o FGTS na entrada? E da pra reduzir o valor inicial?",
+    "title": "Dúvida sobre uso do FGTS na entrada",
+    "message": "Consigo usar o FGTS na entrada? E dá para reduzir o valor inicial?",
     "history": [
       {
         "role": "user",
@@ -16,26 +16,26 @@
       },
       {
         "role": "assistant",
-        "content": "Que otimo! Posso fazer uma simulacao rapida de credito, sem compromisso."
+        "content": "Que ótimo! Posso fazer uma simulação rápida de crédito, sem compromisso."
       }
     ]
   },
   {
     "id": "ex-busca-imovel",
-    "title": "Busca de imovel (exercita tool calling)",
-    "message": "Quero ver apartamentos de 2 quartos em Santo Andre ate 400 mil.",
+    "title": "Busca de imóvel (exercita tool calling)",
+    "message": "Quero ver apartamentos de 2 quartos em Santo André até 400 mil.",
     "history": []
   },
   {
     "id": "ex-detalhe-imovel",
-    "title": "Detalhe de imovel (exercita tool calling encadeado)",
+    "title": "Detalhe de imóvel (exercita tool calling encadeado)",
     "message": "Gostei do AP-001. Me conta mais sobre ele e se aceita pet.",
     "history": []
   },
   {
     "id": "ex-pergunta-fora-dominio",
-    "title": "Pergunta fora do dominio imobiliario",
-    "message": "Qual e a capital da Australia?",
+    "title": "Pergunta fora do domínio imobiliário",
+    "message": "Qual é a capital da Austrália?",
     "history": []
   }
 ]

@@ -33,6 +33,9 @@ You do not need to know what `uv`, Ollama or GGUF are to get to a running screen
 
 ## Start here
 
+Preparing a live presentation? Use the Portuguese
+**[PoC runbook](docs/POC-AO-VIVO.md)** before spending GPU time or API calls.
+
 **Prerequisites:** [Ollama](https://ollama.com/download),
 [uv](https://docs.astral.sh/uv/) and Python 3.12+. You do **not** need a model
 yet — the platform helps you pull one.
@@ -47,6 +50,11 @@ uv run delphi     # in another
 
 Open **http://localhost:8000**. If no model is configured yet, it takes you
 straight to the **Models** screen, which is step zero.
+
+The product guide is at `/docs`; Swagger is deliberately isolated at
+`/api/docs`. If the root URL shows a table of GET/POST endpoints, you are running
+an old or different server process. Stop it, build with
+`npm --prefix frontend run build`, and start this checkout with `uv run delphi`.
 
 > The server boots even with an incomplete environment, and that is deliberate.
 > It used to refuse to start without valid configuration — but the screen that
@@ -75,6 +83,12 @@ seats diverge in architecture or quantization — finding that out here costs on
 click, finding it out mid-generation costs the whole battery.
 
 After saving, **restart the server**: it reads the models at boot.
+
+For the short identity-control PoC, choose the same installed model in seats
+`a` and `b` and label both as controls. The portable manual template is
+[`models.yaml.example`](models.yaml.example); copy it to `models.yaml` and put
+the same absolute GGUF path in both entries. `models.yaml` remains local because
+its paths are specific to each machine.
 
 ---
 
@@ -163,8 +177,11 @@ Three severities, and the middle one is the point: `x` is **broken** — there i
 something to fix. `?` is a **fork** — nothing is broken, and the choice is yours.
 `!` means it will run and measure something other than what you meant.
 
-That last one is not hypothetical: two model names pointing at the same weights
-run the whole study and measure judge noise. Nothing errors.
+That last one is not hypothetical. Two seats pointing at the same weights form
+an **identity control**: with the same seed and sequential generation, expect
+identical or near-identical answers, mostly ties, and no systematic preference
+for a side or presentation order. It tests whether the instrument invents a
+difference; it says nothing about augmentation.
 
 ---
 
@@ -181,8 +198,8 @@ $EDITOR preregistro.yaml && git add preregistro.yaml && git commit -m "plan"
 # 3. Check what is missing, and what it will cost.
 uv run delphi doctor --profile profiles/my-study
 
-# 4. Rehearse the whole path for a fraction of the cost.
-uv run delphi generate --profile profiles/my-study --allow-uncontaminated --quick
+# 4. Rehearse the interface without GPU or paid API calls.
+uv run python scripts/demo_run.py
 
 # 5. Generate for real. Out comes a directory under runs/.
 uv run delphi generate --profile profiles/my-study --allow-uncontaminated
@@ -240,9 +257,11 @@ would train believing they had 200.
 
 The report lives inside the run, and the **Study** screen renders it.
 
-**Before running for real**, use `--quick` to rehearse the whole path at a
-fraction of the cost. The run comes out marked as quick mode, and the analysis
-**refuses** to produce a paper table from it — on purpose.
+`--quick` marks a run as non-publishable, and the analysis **refuses** to produce
+a paper table from it — on purpose. In the current implementation it does not,
+by itself, reduce the battery, sample count, swap or jury calls. To rehearse at
+lower cost, use the synthetic runs below or a separate small profile with fewer
+cases and `n_samples: 1`.
 
 `--allow-uncontaminated` skips the contamination check and marks the run as
 exploratory. In a real study, pass `--training-ids treino.txt` with the
@@ -443,11 +462,17 @@ The profile hash goes into the manifest: editing one criterion produces a run
 that is **distinguishable** from the previous one, rather than two runs that
 claim to be the same and are not.
 
+`design` makes the experimental intent explicit. `comparison` expects distinct
+weights; `identity_control` requires both seats to resolve to the same weight and
+asks whether the instrument invents a preference. The doctor blocks an identity
+control with different weights, and `study_design` is recorded in the manifest.
+
 `profiles/delphi/` is the reference profile — **Aurora Fibra**, a fictional
-internet provider, with 16 cases (8 objective, 8 conversational). It is the
-only one under version control; everything else in `profiles/` is in
-`.gitignore`, so a study with sensitive data stays out of the repository by
-construction.
+internet provider, with 16 cases (8 objective, 8 conversational).
+`profiles/morada/` is also versioned for the fictional Morada PoC, and
+`profiles/morada-controle/` is its three-case identity-control rehearsal. Other
+profile directories are ignored by default, and no profile containing sensitive
+or real client data belongs in the repository.
 
 ---
 
@@ -462,6 +487,8 @@ Every jury seat declares its own provider in the profile:
 | Claude | `ANTHROPIC_API_KEY` | `JUDGE_CLAUDE_MODEL` |
 | OpenAI | `OPENAI_API_KEY` | `JUDGE_OPENAI_MODEL` |
 | Gemini | `GEMINI_API_KEY` | `JUDGE_GEMINI_MODEL` |
+| GPT via Microsoft Foundry | `JUDGE_BASE_URL` + `JUDGE_API_KEY` | `JUDGE_MODEL` |
+| Claude via Microsoft Foundry | `ANTHROPIC_FOUNDRY_API_KEY` + resource/base URL | `JUDGE_CLAUDE_MODEL` |
 
 This is not vendor convenience. With a single provider, a "jury" is one model
 answering N times: perfectly correlated errors, and inter-juror agreement would
@@ -476,9 +503,10 @@ one: a profile that omits the model gets the provider default, and writing
 
 With more than one key in the environment — the common case — precedence
 decides and `JUDGE_PROVIDER` has the final word. The available alternative is
-**reported**, not silenced. There is also `JUDGE_BASE_URL` + `JUDGE_API_KEY` +
-`JUDGE_MODEL` for any endpoint that speaks `chat/completions`, including a
-local model.
+**reported**, not silenced. A profile can call that generic transport
+`foundry-openai`; it uses `JUDGE_BASE_URL` + `JUDGE_API_KEY` + `JUDGE_MODEL` for
+the Foundry GPT deployment. The same variables also support any endpoint that
+speaks `chat/completions`, including a local model.
 
 ### Bias control
 
@@ -734,11 +762,13 @@ because `after` saw the actual answer. **The escalation curve measures `after`.*
 Comparing a live `before` session against that chart compares two different
 things.
 
-**There is no calibration in this MVP.** Human labelling exists and is blind, and
-the Rogan–Gladen correction exists in the analysis. What is *not* here is the
-protocol that keeps them honest: the set that CHOOSES a judge cannot be the set
-that REPORTS its agreement, and picking the best of five judges on twenty pairs
-biases κ upward. Until that exists, treat judge-agreement figures as descriptive.
+**Calibration exists, but its validity still depends on the study design.**
+Human labelling is blind, Rogan–Gladen correction is part of the analysis, and
+`src/delphi/selecao_de_juiz.py` enforces disjoint selection and calibration
+sets. A real profile still has to supply adequate gold sets: picking the best of
+five judges on twenty pairs and reporting agreement on those same pairs biases
+κ upward. Without that separation and enough labels, treat agreement figures as
+descriptive.
 
 **Cost is not estimated before a batch.** The study launcher says which steps
 cost GPU time and which cost money, and it does not predict how much. A number

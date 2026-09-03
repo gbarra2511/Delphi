@@ -1,4 +1,5 @@
 import type { Panorama } from "../home/panorama";
+import { runDeDemonstracao } from "../../shared/lib/runs";
 
 /**
  * Os passos do onboarding, e — mais importante — como saber se cada um já está
@@ -18,10 +19,6 @@ export type PassoId = "tese" | "ollama" | "modelos" | "juiz" | "rodada";
 
 export type DefinicaoDePasso = {
   id: PassoId;
-  /** O rótulo do trilho. Curto — ele aparece cinco vezes na lateral. */
-  titulo: string;
-  /** Uma linha, no trilho, dizendo o que se resolve aqui. */
-  resumo: string;
   feito: (p: Panorama) => boolean;
   /**
    * Dá para seguir sem resolver? A tese é leitura e o juiz é adiável; Ollama
@@ -33,28 +30,21 @@ export type DefinicaoDePasso = {
 export const PASSOS: DefinicaoDePasso[] = [
   {
     id: "tese",
-    titulo: "What Delphi is",
-    resumo: "two models, a judge, and the error bar",
     // Leitura não tem estado. Ela conta como feita assim que existe qualquer
     // sinal de que a pessoa já usou a plataforma.
-    feito: (p) => p.setup.ready || p.runs.length > 0,
+    feito: (p) =>
+      p.setup.ready || p.runs.some((run) => !runDeDemonstracao(run)),
   },
   {
     id: "ollama",
-    titulo: "The engine",
-    resumo: "Ollama has to be up",
     feito: (p) => p.setup.ollama.available,
   },
   {
     id: "modelos",
-    titulo: "The two models",
-    resumo: "one per seat, with its .gguf on disk",
     feito: (p) => p.setup.ready,
   },
   {
     id: "juiz",
-    titulo: "The judge",
-    resumo: "who compares the answers",
     feito: (p) => p.juiz.disponivel,
     // Dá para gerar sem juiz e julgar depois. Travar aqui obrigaria a ter
     // cartão de crédito antes de ver a ferramenta funcionar.
@@ -62,9 +52,7 @@ export const PASSOS: DefinicaoDePasso[] = [
   },
   {
     id: "rodada",
-    titulo: "The first run",
-    resumo: "generate, judge, label, analyze",
-    feito: (p) => p.runs.length > 0,
+    feito: (p) => p.runs.some((run) => !runDeDemonstracao(run)),
     opcional: true,
   },
 ];

@@ -246,6 +246,8 @@ class RunManifest:
     git_dirty: bool
     platform: dict
     acceleration: dict
+    #: Intencao experimental declarada no perfil. Default preserva runs antigos.
+    study_design: str = "comparison"
     finished_at: str | None = None
     ollama_version: str | None = None
     #: Digests dos ativos que a rodada podia mostrar (spec §21). Fica FORA de
@@ -299,6 +301,7 @@ class RunManifest:
             "git_dirty": self.git_dirty,
             "platform": self.platform,
             "acceleration": self.acceleration,
+            "study_design": self.study_design,
             "ollama_version": self.ollama_version,
             "assets": self.assets,
             "rubric_id": self.rubric_id,
@@ -324,6 +327,7 @@ class RunManifest:
             git_dirty=d.get("git_dirty", False),
             platform=d.get("platform", {}),
             acceleration=d.get("acceleration", {}),
+            study_design=d.get("study_design", "comparison"),
             ollama_version=d.get("ollama_version"),
             assets=d.get("assets", []),
             rubric_id=d.get("rubric_id"),

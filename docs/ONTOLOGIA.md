@@ -86,6 +86,7 @@ fibra óptica ou qualquer domínio.
 | Campo | Significado |
 |---|---|
 | `name` | Identidade do estudo |
+| `design` | `comparison` ou `identity_control`; declara se pesos diferentes são exigidos ou proibidos |
 | `model_keys` | As chaves comparadas, na ordem dos assentos (`["a", "b"]`) |
 | `rubric` | A `Rubric` pareada — "qual das duas é melhor?" |
 | `sufficiency_rubric` | A `Rubric` pontual — "esta resposta basta?". `None` se o estudo não roteia |
@@ -97,10 +98,11 @@ fibra óptica ou qualquer domínio.
 | `base_seed` | Semente-base, para reprodutibilidade |
 | `duplicate_threshold` | Limiar de quase-duplicata da contaminação |
 
-**Perfis versionados hoje:** `profiles/delphi` (referência, Aurora Fibra) e
-`profiles/morada` (PoC, imóvel fictício). Só perfil **fictício de ponta a ponta**
-entra no git — a regra está no `.gitignore` e é guardada por
-`tests/test_repo_hygiene.py`.
+**Perfis versionados hoje:** `profiles/delphi` (referência, Aurora Fibra),
+`profiles/morada` (estudo completo da PoC fictícia) e
+`profiles/morada-controle` (controle de identidade de três casos). Só perfil
+**fictício de ponta a ponta** entra no git — a regra está no `.gitignore` e é
+guardada por `tests/test_repo_hygiene.py`.
 
 ### 2.2 `Rubric` — os critérios, versionados por hash
 
@@ -219,7 +221,12 @@ Um run cuja bateria pode mudar depois não sustenta afirmação nenhuma.
 Carimba tudo que torna o número interpretável seis meses depois: `run_id`,
 `models` (com `ModelFingerprint`: arquitetura, quantização, hash do GGUF),
 `generation`, `contamination`, `git_sha`, `git_dirty`, `platform`,
-`acceleration`, `rubric_sha256`, `jurors`, `judge_selection`.
+`acceleration`, `study_design`, `rubric_sha256`, `jurors`, `judge_selection`.
+
+`study_design: identity_control` torna a intenção auditável no artefato. Nesse
+desenho, o `doctor` confirma que os dois assentos resolvem para o mesmo peso e
+impede a geração se forem diferentes. Em `comparison`, pesos iguais continuam
+sendo aviso: o run executaria, mas não mediria diferença entre tratamentos.
 
 `quick: true` marca um run que **não sustenta tabela de artigo**.
 
@@ -449,24 +456,28 @@ bootstrap.
 | `OraclePolicy` | Teto: o que um roteador perfeito daria |
 | `SlmConfidencePolicy` | A política real: escala quando a confiança < limiar |
 
-### 6.3 Os dois momentos, e a regra é a mesma
+### 6.3 Os dois momentos
 
 | Momento | Onde | Sobre |
 |---|---|---|
-| **Depois** | `routing/policy.py` | Um run congelado, varrendo o orçamento inteiro |
-| **Ao vivo** | `routing/live.py` | Um turno, agora, com o limiar que a pessoa move |
+| **Antes** | `routing/live.py` | O juiz prevê pela mensagem se o local dará conta; só o destino escolhido gera |
+| **Depois** | `routing/live.py` e `routing/policy.py` | O local responde, o juiz mede a resposta e decide; a curva usa este sinal |
 
-**A regra é idêntica por requisito.** Se a tela ao vivo decidisse por outro
-critério, a curva medida deixaria de descrever o que a pessoa viu.
+Nos dois casos a decisão compara confiança e limiar, mas o **sinal observado é
+diferente**. `antes` é uma predição a partir da mensagem; `depois` é uma medição
+da resposta local. Por isso uma sessão ao vivo em `antes` não pode ser validada
+diretamente pela curva calculada em `depois`.
 
 ### 6.4 A honestidade sobre o mecanismo
 
-> **A resposta local é sempre gerada.**
+No modo **depois**, a resposta local é sempre gerada: o sinal de confiança é um
+julgamento dessa resposta, e o que se economiza ao não escalar é a chamada
+remota.
 
-O sinal de confiança **é** um julgamento da resposta local — não existe decidir
-antes de ter a resposta. O que se economiza escalando pouco é a chamada
-**remota**, não as duas. Vender como "o roteador evita rodar o modelo pequeno"
-seria mentira.
+No modo **antes**, o juiz lê a mensagem e prevê a suficiência. Se decidir pelo
+remoto, o modelo local não roda; se decidir pelo local, o remoto não roda. Essa
+economia vem com um custo epistemológico: o roteador pode errar sobre uma
+resposta que ainda não existe.
 
 ### 6.5 Custo — `src/delphi/routing/cost.py`
 
@@ -604,28 +615,19 @@ diferentes. Um comando único obrigaria a pagar os três para refazer o terceiro
 Estágios auxiliares: `remote` (respostas remotas), `route` (a curva), `label`
 (suficiência por mensagem), `doctor`, `db status|migrate`.
 
-### 9.1 Há DOIS caminhos de avaliação, e só um produz artefato
+### 9.1 Há um pipeline de estudo e uma sonda de aptidão
 
-Este é o fato ontológico mais fácil de perder, e ele importa para o corte.
-
-| | **Pipeline** | **Bench** |
+| | **Estudo** | **Aptidão** |
 |---|---|---|
-| Entrada | `delphi generate/judge/analyze` | `POST /api/eval/run` |
-| Código | `src/delphi/stages/` | `src/delphi_app/eval/` |
-| Swap | sim | **não** |
-| Júri | sim | **não** |
-| Bootstrap / IC | sim | **não** |
-| Produz `Run` | **sim** | **não** — só transmite eventos |
-| Publicável | sim | **explicitamente não** |
+| Entrada | `delphi generate/judge/analyze` | `/probe` |
+| Código | `src/delphi/stages/` | `src/delphi_app/aptidao_api.py` e `sonda.py` |
+| Pergunta | qual modelo é melhor, com qual erro? | este modelo cumpre o contrato de juiz? |
+| Produz `Run` | **sim** | **não** |
+| Publicável | depende dos gates | **não se aplica** |
 
-O Bench é *"um lote de casos rodado rápido — modelo na bancada"*. Ele responde
-"isto está de pé?", não "qual é melhor, e com que erro". Roda em **modo single**,
-um modelo por vez com seed fixa, porque dois modelos disputando a GPU mudam a
-ordem de redução em ponto flutuante e as colunas divergem por ruído numérico.
-
-**Consequência para escopo:** são duas implementações de "rodar a bateria". A do
-Bench é mais simples e não sustenta afirmação — mas é a que dá o retorno rápido
-na tela.
+O antigo Bench e `src/delphi_app/eval/` foram removidos. Aptidão não é um segundo
+pipeline de avaliação: é um diagnóstico anterior ao gasto que verifica se o
+modelo consegue devolver o JSON exigido pelo papel de juiz.
 
 ---
 
@@ -649,7 +651,7 @@ natural — `deep-linking` continua valendo, e toda rota antiga redireciona:
 
 | Fora da barra | Rota | Chega-se por |
 |---|---|---|
-| Bench / aptidão | `/probe` | Models |
+| Aptidão | `/probe` | Models |
 | Histórico de conversas | `/conversations` | Arena e Routing |
 | Mídias | `/assets` | Conversations |
 | A curva de escalonamento | `/routing/curve` | Routing |
@@ -709,7 +711,7 @@ protocolos pareado e júri · famílias disjuntas.
 ### Roteamento — a metade "aprimorar" que já existe
 
 Todo o `routing/` · `stages/remote.py` · rubrica de suficiência ·
-`RemoteTarget` · telas Relay e Routing.
+`RemoteTarget` · tela Routing ao vivo e sua curva em `/routing/curve`.
 
 > **Correção registrada (2026-08-30).** A primeira versão deste documento
 > classificava o roteamento como "a candidata natural a corte", sob a tese antiga
@@ -717,9 +719,9 @@ Todo o `routing/` · `stages/remote.py` · rubrica de suficiência ·
 > *sistema* sem retreinar modelo — é a única metade "aprimorar" que já está
 > construída, e portanto é núcleo.
 
-Débito de forma, não de escopo: Relay e Routing são a **mesma decisão em dois
-tempos** (o próprio `routing/live.py` diz que "a regra é a mesma, e isso é um
-requisito") e estão em duas telas. Ver o plano de reorganização.
+A antiga tela Relay foi absorvida por Routing. A superfície ao vivo expõe os
+momentos **antes** e **depois**, enquanto `/routing/curve` mostra a medição em
+batch do modo depois.
 
 ### Infraestrutura de escala — vale pelo uso, não pela tese
 
@@ -732,19 +734,15 @@ anotação concorrente** — se a PoC é de uma pessoa numa máquina, não é o 
 
 `hub`/`hub_api` (busca no Hugging Face) · `scenarios` · `tools/seeds` · Arena.
 
-### Caminho paralelo — decida se quer manter dois
+### Diagnóstico anterior ao estudo
 
-`src/delphi_app/eval/` + tela **Bench**. É a segunda implementação de "rodar a
-bateria": sem swap, sem júri, sem bootstrap, **sem artefato**. Não sustenta
-afirmação nenhuma — mas é o retorno rápido que o pipeline não dá.
-
-Cortar economiza uma implementação inteira. Manter custa mantê-la coerente com o
-pipeline quando a bateria ou a rubrica mudarem.
+`/probe` é Aptidão, não um caminho paralelo. Ele verifica formato e capacidade
+do candidato a juiz sem produzir `Run`, comparação ou conclusão estatística.
 
 ### Órfão — existe e não é alcançável
 
-Store de conversas escrito pela Arena/Relay · `jury_independence` no relatório
-(calculado, sem tela) · `sessions.py` (sistema antigo, ainda em uso pela Arena).
+`jury_independence` é calculado no relatório, mas ainda não tem superfície na
+interface.
 
 ---
 
@@ -776,12 +774,10 @@ Store de conversas escrito pela Arena/Relay · `jury_independence` no relatório
 | Débito | Onde |
 |---|---|
 | `jury_independence` no `report.json` sem tela | `stages/analyze.py` |
-| `--run <run-id>` na tela é na verdade um **caminho** | `study_api.py` |
-| "Rodar os três" habilitado com `judge` bloqueado | `LancarEstudo.tsx` |
+| A recuperação automática do caminho do run precisa de ensaio ponta a ponta antes da PoC | `study_api.py` e `LancarEstudo.tsx` |
 | `load_battery` levanta `KeyError('title')` cru | `battery.py` |
 | Subcomando inexistente sobe o servidor | `__main__.py` |
 | ECE / diagrama de confiabilidade não existem | achado §3 da literatura |
-| `delphi_app/eval/` é um segundo pipeline | Bench |
 
 ---
 

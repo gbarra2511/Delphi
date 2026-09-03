@@ -124,10 +124,16 @@ export const credentialsApi = {
    * do servidor, porque pedir para digitar seria pedir para copiar um dado que
    * o Delphi já possui.
    */
-  ligarCompat: (provider: string, key: string, model: string, persist = true) =>
+  ligarCompat: (
+    provider: string,
+    key: string,
+    model: string,
+    base_url?: string,
+    persist = true
+  ) =>
     json<SlotCompat>(
       "/api/credentials/compat",
-      asPut({ provider, key, model, persist })
+      asPut({ provider, key, model, base_url, persist })
     ),
 
   foundry: () => json<SlotFoundry>("/api/credentials/foundry"),

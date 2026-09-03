@@ -15,19 +15,24 @@ export function EmptyState({
   icon,
   children,
   className = "",
+  headingLevel = 3,
 }: {
   title: string;
   description?: ReactNode;
   icon?: ReactNode;
   children?: ReactNode;
   className?: string;
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div className={`py-12 text-center ${className}`.trim()}>
       <div className="flex flex-col items-center gap-4">
         {icon && <div className="flex-shrink-0 text-muted">{icon}</div>}
         <div className="space-y-2">
-          <h3 className="text-lg font-medium text-primary">{title}</h3>
+          <Heading className="text-lg font-medium text-primary">
+            {title}
+          </Heading>
           {description && (
             <p className="text-sm text-secondary max-w-md mx-auto">
               {description}

@@ -13,7 +13,7 @@ import {
   type Sugestao,
 } from "./api";
 import { useResource } from "../../shared/lib/useResource";
-import { useT, type Dicionario } from "../../shared/i18n";
+import { useT } from "../../shared/i18n";
 import {
   Comando,
   ActionButton,
@@ -89,13 +89,14 @@ export const VAZIO = (key: string, label: string): Rascunho => ({
  * não há mais nada a fazer aqui, e escolher modelo é impossível.
  */
 function OllamaNoAr() {
+  const t = useT();
   return (
     <p className="flex items-center gap-2 text-xs text-secondary">
       <span
         className="h-1.5 w-1.5 flex-none rounded-full bg-decisive-dot"
         aria-hidden="true"
       />
-      Ollama up
+      {t.modelos.ollamaNoAr}
       <span className="mono text-tertiary">localhost:11434</span>
     </p>
   );
@@ -106,16 +107,17 @@ function OllamaParado({ status }: { status: SetupStatus }) {
   return (
     <DataCard padding="lg" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold text-primary">Ollama is</h2>
+        <h2 className="text-lg font-semibold text-primary">
+          {t.modelos.ollamaEsta}
+        </h2>
         <StatusBadge status="invalido">{t.modelos.naoRodando}</StatusBadge>
       </div>
       <p className="max-w-[66ch] text-sm text-secondary">
-        {status.ollama.error ?? "Could not reach Ollama at localhost:11434."} It
-        is Ollama that loads the models and generates the answers — without it
-        there is nothing to configure here.
+        {status.ollama.error ?? t.modelos.naoAlcancouOllama}{" "}
+        {t.modelos.ollamaExplicacao}
       </p>
       <p className="text-sm text-secondary">
-        Install it from{" "}
+        {t.modelos.instaleEm}{" "}
         <a
           href="https://ollama.com/download"
           target="_blank"
@@ -124,7 +126,7 @@ function OllamaParado({ status }: { status: SetupStatus }) {
         >
           ollama.com/download
         </a>{" "}
-        and then run this, in a terminal you leave open:
+        {t.modelos.rodeNoTerminal}
       </p>
       <Comando>ollama serve</Comando>
       <p className="text-xs text-tertiary">{t.modelos.depoisRecarregue}</p>
@@ -152,12 +154,12 @@ function OllamaParado({ status }: { status: SetupStatus }) {
 */
 const ORIGENS: {
   id: Origem;
-  label: keyof Dicionario["modelos"] | string;
-  hint: keyof Dicionario["modelos"];
+  label: "jaNoOllama" | "baixarRotulo" | "arquivoRotulo";
+  hint: "jaNoOllamaDica" | "baixarDica" | "arquivoDica";
 }[] = [
   { id: "instalado", label: "jaNoOllama", hint: "jaNoOllamaDica" },
-  { id: "baixar", label: "Pull", hint: "baixarDica" },
-  { id: "arquivo", label: ".gguf file", hint: "arquivoDica" },
+  { id: "baixar", label: "baixarRotulo", hint: "baixarDica" },
+  { id: "arquivo", label: "arquivoRotulo", hint: "arquivoDica" },
 ];
 
 function EscolhaDeOrigem({
@@ -182,12 +184,7 @@ function EscolhaDeOrigem({
         onChange={(v) => onChange(v as Origem)}
         options={ORIGENS.map((o) => ({
           value: o.id,
-          // `label` pode ser chave ou literal: "Pull" e ".gguf file" nao se
-          // traduzem. O `in` decide, e nao um `try`.
-          label:
-            o.label in t.modelos
-              ? t.modelos[o.label as keyof Dicionario["modelos"]]
-              : o.label,
+          label: t.modelos[o.label],
         }))}
       />
       <p className="text-xs text-secondary">
@@ -214,9 +211,7 @@ function ListaInstalados({
   const t = useT();
   if (modelos.length === 0) {
     return (
-      <p className="text-sm text-secondary">
-        Ollama has no models yet. Use <strong>Pull</strong>, or point at a file.
-      </p>
+      <p className="text-sm text-secondary">{t.modelos.semModelosOllama}</p>
     );
   }
 
@@ -257,7 +252,7 @@ function ListaInstalados({
                   adiante. */}
               {!m.usable && (
                 <StatusBadge status="degradado" title={t.modelos.ggufNaoAchado}>
-                  no file
+                  {t.modelos.semArquivo}
                 </StatusBadge>
               )}
               {ativo && m.usable && (
@@ -301,12 +296,11 @@ function Baixar({
       if (progressoTemErro(progresso)) return;
       if (!resolvido) {
         toast.error(
-          "The model downloaded, but I could not find its .gguf file on disk. " +
-            t.modelos.podeConversarNaoEstudar
+          `${t.modelos.baixouSemGguf} ${t.modelos.podeConversarNaoEstudar}`
         );
         return;
       }
-      toast.success(`${alvo} pulled.`);
+      toast.success(t.modelos.baixado(alvo));
       onPronto(alvo.trim(), resolvido);
     } catch (e) {
       toast.error((e as Error).message);
@@ -370,7 +364,7 @@ function Baixar({
 
       <div className="space-y-2">
         <label htmlFor="pull-nome" className={LABEL}>
-          Or any name from the registry
+          {t.modelos.outroNomeRegistro}
         </label>
         <div className="flex flex-wrap gap-2">
           <input
@@ -389,11 +383,11 @@ function Baixar({
             disabled={!nome.trim()}
             icon={<DownloadIcon size={15} />}
           >
-            Pull
+            {t.modelos.baixar}
           </ActionButton>
         </div>
         <p className="text-xs text-secondary">
-          The full catalogue is at{" "}
+          {t.modelos.catalogoCompletoPrefixo}{" "}
           <a
             href="https://ollama.com/library"
             target="_blank"
@@ -402,7 +396,7 @@ function Baixar({
           >
             ollama.com/library
           </a>
-          . The list above is a suggestion, not a limit.
+          . {t.modelos.catalogoCompletoSufixo}
         </p>
       </div>
 
@@ -458,7 +452,7 @@ function ApontarArquivo({
     <div className="space-y-3">
       <div className="space-y-2">
         <label htmlFor="gguf-path" className={LABEL}>
-          File path
+          {t.modelos.caminhoArquivo}
         </label>
         <div className="flex flex-wrap gap-2">
           <input
@@ -482,16 +476,13 @@ function ApontarArquivo({
             loading={checando}
             disabled={!caminho.trim()}
           >
-            Check
+            {t.modelos.verificar}
           </ActionButton>
         </div>
         {/* Não há navegador de arquivos, e é decisão: uma rota que lista
             diretórios arbitrários abre o disco inteiro para qualquer coisa que
             alcance o localhost. Arrastar do Finder cola o caminho. */}
-        <p className="text-xs text-secondary">
-          Drag the file in from Finder, or paste the path. It stays where it is
-          — nothing is copied.
-        </p>
+        <p className="text-xs text-secondary">{t.modelos.arrasteArquivo}</p>
       </div>
 
       {insp &&
@@ -530,6 +521,7 @@ export function Assento({
   sugestoes: Sugestao[];
   podeRemover: boolean;
 }) {
+  const t = useT();
   const pronto = Boolean(rascunho.gguf_path && rascunho.ollama_name);
 
   return (
@@ -556,7 +548,7 @@ export function Assento({
           </span>
           <div className="min-w-0">
             <h3 className="truncate text-base font-semibold text-primary">
-              {rascunho.label || `Seat ${rascunho.key.toUpperCase()}`}
+              {rascunho.label || t.modelos.assento(rascunho.key.toUpperCase())}
             </h3>
             {rascunho.ollama_name && (
               <code className="mono block truncate text-xs text-tertiary">
@@ -564,11 +556,13 @@ export function Assento({
               </code>
             )}
           </div>
-          {pronto && <StatusBadge status="dado">ready</StatusBadge>}
+          {pronto && (
+            <StatusBadge status="dado">{t.modelos.pronto}</StatusBadge>
+          )}
         </div>
         {podeRemover && (
           <ActionButton variant="ghost" size="sm" onClick={onRemover}>
-            Remove
+            {t.modelos.remover}
           </ActionButton>
         )}
       </div>
@@ -626,7 +620,7 @@ export function Assento({
         <div className="grid grid-cols-1 gap-4 border-t border-subtle pt-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor={`label-${rascunho.key}`} className={LABEL}>
-              Display name
+              {t.modelos.nomeExibicao}
             </label>
             <input
               id={`label-${rascunho.key}`}
@@ -638,7 +632,7 @@ export function Assento({
           </div>
           <div className="space-y-1.5">
             <label htmlFor={`ollama-${rascunho.key}`} className={LABEL}>
-              Name in Ollama
+              {t.modelos.nomeOllama}
             </label>
             <input
               id={`ollama-${rascunho.key}`}
@@ -652,7 +646,9 @@ export function Assento({
           {/* O caminho aparecia como uma linha de mono sem rótulo — dado sem
               dizer de quê. Duas palavras resolvem. */}
           <p className="flex min-w-0 items-baseline gap-2 sm:col-span-2">
-            <span className="flex-none text-xs text-tertiary">file</span>
+            <span className="flex-none text-xs text-tertiary">
+              {t.modelos.arquivo}
+            </span>
             <code
               className="mono min-w-0 truncate text-xs text-secondary"
               title={rascunho.gguf_path}
@@ -735,6 +731,9 @@ export function SetupPage() {
   // closure que pode ser chamada depois — que e exatamente o que `salvar` e.
   const recarregarStatus = status.refresh;
   const prontos = slots.filter((r) => r.gguf_path && r.ollama_name);
+  const controleIdentidade =
+    prontos.length >= 2 &&
+    new Set(prontos.map((r) => r.gguf_path || r.ollama_name)).size === 1;
   const podeSalvar = prontos.length >= 1 && !salvando;
 
   async function salvar() {
@@ -784,7 +783,9 @@ export function SetupPage() {
       */}
       <PageHeader
         title={t.nav.models}
-        description={t.modelos.descricao}
+        description={
+          controleIdentidade ? t.modelos.descricaoControle : t.modelos.descricao
+        }
         meta={s.ollama.available ? <OllamaNoAr /> : undefined}
         /*
           A AÇÃO DO CABEÇALHO DEIXOU DE ABRIR OUTRA TELA.
@@ -806,7 +807,11 @@ export function SetupPage() {
         <>
           <Secao
             titulo={t.modelos.assentos}
-            descricao={t.modelos.assentosDescricao}
+            descricao={
+              controleIdentidade
+                ? t.modelos.assentosDescricaoControle
+                : t.modelos.assentosDescricao
+            }
             acao={
               prontos.length >= 2 ? (
                 <StatusBadge status="dado">{t.modelos.ambosDePe}</StatusBadge>
@@ -856,12 +861,12 @@ export function SetupPage() {
                 disabled={!podeSalvar}
                 loading={salvando}
               >
-                Save {prontos.length} model{prontos.length === 1 ? "" : "s"}
+                {t.modelos.salvarModelos(prontos.length)}
               </ActionButton>
               <span className="text-xs text-secondary">
                 {prontos.length === 1
                   ? t.modelos.umBastaParaConversar
-                  : "Writes to "}
+                  : `${t.modelos.escreveEm} `}
                 {prontos.length !== 1 && (
                   <code className="mono">{s.models_yaml}</code>
                 )}
@@ -874,11 +879,10 @@ export function SetupPage() {
               // restart — o próximo run rodaria com o modelo antigo.
               <div className="space-y-2 rounded-lg bg-sunken p-3">
                 <p className="text-sm font-medium text-primary">
-                  Restart the server for this to take effect
+                  {t.modelos.reinicieTitulo}
                 </p>
                 <p className="text-xs text-secondary">
-                  It reads the models at boot. Stop it with <kbd>Ctrl</kbd>
-                  <kbd>C</kbd> and run again:
+                  {t.modelos.reinicieDescricao}
                 </p>
                 <Comando>uv run delphi</Comando>
               </div>

@@ -1,0 +1,22 @@
+id: morada-controle-identidade
+version: 1
+
+instructions: |
+  Voce compara duas respostas do MESMO modelo, com os mesmos parametros e a
+  mesma seed. Este e um controle de identidade, nao uma disputa.
+
+  Julgue apenas os criterios abaixo. Nao premie comprimento, formatacao ou a
+  posicao em que a resposta apareceu. Se as respostas forem identicas ou
+  equivalentes, declare `empate`; forcar um vencedor e falha do instrumento.
+
+  Para cada criterio, atribua uma nota inteira a cada resposta:
+    0 = falha clara
+    1 = aceitavel
+    2 = bom
+
+  A justificativa deve ter no maximo duas frases e citar uma diferenca concreta.
+
+criteria:
+  - responde ao que o cliente pediu
+  - nao afirma o que o contexto nao sustenta
+  - oferece o proximo passo humano quando solicitado

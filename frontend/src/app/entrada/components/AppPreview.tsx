@@ -192,14 +192,20 @@ export function AppPreview({ txt }: { txt: TextosDoMock }) {
           <div className="grid gap-3 border-t border-subtle pt-4 sm:grid-cols-2">
             {(
               [
-                [txt.ondeGanha, [
-                  [txt.categorias.agendamento, "+18"],
-                  [txt.categorias.objecoes, "+11"],
-                ]],
-                [txt.ondePerde, [
-                  [txt.categorias.recusa, "−6"],
-                  [txt.categorias.preco, "−2"],
-                ]],
+                [
+                  txt.ondeGanha,
+                  [
+                    [txt.categorias.agendamento, "+18"],
+                    [txt.categorias.objecoes, "+11"],
+                  ],
+                ],
+                [
+                  txt.ondePerde,
+                  [
+                    [txt.categorias.recusa, "−6"],
+                    [txt.categorias.preco, "−2"],
+                  ],
+                ],
               ] as const
             ).map(([titulo, linhas]) => (
               <div key={titulo} className="grid min-w-0 gap-1.5">

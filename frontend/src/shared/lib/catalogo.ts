@@ -78,8 +78,7 @@ export const catalogoApi = {
   /** Quais imóveis têm catálogo. Alimenta o seletor da visão de curadoria. */
   imoveis: () => json<{ properties: ImovelCatalogado[] }>("/api/catalog"),
 
-  doImovel: (property_id: string) =>
-    json<CatalogoDoImovel>(rota(property_id)),
+  doImovel: (property_id: string) => json<CatalogoDoImovel>(rota(property_id)),
 
   /**
    * Diz que um ativo É a ordem N de um imóvel. Idempotente por (imóvel, ordem).

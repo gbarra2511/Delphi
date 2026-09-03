@@ -137,6 +137,18 @@ const EN = {
     semRunsTitulo: "No run yet",
     semRunsDescricao:
       "A run is born on the command line, not here: that is where provenance exists — the git SHA, the platform, the fingerprint of each GGUF.",
+    colecaoAria: "Run collection",
+    rodadasDoEstudo: (n: string) => `Study runs · ${n}`,
+    exemplos: (n: string) => `Examples · ${n}`,
+    primeiraRodadaTitulo: "Ready for the first run",
+    primeiraRodadaDescricao:
+      "The examples are kept in a separate view. Start the short identity-control profile now; the new run will appear here as soon as it is created.",
+    prefereTerminal: "Prefer the terminal?",
+    semExemplosTitulo: "No example runs",
+    semExemplosDescricao:
+      "Generate the optional synthetic examples only when you want to inspect every report state without using GPU or APIs.",
+    exemplosAviso:
+      "Synthetic interface examples. They exercise report states, but they are not study evidence and stay separate from your real runs.",
     semFiltroTitulo: "No run matches this filter",
     semFiltroPublicavel:
       "Publishable requires a finished analysis, outside quick mode, on a GPU. None of your runs meets all three.",
@@ -146,10 +158,21 @@ const EN = {
     semRelatorio: "no report",
     casos: (n: string) => `${n} cases`,
     amostras: (n: string) => `${n} samples`,
-    juri: (n: string) => `jury of ${n}`,
+    juri: (n: string) => (n === "1" ? "1 judge" : `jury of ${n}`),
     julgadaSemAnalise: "Judged, not analyzed. The report shows up after",
     abrirRelatorio: "Open report",
     abrirRun: "Open run",
+    ressalvaRapida: "quick mode",
+    ressalvaRapidaDica:
+      "This run is non-publishable. Quick mode does not reduce cases, samples or jury calls by itself; it only marks the run as a rehearsal.",
+    ressalvaCpuDica:
+      "CPU throughput is orders of magnitude lower. Latency results are suppressed because they would be misleading.",
+    ressalvaAceleracao: "acceleration not measured",
+    ressalvaAceleracaoDica:
+      "It is unknown whether a GPU was used. Without that information, latency cannot be compared.",
+    ressalvaArvoreSuja: "dirty tree",
+    ressalvaArvoreSujaDica:
+      "There were uncommitted changes when the run was generated. The manifest SHA cannot reconstruct that exact code.",
 
     /*
      * IntervalBar — a barra de intervalo, compartilhada com a página do run.
@@ -243,15 +266,19 @@ const EN = {
       `Wins in ${n} out of every ${d} conversations.`,
     decisaoIndecisaTitulo: "Not enough to say yet.",
     decisaoIndecisaFrase: "The interval crosses the tie.",
+    decisaoControleTitulo: "Identity control — no model winner.",
+    decisaoControleFrase:
+      "Inspect ties, swap consistency and position bias. This run tests the instrument; it does not compare training treatments.",
     decisaoNaoValeTitulo: "This result does not count.",
     decisaoSelo: {
       decisive: "decisive",
       inconclusive: "inconclusive",
       untrustworthy: "does not count",
+      control: "identity control",
     },
     decisaoMotivo: {
       "quick-mode":
-        "the run came out of quick mode — one order, no jury — and does not support a claim",
+        "the run was marked as quick mode and does not support a claim",
       "position-bias":
         "the judge changes its mind when the answers swap places",
       "judge-at-chance": "the judge agrees with the human barely above chance",
@@ -368,6 +395,9 @@ const EN = {
     geracao: "Generation",
     bateria: "Battery",
     perfil: "Profile",
+    desenhoDoEstudo: "Study design",
+    comparacao: "model comparison",
+    controleIdentidade: "identity control",
     rubrica: (id: string | null) => (id ? `Rubric · ${id}` : "Rubric"),
     plataforma: "Platform",
     modelos: "Models",
@@ -380,6 +410,7 @@ const EN = {
     semRunTitulo: "No run to label",
     semRunDescricao:
       "No run has complete pairs generated. Labelling reads the run’s samples so that human and judge see exactly the same text — with no generation, there is nothing to judge.",
+    criarPrimeiraRodada: "Create the first run",
     entrarNaFila: "Join a queue",
     rodadasComPares: (n: number, formatado: string) =>
       n === 1
@@ -391,8 +422,8 @@ const EN = {
     modoRapidoSufixo: " (quick mode)",
     modoRapido: "quick mode",
     modoRapidoDica:
-      "Single order and no jury: analysis refuses to produce a paper table from it.",
-    avisoModoRapido: "Fine for practising, but the report",
+      "Marked as non-publishable; this flag does not reduce cases, samples or jury calls by itself.",
+    avisoModoRapido: "Marked as a rehearsal, so the report",
     recusa: "refuses",
     avisoModoRapidoFim:
       "to produce a paper table from it — better to know before spending three hours.",
@@ -522,6 +553,8 @@ const EN = {
     tituloAbertura: "One question, two models",
     descricaoAbertura:
       "The parameters are identical in both columns — any difference you see comes from training.",
+    descricaoControle:
+      "Both columns use the same model. In this identity control, ties are expected; a consistent preference for one side would reveal evaluation bias.",
     comecarDeCenario: "Start from a scenario",
     mensagem: "Message",
     perguntarAmbos: "Ask both models…",
@@ -613,6 +646,12 @@ const EN = {
     juizCustaTooltip:
       "The judge runs once per turn, and every run is a paid API call.",
     limparConversa: "Clear the conversation",
+    faltaModeloLocal: "no local model is configured",
+    faltaCredencialJuiz: "no judge credential is configured",
+    faltaRubricaSuficiencia: "the profile has no sufficiency rubric",
+    perfilSemDestinoRemoto: "the profile does not declare a remote target",
+    faltaCredencialRemota: "no credential is configured for the remote target",
+    motivoDesconhecido: "the required configuration is incomplete",
     roteadorNaoRoda: (motivo: string) => `The router cannot run: ${motivo}`,
     semDestinoRemoto: (motivo: string) =>
       `No remote target available — ${motivo}. The router still measures sufficiency, and a turn that escalates will say it had nowhere to go.`,
@@ -783,11 +822,11 @@ const EN = {
       "What has to be standing before you can study anything. It happens once and is rarely revisited — which is why it does not share menu space with the day-to-day work.",
     chaves: "API keys",
     chavesTexto:
-      "Claude, OpenAI and Gemini. The judge and the remote routing target need one — and the key never comes back out of the API.",
+      "Claude, OpenAI, Gemini and Microsoft Foundry. Judges and the remote routing target need credentials — and keys never come back out of the API.",
     semChave: "no key",
     modelos: "Models",
     modelosTexto:
-      "Which two models go into the comparison, and where each one's .gguf comes from.",
+      "Which models occupy the study seats, where each .gguf comes from, and whether they form a comparison or an identity control.",
     naoConfigurado: "not configured",
     juiz: "Judge",
     juizTexto:
@@ -797,16 +836,16 @@ const EN = {
       "What the models are allowed to call. The executors are mocked and deterministic by requirement.",
     parametros: "Parameters",
     parametrosTexto:
-      "Temperature, context and seed, applied identically to both models. It is what makes any difference come from training.",
+      "Temperature, context and seed, applied equally to both seats so the run can be reproduced.",
   },
 
   chaves: {
     titulo: "API keys",
     descricao:
-      "The judge and the remote routing target need a key. Without one, judging, analysis and the escalation curve have nothing to run against.",
-    provedores: "Providers",
+      "Judges and the remote routing target need credentials. Analysis uses the answers and labels already produced; it does not make another model call.",
+    provedores: "Other providers",
     provedoresDescricao:
-      "Three distinct families, and that is the point: jurors whose errors correlate are one juror counted three times.",
+      "Configure only the services this study uses. Family labels prevent the same model family from being counted twice in a jury.",
     sombreada: "shell export ignored",
     sombreadaDica:
       "There is a different value exported in your shell for this provider, and it is NOT in use: what you saved here wins. The platform is local and single-user, so a key you pasted on screen should not be silenced by an export you forgot about — but the override is stated rather than silent. Remove the key here to go back to using the shell one.",
@@ -852,18 +891,28 @@ const EN = {
       "The jury needs distinct families. Here the answering provider is not knowable, so two “different jurors” may be the same weights — and the agreement the report measures would come out high by construction.",
 
     // ── o slot compatível ──
-    compatTitulo: "Aggregator or compatible endpoint",
+    compatTitulo: "GPT/OpenAI via Microsoft Foundry or compatible endpoint",
     compatDescricao:
       "One address, many models, and a free tier to try the whole thing. Serves as the remote routing target and as an Arena candidate.",
+    compatFoundryDescricao:
+      "Connect an OpenAI-family deployment from Microsoft Foundry. For the live PoC, enter its base endpoint, deployment name and key here.",
     compatProvedor: "Provider",
     compatEscolha: "Choose a provider…",
     compatModelo: "Model",
     compatModeloPlaceholder: "e.g. meta-llama/llama-3.3-70b-instruct:free",
     compatModeloDica:
       "Exactly as the provider names it — the id is copied from their catalogue. There is no default: a wrong name fails on the first call of the batch, and here it fails in the form.",
+    compatDeployment: "Deployment",
+    compatDeploymentPlaceholder: "e.g. gpt-5.6-sol",
+    compatDeploymentDica:
+      "Use the deployment name shown in Microsoft Foundry. This is not the display name of the underlying model.",
     compatBase: "Base URL",
     compatBaseDica:
       "Filled from the platform's table. Asking you to type it would be asking you to copy something Delphi already has.",
+    compatBasePersonalizada: "Base endpoint",
+    compatBasePlaceholder: "https://your-resource.services.ai.azure.com/models",
+    compatBasePersonalizadaDica:
+      "Copy the OpenAI-compatible base endpoint from your Foundry deployment. Delphi appends /chat/completions.",
     compatLigar: "Connect",
     compatDesligar: "Disconnect",
     compatLigado: (label: string): string => `${label} connected.`,
@@ -872,6 +921,8 @@ const EN = {
       "One slot only. The three variables the compatible backend reads are process-wide, so there is no “OpenRouter and Groq at the same time”.",
     compatNaoJurado:
       "An aggregator cannot hold a jury seat: you cannot know which provider answered.",
+    compatDiretoJurado:
+      "This is a direct OpenAI-family deployment and can occupy an OpenAI jury seat.",
     compatGratisAviso:
       "A free tier often trains on what you send it. The platform promises your run data never leaves this machine — sending study cases to a free endpoint breaks that promise from the outside.",
     // ── o Foundry ──
@@ -891,7 +942,12 @@ const EN = {
   prontidao: {
     titulo: "If you run it now",
     tudoCerto: "Nothing in the way. Every check passed.",
-    gravidade: { impede: "blocks", decida: "decide", avisa: "careful" },
+    gravidade: {
+      impede: "blocks",
+      decida: "decide",
+      avisa: "careful",
+      ok: "confirmed",
+    },
     medida: {
       geracoes: "generations",
       geracoesNota: "GPU time",
@@ -900,7 +956,12 @@ const EN = {
       rotular: "pairs to label",
       rotularNota: "your own work",
     },
-    etapa: { pronta: "ready", bloqueada: "blocked", escolha: "needs a choice" },
+    etapa: {
+      nome: { generate: "Generate", judge: "Judge", analyze: "Analyze" },
+      pronta: "ready",
+      bloqueada: "blocked",
+      escolha: "needs a choice",
+    },
     ollamaParado: "Ollama did not answer",
     ollamaParadoAcao: "Run `ollama serve` in another terminal.",
     modeloAusente: (nomes: string) => `Not registered in Ollama: ${nomes}`,
@@ -911,11 +972,19 @@ const EN = {
     provaDigest: "same digest in Ollama",
     provaGguf: "same GGUF file",
     modelosIguaisAcao:
-      "The study will measure judge noise, not a difference between models. Point one of them at other weights — or go ahead on purpose, as a null control: expect ~50% crossing the null.",
+      "This is an identity control, not a model comparison. With the same weights and seed, expect identical or near-identical answers, ties, and no systematic side preference. Point one seat at other weights before claiming an augmentation effect.",
+    controleIdentidadeConfirmado: (a: string, b: string, prova: string) =>
+      `Identity control confirmed: '${a}' and '${b}' are the same model (${prova}).`,
+    controleIdentidadeConfirmadoAcao:
+      "Expected result: identical or near-identical answers, ties, and no systematic side or position preference. This does not measure augmentation.",
+    controleIdentidadeInvalido:
+      "Identity control declared, but the two seats use different weights.",
+    controleIdentidadeInvalidoAcao:
+      "Point both seats at the same GGUF and Ollama model, or change the profile design to `comparison`.",
     semCredencial: (faltando: string, total: string) =>
       `No credential for ${faltando} of ${total} jurors`,
     semCredencialAcao:
-      "Set it in Settings > Keys, or export the environment variable.",
+      "Open Settings > API keys, or export the environment variable.",
     contaminacao: "Contamination will not be checked",
     contaminacaoAcao:
       "--training-ids <file> for a publishable run, or --allow-uncontaminated for an exploratory one.",
@@ -930,13 +999,16 @@ const EN = {
     rodar: "Run the study",
     titulo: "Run the study",
     descricao: (perfil: string): string =>
-      `Three steps over the profile "${perfil}". The command each one runs is below, verbatim — it is the same line you would type.`,
+      `The launcher generates and judges the profile "${perfil}". It then takes you to the short human-labeling step.`,
     confirmar: "Run all three",
     //: Quando uma etapa POSTERIOR esta bloqueada. Entregar o que da para
     //: entregar em vez de barrar: gerar nao precisa de credencial, leva horas, e
     //: a pessoa resolve a chave enquanto a GPU trabalha.
     rodarSoAte: (etapa: string): string => `Run ${etapa} only`,
     rodarDeNovo: "Run again",
+    gerarEJulgar: "Generate and judge",
+    corrijaBloqueios: "Resolve the blockers above",
+    irParaRotulagem: "Label one pair",
     cancelar: "Cancel",
     custo: {
       gpu: "minutes of GPU",
@@ -956,6 +1028,9 @@ const EN = {
       "Pick which study to run. There is more than one profile on disk, and choosing for you would be guessing which one you meant — the next step spends GPU minutes.",
     nenhumPerfil:
       "There is no study profile on disk yet. A profile is the directory with profile.yaml, the case battery and the rubric — it is what says which models are compared, by which criteria, and by which jurors.",
+    modoExploratorio: "Exploratory run for this demonstration",
+    modoExploratorioDescricao:
+      "The launcher skips the contamination check, generates and judges. After one human label, run the exploratory analysis; this demonstration is not publishable evidence.",
   },
 
   juri: {
@@ -1114,6 +1189,31 @@ const EN = {
     naoLeuEstado: "Could not read the platform state",
     entrarNaPlataforma: "Enter the platform",
     continuar: "Continue",
+    voltar: "Back",
+    pular: "Skip and enter the platform",
+    resolvidos: (feitos: number, total: number) =>
+      `${feitos} of ${total} complete`,
+    resolvaParaSeguir: "Complete this step to continue",
+    voltarDepois:
+      "You can return to this guide at any time from the bottom of the sidebar.",
+    passoDe: (n: number, total: number) => `Step ${n} of ${total}`,
+    opcionalAgora: "optional for now",
+    passos: {
+      tese: {
+        titulo: "What Delphi is",
+        resumo: "two models, measured judgment",
+      },
+      ollama: { titulo: "The engine", resumo: "start Ollama" },
+      modelos: {
+        titulo: "The two seats",
+        resumo: "choose the local model or models",
+      },
+      juiz: { titulo: "The judges", resumo: "connect GPT and Sonnet" },
+      rodada: {
+        titulo: "The first run",
+        resumo: "generate, judge, label, analyze",
+      },
+    },
     naoConfigurado: "not configured",
     naoRodando: "not running",
     // TRES exemplos, um por sistema. Um caminho de macOS na unica tela que pede
@@ -1122,6 +1222,65 @@ const EN = {
     caminhoExemplo:
       "/Users/you/models/m.Q4_K_M.gguf · /home/you/models/… · C:\\models\\…",
     modelosSalvos: "Models saved.",
+    teseTitulo:
+      "Which of two models is better — and how much can you trust the answer?",
+    teseDescricao:
+      "Most evaluation tools return a score. Delphi returns a score with uncertainty and measures the judge before trusting it.",
+    ferramentaComumDiz: "A typical tool says",
+    delphiDiz: "Delphi says",
+    ferramentaComumResultado: "model B won 62%",
+    delphiResultadoNota:
+      "corrected for a judge that agrees with humans on 87% of cases and favors the first position in 5%",
+    comoFunciona: "The four-step path",
+    comoFuncionaDescricao:
+      "Generate and judge produce data, manual labels measure the judge, and analysis combines everything. Each step stays separate because its cost is different.",
+    porQueRotular: "Why label by hand",
+    porQueRotularDescricao:
+      "The judge is also an LLM: it can prefer longer answers or the first position. A small blind human sample measures that error so the final result is not merely one model's opinion about another.",
+    motorTitulo: "The engine",
+    noAr: "running",
+    motorDescricao:
+      "Ollama loads the local models and generates their answers. Delphi never talks to the GPU directly.",
+    motorOk:
+      "Ollama is answering. Nothing to do here; continue to the model seats.",
+    instalarOllama: "1. Install Ollama, if needed",
+    ouNoMac: "or, on a Mac,",
+    manterOllama: "2. Leave it running",
+    terminalOcupado:
+      "The terminal stays busy while Ollama runs. Leave that window open.",
+    verificarAgora: "Check now",
+    verificandoAutomaticamente: "checking automatically every 3 seconds",
+    modelosTitulo: "The two seats",
+    configurado: "configured",
+    modelosDescricao:
+      "Choose what occupies A and B. For this PoC, both seats intentionally use the same model: that is the identity control.",
+    modelosProveniencia:
+      "Each seat needs the .gguf file on disk so Delphi can record its fingerprint and make the run reproducible.",
+    escritoEm: "written to",
+    juizTitulo: "The judges",
+    juizDescricao:
+      "The judges compare the two answers in the cloud. This is the only stage where study content leaves your machine.",
+    configurarJuizes: "Configure the two Foundry judges",
+    configurarJuizesDescricao:
+      "For the short PoC, connect GPT Sol as the OpenAI-family judge and Sonnet 5 as the Anthropic-family judge.",
+    abrirChaves: "Open API keys",
+    porQueDuasFamilias: "Why two families",
+    porQueDuasFamiliasDescricao:
+      "Using different families reduces correlated errors. Repeating the same model is not an independent jury.",
+    juizRespondendo: (rotulo: string) => `${rotulo} is responding.`,
+    umaFamilia:
+      "Only one family is available: enough for one judge, but not for the two-family PoC.",
+    primeiraRodada: "The first run",
+    rodadasNoDisco: (n: number) =>
+      n === 1 ? "1 study run" : `${n} study runs`,
+    primeiraRodadaDescricao:
+      "Use the short identity-control profile. It creates 3 pairs, 6 local generations and 12 judge calls; label only one pair during the presentation.",
+    jaTemRodadas: (n: number) =>
+      n === 1
+        ? "You already have 1 study run. Open the platform to follow its current stage."
+        : `You already have ${n} study runs. Open the platform to follow their current stage.`,
+    semRodada:
+      "No study run yet. The synthetic examples are kept separate, so the Study screen will open clean and show this first step.",
 
     // Os quatro passos da tese, e o que cada um CUSTA — é o que decide se a
     // pessoa começa hoje.
@@ -1138,17 +1297,24 @@ const EN = {
     ondeAqui: "here in the app",
 
     rodadaGerar:
-      "Both models answer the reference battery. `--quick` runs a fraction of the cost so you can see the whole path — and the run comes out marked non-publishable, on purpose.",
+      "Both seats answer the 3 cases in the short profile. The exploratory option skips the contamination check and records that choice in the artefact.",
     rodadaJulgar:
       "The jury compares the answers, in both presentation orders. Needs a judge key.",
     rodadaRotular:
       "Come back here and open Label. You label a sample by hand, not knowing which model is which.",
     rodadaAnalisar:
-      "Out comes the number, with an interval, corrected for judge error. Copy `preregistro.example.yaml` first — the primary endpoint gets fixed before you see the result.",
+      "Out comes the identity-control diagnosis. `--exploratory` makes it explicit that this demonstration is not publishable evidence.",
   },
 
   modelos: {
     naoRodando: "not running",
+    ollamaNoAr: "Ollama is running",
+    ollamaEsta: "Ollama is",
+    naoAlcancouOllama: "Could not reach Ollama at localhost:11434.",
+    ollamaExplicacao:
+      "Ollama loads the models and generates the answers. Without it, there is nothing to configure here.",
+    instaleEm: "Install it from",
+    rodeNoTerminal: "and run this in a terminal you leave open:",
     // TRES exemplos, um por sistema. Um caminho de macOS na unica tela que pede
     // caminho digitado a mao deixa quem esta no Windows sem referencia — e ele e
     // exatamente quem mais precisa, porque a forma do caminho la e outra.
@@ -1156,6 +1322,8 @@ const EN = {
       "/Users/you/models/m.Q4_K_M.gguf · /home/you/models/… · C:\\models\\…",
     depoisRecarregue: "Then reload this page.",
     jaNoOllama: "Already in Ollama",
+    baixarRotulo: "Download",
+    arquivoRotulo: ".gguf file",
     jaNoOllamaDica: "Pick from the models this Ollama already has.",
     baixarDica: "Pulls from the Ollama registry, with progress.",
     arquivoDica: "Points at a file on disk. It stays where it is.",
@@ -1166,7 +1334,30 @@ const EN = {
     baixouSemGguf:
       "The model downloaded, but I could not find its .gguf file on disk.",
     podeConversarNaoEstudar: "It can chat, but it cannot enter the study.",
+    semModelosOllama:
+      "Ollama has no models yet. Download one or point to a file.",
+    semArquivo: "no file",
+    baixado: (nome: string) => `${nome} downloaded.`,
+    outroNomeRegistro: "Or enter a name from the registry",
+    baixar: "Download",
+    catalogoCompletoPrefixo: "The full catalogue is at",
+    catalogoCompletoSufixo: "The list above is a suggestion, not a limit.",
+    caminhoArquivo: "File path",
+    verificar: "Check",
+    arrasteArquivo:
+      "Drag the file from Finder or paste its path. The file stays where it is; nothing is copied.",
     semAugmentation: "No augmentation",
+    assento: (key: string) => `Seat ${key}`,
+    pronto: "ready",
+    remover: "Remove",
+    nomeExibicao: "Display name",
+    nomeOllama: "Name in Ollama",
+    arquivo: "file",
+    salvarModelos: (n: number) =>
+      n === 1 ? "Save 1 model" : `Save ${n} models`,
+    reinicieTitulo: "Restart the server to apply the change",
+    reinicieDescricao:
+      "Models are loaded at startup. Stop the server with Ctrl+C and run it again:",
     assentos: "Seats",
     assentosDescricao:
       "One model in each. If you are studying the effect of a fine-tune, seat A is usually the base model and B the trained one — but the platform assumes nothing: it compares whatever you put in.",
@@ -1176,6 +1367,10 @@ const EN = {
     escreveEm: "Writes to",
     descricao:
       "The two models that go into the comparison. Each one needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
+    descricaoControle:
+      "Both seats point to the same model. This is an identity control: it checks whether the evaluation remains neutral when there is no real model difference.",
+    assentosDescricaoControle:
+      "Keep the exact same model in A and B. The expected outcome is mostly ties and no consistent preference for either position.",
   },
 
   /**
@@ -1557,6 +1752,18 @@ const PT: Dicionario = {
     semRunsTitulo: "Ainda não há rodada",
     semRunsDescricao:
       "Uma rodada nasce na linha de comando, não aqui: é lá que a proveniência existe — o SHA do git, a plataforma, a impressão digital de cada GGUF.",
+    colecaoAria: "Coleção de rodadas",
+    rodadasDoEstudo: (n: string) => `Rodadas do estudo · ${n}`,
+    exemplos: (n: string) => `Exemplos · ${n}`,
+    primeiraRodadaTitulo: "Tudo pronto para a primeira rodada",
+    primeiraRodadaDescricao:
+      "Os exemplos ficam numa visão separada. Inicie agora o perfil curto de controle de identidade; a nova rodada aparecerá aqui assim que for criada.",
+    prefereTerminal: "Prefere usar o terminal?",
+    semExemplosTitulo: "Nenhuma rodada de exemplo",
+    semExemplosDescricao:
+      "Gere os exemplos sintéticos apenas quando quiser inspecionar todos os estados do relatório sem usar GPU ou APIs.",
+    exemplosAviso:
+      "Exemplos sintéticos da interface. Eles exercitam os estados do relatório, mas não são evidência do estudo e ficam separados das rodadas reais.",
     semFiltroTitulo: "Nenhuma rodada corresponde a este filtro",
     semFiltroPublicavel:
       "Publicável exige análise concluída, fora do modo rápido, em GPU. Nenhuma das suas rodadas cumpre as três condições.",
@@ -1566,10 +1773,21 @@ const PT: Dicionario = {
     semRelatorio: "sem relatório",
     casos: (n: string) => `${n} casos`,
     amostras: (n: string) => `${n} amostras`,
-    juri: (n: string) => `júri de ${n}`,
+    juri: (n: string) => (n === "1" ? "1 juiz" : `júri de ${n}`),
     julgadaSemAnalise: "Julgada, não analisada. O relatório aparece depois de",
     abrirRelatorio: "Abrir relatório",
     abrirRun: "Abrir rodada",
+    ressalvaRapida: "modo rápido",
+    ressalvaRapidaDica:
+      "Esta rodada não é publicável. O modo rápido não reduz sozinho casos, amostras ou chamadas do júri; ele apenas marca a rodada como ensaio.",
+    ressalvaCpuDica:
+      "Na CPU, a vazão cai por ordens de grandeza. Os resultados de latência são suprimidos porque seriam enganosos.",
+    ressalvaAceleracao: "aceleração não medida",
+    ressalvaAceleracaoDica:
+      "Não se sabe se uma GPU foi usada. Sem essa informação, a latência não pode ser comparada.",
+    ressalvaArvoreSuja: "árvore suja",
+    ressalvaArvoreSujaDica:
+      "Havia alterações sem commit quando a rodada foi gerada. O SHA do manifesto não reconstrói exatamente aquele código.",
 
     // IntervalBar — a barra de intervalo, compartilhada com a página do run.
     // Ver a nota no lado EN: a palavra "decisivo" saiu daqui e foi para o selo
@@ -1648,15 +1866,19 @@ const PT: Dicionario = {
       `Vence em ${n} de cada ${d} conversas.`,
     decisaoIndecisaTitulo: "Não dá para dizer ainda.",
     decisaoIndecisaFrase: "O intervalo atravessa o empate.",
+    decisaoControleTitulo: "Controle de identidade — sem modelo vencedor.",
+    decisaoControleFrase:
+      "Leia os empates, a consistência do swap e o viés de posição. Esta rodada testa o instrumento; não compara tratamentos de treino.",
     decisaoNaoValeTitulo: "Este resultado não vale.",
     decisaoSelo: {
       decisive: "decisivo",
       inconclusive: "inconclusivo",
       untrustworthy: "não vale",
+      control: "controle de identidade",
     },
     decisaoMotivo: {
       "quick-mode":
-        "a rodada saiu do modo rápido — uma ordem só, sem júri — e não sustenta afirmação",
+        "a rodada foi marcada como modo rápido e não sustenta afirmação",
       "position-bias":
         "o juiz muda de opinião quando as respostas trocam de lugar",
       "judge-at-chance": "o juiz concorda com o humano pouco acima do acaso",
@@ -1767,6 +1989,9 @@ const PT: Dicionario = {
     geracao: "Geração",
     bateria: "Bateria",
     perfil: "Perfil",
+    desenhoDoEstudo: "Desenho do estudo",
+    comparacao: "comparação de modelos",
+    controleIdentidade: "controle de identidade",
     rubrica: (id: string | null) => (id ? `Rubrica · ${id}` : "Rubrica"),
     plataforma: "Plataforma",
     modelos: "Modelos",
@@ -1779,6 +2004,7 @@ const PT: Dicionario = {
     semRunTitulo: "Nenhuma rodada para rotular",
     semRunDescricao:
       "Nenhuma rodada tem pares completos gerados. Rotular lê as amostras da rodada para que humano e juiz vejam exatamente o mesmo texto — sem geração, não há o que julgar.",
+    criarPrimeiraRodada: "Criar a primeira rodada",
     entrarNaFila: "Entrar numa fila",
     rodadasComPares: (n: number, formatado: string) =>
       n === 1
@@ -1790,8 +2016,8 @@ const PT: Dicionario = {
     modoRapidoSufixo: " (modo rápido)",
     modoRapido: "modo rápido",
     modoRapidoDica:
-      "Ordem única e sem júri: a análise se recusa a produzir tabela de artigo a partir disto.",
-    avisoModoRapido: "Serve para treinar, mas o relatório",
+      "Marcada como não publicável; esta opção não reduz sozinha casos, amostras ou chamadas do júri.",
+    avisoModoRapido: "Marcada como ensaio, então o relatório",
     recusa: "se recusa",
     avisoModoRapidoFim:
       "a produzir uma tabela de artigo a partir disto — melhor saber antes de gastar três horas.",
@@ -1898,6 +2124,8 @@ const PT: Dicionario = {
     tituloAbertura: "Uma pergunta, dois modelos",
     descricaoAbertura:
       "Os parâmetros são idênticos nas duas colunas — qualquer diferença que você veja vem do treino.",
+    descricaoControle:
+      "As duas colunas usam o mesmo modelo. Neste controle de identidade, empates são esperados; preferência consistente por um lado revelaria viés da avaliação.",
     comecarDeCenario: "Comece por um cenário",
     mensagem: "Mensagem",
     perguntarAmbos: "Pergunte aos dois modelos…",
@@ -1966,6 +2194,13 @@ const PT: Dicionario = {
     juizCustaTooltip:
       "O juiz roda uma vez por turno, e toda execução é uma chamada de API paga.",
     limparConversa: "Limpar a conversa",
+    faltaModeloLocal: "nenhum modelo local está configurado",
+    faltaCredencialJuiz: "nenhuma credencial de jurado está configurada",
+    faltaRubricaSuficiencia: "o perfil não tem rubrica de suficiência",
+    perfilSemDestinoRemoto: "o perfil não declara um destino remoto",
+    faltaCredencialRemota:
+      "nenhuma credencial está configurada para o destino remoto",
+    motivoDesconhecido: "a configuração necessária está incompleta",
     roteadorNaoRoda: (motivo: string) =>
       `O roteador não consegue rodar: ${motivo}`,
     semDestinoRemoto: (motivo: string) =>
@@ -2112,11 +2347,11 @@ const PT: Dicionario = {
       "O que precisa estar de pé antes de você poder estudar qualquer coisa. Acontece uma vez e raramente se revisita — e é por isso que não divide espaço de menu com o trabalho do dia a dia.",
     chaves: "Chaves de API",
     chavesTexto:
-      "Claude, OpenAI e Gemini. O juiz e o alvo remoto do roteamento precisam de uma — e a chave nunca volta pela API.",
+      "Claude, OpenAI, Gemini e Microsoft Foundry. Jurados e o alvo remoto do roteamento precisam de credenciais — e as chaves nunca voltam pela API.",
     semChave: "sem chave",
     modelos: "Modelos",
     modelosTexto:
-      "Quais dois modelos entram na comparação, e de onde vem o .gguf de cada um.",
+      "Quais modelos ocupam os assentos do estudo, de onde vem cada .gguf e se formam comparação ou controle de identidade.",
     naoConfigurado: "não configurado",
     juiz: "Juiz",
     juizTexto:
@@ -2126,16 +2361,16 @@ const PT: Dicionario = {
       "O que os modelos podem chamar. Os executores são simulados e determinísticos por requisito.",
     parametros: "Parâmetros",
     parametrosTexto:
-      "Temperatura, contexto e semente, aplicados igualmente aos dois modelos. É o que faz qualquer diferença vir do treino.",
+      "Temperatura, contexto e semente, aplicados igualmente aos dois assentos para tornar a rodada reproduzível.",
   },
 
   chaves: {
     titulo: "Chaves de API",
     descricao:
-      "O juiz e o alvo remoto do roteamento precisam de uma chave. Sem ela, julgar, analisar e a curva de escalonamento não têm com o que rodar.",
-    provedores: "Provedores",
+      "Jurados e o alvo remoto do roteamento precisam de credenciais. A análise usa as respostas e os rótulos já produzidos; ela não faz outra chamada de modelo.",
+    provedores: "Outros provedores",
     provedoresDescricao:
-      "Três famílias distintas, e é justamente o ponto: jurados cujos erros se correlacionam são um jurado contado três vezes.",
+      "Configure apenas os serviços usados neste estudo. Os selos de família impedem que a mesma família de modelo seja contada duas vezes no júri.",
     sombreada: "export do shell ignorado",
     sombreadaDica:
       "Há um valor diferente exportado no seu shell para este provedor, e ele NÃO está em uso: o que você salvou aqui ganha. A plataforma é local e de um usuário só, então uma chave que você colou na tela não deve ser calada por um export que você esqueceu — mas a troca é dita, e não silenciosa. Remova a chave daqui para voltar a usar a do shell.",
@@ -2181,18 +2416,28 @@ const PT: Dicionario = {
       "O júri precisa de famílias distintas. Aqui não se sabe qual provedor atendeu, então dois “jurados diferentes” podem ser o mesmo peso — e a concordância que o relatório mede sairia alta por construção.",
 
     // ── o slot compatível ──
-    compatTitulo: "Agregador ou endpoint compatível",
+    compatTitulo: "GPT/OpenAI via Microsoft Foundry ou endpoint compatível",
     compatDescricao:
       "Um endereço, muitos modelos, e camada gratuita para testar tudo. Serve como alvo remoto do roteamento e como candidato na Arena.",
+    compatFoundryDescricao:
+      "Conecte um deployment da família OpenAI no Microsoft Foundry. Para a PoC ao vivo, informe aqui o endpoint base, o nome do deployment e a chave.",
     compatProvedor: "Provedor",
     compatEscolha: "Escolha um provedor…",
     compatModelo: "Modelo",
     compatModeloPlaceholder: "ex.: meta-llama/llama-3.3-70b-instruct:free",
     compatModeloDica:
       "Exatamente como o provedor o nomeia — o id se copia do catálogo dele. Não há padrão: nome errado falha na primeira chamada do lote, e aqui falha no formulário.",
+    compatDeployment: "Deployment",
+    compatDeploymentPlaceholder: "ex.: gpt-5.6-sol",
+    compatDeploymentDica:
+      "Use o nome do deployment exibido no Microsoft Foundry. Ele não é necessariamente o nome comercial do modelo base.",
     compatBase: "Base URL",
     compatBaseDica:
       "Preenchida pela tabela da plataforma. Pedir para digitar seria pedir para copiar um dado que o Delphi já possui.",
+    compatBasePersonalizada: "Endpoint base",
+    compatBasePlaceholder: "https://seu-recurso.services.ai.azure.com/models",
+    compatBasePersonalizadaDica:
+      "Copie o endpoint base compatível com OpenAI do seu deployment no Foundry. O Delphi acrescenta /chat/completions.",
     compatLigar: "Conectar",
     compatDesligar: "Desconectar",
     compatLigado: (label: string): string => `${label} conectado.`,
@@ -2201,6 +2446,8 @@ const PT: Dicionario = {
       "Um slot só. As três variáveis que o backend compatível lê valem para o processo inteiro, então não existe “OpenRouter e Groq ao mesmo tempo”.",
     compatNaoJurado:
       "Agregador não pode ocupar assento no júri: não se sabe qual provedor atendeu a chamada.",
+    compatDiretoJurado:
+      "Este é um deployment direto da família OpenAI e pode ocupar um assento OpenAI no júri.",
     compatGratisAviso:
       "Camada gratuita costuma treinar com o que você manda. A plataforma promete que os dados da rodada nunca saem desta máquina — mandar caso de estudo para um endpoint gratuito quebra essa promessa por fora.",
     // ── o Foundry ──
@@ -2220,7 +2467,12 @@ const PT: Dicionario = {
   prontidao: {
     titulo: "Se você rodar agora",
     tudoCerto: "Nada no caminho. Todas as checagens passaram.",
-    gravidade: { impede: "trava", decida: "decida", avisa: "atenção" },
+    gravidade: {
+      impede: "trava",
+      decida: "decida",
+      avisa: "atenção",
+      ok: "confirmado",
+    },
     medida: {
       geracoes: "gerações",
       geracoesNota: "tempo de GPU",
@@ -2230,6 +2482,7 @@ const PT: Dicionario = {
       rotularNota: "trabalho seu",
     },
     etapa: {
+      nome: { generate: "Gerar", judge: "Julgar", analyze: "Analisar" },
       pronta: "pronto",
       bloqueada: "bloqueado",
       escolha: "falta decidir",
@@ -2244,11 +2497,19 @@ const PT: Dicionario = {
     provaDigest: "mesmo digest no Ollama",
     provaGguf: "mesmo arquivo GGUF",
     modelosIguaisAcao:
-      "O estudo vai medir ruído do juiz, e não diferença entre modelos. Aponte um dos dois para outro peso — ou siga de propósito, como controle nulo: o esperado é ~50% cruzando o nulo.",
+      "Este é um controle de identidade, não uma comparação de modelos. Com o mesmo peso e a mesma seed, espere respostas idênticas ou quase, empates e nenhuma preferência sistemática por lado. Aponte um assento para outro peso antes de afirmar efeito de augmentation.",
+    controleIdentidadeConfirmado: (a: string, b: string, prova: string) =>
+      `Controle de identidade confirmado: '${a}' e '${b}' são o mesmo modelo (${prova}).`,
+    controleIdentidadeConfirmadoAcao:
+      "Resultado esperado: respostas idênticas ou quase, empates e nenhuma preferência sistemática por lado ou posição. Isto não mede augmentation.",
+    controleIdentidadeInvalido:
+      "Controle de identidade declarado, mas os dois assentos usam pesos diferentes.",
+    controleIdentidadeInvalidoAcao:
+      "Aponte os dois assentos para o mesmo GGUF e modelo do Ollama, ou mude o design do perfil para `comparison`.",
     semCredencial: (faltando: string, total: string) =>
       `Sem credencial para ${faltando} de ${total} jurados`,
     semCredencialAcao:
-      "Configure em Ajustes > Chaves, ou exporte a variável de ambiente.",
+      "Abra Configuração > Chaves de API, ou exporte a variável de ambiente.",
     contaminacao: "A contaminação não será checada",
     contaminacaoAcao:
       "--training-ids <arquivo> para um run publicável, ou --allow-uncontaminated para um exploratório.",
@@ -2263,10 +2524,13 @@ const PT: Dicionario = {
     rodar: "Rodar o estudo",
     titulo: "Rodar o estudo",
     descricao: (perfil: string): string =>
-      `Três passos sobre o perfil "${perfil}". O comando de cada um está abaixo, por extenso — é a mesma linha que você digitaria.`,
+      `O lançador gera e julga o perfil "${perfil}". Depois, leva você para a rotulagem humana curta.`,
     confirmar: "Rodar os três",
     rodarSoAte: (etapa: string): string => `Rodar só o ${etapa}`,
     rodarDeNovo: "Rodar de novo",
+    gerarEJulgar: "Gerar e julgar",
+    corrijaBloqueios: "Resolva os bloqueios acima",
+    irParaRotulagem: "Rotular um par",
     cancelar: "Cancelar",
     custo: {
       gpu: "minutos de GPU",
@@ -2286,6 +2550,9 @@ const PT: Dicionario = {
       "Escolha qual estudo rodar. Há mais de um perfil no disco, e escolher por você seria adivinhar qual — e o próximo passo gasta minutos de GPU.",
     nenhumPerfil:
       "Ainda não há perfil de estudo no disco. Um perfil é o diretório com profile.yaml, a bateria de casos e a rubrica — é o que diz quais modelos são comparados, por quais critérios e por quais jurados.",
+    modoExploratorio: "Rodada exploratória desta demonstração",
+    modoExploratorioDescricao:
+      "O lançador pula a checagem de contaminação, gera e julga. Depois de um rótulo humano, rode a análise exploratória; esta demonstração não é evidência publicável.",
   },
 
   juri: {
@@ -2442,11 +2709,95 @@ const PT: Dicionario = {
     naoLeuEstado: "Não foi possível ler o estado da plataforma",
     entrarNaPlataforma: "Entrar na plataforma",
     continuar: "Continuar",
+    voltar: "Voltar",
+    pular: "Pular e entrar na plataforma",
+    resolvidos: (feitos: number, total: number) =>
+      `${feitos} de ${total} resolvidos`,
+    resolvaParaSeguir: "Resolva este passo para continuar",
+    voltarDepois:
+      "Você pode voltar a este guia quando quiser pelo fim da barra lateral.",
+    passoDe: (n: number, total: number) => `Passo ${n} de ${total}`,
+    opcionalAgora: "opcional por enquanto",
+    passos: {
+      tese: {
+        titulo: "O que é o Delphi",
+        resumo: "dois modelos, julgamento medido",
+      },
+      ollama: { titulo: "O motor", resumo: "inicie o Ollama" },
+      modelos: {
+        titulo: "Os dois assentos",
+        resumo: "escolha o modelo ou os modelos locais",
+      },
+      juiz: { titulo: "Os jurados", resumo: "conecte GPT e Sonnet" },
+      rodada: {
+        titulo: "A primeira rodada",
+        resumo: "gerar, julgar, rotular, analisar",
+      },
+    },
     naoConfigurado: "não configurado",
     naoRodando: "não está rodando",
     caminhoExemplo:
       "/Users/voce/models/m.Q4_K_M.gguf · /home/voce/models/… · C:\\models\\…",
     modelosSalvos: "Modelos salvos.",
+    teseTitulo:
+      "Qual dos dois modelos é melhor — e quanto podemos confiar na resposta?",
+    teseDescricao:
+      "Ferramentas comuns devolvem uma nota. O Delphi devolve uma nota com incerteza e mede o juiz antes de confiar nele.",
+    ferramentaComumDiz: "Uma ferramenta comum diz",
+    delphiDiz: "O Delphi diz",
+    ferramentaComumResultado: "o modelo B venceu 62%",
+    delphiResultadoNota:
+      "corrigido para um juiz que concorda com humanos em 87% dos casos e favorece a primeira posição em 5%",
+    comoFunciona: "O caminho em quatro passos",
+    comoFuncionaDescricao:
+      "Gerar e julgar produzem dados, os rótulos humanos medem o juiz e a análise reúne tudo. Cada etapa fica separada porque tem um custo diferente.",
+    porQueRotular: "Por que rotular à mão",
+    porQueRotularDescricao:
+      "O juiz também é uma LLM: pode preferir respostas longas ou a primeira posição. Uma pequena amostra humana e cega mede esse erro para o resultado final não ser apenas a opinião de um modelo sobre outro.",
+    motorTitulo: "O motor",
+    noAr: "no ar",
+    motorDescricao:
+      "O Ollama carrega os modelos locais e gera as respostas. O Delphi nunca conversa diretamente com a GPU.",
+    motorOk:
+      "O Ollama está respondendo. Nada para fazer aqui; siga para os assentos dos modelos.",
+    instalarOllama: "1. Instale o Ollama, se necessário",
+    ouNoMac: "ou, no Mac,",
+    manterOllama: "2. Deixe o Ollama rodando",
+    terminalOcupado:
+      "O terminal fica ocupado enquanto o Ollama roda. Deixe essa janela aberta.",
+    verificarAgora: "Verificar agora",
+    verificandoAutomaticamente: "conferindo sozinho a cada 3 segundos",
+    modelosTitulo: "Os dois assentos",
+    configurado: "configurados",
+    modelosDescricao:
+      "Escolha o que ocupa A e B. Nesta PoC, os dois assentos usam intencionalmente o mesmo modelo: este é o controle de identidade.",
+    modelosProveniencia:
+      "Cada assento precisa do arquivo .gguf no disco para o Delphi registrar sua impressão digital e tornar a rodada reproduzível.",
+    escritoEm: "gravado em",
+    juizTitulo: "Os jurados",
+    juizDescricao:
+      "Os jurados comparam as duas respostas na nuvem. Esta é a única etapa em que conteúdo do estudo sai da sua máquina.",
+    configurarJuizes: "Configure os dois jurados Foundry",
+    configurarJuizesDescricao:
+      "Para a PoC curta, conecte o GPT Sol como jurado da família OpenAI e o Sonnet 5 como jurado da família Anthropic.",
+    abrirChaves: "Abrir chaves de API",
+    porQueDuasFamilias: "Por que duas famílias",
+    porQueDuasFamiliasDescricao:
+      "Famílias diferentes reduzem erros correlacionados. Repetir o mesmo modelo não forma um júri independente.",
+    juizRespondendo: (rotulo: string) => `${rotulo} está respondendo.`,
+    umaFamilia:
+      "Só uma família está disponível: basta para um juiz, mas não para a PoC com duas famílias.",
+    primeiraRodada: "A primeira rodada",
+    rodadasNoDisco: (n: number) =>
+      n === 1 ? "1 rodada do estudo" : `${n} rodadas do estudo`,
+    primeiraRodadaDescricao:
+      "Use o perfil curto de controle de identidade. Ele cria 3 pares, 6 gerações locais e 12 chamadas de juiz; rotule apenas um par durante a apresentação.",
+    jaTemRodadas: (n: number) =>
+      n === 1
+        ? "Você já tem 1 rodada do estudo. Entre na plataforma para acompanhar a etapa atual."
+        : `Você já tem ${n} rodadas do estudo. Entre na plataforma para acompanhar a etapa atual.`,
+    semRodada:
+      "Ainda não há rodada do estudo. Os exemplos sintéticos ficam separados, então a tela Estudo abrirá limpa e mostrará este primeiro passo.",
 
     teseGerar: "os dois modelos respondem a mesma bateria de casos",
     teseGerarCusto: "custa GPU e tempo",
@@ -2460,21 +2811,30 @@ const PT: Dicionario = {
     ondeAqui: "aqui no aplicativo",
 
     rodadaGerar:
-      "Os dois modelos respondem a bateria de referência. `--quick` roda uma fração do custo para você ver o caminho inteiro — e a rodada sai marcada como não publicável, de propósito.",
+      "Os dois assentos respondem aos 3 casos do perfil curto. A opção exploratória pula a checagem de contaminação e fica registrada no artefato.",
     rodadaJulgar:
       "O júri compara as respostas, nas duas ordens de apresentação. Precisa de uma chave de juiz.",
     rodadaRotular:
       "Volte aqui e abra Rotular. Você rotula uma amostra à mão, sem saber qual modelo é qual.",
     rodadaAnalisar:
-      "Sai o número, com intervalo, corrigido pelo erro do juiz. Copie o `preregistro.example.yaml` antes — o desfecho primário é fixado antes de você ver o resultado.",
+      "Sai o diagnóstico do controle de identidade. `--exploratory` deixa explícito que esta demonstração não é evidência publicável.",
   },
 
   modelos: {
     naoRodando: "não está rodando",
+    ollamaNoAr: "Ollama está no ar",
+    ollamaEsta: "O Ollama",
+    naoAlcancouOllama: "Não foi possível acessar o Ollama em localhost:11434.",
+    ollamaExplicacao:
+      "É o Ollama que carrega os modelos e gera as respostas. Sem ele, não há o que configurar aqui.",
+    instaleEm: "Instale em",
+    rodeNoTerminal: "e rode isto num terminal que ficará aberto:",
     caminhoExemplo:
       "/Users/voce/models/m.Q4_K_M.gguf · /home/voce/models/… · C:\\models\\…",
     depoisRecarregue: "Depois recarregue esta página.",
     jaNoOllama: "Já no Ollama",
+    baixarRotulo: "Baixar",
+    arquivoRotulo: "Arquivo .gguf",
     jaNoOllamaDica: "Escolha entre os modelos que este Ollama já tem.",
     baixarDica: "Baixa do registro do Ollama, com progresso.",
     arquivoDica: "Aponta para um arquivo no disco. Ele fica onde está.",
@@ -2485,7 +2845,30 @@ const PT: Dicionario = {
     baixouSemGguf: "O modelo baixou, mas não encontrei o .gguf dele no disco.",
     podeConversarNaoEstudar:
       "Ele consegue conversar, mas não pode entrar no estudo.",
+    semModelosOllama:
+      "O Ollama ainda não tem modelos. Baixe um ou aponte para um arquivo.",
+    semArquivo: "sem arquivo",
+    baixado: (nome: string) => `${nome} baixado.`,
+    outroNomeRegistro: "Ou informe um nome do registro",
+    baixar: "Baixar",
+    catalogoCompletoPrefixo: "O catálogo completo está em",
+    catalogoCompletoSufixo: "A lista acima é uma sugestão, não um limite.",
+    caminhoArquivo: "Caminho do arquivo",
+    verificar: "Verificar",
+    arrasteArquivo:
+      "Arraste o arquivo do Finder ou cole o caminho. Ele continua onde está; nada é copiado.",
     semAugmentation: "Sem augmentation",
+    assento: (key: string) => `Assento ${key}`,
+    pronto: "pronto",
+    remover: "Remover",
+    nomeExibicao: "Nome exibido",
+    nomeOllama: "Nome no Ollama",
+    arquivo: "arquivo",
+    salvarModelos: (n: number) =>
+      n === 1 ? "Salvar 1 modelo" : `Salvar ${n} modelos`,
+    reinicieTitulo: "Reinicie o servidor para aplicar a mudança",
+    reinicieDescricao:
+      "Os modelos são carregados na inicialização. Pare o servidor com Ctrl+C e rode novamente:",
     assentos: "Assentos",
     assentosDescricao:
       "Um modelo em cada. Se você está estudando o efeito de um fine-tune, o assento A costuma ser o modelo base e o B o treinado — mas a plataforma não supõe nada: ela compara o que você puser.",
@@ -2495,6 +2878,10 @@ const PT: Dicionario = {
     escreveEm: "Escreve em",
     descricao:
       "Os dois modelos que entram na comparação. Cada um precisa de um arquivo .gguf no disco — é de lá que sai a impressão digital, e é ela que torna o resultado reprodutível.",
+    descricaoControle:
+      "Os dois assentos apontam para o mesmo modelo. Este é um controle de identidade: ele verifica se a avaliação permanece neutra quando não existe diferença real entre modelos.",
+    assentosDescricaoControle:
+      "Mantenha exatamente o mesmo modelo em A e B. O resultado esperado é maioria de empates e nenhuma preferência consistente por uma posição.",
   },
 
   armazenamento: {
@@ -2681,8 +3068,7 @@ const PT: Dicionario = {
         `Vinculado como ordem ${ordem} de ${imovel}.`,
       catalogarFalhou: "Não foi possível catalogar este ativo.",
       catalogarIncompleto: "Preencha imóvel, ordem, tipo e categoria.",
-      verCatalogo: (imovel: string): string =>
-        `Ver o catálogo de ${imovel} →`,
+      verCatalogo: (imovel: string): string => `Ver o catálogo de ${imovel} →`,
     },
   },
 

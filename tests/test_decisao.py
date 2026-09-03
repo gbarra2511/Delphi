@@ -9,7 +9,7 @@ e a ressalva nao.
 
 from __future__ import annotations
 
-from delphi.analysis.decisao import DECISIVE, INCONCLUSIVE, UNTRUSTWORTHY, decidir
+from delphi.analysis.decisao import CONTROL, DECISIVE, INCONCLUSIVE, UNTRUSTWORTHY, decidir
 
 
 def _bootstrap(estimate: float, baixo: float, alto: float) -> dict:
@@ -36,6 +36,28 @@ def test_intervalo_que_atravessa_o_nulo_e_inconclusivo():
     d = decidir(bootstrap=_bootstrap(0.563, 0.435, 0.692), positive_model="b")
     assert d.verdict == INCONCLUSIVE
     assert d.fraction is None, "sem vencedor nao ha fracao a mostrar"
+
+
+def test_controle_de_identidade_nunca_anuncia_um_alias_como_vencedor():
+    d = decidir(
+        bootstrap=_bootstrap(0.9, 0.8, 0.95),
+        positive_model="b",
+        other_model="a",
+        study_design="identity_control",
+    )
+    assert d.verdict == CONTROL
+    assert d.winner is None and d.fraction is None
+
+
+def test_instrumento_degradado_reprova_tambem_o_controle():
+    d = decidir(
+        bootstrap=_bootstrap(0.5, 0.4, 0.6),
+        positive_model="b",
+        study_design="identity_control",
+        positional_bias={"p_value": 0.0001},
+    )
+    assert d.verdict == UNTRUSTWORTHY
+    assert "position-bias" in d.reasons
 
 
 def test_instrumento_degradado_ganha_de_resultado_decisivo():

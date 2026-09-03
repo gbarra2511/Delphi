@@ -119,7 +119,8 @@ mostrar o resultado.
   persistem. Banco de dados é opcional e **não é pré-requisito de nada**
 - **As 5 ferramentas** já vêm registradas (elas se auto-semeiam; não existe
   `tools.json` num clone novo e não precisa existir)
-- **Dois perfis de estudo** versionados: `delphi` (referência) e `morada`
+- **Três perfis de estudo** versionados: `delphi` (referência), `morada` e
+  `morada-controle` (ensaio curto de 3 casos)
 - **Acervo e catálogo de mídias**: dá para subir imagem, catalogá-la por imóvel
   e ver a linha que o modelo vai ler — tudo sem modelo nenhum
 
@@ -199,6 +200,14 @@ consegue devolver o JSON do veredito no formato exigido. Um modelo que não
 consegue não é um juiz ruim — é um juiz que não funciona, e descobrir isso no
 meio da bateria custa a bateria.
 
+Na PoC Morada curta, os dois assentos são GPT Sol e Sonnet 5 via Microsoft
+Foundry. O primeiro usa `JUDGE_BASE_URL`, `JUDGE_API_KEY` e `JUDGE_MODEL`; o
+segundo usa `ANTHROPIC_FOUNDRY_API_KEY`, um de
+`ANTHROPIC_FOUNDRY_RESOURCE`/`ANTHROPIC_FOUNDRY_BASE_URL`, e
+`JUDGE_CLAUDE_MODEL`. O perfil é `profiles/morada-controle`: 6 chamadas em cada
+deployment, 12 no total. `doctor` só verifica a configuração; não chama nenhum
+dos dois.
+
 ### Degrau 5 — anotação humana
 
 A pessoa julga pares às cegas em **Rotular**.
@@ -245,15 +254,18 @@ uv run delphi analyze --run runs/<id> --preregistration preregistro.yaml
 #    e é recomputável para sempre.
 ```
 
-**Ensaie primeiro, sempre:**
+**Ensaie primeiro, sempre — sem presumir que `--quick` reduz custo:**
 
 ```bash
-uv run delphi generate --profile profiles/my-study --quick
+uv run python scripts/demo_run.py
 ```
 
-`--quick` percorre o caminho inteiro por uma fração do custo. O run fica
-**marcado** e a análise recusa produzir tabela de artigo a partir dele — de
-propósito.
+Esse script cria runs sintéticos sem GPU e sem API paga. Na implementação atual,
+`--quick` apenas deixa o run **marcado como não publicável**; ele não reduz por
+si só a bateria, `n_samples`, o swap ou o número de jurados. Se for necessário
+ensaiar os providers reais, crie um perfil separado com poucos casos e
+`n_samples: 1`, rode o `doctor`, informe a quantidade de chamadas e peça
+autorização antes de executar.
 
 **`--run` é um CAMINHO, não um id** — `runs/2026-08-25T09-14-02--my-study`. A
 tela imprime `<run-id>` e isso engana.
@@ -325,13 +337,14 @@ posição, κ, matriz de confusão, auditoria de troca — ficam atrás de *"com
 foi medido"*, recolhidas. Auditar é para quem veio conferir; decidir é para quem
 veio decidir.
 
-Três desfechos, e a diferença entre eles decide o que você pode dizer. Os nomes
+Quatro desfechos, e a diferença entre eles decide o que você pode dizer. Os nomes
 abaixo são os que aparecem no selo, literalmente:
 
 | Selo | A frase da tela | O que você pode afirmar |
 |---|---|---|
 | **decisivo** | *"\<modelo\> é melhor. Vence em N de cada M conversas."* | há vencedor — diga qual, e a fração |
 | **inconclusivo** | *"Não dá para dizer ainda. O intervalo atravessa o empate."* | **não há vencedor.** Não é falha: com `n` suficiente, é informação |
+| **controle de identidade** | *"Controle de identidade — sem modelo vencedor."* | leia empates, consistência do swap e viés de posição; **não compare tratamentos** |
 | **não vale** | *"Este resultado não vale."* | **não anuncie vencedor nenhum**, mesmo que um número apareça |
 
 **não vale** ganha dos outros dois sempre, e a tela diz o motivo: o run saiu em

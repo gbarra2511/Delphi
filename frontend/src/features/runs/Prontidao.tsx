@@ -34,10 +34,11 @@
 import { useResource } from "../../shared/lib/useResource";
 import { json } from "../../shared/lib/http";
 import { useT } from "../../shared/i18n";
-import { StatusBadge } from "../../shared/ui";
+import { useNavigate } from "react-router-dom";
+import { ActionButton, StatusBadge } from "../../shared/ui";
 import type { Status } from "../../shared/ui/StatusBadge";
 
-type Severidade = "impede" | "decida" | "avisa";
+type Severidade = "impede" | "decida" | "avisa" | "ok";
 
 type Checagem = {
   code: string;
@@ -72,6 +73,8 @@ const TOM: Record<Severidade, Status> = {
   impede: "invalido",
   decida: "dado",
   avisa: "degradado",
+  // Confirmação factual, não resultado estatístico: verde é só para IC decisivo.
+  ok: "dado",
 };
 
 type Texto = { titulo: string; acao: string };
@@ -85,35 +88,57 @@ type Texto = { titulo: string; acao: string };
  * divergência apareceria como a tela dizendo que dá para rodar enquanto o painel
  * logo acima diz que não.
  */
-export function usarProntidao(perfil: string | null) {
+export function usarProntidao(
+  perfil: string | null,
+  exploratory: boolean = false
+) {
   return useResource(
     () =>
       json<Preflight>(
         "/api/study/preflight" +
-          (perfil ? `?profile=${encodeURIComponent(perfil)}` : "")
+          `?exploratory=${exploratory}` +
+          (perfil ? `&profile=${encodeURIComponent(perfil)}` : "")
       ),
-    [perfil]
+    [perfil, exploratory]
   );
 }
 
 export function Prontidao({
   dados,
+  etapas = ["generate", "judge", "analyze"],
 }: {
   dados: ReturnType<typeof usarProntidao>;
+  etapas?: Array<"generate" | "judge" | "analyze">;
 }) {
   const t = useT();
+  const navegar = useNavigate();
 
   // Sem perfil resolvido não há estudo sobre o qual responder. Desenhar uma
   // caixa vazia seria mobília — e a tela já explica a ambiguidade acima.
   if (dados.status !== "ready" || !dados.data.profile) return null;
 
   const { checks, budget, stages } = dados.data;
+  const etapasVisiveis = new Set<string>(etapas);
+  const checagensVisiveis = checks.filter(
+    (checagem) => !checagem.stage || etapasVisiveis.has(checagem.stage)
+  );
   const p = t.prontidao;
 
   /** A frase de cada checagem, a partir do código e dos dados. */
   function texto(c: Checagem): Texto {
     const d = c.data ?? {};
     const lista = (v: unknown) => (Array.isArray(v) ? v.join(", ") : "");
+    const listaJurados = (v: unknown) => {
+      if (!Array.isArray(v)) return "";
+      const nomes: Record<string, string> = {
+        "foundry-claude": "Sonnet via Microsoft Foundry",
+        "foundry-openai": "GPT/OpenAI via Microsoft Foundry",
+        anthropic: "Claude API",
+        openai: "OpenAI",
+        gemini: "Gemini",
+      };
+      return v.map((item) => nomes[String(item)] ?? String(item)).join(", ");
+    };
 
     switch (c.code) {
       case "ollama-parado":
@@ -132,13 +157,27 @@ export function Prontidao({
           ),
           acao: p.modelosIguaisAcao,
         };
+      case "controle-identidade-confirmado":
+        return {
+          titulo: p.controleIdentidadeConfirmado(
+            String(d.a ?? "?"),
+            String(d.b ?? "?"),
+            d.prova === "digest" ? p.provaDigest : p.provaGguf
+          ),
+          acao: p.controleIdentidadeConfirmadoAcao,
+        };
+      case "controle-identidade-invalido":
+        return {
+          titulo: p.controleIdentidadeInvalido,
+          acao: p.controleIdentidadeInvalidoAcao,
+        };
       case "jurado-sem-credencial":
         return {
           titulo:
             p.semCredencial(
               String((d.faltando as unknown[])?.length ?? "?"),
               String(d.total ?? "?")
-            ) + `: ${lista(d.faltando)}`,
+            ) + `: ${listaJurados(d.faltando)}`,
           acao: p.semCredencialAcao,
         };
       case "contaminacao-nao-checada":
@@ -163,19 +202,21 @@ export function Prontidao({
         {p.titulo}
       </p>
 
-      {checks.length === 0 && (
+      {checagensVisiveis.length === 0 && (
         <p className="text-sm text-secondary">{p.tudoCerto}</p>
       )}
 
       <ul className="space-y-2.5">
-        {checks.map((c) => {
+        {checagensVisiveis.map((c) => {
           const { titulo, acao } = texto(c);
           return (
             <li key={c.code} className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <StatusBadge status={TOM[c.severity]} size="sm">
                   {p.gravidade[c.severity]}
-                  {c.stage ? ` ${c.stage}` : ""}
+                  {c.stage && c.stage in p.etapa.nome
+                    ? ` ${p.etapa.nome[c.stage as keyof typeof p.etapa.nome]}`
+                    : ""}
                 </StatusBadge>
                 <span className="text-sm text-primary">{titulo}</span>
               </div>
@@ -183,6 +224,17 @@ export function Prontidao({
                 <p className="max-w-[70ch] pl-0.5 text-xs leading-relaxed text-secondary">
                   {acao}
                 </p>
+              )}
+              {c.code === "jurado-sem-credencial" && (
+                <div className="pt-1">
+                  <ActionButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navegar("/config/keys")}
+                  >
+                    {t.onboarding.abrirChaves}
+                  </ActionButton>
+                </div>
               )}
             </li>
           );
@@ -220,12 +272,13 @@ export function Prontidao({
       )}
 
       <p className="text-xs text-tertiary">
-        {(["generate", "judge", "analyze"] as const)
+        {etapas
           .map((etapa) => {
             const s = stages[etapa];
-            if (!s) return `${etapa} —`;
-            if (!s.ready) return `${etapa} ${p.etapa.bloqueada}`;
-            return `${etapa} ${
+            const nome = p.etapa.nome[etapa];
+            if (!s) return `${nome} —`;
+            if (!s.ready) return `${nome} ${p.etapa.bloqueada}`;
+            return `${nome} ${
               s.decisions.length ? p.etapa.escolha : p.etapa.pronta
             }`;
           })

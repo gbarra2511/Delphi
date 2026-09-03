@@ -72,6 +72,28 @@ export function RelayPage() {
     useRelay();
   const [input, setInput] = useState("");
   const [limiar, setLimiar] = useState(0.5);
+
+  /** O backend preserva a razão diagnóstica em inglês para o CLI. A tela
+   * traduz as causas que consegue provar pelos próprios campos estruturados. */
+  function motivoDeBloqueio(pronto: RelayStatus): string {
+    const motivos: string[] = [];
+    if ("local" in pronto && !pronto.local)
+      motivos.push(t.relay.faltaModeloLocal);
+    if (pronto.judge && !pronto.judge.available)
+      motivos.push(t.relay.faltaCredencialJuiz);
+    if (pronto.reason?.includes("rubrica-suficiencia"))
+      motivos.push(t.relay.faltaRubricaSuficiencia);
+    return motivos.join(" · ") || pronto.reason || t.relay.motivoDesconhecido;
+  }
+
+  function motivoDoRemoto(pronto: RelayStatus): string {
+    const motivo = pronto.remote_reason ?? "";
+    if (motivo.includes("declares no `remote`"))
+      return t.relay.perfilSemDestinoRemoto;
+    if (/credential|API_KEY|FOUNDRY/i.test(motivo))
+      return t.relay.faltaCredencialRemota;
+    return motivo || t.relay.motivoDesconhecido;
+  }
   /*
    * `antes` É O PADRÃO, e a escolha do padrão é uma afirmação.
    *
@@ -255,12 +277,12 @@ export function RelayPage() {
           */}
           {pronto && !pronto.ready && (
             <Banner kind="error">
-              {t.relay.roteadorNaoRoda(pronto.reason ?? "")}
+              {t.relay.roteadorNaoRoda(motivoDeBloqueio(pronto))}
             </Banner>
           )}
           {pronto?.ready && !pronto.remote && (
             <Banner kind="warning">
-              {t.relay.semDestinoRemoto(pronto.remote_reason ?? "")}
+              {t.relay.semDestinoRemoto(motivoDoRemoto(pronto))}
             </Banner>
           )}
           {error && <Banner kind="error">{error}</Banner>}

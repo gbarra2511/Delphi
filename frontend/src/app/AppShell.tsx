@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppSidebar } from "./AppSidebar";
 import { setupApi, type SetupStatus } from "../features/setup/api";
-import { listarRuns } from "../shared/lib/runs";
+import { listarRuns, runDeDemonstracao } from "../shared/lib/runs";
 import type { ContagensDaNavegacao } from "./AppSidebar";
 import { useT } from "../shared/i18n";
 import {
@@ -105,9 +105,15 @@ export function AppShell() {
     listarRuns()
       .then((runs) => {
         if (!vivo) return;
+        // Os exemplos sintéticos ensinam a ler um relatório, mas não são
+        // trabalho pendente do estudo. Contá-los aqui faria a barra anunciar
+        // pendências enquanto a tela principal mostra, corretamente, o
+        // primeiro estado vazio.
+        const rodadasDoEstudo = runs.filter((run) => !runDeDemonstracao(run));
         setContagens({
-          semAnalise: runs.filter((r) => r.stage === "judged").length,
-          semGoldSet: runs.filter(
+          semAnalise: rodadasDoEstudo.filter((r) => r.stage === "judged")
+            .length,
+          semGoldSet: rodadasDoEstudo.filter(
             (r) => r.stage === "judged" && r.counts.annotations === 0
           ).length,
         });
@@ -236,7 +242,7 @@ export function AppShell() {
         >
           <button
             type="button"
-            aria-label="Close menu"
+            aria-label={t.nav.fecharMenu}
             onClick={() => setMenuAberto(false)}
             className="absolute inset-0 bg-action/40 backdrop-blur-sm"
           />

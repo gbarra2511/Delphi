@@ -1,164 +1,178 @@
-# Escopo fechado da PoC
+# Escopo da PoC Morada
 
-**Data:** 2026-08-30 · **Revisão 2**
+**Data de corte:** 2026-09-03 · **Apresentação:** 2026-09-04 · **Revisão 3**
 
----
+O Delphi nasceu para medir o efeito de *data augmentation* em um modelo local e
+transformar essa medição em uma decisão operacional. A PoC da Morada precisa
+responder duas perguntas diferentes com a mesma bateria:
 
-## Duas correções à revisão anterior
-
-**1. O modelo com data augmentation existe.** Eu concluí que não, a partir de
-`models.yaml` apontar `a` e `b` para o mesmo GGUF e de o Ollama mostrar o mesmo
-digest nos dois nomes. Isso é evidência de que ele **não está ligado**, não de
-que não existe. É configuração, não bloqueio.
-
-**2. "Fora do escopo" não quer dizer "cortar", e eu escrevi mal.** A lista
-anterior misturava três estados completamente diferentes sob um rótulo só, e o
-resultado parecia uma proposta de apagar software que funciona. Não era. Não é.
-
-| Estado | O que é | Nesta PoC |
+| Pergunta | Compara | Resultado esperado |
 |---|---|---|
-| **Pronto** | Postgres · Bench · Arena · ferramentas · Assets · store de conversas | **Fica. Nada a fazer** |
-| ~~**Pronto menos uma ligação**~~ | ✅ os dois fechados em 2026-08-30 | — |
-| **Não existe** | ECE (verificado hoje) · `docs/ARQUITETURA.md` | Fica para depois |
+| O data augmentation melhorou o modelo? | local `a` × local `b` | vitória corrigida, IC e recorte por categoria |
+| Quanto pode continuar no modelo local? | local × remoto | curva de escalonamento, qualidade e custo |
 
-**Nada é removido.** A única pergunta de escopo é: *o que precisa de trabalho
-antes da PoC rodar?* — e a resposta é pouca coisa, porque a maior parte está
-construída.
-
----
-
-## As duas perguntas, e elas são diferentes
-
-Eu tinha tratado a segunda como substituta da primeira. São perguntas distintas,
-e o perfil suporta as duas **na mesma bateria**:
-
-| | Pergunta | Compara | Como |
-|---|---|---|---|
-| **Qualidade** | O data augmentation melhorou o modelo? | `a` × `b` — os dois locais | júri pareado |
-| **Custo-benefício** | Quanto do atendimento pode ficar no modelo local? | local × remoto | roteamento |
-
-A primeira é a pergunta original da PoC. A segunda é economia — outra coisa, e
-igualmente útil para a Morada.
-
-**Uma geração, dois resultados.** É assim que o perfil foi desenhado:
-`model_keys: [a, b]` são os comparados; `remote:` é o alvo do roteamento.
+A apresentação operacional está em [`POC-AO-VIVO.md`](POC-AO-VIVO.md). Este
+documento fixa o que a PoC prova, o que precisa estar configurado e o que não
+pode ser inferido dos resultados.
 
 ---
 
-## O que falta, e quase nada é código
+## O que já está construído
 
-| Falta | Onde | Custo |
+- geração pareada com parâmetros e sementes controlados;
+- julgamento com swap de posição e júri de famílias diferentes;
+- anotação humana cega e adjudicação;
+- correção do erro do juiz e bootstrap hierárquico;
+- decisão legível e recorte por categoria;
+- roteamento ao vivo nos modos **antes** e **depois**;
+- curva de escalonamento com baselines local, remoto, aleatório e oráculo;
+- exportação `preference`, `sft` e `kto`;
+- armazenamento em filesystem ou Postgres assíncrono;
+- Arena, Aptidão, Estudo, Rotulagem, histórico e catálogo de mídias.
+
+O antigo **Bench** não existe mais. `/probe` é a sonda de **Aptidão**: verifica
+se um modelo consegue cumprir o contrato de juiz. O único pipeline que sustenta
+uma afirmação sobre modelos é `generate → judge → annotate → analyze`.
+
+---
+
+## Configuração que ainda precisa ser fechada
+
+Em 2026-09-03 o código está saudável e o `doctor` confirmou o controle de
+identidade. A geração está pronta após a decisão de contaminação; julgamento e
+análise ainda dependem dos gates abaixo.
+
+| Gate | Estado observado | Para ficar verde |
 |---|---|---|
-| Registrar o modelo aumentado no Ollama | `ollama create morada-aug -f ...` | minutos |
-| Apontar `b` para ele | `models.yaml` | 1 linha |
-| `remote:` no perfil | `profiles/morada/profile.yaml` — não configurado | 15 min |
-| 2 credenciais de jurado | Settings › Keys | você |
+| Modelo base | declarado como `morada-base` | confirmar no Ollama |
+| Controle de identidade | `a` e `b` apontam explicitamente para `morada-base` | usar como smoke test, sem falar em augmentation |
+| Modelo aumentado | ainda não está ligado ao assento `b` | registrar o peso aumentado e obter digest diferente antes do estudo final |
+| Comparabilidade | mesma origem aparente hoje | confirmar arquitetura, quantização e template iguais |
+| Júri curto | GPT Sol e Sonnet 5 via Microsoft Foundry | configurar os dois deployments na máquina da apresentação |
+| Júri completo | Anthropic, OpenAI e Gemini declarados | configurar ao menos duas credenciais de famílias diferentes |
+| Roteamento | `remote:` ausente no perfil Morada | declarar provider, modelo, preço, fonte e data |
+| Pré-registro | só existe o exemplo | criar e versionar antes de olhar o resultado real |
+| Contaminação | decisão não registrada | fornecer ids de treino ou assumir run exploratório explicitamente |
 
-Júri de **um** é recusado por construção (`profile.py:309`): o veredito sairia
-`inconsistente` em todo par. Duas é o mínimo real, não três.
+O comando que decide prontidão é:
 
-Confira com `uv run delphi doctor --profile profiles/morada` — ele lista tudo
-isso de uma vez, e hoje já acusa o digest repetido.
+```bash
+uv run delphi doctor --profile profiles/morada
+```
+
+Não substitua o `doctor` por inspeção visual. No controle de identidade, ele deve
+confirmar o mesmo digest e a apresentação deve assumir empates. No estudo final,
+ele deve confirmar digests diferentes; caso contrário o run mede o instrumento,
+não augmentation.
 
 ---
 
-## Passo 0 — o controle nulo, antes de gastar
+## Tamanho e custo do estudo completo
 
-Enquanto `a` e `b` apontam para o mesmo peso, a configuração de hoje é um
-**controle nulo** de graça:
+O perfil Morada tem 117 casos, 3 amostras, 2 modelos, 3 jurados e swap:
 
-```
-uv run delphi generate --profile profiles/morada --allow-uncontaminated --quick
-```
+| Recurso | Conta | Total máximo |
+|---|---:|---:|
+| Gerações locais | `117 × 3 × 2` | **702** |
+| Chamadas pagas de juiz | `117 × 3 × 3 × 2` | **2.106** |
+| Casos no gold set | `117 × 0,25` | **29** |
 
-Dois modelos idênticos **devem** dar ~50% com o intervalo cruzando o nulo. Se
-derem 70%, o instrumento está viesado e você soube disso pelo preço de um
-ensaio. Só depois disso troque o `b` pelo modelo aumentado.
+O número é declarado antes de gastar porque as unidades não são somáveis: GPU é
+tempo, APIs são dinheiro e rotulagem é trabalho humano.
 
-É o teste de credibilidade mais barato que existe, e valida o caminho inteiro.
+`--quick` **não reduz automaticamente esses totais na implementação atual**. Ele
+marca o run como rápido/não publicável, e a análise o recusa como evidência. Para
+ensaiar, use os runs sintéticos de `scripts/demo_run.py` ou um perfil separado
+com poucos casos e `n_samples: 1`.
 
----
+Na apresentação de 15 minutos, `profiles/morada-controle` reduz a unidade por
+decisão de produto:
 
-## O trabalho de código: três coisas, ~3,5 dias
+- controle com **3 casos × 1 amostra**: 6 gerações locais, 12 chamadas do júri
+  pareado e, opcionalmente, 6 chamadas de `label` pontual;
+- fila humana com **3 pares disponíveis**, dos quais apenas 1 é rotulado ao
+  vivo;
+- os 29 pares do gold set ficam para a execução real, fora da apresentação.
 
-Nesta ordem.
-
-### 1. O relatório legível — 2 dias
-
-Sem isto o resultado da PoC é um `report.json` com trinta chaves.
-
-Duas coisas visíveis, o resto recolhido:
-
-```
-B é melhor. Vence em 3 de cada 4 conversas.
-
-Onde ganha              Onde perde
-agendamento  +18        recusa   −6
-objeções     +11        preço    −2
-
-▸ Como isso foi medido
-```
-
-Nada sai do arquivo. Muda a **hierarquia visual**.
-
-### 2. A navegação de seis itens — 1 dia
-
-```
-Models · Arena · Routing · Study · Label · Settings
-```
-
-Só renomear e reagrupar. `Relay → Routing` (absorvendo a curva),
-`Runs → Study`. **Bench, Conversations e Assets continuam existindo e
-alcançáveis** — saem da barra, não do produto.
-
-### 3. Exportar para treino — meio dia
-
-```
-delphi export --run <caminho> --as preference
-```
-
-`{prompt, chosen, rejected, weight}`, um JSON por linha — o padrão do TRL. É o
-que transforma a PoC de "um número" em "um número **e** o material para
-melhorar".
-
-O volume vem do **roteamento**, não do Label: cada escalada deixa a resposta
-local, a remota e o julgamento — destilação on-policy, de graça.
+Esses números curtos demonstram o fluxo e não sustentam conclusão estatística.
 
 ---
 
-## As duas ligações pequenas — sua decisão
+## Protocolo do resultado real
 
-Não são cortes; são gaps de meia-porta em coisas já construídas. Nenhuma
-bloqueia a PoC, porque ela roda pelo CLI.
+1. Registre o plano em `preregistro.yaml` antes de ver qualquer resultado.
+2. Confirme no `doctor` que os candidatos diferem apenas pelo tratamento de
+   treino permitido pela hipótese.
+3. Decida a política de contaminação; `--allow-uncontaminated` produz evidência
+   exploratória, não publicável.
+4. Gere a bateria completa.
+5. Julgue com pelo menos dois jurados de famílias diferentes e swap habilitado.
+6. Faça a rotulagem humana às cegas; seleção de juiz e calibração devem usar
+   conjuntos disjuntos.
+7. Analise somente depois de completar os gates metodológicos.
+8. Leia a decisão e o intervalo antes de olhar o ranking bruto.
+9. Exporte pares somente com sua proveniência e peso preservados.
 
-| Gap | Custo | Serve à PoC? |
-|---|---|---|
-| ~~**Conversations ganha escritor**~~ | ✅ feito em 2026-08-30 | — |
-| ~~**Assets vindo de tool call**~~ | ✅ feito em 2026-08-30 | As ferramentas **estão** declaradas no registro, e o modelo foi fine-tunado para chamá-las |
+```bash
+uv run delphi generate --profile profiles/morada --training-ids <arquivo>
+uv run delphi judge --run runs/<id> --profile profiles/morada
+uv run delphi analyze --run runs/<id> --preregistration preregistro.yaml
+uv run delphi export --run runs/<id> --as preference > pairs.jsonl
+```
 
-**Os dois foram fechados.** A plataforma deixou de ter esses buracos.
+`--run` recebe o **caminho** do run, por exemplo
+`runs/2026-09-04T09-00-00--morada`, não apenas o identificador.
 
 ---
 
 ## O que a PoC entrega
 
-1. **O data augmentation melhorou?** — um número com barra de erro, corrigido
-   pelo erro do juiz, sobre 117 casos.
-2. **Onde melhorou e onde piorou** — por categoria, que é o que diz o que
-   ajustar.
-3. **Quanto pode ficar local** — a conta do roteamento.
-4. **Um arquivo de treino** — os pares que o roteamento produziu.
+1. Uma estimativa de qual modelo local é melhor, com intervalo de confiança.
+2. A taxa corrigida pelo erro medido do juiz, quando há gold set suficiente.
+3. Os temas em que o tratamento ajudou ou prejudicou.
+4. Uma curva de custo-benefício entre resposta local e remota, se `remote:`
+   estiver configurado e as etapas `label`, `remote` e `route` forem executadas.
+5. Dados de preferência exportáveis, com exclusões explicadas e pesos derivados
+   da confiabilidade observada.
 
-Os quatro saem da **mesma geração**.
+Os runs sintéticos usados na apresentação entregam apenas uma demonstração
+visual desses estados. Eles não são evidência sobre a Morada.
 
 ---
 
-## Riscos, ditos antes
+## Limites e riscos declarados
 
-- **Custo.** 117 casos × 3 amostras × 2 modelos = 702 gerações e ~2.100 chamadas
-  de juiz. `--quick` primeiro; o `doctor` mostra a conta antes.
-- **`--allow-uncontaminated`.** A bateria foi escrita à mão sobre imóvel
-  fictício, então o risco é baixo — mas o run sai marcado como exploratório, e
-  isso é honesto. Para run publicável, é preciso o arquivo de ids de treino.
-- **`a` e `b` precisam diferir só pelo treino** (regra R9). O `generate` já
-  checa arquitetura, quantização e chat template, e recusa se divergirem.
+- **Identidade dos modelos:** enquanto `a` e `b` tiverem o mesmo digest, há um
+  controle de identidade. O esperado primário é empate e ausência de viés de
+  lado, não uma vitória 50/50. Isso não é teste de augmentation.
+- **Sem remoto no perfil:** não existe curva de roteamento Morada sem declarar o
+  alvo, o preço e sua procedência.
+- **Custo:** o estudo cheio faz centenas de gerações e milhares de chamadas; não
+  deve ser iniciado ao vivo.
+- **Contaminação:** uma bateria vista durante o treino mede memorização, não
+  generalização.
+- **Amostra humana:** sem calibração, a taxa corrigida não existe; o resultado
+  permanece cru.
+- **Inconclusão:** um IC que cruza o empate não autoriza declarar vencedor.
+- **Calibração:** o protocolo de seleção disjunta existe, mas depende de gold
+  sets adequados; números de concordância não são automaticamente confiáveis.
+- **ECE:** diagrama de confiabilidade e *expected calibration error* ainda não
+  existem.
+- **Dados:** o perfil versionado é fictício. Dados reais de cliente não devem
+  entrar numa demo nem no repositório.
+
+---
+
+## Critério de sucesso
+
+A PoC tem sucesso se a audiência sair capaz de responder:
+
+- por que uma taxa de vitória sem intervalo é insuficiente;
+- por que o juiz também precisa ser medido;
+- em quais categorias o treinamento mudou o comportamento;
+- quanto de qualidade se troca por custo ao escalar;
+- qual dado volta para a próxima iteração de treinamento.
+
+Não é critério de sucesso executar todas as etapas diante da audiência. O estudo
+completo é um processo experimental; a demonstração é a apresentação verificável
+desse processo.

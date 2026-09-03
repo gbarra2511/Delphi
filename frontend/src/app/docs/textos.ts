@@ -169,8 +169,8 @@ const EN = {
   passos: PASSOS_EN,
 
   ensaio: {
-    titulo: "Rehearse before it costs",
-    diz: "Run the whole path at a fraction of the cost. The run comes out marked as quick mode, and the analysis refuses to produce a paper table from it — on purpose.",
+    titulo: "Mark rehearsals honestly",
+    diz: "`--quick` marks the run as non-publishable, but it does not reduce cases, samples, swap or jury calls by itself. Use the synthetic demo below for a no-cost rehearsal, or create a separate small profile before calling real providers.",
   },
   demonstracao: {
     titulo: "No key yet?",
@@ -235,8 +235,8 @@ const PT: TextosDosDocs = {
   passos: PASSOS_PT,
 
   ensaio: {
-    titulo: "Ensaie antes de custar",
-    diz: "Rode o caminho inteiro por uma fração do custo. A rodada sai marcada como modo rápido, e a análise recusa produzir tabela de artigo com ela — de propósito.",
+    titulo: "Marque ensaios com honestidade",
+    diz: "`--quick` marca a rodada como não publicável, mas não reduz sozinho casos, amostras, swap ou chamadas do júri. Use a demonstração sintética abaixo para ensaiar sem custo ou crie um perfil pequeno antes de chamar providers reais.",
   },
   demonstracao: {
     titulo: "Ainda sem chave?",

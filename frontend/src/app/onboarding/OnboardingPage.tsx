@@ -60,8 +60,9 @@ function Trilho({
   panorama: Panorama;
   onIr: (i: number) => void;
 }) {
+  const t = useT();
   return (
-    <ol className="space-y-1">
+    <ol className="grid grid-cols-5 gap-2 lg:block lg:space-y-1">
       {PASSOS.map((p, i) => {
         const feito = p.feito(panorama);
         const ativo = i === atual;
@@ -71,12 +72,12 @@ function Trilho({
               type="button"
               aria-current={ativo ? "step" : undefined}
               onClick={() => onIr(i)}
-              className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-200 ${
+              className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition-colors duration-200 lg:h-auto lg:flex-row lg:items-start lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-left ${
                 ativo ? "bg-pressed" : "hover:bg-raised"
               }`}
             >
               <span
-                className={`mt-px grid h-6 w-6 flex-none place-items-center rounded-full text-2xs font-bold tabular-nums transition-colors duration-200 ${
+                className={`grid h-6 w-6 flex-none place-items-center rounded-full text-2xs font-bold tabular-nums transition-colors duration-200 lg:mt-px ${
                   feito
                     ? "bg-action text-action-fg"
                     : ativo
@@ -87,16 +88,16 @@ function Trilho({
               >
                 {feito ? <CheckIcon size={13} strokeWidth={3} /> : i + 1}
               </span>
-              <span className="min-w-0">
+              <span className="sr-only lg:not-sr-only lg:min-w-0">
                 <span
                   className={`block text-sm font-medium leading-tight ${
                     ativo ? "text-primary" : "text-secondary"
                   }`}
                 >
-                  {p.titulo}
+                  {t.onboarding.passos[p.id].titulo}
                 </span>
                 <span className="mt-0.5 block text-2xs leading-snug text-tertiary">
-                  {p.resumo}
+                  {t.onboarding.passos[p.id].resumo}
                 </span>
               </span>
             </button>
@@ -194,7 +195,7 @@ export function OnboardingPage() {
           onClick={() => navegar("/runs")}
           className="text-xs font-medium text-tertiary transition-colors duration-200 hover:text-primary"
         >
-          pular e ir para a plataforma
+          {t.onboarding.pular}
         </button>
       </header>
 
@@ -202,8 +203,10 @@ export function OnboardingPage() {
         <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
           <aside className="lg:sticky lg:top-6">
             <p className="mb-3 px-3 text-2xs font-semibold uppercase tracking-wider text-tertiary">
-              {PASSOS.filter((p) => p.feito(panorama)).length} de{" "}
-              {PASSOS.length} resolvidos
+              {t.onboarding.resolvidos(
+                PASSOS.filter((p) => p.feito(panorama)).length,
+                PASSOS.length
+              )}
             </p>
             <Trilho atual={atual} panorama={panorama} onIr={setAtual} />
           </aside>
@@ -224,14 +227,14 @@ export function OnboardingPage() {
                   icon={<BackIcon size={15} />}
                   onClick={() => setAtual((i) => (i ?? 1) - 1)}
                 >
-                  Voltar
+                  {t.onboarding.voltar}
                 </ActionButton>
               )}
 
               <div className="ml-auto flex items-center gap-3">
                 {!podeAvancar && (
                   <span className="text-xs text-secondary">
-                    resolva este passo para seguir
+                    {t.onboarding.resolvaParaSeguir}
                   </span>
                 )}
                 <ActionButton
@@ -249,8 +252,7 @@ export function OnboardingPage() {
 
             {ultimo && concluido(panorama) && (
               <p className="mt-4 text-xs text-secondary">
-                You can come back here any time from the foot of the sidebar
-                lateral.
+                {t.onboarding.voltarDepois}
               </p>
             )}
           </main>

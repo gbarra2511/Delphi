@@ -1,6 +1,6 @@
 # Spec — Armazenamento do MVP do Delphi
 
-**Status:** em implementação · **Data:** 2026-08-27
+**Status:** implementada · **Data:** 2026-08-27 · **Atualizada:** 2026-09-03
 
 ## Estado da implementação
 
