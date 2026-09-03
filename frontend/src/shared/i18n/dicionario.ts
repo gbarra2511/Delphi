@@ -435,7 +435,7 @@ const EN = {
     escrevaNome: "Write a name above to open your queue.",
     sairDaFila: "Leave the queue",
     cegamentoAtivo:
-      "Blind review: model names, sides and the automated Judge vote are hidden until you submit.",
+      "Blind review: model names, original sides and the automated Judge vote stay hidden while you decide.",
 
     confiancaBaixa: "Low",
     confiancaMedia: "Medium",
@@ -1038,11 +1038,11 @@ const EN = {
     prontoTexto:
       "The run is on disk with its manifest — GGUF hashes, rubric, jurors, git SHA and platform. It is the artefact, and it is what a claim rests on.",
     prontoParaRotular:
-      "The answer pairs are ready. Judge is still pending, but blind human labeling can start now.",
-    rotulagemCegaTitulo: "Blind human labeling",
+      "The answer pairs are ready. Judge is still pending, but blind review can start now.",
+    rotulagemCegaTitulo: "Blind review",
     umParNaDemo: "1 pair in the demo",
     rotulagemCegaDescricao:
-      "After generation, the button below opens one pair as First response and Second response. Model identity and the automated judge vote stay hidden until you submit.",
+      "After generation, the button below opens one pair as First response and Second response. Model identity and the automated Judge vote stay hidden while you decide.",
     falhouAoIniciar: "The study could not be started.",
     qualPerfil: "Which study",
     escolhaPerfil: "Choose a profile…",
@@ -2076,7 +2076,7 @@ const PT: Dicionario = {
     escrevaNome: "Escreva um nome acima para abrir sua fila.",
     sairDaFila: "Sair da fila",
     cegamentoAtivo:
-      "Anotação cega: nomes dos modelos, lados e voto do Judge automático ficam ocultos até o envio.",
+      "Anotação cega: nomes dos modelos, lados originais e voto do Judge automático ficam ocultos enquanto você decide.",
 
     confiancaBaixa: "Baixa",
     confiancaMedia: "Média",
@@ -2608,11 +2608,11 @@ const PT: Dicionario = {
     prontoTexto:
       "O run está no disco com o manifesto — hashes dos GGUF, rubrica, jurados, SHA do git e plataforma. É o artefato, e é nele que uma afirmação se apoia.",
     prontoParaRotular:
-      "Os pares de respostas estão prontos. O julgamento automático ficou pendente, mas a rotulagem humana cega já pode começar.",
-    rotulagemCegaTitulo: "Rotulagem humana cega",
+      "Os pares de respostas estão prontos. O julgamento automático ficou pendente, mas a anotação cega já pode começar.",
+    rotulagemCegaTitulo: "Anotação cega",
     umParNaDemo: "1 par na demonstração",
     rotulagemCegaDescricao:
-      "Depois de gerar, o botão abaixo abre um par como Primeira resposta e Segunda resposta. A identidade dos modelos e o voto do juiz automático ficam ocultos até o envio.",
+      "Depois de gerar, o botão abaixo abre um par como Primeira resposta e Segunda resposta. A identidade dos modelos e o voto do Judge automático ficam ocultos enquanto você decide.",
     falhouAoIniciar: "O estudo não pôde ser iniciado.",
     qualPerfil: "Qual estudo",
     escolhaPerfil: "Escolha um perfil…",
