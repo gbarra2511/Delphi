@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useResource } from "../../shared/lib/useResource";
 import { toolsApi, type Tool } from "./api";
 import { CatalogoDeMidias } from "./CatalogoDeMidias";
@@ -12,6 +12,7 @@ import {
   DataCard,
   DataCardHeader,
   EmptyState,
+  FileIcon,
   PlusIcon,
   ToolsIcon,
   TrashIcon,
@@ -153,6 +154,7 @@ export function ToolsPage() {
 
 function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
   const t = useT();
+  const navegar = useNavigate();
   // `?property=…` é como a tela de Ativos entrega o imóvel que a pessoa acabou
   // de catalogar. Sem ele, o atalho de lá desembocaria numa lista onde ela teria
   // de procurar o que acabou de digitar.
@@ -205,6 +207,17 @@ function Catalogo({ tools, reload }: { tools: Tool[]; reload: () => void }) {
     <PageContainer maxWidth="prose">
       <PageHeader
         title={t.ferramentas.titulo}
+        actions={
+          <ActionButton
+            variant="outline"
+            size="sm"
+            icon={<FileIcon size={14} />}
+            title={t.ferramentas.ativosDica}
+            onClick={() => navegar("/assets")}
+          >
+            {t.ferramentas.abrirAtivos}
+          </ActionButton>
+        }
         subtitle={
           tools.length > 0 ? (
             <span className="inline-flex items-center gap-2">

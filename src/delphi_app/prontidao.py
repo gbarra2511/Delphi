@@ -475,7 +475,7 @@ def _checar_jurados(perfil, credenciais: dict[str, bool]) -> list[Checagem]:
         )
     if not instrucoes:
         instrucoes.append(
-            "Set it in Settings > Keys, or export the environment variable."
+            "Set it in Settings > Judge, or export the environment variable."
         )
     return [
         Checagem(

@@ -301,6 +301,16 @@ def test_nao_chamar_nada_reprova():
     assert avaliar_tool_call(None).passou is False
 
 
+def test_nao_chamar_mostra_a_prosa_que_imitou_a_ferramenta():
+    achado = avaliar_tool_call(
+        [], bruto="Vou chamar buscar_imoveis(bairro='Butanta') agora."
+    )
+
+    assert achado.motivo == "nao-chamou"
+    assert achado.corpo_recusado
+    assert "Vou chamar" in achado.corpo_recusado
+
+
 def test_inventar_OUTRA_ferramenta_reprova():
     """Imitar a forma nao e usar o schema.
 

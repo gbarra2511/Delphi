@@ -825,7 +825,7 @@ def test_o_foundry_se_liga_pela_API_com_chave_e_recurso(credencial):
     cliente, _ = credencial
     resp = cliente.put(
         "/api/credentials/foundry",
-        json={"key": SEGREDO, "resource": "meu-recurso"},
+        json={"key": SEGREDO, "resource": "meu-recurso", "model": "sonnet-poc"},
     )
     assert resp.status_code == 200, resp.text
     assert SEGREDO not in resp.text, "a chave voltou na resposta"
@@ -833,6 +833,7 @@ def test_o_foundry_se_liga_pela_API_com_chave_e_recurso(credencial):
     corpo = resp.json()
     assert corpo["configured"] is True
     assert corpo["resource"] == "meu-recurso"
+    assert corpo["model"] == "sonnet-poc"
 
     lido = cliente.get("/api/credentials/foundry")
     assert lido.status_code == 200

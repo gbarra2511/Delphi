@@ -88,12 +88,14 @@ export const modelosApi = {
  */
 export async function pullModel(
   name: string,
-  onEvent: (e: PullEvent) => void
+  onEvent: (e: PullEvent) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   const resp = await fetch("/api/setup/pull", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
+    signal,
   });
 
   if (!resp.ok || !resp.body) {
@@ -115,11 +117,18 @@ export async function pullModel(
     buffer = frames.pop() ?? "";
     for (const frame of frames) {
       if (!frame.startsWith("data: ")) continue;
+      let evento: PullEvent;
       try {
-        onEvent(JSON.parse(frame.slice(6)) as PullEvent);
+        evento = JSON.parse(frame.slice(6)) as PullEvent;
       } catch {
         /* frame corrompido: ignora, não derruba o download */
+        continue;
       }
+      // O consumidor precisa poder transformar um evento de erro do Ollama em
+      // exceção. A chamada fica fora do `try`: antes, a captura destinada ao
+      // JSON engolia também esse erro e fazia um pull recusado parecer apenas
+      // um download sem GGUF.
+      onEvent(evento);
     }
   }
 }

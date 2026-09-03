@@ -108,3 +108,14 @@ def test_registry_round_trips_through_disk(tmp_path: Path):
 def test_load_missing_file_returns_seeded_registry(tmp_path: Path):
     reg = ToolRegistry.load(tmp_path / "nao_existe.json")
     assert len(reg.list()) == len(SEED_TOOLS)
+
+
+def test_load_preserves_an_intentionally_empty_registry(tmp_path: Path):
+    path = tmp_path / "tools.json"
+    reg = ToolRegistry()
+    for tool in list(reg.list()):
+        reg.delete(tool.name)
+    reg.save(path)
+
+    loaded = ToolRegistry.load(path)
+    assert loaded.list() == []

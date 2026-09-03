@@ -46,9 +46,9 @@ export ANTHROPIC_FOUNDRY_RESOURCE='<nome do recurso>'
 export JUDGE_CLAUDE_MODEL='<nome exato do deployment Sonnet 5>'
 ```
 
-Como alternativa, abra **Configuração › Chaves de API**. O Claude tem um cartão
-próprio; para o GPT, escolha **OpenAI via Microsoft Foundry** no cartão de
-endpoint compatível e informe endpoint base, nome do deployment e chave.
+Como alternativa, abra **Configuração › Juiz**. Os dois cartões da PoC ficam na
+própria tela: informe endpoint, deployment e chave no GPT; recurso ou URL e chave
+no Claude. As credenciais valem imediatamente e nunca voltam pela API.
 
 Se você recebeu a URL completa do Claude em vez do nome do recurso, use
 `ANTHROPIC_FOUNDRY_BASE_URL` no lugar de `ANTHROPIC_FOUNDRY_RESOURCE`. Não
@@ -75,6 +75,8 @@ uv run delphi generate --profile profiles/morada-controle --allow-uncontaminated
 uv run delphi judge --run runs/<id> --profile profiles/morada-controle
 ```
 
-Na apresentação, abra `/annotate/<id>`, use um nome novo e envie somente o
-primeiro par. Os três casos são um *smoke test* do mecanismo; não dão poder
-estatístico para validar o juiz nem comparar modelos.
+Na apresentação, use **Estudo › Rodar o estudo**. Se as credenciais estiverem
+prontas, o lançador gera e julga; sem elas, ele oferece **Gerar para rotulagem
+cega**. Ao terminar, o botão **Rotular um par** abre `/annotate/<id>`. Use um
+nome novo e envie somente o primeiro par. Os três casos são um *smoke test* do
+mecanismo; não dão poder estatístico para validar o juiz nem comparar modelos.

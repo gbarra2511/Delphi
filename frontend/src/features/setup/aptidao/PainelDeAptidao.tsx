@@ -179,6 +179,15 @@ function Resultado({ aptidao }: { aptidao: Aptidao }) {
         />
       </ul>
 
+      {toolCall && !toolCall.passed && toolCall.body && (
+        <div className="space-y-1.5">
+          <p className={LABEL}>{t.aptidao.oQueRespondeuEmVezDeChamar}</p>
+          <pre className="max-h-40 overflow-auto rounded-md bg-sunken p-3 font-mono text-xs leading-relaxed text-secondary">
+            {toolCall.body}
+          </pre>
+        </div>
+      )}
+
       {/*
         O CORPO RECUSADO, e só o do jurado.
         Ele é o único cuja reprovação a pessoa costuma não acreditar — "como

@@ -51,7 +51,7 @@ export const PASSOS: Passo[] = [
     comando: "uv run delphi judge --run runs/<id> --profile profiles/my-study",
     custo: "api",
     deixa: "data/verdicts.jsonl",
-    tela: "/config/keys",
+    tela: "/config/judge",
   },
   {
     id: "rotular",

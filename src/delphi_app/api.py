@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from delphi_app.config import AppConfig
+from delphi_app.config import AppConfig, ModelSpec
 from delphi_app.orchestrator import Orchestrator
 from delphi_app.runtime.base import (
     DoneEvent,
@@ -189,6 +189,7 @@ def create_app(
     profile_path: Path = Path("profiles/delphi"),
     annotators: list[str] | None = None,
     store_runtime=None,
+    tools_path: Path | None = None,
 ) -> FastAPI:
     # `store_runtime=None` significa runtime explicitamente desabilitado, e nao
     # "leia o ambiente e descubra". `create_app` e sincrona e nao le ambiente
@@ -241,7 +242,24 @@ def create_app(
     # `models.yaml` —, e a excecao esta limitada a esse arquivo. Sobe SEMPRE,
     # inclusive quando nao ha modelo nenhum: e a tela que resolve exatamente
     # esse estado.
-    app.include_router(create_setup_router(models_yaml, runtime))
+    def aplicar_modelos(slots) -> None:
+        """Troca os assentos da Arena sem perder os parametros em vigor."""
+        state["config"] = AppConfig(
+            models=[
+                ModelSpec(
+                    key=s.key,
+                    label=s.label,
+                    ollama_name=s.ollama_name,
+                    gguf_path=s.gguf_path,
+                )
+                for s in slots
+            ],
+            params=state["config"].params,
+        )
+
+    app.include_router(
+        create_setup_router(models_yaml, runtime, on_models_saved=aplicar_modelos)
+    )
 
     # Perfis de estudo, somente leitura. A tela de nova rodada precisa deles
     # para montar o comando; o CONTEUDO dos casos nunca sai.
@@ -874,6 +892,8 @@ def create_app(
                 mock_result=body.mock_result,
             )
         )
+        if tools_path is not None:
+            registry.save(tools_path)
         return {"status": "ok", "name": name}
 
     @app.delete("/api/tools/{name}")
@@ -888,6 +908,8 @@ def create_app(
         if not any(t.name == name for t in registry.list()):
             raise HTTPException(404, f"Ferramenta '{name}' nao registrada.")
         registry.delete(name)
+        if tools_path is not None:
+            registry.save(tools_path)
         return {"status": "ok"}
 
     @app.post("/api/tools/{name}/toggle")
@@ -896,6 +918,8 @@ def create_app(
             registry.set_enabled(name, body.enabled)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if tools_path is not None:
+            registry.save(tools_path)
         return {"status": "ok", "enabled": body.enabled}
 
     @app.get("/api/scenarios")

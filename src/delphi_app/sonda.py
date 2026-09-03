@@ -397,6 +397,7 @@ def avaliar_tool_call(
     chamadas: list[dict] | None,
     erro: str | None = None,
     ferramenta: str = "buscar_imoveis",
+    bruto: str | None = None,
 ) -> Achado:
     """O schema chegou e ele o usou?
 
@@ -431,11 +432,13 @@ def avaliar_tool_call(
 
     nomes = [str(c.get("name") or "") for c in (chamadas or [])]
     if not nomes:
+        texto = (bruto or "").strip()
         return Achado(
             codigo=TOOL_CALL,
             passou=False,
             motivo="nao-chamou",
             detalhe="The tool schema was sent and no tool call came back.",
+            corpo_recusado=texto[:RECORTE] or None,
         )
     if ferramenta not in nomes:
         return Achado(
@@ -758,7 +761,9 @@ async def sondar(alvo: Alvo, *, pedir=None, custo_aceito: bool = False) -> Aptid
     responde = avaliar_resposta(_texto(resposta or {}), erro)
 
     resposta, erro = await requisitar(_corpo_com_ferramenta())
-    tool_call = avaliar_tool_call(_tool_calls(resposta or {}), erro)
+    tool_call = avaliar_tool_call(
+        _tool_calls(resposta or {}), erro, bruto=_texto(resposta or {})
+    )
 
     resposta, erro = await requisitar(_corpo_do_jurado())
     jurado = avaliar_veredito(

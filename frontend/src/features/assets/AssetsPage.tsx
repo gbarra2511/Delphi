@@ -408,16 +408,16 @@ export function AssetsPage() {
   return (
     <PageContainer maxWidth="wide">
       <PageHeader
-        eyebrow={t.armazenamento.ativos.secao}
+        eyebrow={t.nav.settings}
         /*
           O caminho de volta, porque o acervo saiu da barra lateral.
 
-          Ele entra por Conversations — as imagens do acervo são as que
-          apareceram nas conversas —, e uma tela sem item de menu e sem "Back" é
-          um beco: quem chega só sai pelo botão do navegador.
+          Ele entra por Ferramentas: as imagens sao o dado devolvido por
+          `discoverAvailableMedias` e `present_property`. Uma tela sem item de
+          menu e sem "Back" seria um beco.
         */
-        backTo="/conversations"
-        backLabel={t.armazenamento.conversas.titulo}
+        backTo="/config/tools"
+        backLabel={t.config.ferramentas}
         title={t.armazenamento.ativos.titulo}
         description={t.armazenamento.ativos.descricao}
         meta={

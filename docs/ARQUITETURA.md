@@ -255,6 +255,17 @@ Catalogar escreve **um campo só**, `asset_sha`, e há teste fixando a linha.
 **A auditoria guarda digest, não ordem.** Se a resposta guardasse a ordem, trocar
 a foto de um imóvel reescreveria a história.
 
+O catálogo visual de imagens entra por **Configuração → Ferramentas → Ativos de
+imagem**. Upload e catalogação ficam em `/assets`; a visão por imóvel e a linha
+literal enviada ao modelo ficam no fim de `/config/tools`. Essa hierarquia é
+intencional: ativos são dados consumidos por `discoverAvailableMedias` e
+`present_property`, não uma propriedade do histórico de conversas.
+
+Alterações no registro feitas pela interface são persistidas em `tools.json`.
+Uma geração usa `ferramentas.json` do perfil quando ele existe; caso contrário,
+usa esse mesmo `tools.json`. Assim, Arena e estudo não divergem silenciosamente
+sobre quais schemas foram oferecidos aos modelos.
+
 > `execute` devolve `dict | str`, e o `str` é real. Código que faz `"error" in
 > payload` sobre o resultado levanta `TypeError` — foi o que derrubou a Arena
 > inteira quando alguém finalmente pediu o catálogo.

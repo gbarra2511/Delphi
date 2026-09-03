@@ -194,6 +194,7 @@ def serve() -> int:
         models_yaml=config_path,
         profile_path=ROOT / "profiles" / "delphi",
         store_runtime=store_runtime,
+        tools_path=ROOT / "tools.json",
     )
 
     print(f"\nDelphi em http://localhost:{porta}\n")

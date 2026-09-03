@@ -36,26 +36,12 @@ export const TEXTOS = {
     tema: (escuro: boolean) => (escuro ? "Dark" : "Light"),
     temaTitulo: (escuro: boolean): string =>
       escuro ? "Switch to the light theme" : "Switch to the dark theme",
-    /**
-     * Uma linha, e ela é a tese. Nada de manchete de marketing.
-     *
-     * Era "Which of these models is better — and how much you can believe it."
-     * Boa frase, e descrevia um INSTRUMENTO: você aponta, ele mede, acabou.
-     *
-     * A tese é um CICLO. As três orações são as três voltas dele — qual ganha,
-     * onde perde, e o que fazer com isso —, e é a terceira que separa o Delphi
-     * de uma ferramenta de teste: a medida VOLTA para o modelo.
-     *
-     * A honestidade não se perde no corte: ela desceu para a legenda da cúpula,
-     * que é onde o intervalo é desenhado em vez de prometido.
-     */
-    tese: "Which model is better, where it fails, and what to do about it.",
-    /**
-     * A legenda do campo de pontos. Sem ela a cúpula é textura; com ela é a
-     * distribuição — e a diferença entre as duas é o produto inteiro.
-     */
-    cupula: "2000 hierarchical bootstrap resamples of the win rate",
-    jurados: "Jurors from four distinct families · local candidates",
+    /** A tese começa pela dúvida que o Delphi resolve, não pela técnica usada. */
+    tese: "Find out whether a difference between models is real — before acting on it.",
+    /** Método suficiente para sustentar a promessa, sem abrir pela estatística. */
+    cupula:
+      "Blind comparison · explicit uncertainty · judge calibration with human labels",
+    jurados: "Local candidates · independent jurors by model family",
     regraDoAssento:
       "any of them can hold a seat — what a jury refuses is two jurors of the same family, or a juror from the family of a candidate",
     /**
@@ -161,9 +147,10 @@ export const TEXTOS = {
     tema: (escuro: boolean) => (escuro ? "Escuro" : "Claro"),
     temaTitulo: (escuro: boolean): string =>
       escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro",
-    tese: "Qual modelo é melhor, onde ele falha, e o que fazer com isso.",
-    cupula: "2000 reamostragens da taxa de vitória, por bootstrap hierárquico",
-    jurados: "Jurados de quatro famílias distintas · candidatos locais",
+    tese: "Descubra se a diferença entre modelos é real — antes de tomar uma decisão.",
+    cupula:
+      "Comparação cega · incerteza explícita · calibração do juiz com rótulos humanos",
+    jurados: "Candidatos locais · jurados independentes por família de modelo",
     regraDoAssento:
       "qualquer um deles pode ocupar assento — o que o júri recusa é dois jurados da mesma família, ou um jurado da família de um candidato",
     mock: {

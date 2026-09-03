@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import type { EscolhaDeModelo, Procedencia } from "./hub";
@@ -25,6 +25,7 @@ import {
   SegmentedControl,
   Skeleton,
   StatusBadge,
+  XIcon,
 } from "../ui";
 import { useT, type Dicionario } from "../i18n";
 
@@ -237,6 +238,14 @@ export function SeletorDeModelo({
   const [aba, setAba] = useState<Procedencia>("instalado");
   const [baixando, setBaixando] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<PullEvent | null>(null);
+  const controlador = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      controlador.current?.abort();
+    },
+    []
+  );
 
   function escolher(escolha: EscolhaDeModelo) {
     aoEscolher(escolha);
@@ -253,23 +262,34 @@ export function SeletorDeModelo({
    */
   async function baixarEEscolher(pull: string) {
     if (baixando) return;
+    const controle = new AbortController();
+    controlador.current = controle;
     setBaixando(pull);
     setProgresso({ status: "starting" });
     try {
-      await pullModel(pull, (evento) => {
-        setProgresso(evento);
-        // O erro chega DENTRO do stream e não como status HTTP: a requisição já
-        // respondeu 200 quando o Ollama descobre que o repositório é gated ou
-        // que não há espaço em disco.
-        if (evento.error || evento.status === "error") {
-          throw new Error(evento.error ?? t.modelos.falhaNoDownload);
-        }
-      });
+      await pullModel(
+        pull,
+        (evento) => {
+          setProgresso(evento);
+          // O erro chega DENTRO do stream e não como status HTTP: a requisição já
+          // respondeu 200 quando o Ollama descobre que o repositório é gated ou
+          // que não há espaço em disco.
+          if (evento.error || evento.status === "error") {
+            throw new Error(evento.error ?? t.modelos.falhaNoDownload);
+          }
+        },
+        controle.signal
+      );
       toast.success(t.procedencia.baixadoOk(pull));
       escolher({ procedencia: "huggingface", nome: pull, pull });
     } catch (e) {
-      toast.error((e as Error).message);
+      if ((e as Error).name === "AbortError") {
+        toast.info(t.modelos.downloadCancelado(pull));
+      } else {
+        toast.error((e as Error).message);
+      }
     } finally {
+      if (controlador.current === controle) controlador.current = null;
       setBaixando(null);
       setProgresso(null);
     }
@@ -285,7 +305,10 @@ export function SeletorDeModelo({
   return (
     <Dialogo
       aberto={aberto}
-      aoFechar={aoFechar}
+      aoFechar={() => {
+        controlador.current?.abort();
+        aoFechar();
+      }}
       titulo={t.procedencia.titulo}
       descricao={t.procedencia.descricao}
       largura="lg"
@@ -303,11 +326,21 @@ export function SeletorDeModelo({
         {aba === "huggingface" && (
           <>
             {baixando && (
-              <ProgressoDeDownload
-                evento={progresso}
-                nome={baixando}
-                dica={t.procedencia.baixarDica}
-              />
+              <div className="space-y-2">
+                <ProgressoDeDownload
+                  evento={progresso}
+                  nome={baixando}
+                  dica={t.procedencia.baixarDica}
+                />
+                <ActionButton
+                  variant="danger"
+                  size="sm"
+                  icon={<XIcon size={14} />}
+                  onClick={() => controlador.current?.abort()}
+                >
+                  {t.modelos.cancelarDownload}
+                </ActionButton>
+              </div>
             )}
             <ProcedenciaHub
               ocupado={baixando !== null}

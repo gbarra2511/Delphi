@@ -44,8 +44,8 @@ export function PassoJuiz({ panorama }: { panorama: Panorama }) {
         <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
           {t.onboarding.configurarJuizesDescricao}
         </p>
-        <ActionButton onClick={() => navegar("/config/keys")}>
-          {t.onboarding.abrirChaves}
+        <ActionButton onClick={() => navegar("/config/judge")}>
+          {t.provedoresDeJuiz.configurarTitulo}
         </ActionButton>
       </div>
 

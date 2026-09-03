@@ -109,6 +109,8 @@ export type SlotFoundry = {
   resource: string | null;
   /** A URL completa, quando foi assim. Um dos dois, nunca os dois. */
   base_url: string | null;
+  /** Deployment/model sent to the Anthropic Foundry client. */
+  model: string;
   source: "shell" | "file" | null;
 };
 

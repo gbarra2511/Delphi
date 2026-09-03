@@ -14,6 +14,7 @@ import json
 import pytest
 import yaml
 
+from delphi_app import setup_api
 from delphi_app.setup import (
     Slot,
     compare_slots,
@@ -22,6 +23,31 @@ from delphi_app.setup import (
     resolve_gguf_path,
     save_models_yaml,
 )
+
+
+async def test_interromper_a_resposta_fecha_o_download_no_ollama(
+    monkeypatch, tmp_path
+):
+    """Fechar o SSE nao pode deixar a transferencia rodando sem interface."""
+    fechou = False
+
+    async def pull_falso(_nome):
+        nonlocal fechou
+        try:
+            yield {"status": "pulling", "completed": 1, "total": 10}
+            yield {"status": "pulling", "completed": 2, "total": 10}
+        finally:
+            fechou = True
+
+    monkeypatch.setattr(setup_api, "pull_model", pull_falso)
+    router = setup_api.create_setup_router(tmp_path / "models.yaml", object())
+    rota = next(r for r in router.routes if r.path == "/api/setup/pull")
+    resposta = await rota.endpoint(setup_api.BaixarPedido(name="modelo:teste"))
+
+    await anext(resposta.body_iterator)
+    await resposta.body_iterator.aclose()
+
+    assert fechou is True
 
 
 def _gguf_falso(caminho, *, arquitetura=b"qwen3", quantizacao=15) -> None:

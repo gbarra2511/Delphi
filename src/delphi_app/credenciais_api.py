@@ -85,6 +85,7 @@ class SituacaoDoFoundry(BaseModel):
     configured: bool
     resource: str | None
     base_url: str | None
+    model: str
     source: str | None
 
 
@@ -94,6 +95,7 @@ class EnvioDeFoundry(BaseModel):
     #: so a chave nao liga nada, e gravar meia configuracao faz
     #: `detect_backend` ESCOLHER o Foundry e falhar em toda chamada.
     resource: str = Field(min_length=1)
+    model: str | None = Field(default=None, min_length=1)
     persist: bool = True
 
 
@@ -173,7 +175,10 @@ def create_credentials_router() -> APIRouter:
         """
         try:
             credenciais.guardar_foundry(
-                envio.key, recurso=envio.resource, persistir=envio.persist
+                envio.key,
+                recurso=envio.resource,
+                modelo=envio.model,
+                persistir=envio.persist,
             )
         except ValueError as exc:
             raise HTTPException(422, str(exc))

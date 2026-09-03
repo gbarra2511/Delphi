@@ -11,7 +11,6 @@ import {
   Dialogo,
   EmptyState,
   ErrorState,
-  FileIcon,
   IconButton,
   MessageIcon,
   MidiasDaResposta,
@@ -450,24 +449,6 @@ export function ConversationsPage() {
         eyebrow={t.armazenamento.conversas.secao}
         title={t.armazenamento.conversas.titulo}
         description={t.armazenamento.conversas.descricao}
-        /*
-          O ACERVO DE IMAGENS ENTRA POR AQUI, e não mais pela barra lateral.
-
-          "Assets" sozinho num menu não diz de que acervo se trata — e a
-          resposta é a que esta tela dá de graça: são as imagens que apareceram
-          nestas conversas. O mesmo rótulo, dito daqui, deixa de ser adivinhação.
-        */
-        actions={
-          <ActionButton
-            variant="outline"
-            size="sm"
-            title={t.armazenamento.conversas.ativosDica}
-            icon={<FileIcon size={14} />}
-            onClick={() => navegar("/assets")}
-          >
-            {t.nav.ativos}
-          </ActionButton>
-        }
         meta={
           <>
             <SegmentedControl

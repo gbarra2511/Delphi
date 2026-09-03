@@ -16,9 +16,11 @@ Este é o documento de operação da demonstração. O escopo metodológico est�
 
 ## A decisão mais importante
 
-**Não rode o estudo completo durante a apresentação.** Abra runs sintéticos já
-preparados e faça ao vivo somente uma conversa curta na Arena ou no Roteamento,
-se o ambiente estiver saudável.
+**Não rode o estudo de 117 casos durante a apresentação.** A demonstração ao
+vivo usa exclusivamente `profiles/morada-controle`: ele existe para criar uma
+rodada nova diante da audiência, mostrar o estado vazio e chegar à rotulagem
+cega sem transformar quinze minutos em espera. Mantenha um run curto já pronto
+somente como plano B.
 
 O perfil Morada contém 117 casos, 3 amostras e 2 modelos:
 
@@ -171,9 +173,10 @@ Confira manualmente:
 - `/annotate` abre a seleção de runs;
 - o navegador está com zoom, idioma e tema adequados à projeção.
 
-Prepare também, fora do horário da demo:
+Prepare também, fora do horário da demo, como contingência:
 
-- um run de `profiles/morada-controle`, com seus 3 casos e `n_samples: 1`;
+- um run de `profiles/morada-controle`, com seus 3 casos e `n_samples: 1`, para
+  abrir apenas se a execução ao vivo falhar;
 - os 3 pares ainda não rotulados pelo nome que será usado na apresentação;
 - um perfil com `remote:` separado e ensaiado, somente se Roteamento for ao vivo;
 - a pergunta já copiada para evitar digitação longa.
@@ -192,9 +195,9 @@ estudo completo, a configuração atual prevê até **2.106 chamadas de juiz**.
 
 Para esse par específico, configure na máquina que fará a apresentação:
 
-- pela interface: **Configuração › Chaves de API**; use **Claude via Microsoft
-  Foundry** e, em **Agregador ou endpoint compatível**, escolha **OpenAI via
-  Microsoft Foundry**;
+- pela interface: **Configuração › Juiz**. Configure ali os dois cartões da PoC:
+  **GPT · Microsoft Foundry** e **Claude Sonnet 5 · Microsoft Foundry**. A tela
+  aplica as chaves imediatamente e nunca devolve seus valores pela API;
 - ou pelo terminal, antes de iniciar o servidor:
 
 ```bash
@@ -230,7 +233,31 @@ assentos são o mesmo peso. Apresente-o como **controle de identidade**: a pergu
 é se o instrumento inventa diferença onde não existe. Não o apresente como base
 versus augmentation.
 
-### 3:00–5:30 — Arena
+### 3:00–4:00 — Juiz e custo
+
+Abra **Configuração › Juiz**. Mostre os dois deployments do Foundry já verdes e
+a conta antes de iniciar: **6 gerações locais, 12 chamadas pagas e 3 pares
+disponíveis para rotular**. Só um par será rotulado no palco.
+
+### 4:00–8:00 — rodada curta ao vivo
+
+Abra `/runs`. A seção de rodadas reais começa vazia quando ainda não há estudo;
+os exemplos sintéticos ficam separados e não contam como resultado. Clique em
+**Rodar o estudo**, escolha `morada-controle` e confirme o painel de prontidão.
+
+O fluxo para antes da análise. Se os jurados estiverem prontos, gera e julga;
+se estiverem bloqueados, o botão muda para **Gerar para rotulagem cega** e cria
+os pares sem gastar API. Enquanto a geração roda, explique o controle de
+identidade e os custos mostrados na tela.
+
+### 8:00–9:30 — rotulagem cega
+
+No fim, clique em **Rotular um par**. A tela mostra apenas **Primeira resposta**
+e **Segunda resposta**: não mostra modelo, assento original nem voto automático.
+Envie um único rótulo e pare. Os outros dois pares existem para o ensaio, não
+para serem consumidos no palco.
+
+### 9:30–11:00 — Arena e Tool Calling
 
 Abra `/arena` e use uma mensagem preparada. Boas opções para o perfil Morada:
 
@@ -244,7 +271,15 @@ evidência qualitativa de comportamento, não resultado estatístico. Se um dos
 modelos falhar no ensaio D-1, não tente recuperá-lo no palco: pule para os runs
 preparados.
 
-### 5:30–8:00 — Roteamento
+Se quiser demonstrar ferramentas, use o cenário **Busca de plano** (uma chamada)
+ou **Detalhes e mídia** (chamadas encadeadas), que correspondem às ferramentas
+fictícias instaladas. Use antes a sonda em `/models`: “faz tool call” significa
+que voltou uma chamada estruturada. Escrever “vou chamar a ferramenta” em prosa
+não conta — o `phi4-mini` observado no ensaio faz exatamente isso, então use o
+`morada-base` nessa parte. O catálogo de imagens fica em **Configuração ›
+Ferramentas › Ativos de imagem**, porque é dado consumido pelas tools de mídia.
+
+### 11:00–12:00 — Roteamento opcional
 
 Abra `/routing` somente se houver um destino remoto configurado e uma chamada
 paga previamente autorizada.
@@ -262,7 +297,7 @@ O `label` desse ensaio faz 6 julgamentos pontuais. Como esse perfil não declara
 alvo remoto, não prometa a curva a partir dele. No palco, mostre o resultado já
 preparado ou no máximo uma chamada previamente autorizada.
 
-### 8:00–11:30 — Estudo
+### 12:00–14:00 — resultado
 
 Abra primeiro o run curto de controle e mostre que a decisão é **controle**, sem
 modelo vencedor. Empates, inconsistência do swap e viés de posição são o
@@ -278,14 +313,7 @@ uma futura comparação real e explique:
 Em seguida abra `/runs/2026-08-25T09-14-02--demo-inconclusivo`. Este é o momento
 de demonstrar honestidade: “não dá para dizer ainda” é uma resposta válida.
 
-### 11:30–13:00 — Rotulagem
-
-Abra `/annotate`, entre no run curto já preparado e rotule **um único par**.
-Explique que a pessoa não vê a identidade nem a posição original dos modelos e
-que uma amostra adequada mede o erro do juiz. Pare depois do primeiro envio;
-esta interação demonstra o mecanismo, não calibra o instrumento.
-
-### 13:00–15:00 — saída útil e fechamento
+### 14:00–15:00 — saída útil e fechamento
 
 Feche mostrando que o resultado pode voltar ao ciclo de treinamento:
 
@@ -306,16 +334,16 @@ confirmar o destino do arquivo e a política de dados.
 | A página inicial mostra Swagger | O processo/check-out está errado; Swagger pertence a `/api/docs`. Refaça o build e suba com `uv run delphi`. |
 | Um dos modelos não responde | Não depure no palco. Pule Arena e use os runs sintéticos. |
 | Ollama indisponível | Pule Models/Arena e apresente os quatro runs sintéticos. |
-| Sem chave de API | Faça Arena local e Estudo; não rode juiz nem Roteamento pago. |
+| Sem chave de API | Use **Gerar para rotulagem cega**; faça o rótulo humano e não rode juiz nem Roteamento pago. |
 | Perfil Morada sem `remote:` | Explique a curva com um run preparado; não improvise o destino. |
 | Launcher do Estudo não recupera o run | Use os runs preparados ou os comandos CLI com o **caminho completo**. |
 | Postgres indisponível | Continue em filesystem; banco é opcional. |
 | Rede instável | Evite providers remotos e mantenha a narrativa nos artefatos locais. |
 | Resultado inconclusivo | Mostre-o como exemplo de decisão honesta; não force um vencedor. |
 
-O argumento `--run` recebe um caminho como `runs/<id>`, não apenas o id. Para a
-demo, não dependa de executar “Rodar os três” pela primeira vez diante da
-plateia; ensaie esse fluxo ou use o CLI.
+O argumento `--run` recebe um caminho como `runs/<id>`, não apenas o id. Ensaie
+o fluxo completo na mesma máquina e mantenha o run preparado como fallback; a
+rota principal da apresentação continua sendo criar a rodada curta ao vivo.
 
 ---
 

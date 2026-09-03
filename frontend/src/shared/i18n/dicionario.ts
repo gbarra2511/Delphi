@@ -761,6 +761,7 @@ const EN = {
     naoServeDeJurado: "cannot be a juror",
 
     oQueEleRespondeu: "What it answered",
+    oQueRespondeuEmVezDeChamar: "What it wrote instead of calling the tool",
     gratisLocal:
       "Probing a local model costs GPU time and no money — nothing leaves the machine.",
     mesmaValidacaoDoLote:
@@ -792,6 +793,15 @@ const EN = {
   provedoresDeJuiz: {
     juizDescricao:
       "Who compares the answers of the two models. It is the only point in the platform where anything leaves your machine — which is why it says what it sends before sending it.",
+    configurarTitulo: "Configure the judges",
+    configurarDescricao:
+      "For the live PoC, connect the GPT and Claude deployments from Microsoft Foundry here. Keys are applied immediately and never come back out of the API.",
+    gptFamilia: "OpenAI family · deployment name required",
+    claudeFamilia: "Anthropic family · uses the claude-sonnet-5 judge",
+    chaveNaoVolta:
+      "Saved on this machine and applied immediately. The key is never returned by the API.",
+    gptAplicado: "GPT judge connected.",
+    claudeAplicado: "Claude judge connected.",
     porqueMaisDeUmaFamilia: "Why more than one family",
     regraJuriTexto:
       "The jury composition rule is strict: no juror from the same family as the candidates, and the families must differ from each other. With a single provider, a “jury” is one model answering three times — perfectly correlated errors, and inter-juror agreement would come out high by construction rather than by genuine accord. The literature measures roughly two effectively independent votes in a panel of nine similar judges.",
@@ -984,7 +994,7 @@ const EN = {
     semCredencial: (faltando: string, total: string) =>
       `No credential for ${faltando} of ${total} jurors`,
     semCredencialAcao:
-      "Open Settings > API keys, or export the environment variable.",
+      "Open Settings > Judge to configure the Foundry deployments, or export the environment variables.",
     contaminacao: "Contamination will not be checked",
     contaminacaoAcao:
       "--training-ids <file> for a publishable run, or --allow-uncontaminated for an exploratory one.",
@@ -1007,6 +1017,7 @@ const EN = {
     rodarSoAte: (etapa: string): string => `Run ${etapa} only`,
     rodarDeNovo: "Run again",
     gerarEJulgar: "Generate and judge",
+    gerarParaRotular: "Generate for blind labeling",
     corrijaBloqueios: "Resolve the blockers above",
     irParaRotulagem: "Label one pair",
     cancelar: "Cancel",
@@ -1021,6 +1032,12 @@ const EN = {
     pronto: "done",
     prontoTexto:
       "The run is on disk with its manifest — GGUF hashes, rubric, jurors, git SHA and platform. It is the artefact, and it is what a claim rests on.",
+    prontoParaRotular:
+      "The answer pairs are ready. Judge is still pending, but blind human labeling can start now.",
+    rotulagemCegaTitulo: "Blind human labeling",
+    umParNaDemo: "1 pair in the demo",
+    rotulagemCegaDescricao:
+      "After generation, the button below opens one pair as First response and Second response. Model identity and the automated judge vote stay hidden until you submit.",
     falhouAoIniciar: "The study could not be started.",
     qualPerfil: "Which study",
     escolhaPerfil: "Choose a profile…",
@@ -1070,6 +1087,10 @@ const EN = {
       "Ask something first: the jury judges a pair of answers, and there is none yet.",
     candidatoSemFamilia:
       "One of the models being judged is not in the local list, so its family is unknown — the rule that a juror must not share a family with a candidate cannot be checked for it.",
+    juradoDaFamiliaDoCandidato: (familia: string) =>
+      `Unavailable: ${familia} is already one of the candidate families.`,
+    familiasDosCandidatosDesabilitadas:
+      "Candidate families are disabled here: a model cannot judge its own family. Configure GPT and Claude in Settings › Judge for the PoC panel.",
   },
 
   procedencia: {
@@ -1134,6 +1155,8 @@ const EN = {
     // `Prontidao` levou pela rede, aqui pela via mais simples de todas.
     intro:
       "The active set is always identical between the models being compared. The executors are mocked and deterministic — a varying result would invalidate the comparison. What is observed here is which tool each model chose to call, and with which arguments.",
+    abrirAtivos: "Image assets",
+    ativosDica: "Upload and catalog the images returned by the media tools.",
     semParametro: "no parameters",
     contrato: "Contract",
     deNome: "Give it a name.",
@@ -1334,6 +1357,13 @@ const EN = {
     baixouSemGguf:
       "The model downloaded, but I could not find its .gguf file on disk.",
     podeConversarNaoEstudar: "It can chat, but it cannot enter the study.",
+    downloadParaAssento: (assento: string) =>
+      `When the download finishes, this model will be selected for seat ${assento}. Nothing changes in the study until you save below.`,
+    cancelarDownload: "Stop download",
+    downloadCancelado: (nome: string) => `Download of ${nome} stopped.`,
+    baixadoNoAssento: (nome: string, assento: string) =>
+      `${nome} downloaded and selected for seat ${assento}. Save the seats to apply it.`,
+    notaSugestao: (_nome: string, notaOriginal: string) => notaOriginal,
     semModelosOllama:
       "Ollama has no models yet. Download one or point to a file.",
     semArquivo: "no file",
@@ -1348,27 +1378,37 @@ const EN = {
       "Drag the file from Finder or paste its path. The file stays where it is; nothing is copied.",
     semAugmentation: "No augmentation",
     assento: (key: string) => `Seat ${key}`,
+    nenhumNoAssento: "No model selected",
+    configurado: "currently configured",
+    alteracaoPendente: "not saved yet",
+    foraDosAssentos: "Installed in Ollama, but not selected for the study",
+    foraDosAssentosDica:
+      "Downloading puts a model in Ollama's local library. To use one of these, select it inside seat A or B and then save the seats.",
     pronto: "ready",
     remover: "Remove",
     nomeExibicao: "Display name",
     nomeOllama: "Name in Ollama",
     arquivo: "file",
+    detalhesAvancados: "Display name and technical details",
     salvarModelos: (n: number) =>
       n === 1 ? "Save 1 model" : `Save ${n} models`,
     reinicieTitulo: "Restart the server to apply the change",
     reinicieDescricao:
       "Models are loaded at startup. Stop the server with Ctrl+C and run it again:",
+    aplicadosAgora: "Applied now",
+    aplicadosAgoraDescricao:
+      "Arena and new conversations already use the seats above. No restart needed.",
     assentos: "Seats",
     assentosDescricao:
-      "One model in each. If you are studying the effect of a fine-tune, seat A is usually the base model and B the trained one — but the platform assumes nothing: it compares whatever you put in.",
+      "The map below is the source of truth: A and B are the models that answer in Arena and in study runs. Installing a model in Ollama does not put it in a seat by itself.",
     ambosDePe: "both standing",
     umBastaParaConversar:
       "One model is enough to chat in the Arena, but not to compare.",
     escreveEm: "Writes to",
     descricao:
-      "The two models that go into the comparison. Each one needs a .gguf file on disk — that is where the fingerprint comes from, and the fingerprint is what makes the result reproducible.",
+      "Choose which models answer as A and B. Downloading adds a model to Ollama; it enters the study only after you select it for a seat and save.",
     descricaoControle:
-      "Both seats point to the same model. This is an identity control: it checks whether the evaluation remains neutral when there is no real model difference.",
+      "In this PoC, A and B intentionally use the same model. Downloaded models stay in Ollama's local library until you select one for a seat and save.",
     assentosDescricaoControle:
       "Keep the exact same model in A and B. The expected outcome is mostly ties and no consistent preference for either position.",
   },
@@ -1644,7 +1684,7 @@ const EN = {
 
     vazioTitulo: "No property has a catalogue yet",
     vazioDescricao:
-      "Catalogue an image in Storage › Assets to say which property and which order it is. It shows up here right after.",
+      "Catalogue an image in Tools › Image assets to say which property and which order it is. It shows up here right after.",
     imovelVazioTitulo: "This property has no media",
     imovelVazioDescricao:
       "Every media of this property was uncatalogued. The bytes are still in the store.",
@@ -2291,6 +2331,8 @@ const PT: Dicionario = {
     naoServeDeJurado: "não serve de jurado",
 
     oQueEleRespondeu: "O que ele respondeu",
+    oQueRespondeuEmVezDeChamar:
+      "O que ele escreveu em vez de chamar a ferramenta",
     gratisLocal:
       "Sondar um modelo local custa tempo de GPU e dinheiro nenhum — nada sai da máquina.",
     mesmaValidacaoDoLote:
@@ -2318,6 +2360,15 @@ const PT: Dicionario = {
   provedoresDeJuiz: {
     juizDescricao:
       "Quem compara as respostas dos dois modelos. É o único ponto da plataforma em que algo sai da sua máquina — por isso ele diz o que envia antes de enviar.",
+    configurarTitulo: "Configurar os jurados",
+    configurarDescricao:
+      "Para a PoC ao vivo, conecte aqui os deployments GPT e Claude do Microsoft Foundry. As chaves valem na hora e nunca voltam pela API.",
+    gptFamilia: "família OpenAI · nome do deployment obrigatório",
+    claudeFamilia: "família Anthropic · usa o juiz claude-sonnet-5",
+    chaveNaoVolta:
+      "Fica salva nesta máquina e vale imediatamente. A chave nunca volta pela API.",
+    gptAplicado: "Jurado GPT conectado.",
+    claudeAplicado: "Jurado Claude conectado.",
     porqueMaisDeUmaFamilia: "Por que mais de uma família",
     regraJuriTexto:
       "A regra de composição do júri é estrita: nenhum jurado da mesma família dos candidatos, e as famílias precisam diferir entre si. Com um único provedor, um “júri” é um modelo respondendo três vezes — erros perfeitamente correlacionados, e a concordância entre jurados sairia alta por construção, não por acordo genuíno. A literatura mede cerca de dois votos efetivamente independentes num painel de nove juízes parecidos.",
@@ -2509,7 +2560,7 @@ const PT: Dicionario = {
     semCredencial: (faltando: string, total: string) =>
       `Sem credencial para ${faltando} de ${total} jurados`,
     semCredencialAcao:
-      "Abra Configuração > Chaves de API, ou exporte a variável de ambiente.",
+      "Abra Configuração > Juiz para configurar os deployments do Foundry, ou exporte as variáveis de ambiente.",
     contaminacao: "A contaminação não será checada",
     contaminacaoAcao:
       "--training-ids <arquivo> para um run publicável, ou --allow-uncontaminated para um exploratório.",
@@ -2529,6 +2580,7 @@ const PT: Dicionario = {
     rodarSoAte: (etapa: string): string => `Rodar só o ${etapa}`,
     rodarDeNovo: "Rodar de novo",
     gerarEJulgar: "Gerar e julgar",
+    gerarParaRotular: "Gerar para rotulagem cega",
     corrijaBloqueios: "Resolva os bloqueios acima",
     irParaRotulagem: "Rotular um par",
     cancelar: "Cancelar",
@@ -2543,6 +2595,12 @@ const PT: Dicionario = {
     pronto: "pronto",
     prontoTexto:
       "O run está no disco com o manifesto — hashes dos GGUF, rubrica, jurados, SHA do git e plataforma. É o artefato, e é nele que uma afirmação se apoia.",
+    prontoParaRotular:
+      "Os pares de respostas estão prontos. O julgamento automático ficou pendente, mas a rotulagem humana cega já pode começar.",
+    rotulagemCegaTitulo: "Rotulagem humana cega",
+    umParNaDemo: "1 par na demonstração",
+    rotulagemCegaDescricao:
+      "Depois de gerar, o botão abaixo abre um par como Primeira resposta e Segunda resposta. A identidade dos modelos e o voto do juiz automático ficam ocultos até o envio.",
     falhouAoIniciar: "O estudo não pôde ser iniciado.",
     qualPerfil: "Qual estudo",
     escolhaPerfil: "Escolha um perfil…",
@@ -2592,6 +2650,10 @@ const PT: Dicionario = {
       "Pergunte algo primeiro: o júri julga um par de respostas, e ainda não há nenhum.",
     candidatoSemFamilia:
       "Um dos modelos julgados não está na lista local, então a família dele é desconhecida — a regra de que jurado não pode ser da família de um candidato não pode ser verificada para ele.",
+    juradoDaFamiliaDoCandidato: (familia: string) =>
+      `Indisponível: ${familia} já é família de um dos candidatos.`,
+    familiasDosCandidatosDesabilitadas:
+      "As famílias dos candidatos ficam desabilitadas aqui: um modelo não pode julgar a própria família. Configure GPT e Claude em Configuração › Juiz para o painel da PoC.",
   },
 
   procedencia: {
@@ -2653,6 +2715,9 @@ const PT: Dicionario = {
       "Sem nenhuma ferramenta ativa, os modelos respondem do que já sabem — e a comparação deixa de medir o que você queria medir.",
     intro:
       "O conjunto ativo é sempre idêntico entre os modelos comparados. Os executores são simulados e determinísticos — um resultado que variasse invalidaria a comparação. O que se observa aqui é qual ferramenta cada modelo escolheu chamar, e com quais argumentos.",
+    abrirAtivos: "Ativos de imagem",
+    ativosDica:
+      "Envie e catalogue as imagens devolvidas pelas ferramentas de mídia.",
     semParametro: "sem parâmetros",
     contrato: "Contrato",
     deNome: "Dê um nome a ela.",
@@ -2845,6 +2910,20 @@ const PT: Dicionario = {
     baixouSemGguf: "O modelo baixou, mas não encontrei o .gguf dele no disco.",
     podeConversarNaoEstudar:
       "Ele consegue conversar, mas não pode entrar no estudo.",
+    downloadParaAssento: (assento: string) =>
+      `Quando o download terminar, este modelo será selecionado no assento ${assento}. Nada muda no estudo até você salvar abaixo.`,
+    cancelarDownload: "Parar download",
+    downloadCancelado: (nome: string) => `Download de ${nome} interrompido.`,
+    baixadoNoAssento: (nome: string, assento: string) =>
+      `${nome} foi baixado e selecionado no assento ${assento}. Salve os assentos para aplicar.`,
+    notaSugestao: (nome: string, notaOriginal: string) =>
+      ({
+        "qwen3:4b": "Cabe em 8 GB de RAM. Um bom ponto de partida.",
+        "qwen3:8b": "Qualidade melhor; ainda roda em um computador comum.",
+        "llama3.2:3b": "O menor modelo útil. Rápido para experimentar.",
+        "gemma3:4b": "Outra família — útil como jurado independente.",
+        "phi4-mini": "Bom raciocínio para o tamanho.",
+      })[nome] ?? notaOriginal,
     semModelosOllama:
       "O Ollama ainda não tem modelos. Baixe um ou aponte para um arquivo.",
     semArquivo: "sem arquivo",
@@ -2859,27 +2938,37 @@ const PT: Dicionario = {
       "Arraste o arquivo do Finder ou cole o caminho. Ele continua onde está; nada é copiado.",
     semAugmentation: "Sem augmentation",
     assento: (key: string) => `Assento ${key}`,
+    nenhumNoAssento: "Nenhum modelo selecionado",
+    configurado: "configurado agora",
+    alteracaoPendente: "ainda não salvo",
+    foraDosAssentos: "Instalados no Ollama, mas fora do estudo",
+    foraDosAssentosDica:
+      "Baixar coloca o modelo na biblioteca local do Ollama. Para usar um destes, selecione-o dentro do assento A ou B e depois salve os assentos.",
     pronto: "pronto",
     remover: "Remover",
     nomeExibicao: "Nome exibido",
     nomeOllama: "Nome no Ollama",
     arquivo: "arquivo",
+    detalhesAvancados: "Nome exibido e detalhes técnicos",
     salvarModelos: (n: number) =>
       n === 1 ? "Salvar 1 modelo" : `Salvar ${n} modelos`,
     reinicieTitulo: "Reinicie o servidor para aplicar a mudança",
     reinicieDescricao:
       "Os modelos são carregados na inicialização. Pare o servidor com Ctrl+C e rode novamente:",
+    aplicadosAgora: "Aplicado agora",
+    aplicadosAgoraDescricao:
+      "A Arena e as novas conversas já usam os assentos acima. Não precisa reiniciar.",
     assentos: "Assentos",
     assentosDescricao:
-      "Um modelo em cada. Se você está estudando o efeito de um fine-tune, o assento A costuma ser o modelo base e o B o treinado — mas a plataforma não supõe nada: ela compara o que você puser.",
+      "O mapa abaixo é a fonte da verdade: A e B são os modelos que respondem na Arena e nas rodadas. Instalar um modelo no Ollama não o coloca sozinho em um assento.",
     ambosDePe: "os dois de pé",
     umBastaParaConversar:
       "Um modelo basta para conversar na Arena, mas não para comparar.",
     escreveEm: "Escreve em",
     descricao:
-      "Os dois modelos que entram na comparação. Cada um precisa de um arquivo .gguf no disco — é de lá que sai a impressão digital, e é ela que torna o resultado reprodutível.",
+      "Escolha quais modelos respondem como A e B. Baixar adiciona um modelo ao Ollama; ele só entra no estudo depois que você o seleciona em um assento e salva.",
     descricaoControle:
-      "Os dois assentos apontam para o mesmo modelo. Este é um controle de identidade: ele verifica se a avaliação permanece neutra quando não existe diferença real entre modelos.",
+      "Nesta PoC, A e B usam o mesmo modelo de propósito. Modelos baixados ficam na biblioteca local do Ollama até você selecionar um assento e salvar.",
     assentosDescricaoControle:
       "Mantenha exatamente o mesmo modelo em A e B. O resultado esperado é maioria de empates e nenhuma preferência consistente por uma posição.",
   },
@@ -3104,7 +3193,7 @@ const PT: Dicionario = {
 
     vazioTitulo: "Nenhum imóvel tem catálogo ainda",
     vazioDescricao:
-      "Catalogue uma imagem em Armazenamento › Acervo para dizer de que imóvel e de que ordem ela é. Ela aparece aqui logo depois.",
+      "Catalogue uma imagem em Ferramentas › Ativos de imagem para dizer de que imóvel e de que ordem ela é. Ela aparece aqui logo depois.",
     imovelVazioTitulo: "Este imóvel está sem mídia",
     imovelVazioDescricao:
       "Todas as mídias deste imóvel foram descatalogadas. Os bytes continuam no acervo.",

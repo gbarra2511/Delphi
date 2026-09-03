@@ -37,7 +37,7 @@ import { useT, type Dicionario } from "../shared/i18n";
  *
  * Nenhuma tela some. `/probe` entra por Models — "este modelo serve para quê?" é
  * pergunta sobre o modelo —, `/conversations` entra por Arena e por Routing, que
- * é de onde as conversas saem, e `/assets` entra por Conversations.
+ * é de onde as conversas saem, e `/assets` entra por Ferramentas.
  *
  * ## Sem títulos de grupo
  *

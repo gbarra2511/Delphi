@@ -36,7 +36,7 @@ import { StorePage } from "../features/store/StorePage";
  *    `/annotate`. São as cinco intenções que a plataforma atende.
  *
  * 3. **O que se alcança de dentro de um dos cinco** — `/probe` por Models,
- *    `/conversations` por Arena e por Routing, `/assets` por Conversations,
+ *    `/conversations` por Arena e por Routing, `/assets` por Ferramentas,
  *    `/routing/curve` por Routing. Continuam sendo rotas de primeira classe:
  *    o que mudou é de onde se chega, não o que existe.
  *

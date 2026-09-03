@@ -210,7 +210,15 @@ def cmd_generate(args) -> int:
     print(f"Run: {store.root}")
     print(f"  {len(registros)} cases · {args.n or profile.n_samples} samples per model")
 
-    registry = ToolRegistry()
+    # O perfil e a fonte mais especifica: quando declara ferramentas, elas sao
+    # parte do protocolo do estudo. Sem declaracao, usa o mesmo `tools.json`
+    # editado pela interface; antes o lote ignorava a tela e voltava sempre as
+    # sementes, portanto "Ferramentas" so configurava a conversa, nao o estudo.
+    registry = (
+        ToolRegistry.from_profile(profile.tools)
+        if profile.tools
+        else ToolRegistry.load(Path(args.models).resolve().parent / "tools.json")
+    )
     # `config`, nao `config.params`: o orquestrador resolve o modelo por chave
     # (`by_key`), o que exige o AppConfig inteiro. Passar so os parametros de
     # geracao rendia AttributeError na primeira mensagem.

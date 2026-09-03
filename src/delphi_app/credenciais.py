@@ -71,7 +71,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from delphi.backends import PROVIDERS
+from delphi.backends import CLAUDE_MODEL, PROVIDERS
 
 __all__ = [
     "ARQUIVO",
@@ -189,7 +189,10 @@ def carregar_do_disco() -> list[str]:
         if salvo:
             try:
                 guardar_foundry(
-                    salvo["key"], recurso=salvo.get("resource", ""), persistir=False
+                    salvo["key"],
+                    recurso=salvo.get("resource", ""),
+                    modelo=salvo.get("model"),
+                    persistir=False,
                 )
                 carregadas.append("foundry")
             except (KeyError, ValueError):
@@ -453,6 +456,7 @@ def apagar_compat() -> SituacaoDoCompat:
 _FOUNDRY_KEY = "ANTHROPIC_FOUNDRY_API_KEY"
 _FOUNDRY_RECURSO = "ANTHROPIC_FOUNDRY_RESOURCE"
 _FOUNDRY_BASE_URL = "ANTHROPIC_FOUNDRY_BASE_URL"
+_FOUNDRY_MODEL = "JUDGE_CLAUDE_MODEL"
 
 
 @dataclass(frozen=True)
@@ -464,10 +468,17 @@ class SituacaoDoFoundry:
     resource: str | None
     #: A URL completa, quando foi assim. Um dos dois, nunca os dois.
     base_url: str | None
+    model: str
     source: str | None
 
 
-def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None:
+def guardar_foundry(
+    chave: str,
+    *,
+    recurso: str,
+    modelo: str | None = None,
+    persistir: bool = True,
+) -> None:
     """Liga o Claude via Microsoft Foundry.
 
     `recurso` aceita o NOME do recurso ou a URL completa — o backend ja lia as
@@ -480,6 +491,7 @@ def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None
     """
     chave = chave.strip()
     recurso = recurso.strip()
+    modelo = (modelo or CLAUDE_MODEL).strip()
 
     if not chave:
         raise ValueError("a chave esta vazia")
@@ -490,8 +502,11 @@ def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None
             "Falta o recurso do Foundry: o nome do recurso da Azure AI ou a URL "
             "completa do endpoint. So a chave nao liga nada."
         )
+    if not modelo:
+        raise ValueError("Falta o nome do deployment Claude no Foundry.")
 
     os.environ[_FOUNDRY_KEY] = chave
+    os.environ[_FOUNDRY_MODEL] = modelo
     e_url = recurso.startswith("http://") or recurso.startswith("https://")
     if e_url:
         os.environ[_FOUNDRY_BASE_URL] = recurso
@@ -502,7 +517,9 @@ def guardar_foundry(chave: str, *, recurso: str, persistir: bool = True) -> None
 
     if persistir:
         dados = _ler_arquivo()
-        dados["_foundry"] = json.dumps({"key": chave, "resource": recurso})
+        dados["_foundry"] = json.dumps(
+            {"key": chave, "resource": recurso, "model": modelo}
+        )
         _escrever_arquivo(dados)
 
 
@@ -530,13 +547,19 @@ def situacao_do_foundry() -> SituacaoDoFoundry:
         configured=bool(chave and (recurso or base)),
         resource=recurso,
         base_url=base,
+        model=os.environ.get(_FOUNDRY_MODEL) or CLAUDE_MODEL,
         source=origem,
     )
 
 
 def apagar_foundry() -> SituacaoDoFoundry:
     """Desliga as duas variaveis e limpa o arquivo."""
-    for nome in (_FOUNDRY_KEY, _FOUNDRY_RECURSO, _FOUNDRY_BASE_URL):
+    for nome in (
+        _FOUNDRY_KEY,
+        _FOUNDRY_RECURSO,
+        _FOUNDRY_BASE_URL,
+        _FOUNDRY_MODEL,
+    ):
         os.environ.pop(nome, None)
 
     dados = _ler_arquivo()

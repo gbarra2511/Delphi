@@ -230,9 +230,9 @@ export function Prontidao({
                   <ActionButton
                     variant="outline"
                     size="sm"
-                    onClick={() => navegar("/config/keys")}
+                    onClick={() => navegar("/config/judge")}
                   >
-                    {t.onboarding.abrirChaves}
+                    {t.provedoresDeJuiz.configurarTitulo}
                   </ActionButton>
                 </div>
               )}

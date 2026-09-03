@@ -62,10 +62,14 @@ def test_only_ficticious_profiles_are_tracked():
     """Perfil de estudo carrega caso derivado de dataset real.
 
     So perfil FICTICIO de ponta a ponta e versionado — a Aurora Fibra nao
-    existe, e o imovel de profiles/morada/ tambem nao. Nenhum dos dois deriva
-    de dado real de cliente.
+    existe, e os imoveis de profiles/morada/ e profiles/morada-controle/
+    tambem nao. Nenhum deles deriva de dado real de cliente.
     """
-    permitidos = ("profiles/delphi/", "profiles/morada/")
+    permitidos = (
+        "profiles/delphi/",
+        "profiles/morada/",
+        "profiles/morada-controle/",
+    )
     perfis = [f for f in _tracked_files() if f.startswith("profiles/")]
     assert all(f.startswith(permitidos) for f in perfis), perfis
 

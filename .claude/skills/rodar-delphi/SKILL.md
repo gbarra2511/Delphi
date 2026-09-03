@@ -94,7 +94,7 @@ Quatro telas ficam fora da barra, alcançadas de dentro das cinco ou por URL:
 |---|---|
 | `/probe` | **Aptidão** — este modelo serve de jurado? |
 | `/conversations` | o histórico de Arena e Roteamento |
-| `/assets` | o acervo de imagens, endereçado por conteúdo |
+| `/assets` | o acervo das ferramentas de mídia, acessado por Configuração › Ferramentas |
 | `/routing/curve` | a curva de escalada |
 
 > A barra já teve oito itens agrupados por subsistema. Se a pessoa citar
@@ -152,14 +152,15 @@ Depois aponte os caminhos dos `.gguf`. **Pergunte ao usuário:**
 
 **Habilita:** **Arena** (conversar com os dois modelos, lado a lado).
 
-Depois de salvar, **reinicie o servidor**: os modelos são lidos no boot.
+Depois de salvar, os assentos passam a valer imediatamente na Arena e nas novas
+conversas. Não é necessário reiniciar o servidor.
 
 Isto é o suficiente para a pessoa *ver a plataforma fazendo algo*. Pare aqui e
 mostre.
 
 ### Degrau 3 — uma credencial paga
 
-Em **Configuração › Chaves** (`/config/keys`), ou por variável de ambiente
+Em **Configuração › Juiz** (`/config/judge`), ou por variável de ambiente
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`).
 
 **Habilita:** **Roteamento** — a conversa com o roteador decidindo turno a turno

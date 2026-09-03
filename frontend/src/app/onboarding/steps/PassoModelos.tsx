@@ -4,6 +4,7 @@ import type { Panorama } from "../../home/panorama";
 import { useT } from "../../../shared/i18n";
 import {
   Assento,
+  MapaDosModelos,
   VAZIO,
   type Rascunho,
 } from "../../../features/setup/SetupPage";
@@ -106,6 +107,12 @@ export function PassoModelos({
       </header>
 
       <div className="space-y-4">
+        <MapaDosModelos
+          slots={slots}
+          instalados={instalados}
+          configurados={panorama.setup.configured}
+        />
+
         {slots.map((r, i) => (
           <Assento
             key={r.key}
@@ -113,6 +120,7 @@ export function PassoModelos({
             instalados={instalados}
             sugestoes={sugestoes}
             podeRemover={slots.length > 1}
+            aoAtualizarInstalados={carregar}
             onChange={(novo) =>
               setSlots((atual) => atual.map((x, j) => (j === i ? novo : x)))
             }
@@ -149,22 +157,23 @@ export function PassoModelos({
         )}
 
         {panorama.setup.ready && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
+          <span className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-secondary">
             <CheckCircleIcon size={13} className="flex-none" />
-            {t.onboarding.escritoEm}{" "}
-            <code className="mono">{panorama.setup.models_yaml}</code>
+            <span className="flex-none">{t.onboarding.escritoEm}</span>
+            <code
+              className="mono min-w-0 truncate"
+              title={panorama.setup.models_yaml}
+            >
+              {panorama.setup.models_yaml}
+            </code>
           </span>
         )}
       </div>
 
-      {/*
-        O servidor lê os modelos no boot. Dizer que já valeu seria mentira: a
-        próxima geração rodaria com o modelo antigo.
-      */}
       {panorama.setup.ready && (
-        <p className="rounded-lg border border-default bg-sunken px-4 py-3 text-xs leading-relaxed text-secondary">
-          {t.modelos.reinicieDescricao}{" "}
-          <code className="mono">uv run delphi</code>.
+        <p className="flex items-start gap-2 rounded-lg border border-default bg-sunken px-4 py-3 text-xs leading-relaxed text-secondary">
+          <CheckCircleIcon size={14} className="mt-0.5 flex-none" />
+          <span>{t.modelos.aplicadosAgoraDescricao}</span>
         </p>
       )}
     </div>

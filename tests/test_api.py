@@ -1,11 +1,13 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from fastapi.testclient import TestClient
 
 from delphi_app.api import create_app, event_to_sse
+from delphi_app import setup_api
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
 from delphi_app.runtime.ollama import AccelerationReport
@@ -83,6 +85,53 @@ def test_get_models_lists_configured_models():
     assert resp.status_code == 200
     assert [m["key"] for m in resp.json()] == ["a", "b"]
     assert resp.json()[0]["label"] == "Sem aug"
+
+
+def test_saving_model_seats_applies_them_to_arena_immediately(monkeypatch, tmp_path):
+    """O seletor nao pode salvar Phi e deixar a Arena no modelo anterior."""
+    monkeypatch.setattr(
+        setup_api,
+        "inspect_gguf",
+        lambda _path: SimpleNamespace(
+            error=None, architecture="phi3", quantization="Q4_K_M"
+        ),
+    )
+    models_yaml = tmp_path / "models.yaml"
+    app = create_app(
+        AppConfig(models=[MODEL_A, MODEL_B], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"], "b": ["Oi"]}),
+        ToolRegistry(),
+        Path("/tmp/nao_existe_arena.json"),
+        models_yaml=models_yaml,
+    )
+    client = TestClient(app)
+
+    resposta = client.put(
+        "/api/setup/models",
+        json={
+            "slots": [
+                {
+                    "key": "a",
+                    "label": "Morada",
+                    "ollama_name": "morada-base:latest",
+                    "gguf_path": "/tmp/morada.gguf",
+                },
+                {
+                    "key": "b",
+                    "label": "Phi",
+                    "ollama_name": "phi4-mini:latest",
+                    "gguf_path": "/tmp/phi.gguf",
+                },
+            ]
+        },
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["restart_required"] is False
+    assert client.get("/api/models").json() == [
+        {"key": "a", "label": "Morada", "ollama_name": "morada-base:latest"},
+        {"key": "b", "label": "Phi", "ollama_name": "phi4-mini:latest"},
+    ]
 
 
 def test_get_config_exposes_active_params():
@@ -207,6 +256,26 @@ def test_toggle_tool():
     assert client.post("/api/tools/searchPlans/toggle", json={"enabled": False}).status_code == 200
     entry = next(t for t in client.get("/api/tools").json() if t["name"] == "searchPlans")
     assert entry["enabled"] is False
+
+
+def test_tool_changes_from_the_ui_are_persisted(tmp_path):
+    tools_path = tmp_path / "tools.json"
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        ToolRegistry(),
+        Path("/tmp/nao_existe_arena.json"),
+        tools_path=tools_path,
+    )
+    client = TestClient(app)
+
+    assert client.post(
+        "/api/tools/searchPlans/toggle", json={"enabled": False}
+    ).status_code == 200
+    assert tools_path.is_file()
+
+    recarregado = ToolRegistry.load(tools_path)
+    assert recarregado.is_enabled("searchPlans") is False
 
 
 def test_toggle_unknown_tool_returns_404():

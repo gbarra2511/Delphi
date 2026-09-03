@@ -82,7 +82,8 @@ The screen reads the header **before** accepting, and warns you if the two
 seats diverge in architecture or quantization — finding that out here costs one
 click, finding it out mid-generation costs the whole battery.
 
-After saving, **restart the server**: it reads the models at boot.
+After saving, the running server applies both seats immediately. The Arena and
+new conversations use the selection without a restart.
 
 For the short identity-control PoC, choose the same installed model in seats
 `a` and `b` and label both as controls. The portable manual template is
@@ -124,6 +125,12 @@ In step ③ you label **the same pairs** by hand, not knowing which model is
 which. Comparing your label against the judge's gives its error rate, and step
 ④ **corrects the result by that rate**. That is the difference between a number
 and a measurement.
+
+For the 15-minute PoC, the Study launcher makes this handoff explicit: the
+`morada-controle` profile creates only three pairs, and the live script labels
+one. If judge credentials are not ready, the launcher can stop after
+`generate`; the blind pairs are still available, while paid judging stays
+pending.
 
 You do not label everything — a sample is enough. The fraction is declared in
 the profile.

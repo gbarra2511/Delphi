@@ -862,6 +862,43 @@ def test_existe_UM_cliente_de_download_de_modelo():
     )
 
 
+def test_download_de_modelo_pode_ser_cancelado_nas_duas_telas():
+    """Cancelar fecha a requisicao que liga o navegador ao pull do Ollama.
+
+    Nao basta esconder a barra: sem `AbortController`, o servidor continua
+    transferindo gigabytes depois que a pessoa acredita ter parado. A tela de
+    configuracao e o seletor compartilhado sao as duas entradas para o mesmo
+    download e ambas precisam repassar o sinal ao cliente unico.
+    """
+    cliente = (SRC / "shared/lib/modelos.ts").read_text(encoding="utf-8")
+    servidor = (ROOT / "src/delphi_app/setup_api.py").read_text(encoding="utf-8")
+    configuracao = (SRC / "features/setup/SetupPage.tsx").read_text(
+        encoding="utf-8"
+    )
+    seletor = (SRC / "shared/models/SeletorDeModelo.tsx").read_text(
+        encoding="utf-8"
+    )
+
+    assert "signal?: AbortSignal" in cliente
+    assert "signal," in cliente
+    assert "aclosing(pull_model(pedido.name))" in servidor
+    for nome, fonte in (("configuracao", configuracao), ("seletor", seletor)):
+        assert "new AbortController()" in fonte, f"{nome} nao cria cancelamento"
+        assert ".abort()" in fonte, f"{nome} nao oferece a acao de parar"
+        assert "controle.signal" in fonte, f"{nome} nao repassa o cancelamento"
+
+
+def test_configuracao_distingue_instalado_de_atribuido_ao_estudo():
+    """Um modelo no Ollama nao ocupa A ou B ate ser escolhido e salvo."""
+    configuracao = (SRC / "features/setup/SetupPage.tsx").read_text(
+        encoding="utf-8"
+    )
+
+    assert "MapaDosModelos" in configuracao
+    assert "foraDosAssentos" in configuracao
+    assert "alteracaoPendente" in configuracao
+
+
 def test_nenhum_SVG_pinta_por_classe_fill_ou_stroke():
     """No SVG a cor vem de `text-*` + `currentColor`. `fill-x` nao existe.
 

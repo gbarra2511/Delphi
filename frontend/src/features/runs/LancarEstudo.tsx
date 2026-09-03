@@ -114,6 +114,7 @@ export function LancarEstudo({
   const [rodando, setRodando] = useState(false);
   const [linhas, setLinhas] = useState<string[]>([]);
   const [passoAtual, setPassoAtual] = useState<string | null>(null);
+  const [ateRodado, setAteRodado] = useState<"generate" | "judge">("judge");
   const [fim, setFim] = useState<Extract<Evento, { type: "done" }> | null>(
     null
   );
@@ -122,7 +123,12 @@ export function LancarEstudo({
 
   async function rodar() {
     if (plano.status !== "ready" || !plano.data.profile || rodando) return;
+    const ate =
+      prontidao.status === "ready" && prontidao.data.stages.judge.ready
+        ? "judge"
+        : "generate";
     setRodando(true);
+    setAteRodado(ate);
     setLinhas([]);
     setFim(null);
     setErro(null);
@@ -135,9 +141,9 @@ export function LancarEstudo({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           profile: dados?.profile,
-          // A rotulagem humana acontece entre o júri e a análise. Parar aqui
-          // mantém a ordem do método e deixa a próxima ação visível na tela.
-          until: "judge",
+          // Sem credencial, ainda vale gerar: os pares ja ficam disponiveis
+          // para rotulagem cega e o juiz pode ser ligado depois.
+          until: ate,
           exploratory: exploratorio,
         }),
         signal: controle.signal,
@@ -205,16 +211,14 @@ export function LancarEstudo({
   /*
     O LANÇADOR PREPARA A FILA, não pula o trabalho humano.
 
-    Generate e judge precisam estar prontos antes de gastar GPU: uma geração
-    solta, sem caminho para retomar o júri pela interface, seria um beco sem
-    saída. A execução para em `judge`; o próximo botão abre a rotulagem, e só
-    depois vem `analyze`, como o onboarding ensina.
+    Generate basta para criar pares cegos. Se o juiz estiver pronto, ele roda na
+    mesma sequencia; se nao estiver, a demonstracao ainda pode gerar e ir para a
+    rotulagem humana, sem esconder a parte mais interessante atras de uma chave.
   */
   const prontas =
     prontidao.status === "ready" ? prontidao.data.stages : undefined;
-  const podePreparar = Boolean(
-    dados?.profile && prontas?.generate?.ready && prontas?.judge?.ready
-  );
+  const podePreparar = Boolean(dados?.profile && prontas?.generate?.ready);
+  const juizPronto = Boolean(prontas?.judge?.ready);
 
   return (
     <>
@@ -270,7 +274,9 @@ export function LancarEstudo({
                 {fim
                   ? t.estudo.rodarDeNovo
                   : podePreparar
-                    ? t.estudo.gerarEJulgar
+                    ? juizPronto
+                      ? t.estudo.gerarEJulgar
+                      : t.estudo.gerarParaRotular
                     : t.estudo.corrijaBloqueios}
               </ActionButton>
             )}
@@ -380,6 +386,20 @@ export function LancarEstudo({
               ))}
           </ol>
 
+          <div className="rounded-xl border border-default bg-sunken px-3.5 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-primary">
+                {t.estudo.rotulagemCegaTitulo}
+              </span>
+              <StatusBadge status="dado" size="sm">
+                {t.estudo.umParNaDemo}
+              </StatusBadge>
+            </div>
+            <p className="mt-1 max-w-[70ch] text-xs leading-relaxed text-secondary">
+              {t.estudo.rotulagemCegaDescricao}
+            </p>
+          </div>
+
           {erro && <p className="text-sm text-invalid-fg">{erro}</p>}
 
           {linhas.length > 0 && (
@@ -409,7 +429,11 @@ export function LancarEstudo({
                 como exploratório porque pulou a checagem de contaminação.
               */}
               <p className="max-w-[70ch] text-xs leading-relaxed text-secondary">
-                {fim.ok ? t.estudo.prontoTexto : t.estudo.falhouTexto}
+                {fim.ok
+                  ? ateRodado === "generate"
+                    ? t.estudo.prontoParaRotular
+                    : t.estudo.prontoTexto
+                  : t.estudo.falhouTexto}
               </p>
             </div>
           )}
