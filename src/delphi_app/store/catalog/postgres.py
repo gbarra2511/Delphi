@@ -62,18 +62,28 @@ def _brl_to_centavos(value: int | float | Decimal) -> int:
 def _clausula_de_ordenacao(*, prefer_with_media: bool) -> str:
     """A ordem dos resultados da busca.
 
-    `media_count` era o PRIMEIRO criterio. Com 6 imoveis fotografados em 656 ele
-    quase nunca desempata, e quando desempata sobe justamente o anuncio
-    comercial — que e o que a plateia via primeiro. Foto continua valendo, so
-    que como desempate depois do preco.
+    `media_count` ja esteve na frente, foi tirado dela e VOLTOU. Vale registrar
+    por que, porque o diagnostico do meio era plausivel e errado.
+
+    Uma busca por Sao Paulo / aluguel subia "Conjunto de Salas" e "Casa
+    Comercial" — 19 vagas, 8 m2 com tres quartos. Culpou-se a foto na frente.
+    Mas nenhum imovel de Sao Paulo tem foto (os 6 fotografados do catalogo sao
+    de Belo Horizonte e de venda), entao `media_count` era 0 em todos e nao
+    desempatava nada: o lixo estava no topo por ser o mais BARATO. A causa era o
+    dado, e ela foi corrigida na quarentena do importador.
+
+    Tirar a foto da frente nao consertava o lixo e tornava imagem
+    indemonstravel: com preco na frente, os imoveis fotografados afundam e
+    `get_property_details` nunca tem foto para mostrar. A flag se chama
+    `prefer_with_media`; honrar o nome e o certo agora que a qualidade tem dono.
 
     `p.id ASC` fecha a ordem sempre: sem ele o Postgres pode devolver ordens
     diferentes para a mesma busca, e a lista mudaria sozinha entre dois turnos.
     """
     # `media_count` e o alias da subconsulta em `_SEARCH_COLUMNS`, nao uma coluna
     # de `catalog_properties`; por isso ele nao recebe o prefixo `p.`.
-    media = ", media_count DESC" if prefer_with_media else ""
-    return f"p.quality_score DESC, p.price_centavos ASC{media}, p.id ASC"
+    media = "media_count DESC, " if prefer_with_media else ""
+    return f"{media}p.quality_score DESC, p.price_centavos ASC, p.id ASC"
 
 
 def _build_search_query(filters: SearchFilters) -> tuple[str, tuple]:
