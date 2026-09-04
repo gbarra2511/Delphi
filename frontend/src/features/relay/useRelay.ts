@@ -104,6 +104,60 @@ const proximoId = () => `t${++contador}`;
 
 const vazia = (): Resposta => ({ text: "", trace: [], streaming: true });
 
+/* ── A TRILHA DE FERRAMENTA SEGUE O ESTÁGIO ────────────────────────────────
+ *
+ * Os dois handlers escreviam em `t.local.trace` para qualquer estágio. Enquanto
+ * o remoto não tinha ferramentas, o defeito era invisível — nenhum evento de
+ * ferramenta chegava com `stage: "remote"`. Agora o remoto passa pelo mesmo
+ * laço agêntico do local, e uma busca feita pelo modelo grande apareceria
+ * atribuída ao pequeno: a tela afirmaria que quem consultou o catálogo foi o
+ * local, que é o oposto do que aconteceu.
+ *
+ * `judge` não tem trilha — ele não chama ferramenta —, e um estágio
+ * desconhecido devolve o turno intacto em vez de inventar uma coluna.
+ */
+
+const aplicaNaResposta = (
+  t: Turno,
+  stage: string | undefined,
+  muda: (r: Resposta) => Resposta,
+): Turno => {
+  if (stage === "remote") return { ...t, remote: muda(t.remote ?? vazia()) };
+  if (stage === "local") return { ...t, local: muda(t.local) };
+  return t;
+};
+
+const aplicaChamada = (
+  t: Turno,
+  stage: string | undefined,
+  tool: string,
+  args?: Record<string, unknown>,
+): Turno =>
+  aplicaNaResposta(t, stage, (r) => ({
+    ...r,
+    trace: [...r.trace, { tool, arguments: args }],
+  }));
+
+const aplicaResultado = (
+  t: Turno,
+  stage: string | undefined,
+  tool: string,
+  result: unknown,
+): Turno =>
+  aplicaNaResposta(t, stage, (r) => {
+    const trace = r.trace.slice();
+    for (let i = trace.length - 1; i >= 0; i--) {
+      if (trace[i].tool === tool && trace[i].result === undefined) {
+        trace[i] = { ...trace[i], result };
+        return { ...r, trace };
+      }
+    }
+    // Resultado sem chamada não é descartado: é o modelo tendo usado uma
+    // ferramenta cujo pedido não chegou ao stream, e sumir com ele esconderia
+    // o dado que o modelo de fato leu.
+    return { ...r, trace: [...trace, { tool, result }] };
+  });
+
 /* ── A CONVERSA QUE VOLTA DO DISCO ─────────────────────────────────────────
  *
  * A spec de armazenamento pede que uma conversa sobreviva a um F5. Gravar era
@@ -428,39 +482,21 @@ export function useRelay() {
                 }));
               }
             } else if (e.type === "tool_call") {
-              patch((t) => ({
-                ...t,
-                local: {
-                  ...t.local,
-                  trace: [
-                    ...t.local.trace,
-                    { tool: e.tool, arguments: e.arguments },
-                  ],
-                },
-              }));
+              /*
+               * A TRILHA SEGUE O ESTÁGIO DO EVENTO.
+               *
+               * Isto escrevia em `t.local.trace` para qualquer estágio. Enquanto
+               * o remoto não tinha ferramentas o defeito era invisível; agora
+               * ele passa pelo mesmo laço agêntico do local, e uma busca feita
+               * pelo modelo grande apareceria atribuída ao pequeno — a tela
+               * afirmaria que quem consultou o catálogo foi o local.
+               */
+              patch((t) => aplicaChamada(t, e.stage, e.tool, e.arguments));
             } else if (e.type === "tool_result") {
               // Casa com a chamada pendente do mesmo nome em vez de empilhar
               // outra linha: chamada e resultado são um objeto, e mostrá-los
               // separados obrigaria o leitor a emparelhar de olho.
-              patch((t) => {
-                const trace = t.local.trace.slice();
-                for (let i = trace.length - 1; i >= 0; i--) {
-                  if (
-                    trace[i].tool === e.tool &&
-                    trace[i].result === undefined
-                  ) {
-                    trace[i] = { ...trace[i], result: e.result };
-                    return { ...t, local: { ...t.local, trace } };
-                  }
-                }
-                return {
-                  ...t,
-                  local: {
-                    ...t.local,
-                    trace: [...trace, { tool: e.tool, result: e.result }],
-                  },
-                };
-              });
+              patch((t) => aplicaResultado(t, e.stage, e.tool, e.result));
             } else if (e.type === "stage") {
               const estagio = e.stage;
               const estado: EstadoEstagio =

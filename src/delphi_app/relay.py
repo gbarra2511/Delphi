@@ -348,6 +348,17 @@ async def rodar_turno(
     seed: int,
     local_modelo: str | None = None,
     remoto_modelo: str | None = None,
+    #: Orquestrador do destino remoto, quando o transporte dele fala `tools`.
+    #:
+    #: Presente, o remoto passa pelo MESMO laco agentico do local e chama
+    #: ferramenta de verdade. Ausente, sobra `remoto.generate` — texto puro, que
+    #: e o que respondia "no momento nao consigo consultar o catalogo".
+    #:
+    #: Quem decide qual dos dois e `api.py`, que sabe se o backend tem `chat`.
+    orquestrador_remoto=None,
+    #: A chave do remoto no `AppConfig` do orquestrador remoto. Os eventos e o
+    #: dicionario de contexto por modelo sao indexados por ela.
+    remoto_key: str = "remoto",
     #: POR QUE nao ha remoto, quando `remoto is None`.
     #:
     #: `_remoto` ja distinguia as duas ausencias — perfil sem `remote` declarado
@@ -410,6 +421,14 @@ async def rodar_turno(
         seed=seed,
         motivo_do_remoto=motivo_do_remoto,
         extras_do_turno=_extras_do_turno(local_key, catalog_context, execution_context),
+        # O MESMO contexto, indexado pela chave do remoto: o dicionario e por
+        # modelo, e o remoto tem de ler o mesmo workspace de catalogo que o
+        # local — senao ele tambem inventaria `property_id`.
+        extras_do_remoto=_extras_do_turno(
+            remoto_key, catalog_context, execution_context
+        ),
+        orquestrador_remoto=orquestrador_remoto,
+        remoto_key=remoto_key,
         registro=registro,
     ):
         yield frame
@@ -447,6 +466,10 @@ async def _frames(
     motivo_do_remoto: str | None,
     #: Ver `_extras_do_turno`. Vazio quando nao ha conversa gravada.
     extras_do_turno: dict,
+    #: O mesmo, indexado pela chave do remoto.
+    extras_do_remoto: dict,
+    orquestrador_remoto,
+    remoto_key: str,
     registro: Registro,
 ) -> AsyncIterator[str]:
     """Emite os frames SSE do turno inteiro, nos dois momentos.
@@ -483,29 +506,29 @@ async def _frames(
         )
 
         if decisao.escalar and remoto is not None:
-            yield _evento("stage", stage="remote", state="start", model=remoto_label)
-            inicio = time.monotonic()
-            try:
-                texto = remoto.generate(
-                    payload_do_remoto(system_prompt, turno.message, turno.historico),
-                    max_tokens=MAX_TOKENS_REMOTO,
-                )
-            except Exception as exc:  # noqa: BLE001
-                # A tentativa que falhou tambem e gravada. Sem ela a conversa
-                # diria "escalou e o local respondeu", sem nada explicando por
-                # que o remoto foi chamado e nao apareceu.
-                registro.resposta("remote", model=remoto_modelo, error=str(exc))
-                yield _evento("error", stage="remote", message=str(exc))
-            else:
-                registro.resposta("remote", model=remoto_modelo, text=texto)
+            resultado: dict = {}
+            async for frame in _frames_do_remoto(
+                orquestrador_remoto=orquestrador_remoto,
+                remoto=remoto,
+                turno=turno,
+                system_prompt=system_prompt,
+                seed=seed,
+                remoto_key=remoto_key,
+                remoto_label=remoto_label,
+                remoto_modelo=remoto_modelo,
+                registro=registro,
+                extras_do_turno=extras_do_remoto,
+                resultado=resultado,
+            ):
+                yield frame
+            if resultado.get("entregue"):
                 registro.delivered_by = "remote"
-                yield _evento("token", stage="remote", text=texto)
-                yield _evento(
-                    "stage", stage="remote", state="end",
-                    ms=round((time.monotonic() - inicio) * 1000),
-                )
                 yield _evento("delivered", stage="remote")
                 return
+            # Nao entregou: cai para a geracao local abaixo. A tentativa que
+            # falhou ja foi gravada por `_frames_do_remoto` — sem ela a conversa
+            # diria "escalou e o local respondeu", sem nada explicando por que o
+            # remoto foi chamado e nao apareceu.
 
         if decisao.escalar and remoto is None:
             yield _evento(
@@ -622,32 +645,154 @@ async def _frames(
         yield _evento("delivered", stage="local")
         return
 
-    yield _evento("stage", stage="remote", state="start", model=remoto_label)
-    inicio = time.monotonic()
-    try:
-        texto = remoto.generate(
-            payload_do_remoto(system_prompt, turno.message, turno.historico),
-            max_tokens=MAX_TOKENS_REMOTO,
-        )
-    except Exception as exc:  # noqa: BLE001 — falha remota entrega o local
-        registro.resposta("remote", model=remoto_modelo, error=str(exc))
+    resultado: dict = {}
+    async for frame in _frames_do_remoto(
+        orquestrador_remoto=orquestrador_remoto,
+        remoto=remoto,
+        turno=turno,
+        system_prompt=system_prompt,
+        seed=seed,
+        remoto_key=remoto_key,
+        remoto_label=remoto_label,
+        remoto_modelo=remoto_modelo,
+        registro=registro,
+        extras_do_turno=extras_do_remoto,
+        resultado=resultado,
+    ):
+        yield frame
+
+    # O remoto foi chamado e nao entregou — falhou, ou devolveu vazio. A resposta
+    # local vai, e a tela diz que ela foi entregue sem ter passado no limiar.
+    if not resultado.get("entregue"):
         registro.delivered_by = "local"
-        yield _evento("error", stage="remote", message=str(exc))
         yield _evento("delivered", stage="local")
         return
 
-    registro.resposta("remote", model=remoto_modelo, text=texto)
     registro.delivered_by = "remote"
+    yield _evento("delivered", stage="remote")
 
-    # O backend remoto nao streama: `generate` devolve o texto inteiro. Emitir
-    # como um token so e honesto — fatiar em pedacos falsos daria a impressao de
-    # streaming que nao houve, e a leitura de tok/s ficaria inventada.
-    yield _evento("token", stage="remote", text=texto)
+
+async def _frames_do_remoto(
+    *,
+    orquestrador_remoto,
+    remoto,
+    turno: Turno,
+    system_prompt: str,
+    seed: int,
+    remoto_key: str,
+    remoto_label: str,
+    remoto_modelo: str | None,
+    registro: Registro,
+    extras_do_turno: dict,
+    resultado: dict,
+) -> AsyncIterator[str]:
+    """O turno do destino remoto, com ferramentas quando o transporte tem.
+
+    ## Um lugar, e nao dois
+
+    Os modos `antes` e `depois` tinham este bloco duplicado. Duplicar a versao
+    com laco de ferramenta significaria duas listas de eventos para manter em
+    sincronia, e a primeira correcao aplicada a so uma delas faria o remoto
+    chamar ferramenta num modo e nao no outro.
+
+    ## Dois transportes, uma decisao tomada fora daqui
+
+    `orquestrador_remoto` presente = o backend fala `tools`, e o remoto passa
+    pelo MESMO laco agentico do local. Ausente = transporte de texto puro
+    (`generate`), que e o que sobra para um backend sem `chat`. Quem decide e
+    quem constroi, em `api.py`; aqui os dois caminhos existem porque os dois
+    transportes existem, nao por conveniencia.
+
+    `resultado["entregue"]` diz se o remoto respondeu. Um gerador assincrono nao
+    devolve valor, e quem chama precisa saber se ainda deve entregar o local.
+    """
+    yield _evento("stage", stage="remote", state="start", model=remoto_label)
+    inicio = time.monotonic()
+    resultado["entregue"] = False
+
+    if orquestrador_remoto is None:
+        # Texto puro: uma ida, sem ferramenta. O remoto responde o que sabe, e
+        # pergunta de catalogo ele nao sabe — e por isso que este caminho e o
+        # ultimo recurso e nao o padrao.
+        try:
+            texto = remoto.generate(
+                payload_do_remoto(system_prompt, turno.message, turno.historico),
+                max_tokens=MAX_TOKENS_REMOTO,
+            )
+        except Exception as exc:  # noqa: BLE001 — falha remota entrega o local
+            registro.resposta("remote", model=remoto_modelo, error=str(exc))
+            yield _evento("error", stage="remote", message=str(exc))
+            return
+        registro.resposta("remote", model=remoto_modelo, text=texto)
+        resultado["entregue"] = True
+        yield _evento("token", stage="remote", text=texto)
+        yield _evento(
+            "stage", stage="remote", state="end",
+            ms=round((time.monotonic() - inicio) * 1000),
+        )
+        return
+
+    from delphi_app.runtime.base import (
+        DoneEvent,
+        ErrorEvent,
+        TokenEvent,
+        ToolCallEvent,
+        ToolResultEvent,
+    )
+
+    texto = ""
+    timings: dict = {}
+    chamadas = _Chamadas()
+    erro: str | None = None
+
+    async for evento in orquestrador_remoto.run_turn(
+        turno.message, [remoto_key], turno.historico, seed, **extras_do_turno
+    ):
+        if isinstance(evento, TokenEvent):
+            texto += evento.text
+            yield _evento("token", stage="remote", text=evento.text)
+        elif isinstance(evento, ToolCallEvent):
+            chamadas.chamou(evento.tool_name, evento.arguments, evento.call_id)
+            yield _evento(
+                "tool_call", stage="remote", tool=evento.tool_name,
+                arguments=evento.arguments,
+                **({"call_id": evento.call_id} if evento.call_id is not None else {}),
+            )
+        elif isinstance(evento, ToolResultEvent):
+            chamadas.voltou(evento.tool_name, evento.result, evento.call_id)
+            yield _evento(
+                "tool_result", stage="remote", tool=evento.tool_name,
+                result=evento.result,
+                **({"call_id": evento.call_id} if evento.call_id is not None else {}),
+            )
+        elif isinstance(evento, DoneEvent):
+            timings = evento.timings.to_dict()
+        elif isinstance(evento, ErrorEvent):
+            erro = evento.message
+
+    # Texto vazio COM erro e falha; texto vazio SEM erro tambem nao e entrega —
+    # gravar "o remoto respondeu" com resposta em branco poria na conversa uma
+    # fala que nunca existiu.
+    if erro is not None or not texto.strip():
+        mensagem = erro or (
+            "The remote model produced no text. The local answer was delivered."
+        )
+        registro.resposta(
+            "remote", model=remoto_modelo, text=texto,
+            tool_calls=chamadas.lista(), error=mensagem,
+        )
+        yield _evento("error", stage="remote", message=mensagem)
+        return
+
+    registro.resposta(
+        "remote", model=remoto_modelo, text=texto, timings=timings or None,
+        tool_calls=chamadas.lista(),
+    )
+    resultado["entregue"] = True
     yield _evento(
-        "stage", stage="remote", state="end",
+        "stage", stage="remote", state="end", timings=timings,
         ms=round((time.monotonic() - inicio) * 1000),
     )
-    yield _evento("delivered", stage="remote")
 
 
 class _Chamadas:

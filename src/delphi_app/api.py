@@ -1162,6 +1162,42 @@ def create_app(
             ),
         )
 
+        # O REMOTO COM FERRAMENTAS.
+        #
+        # Ele fazia uma chamada de texto sem `tools` e respondia "no momento nao
+        # consigo consultar o catalogo" — pior que o local exatamente nas
+        # perguntas de catalogo, que sao as que escalam.
+        #
+        # Nao ha laco novo: `RemoteRuntime` implementa `RuntimeAdapter`, entao um
+        # `Orchestrator` com esse runtime herda o mesmo ciclo do local. O que
+        # muda e o transporte, e a decisao de qual usar mora aqui porque e aqui
+        # que se sabe se o backend fala `chat` — `ClaudeBackend` ainda nao fala,
+        # e para ele sobra o caminho de texto puro.
+        orquestrador_remoto = None
+        remoto_key = (perfil.remote.key if perfil.remote else "") or "remoto"
+        if remoto is not None and hasattr(remoto, "chat"):
+            from delphi_app.runtime.remoto import RemoteRuntime
+
+            router_remoto, _ = _tool_router()
+            orquestrador_remoto = Orchestrator(
+                RemoteRuntime(remoto),
+                AppConfig(
+                    models=[
+                        ModelSpec(
+                            key=remoto_key,
+                            label=(na_tela or {}).get("label") or remoto_key,
+                            # O modelo remoto nao mora nesta maquina: nao ha nome
+                            # no Ollama nem arquivo no disco para apontar.
+                            ollama_name="",
+                            gguf_path="",
+                        )
+                    ],
+                    params=state["config"].params,
+                ),
+                registry,
+                router_remoto,
+            )
+
         async def gravar(registro) -> tuple[str | None, str | None]:
             return await gravar_conversa(
                 req.conversation_id,
@@ -1183,7 +1219,15 @@ def create_app(
                 juiz=info.backend,
                 rubric=perfil.sufficiency_rubric,
                 remoto=remoto,
-                remoto_label=perfil.remote.model if perfil.remote else "",
+                # QUEM RESPONDE, e nao o que o perfil declarou.
+                #
+                # Isto era `perfil.remote.model`, e a tela mostrava "REMOTE
+                # claude-sonnet-5" acima de um erro vindo do gpt-5.6-sol. O
+                # comentario antigo dizia que trocar era "outra decisao"; ela e
+                # esta, e o motivo e o mesmo do resto: a identidade do destino
+                # remoto e parte do que o run afirma.
+                remoto_label=(na_tela or {}).get("model")
+                or (perfil.remote.model if perfil.remote else ""),
                 remoto_modelo=(na_tela or {}).get("model"),
                 # O motivo era calculado e descartado aqui. Ver a nota do
                 # parametro em `rodar_turno`.
@@ -1192,6 +1236,8 @@ def create_app(
                 seed=seed,
                 catalog_context=compilado.catalog_context,
                 execution_context=contexto_de_execucao,
+                orquestrador_remoto=orquestrador_remoto,
+                remoto_key=remoto_key,
                 gravar=gravar,
             ),
             media_type="text/event-stream",

@@ -200,6 +200,119 @@ class JudgeError(RuntimeError):
     """Falha do juiz com mensagem acionavel, nunca stacktrace (spec §9)."""
 
 
+# ── O destino remoto chamando ferramenta ─────────────────────────────────
+#
+# O remoto fazia UMA chamada de texto sem `tools`, e respondia "no momento nao
+# consigo consultar o catalogo" — medido contra o endpoint de verdade. Todo turno
+# que escalava por pergunta de catalogo entregava resposta PIOR que a local, que
+# e justamente o tipo de pergunta que escala.
+#
+# O laco agentico nao e reescrito aqui: `Orchestrator._run_one` ja fecha o ciclo
+# pedido -> executa -> devolve -> repete, com teto de iteracoes e emissao de
+# eventos. O que falta e o transporte falar `tools` — e duas traducoes de
+# dialeto, porque o formato do laco e o do Ollama e o do endpoint e o da OpenAI.
+
+
+@dataclass(frozen=True)
+class RemoteToolCall:
+    """Uma ferramenta que o destino remoto pediu, com argumentos JA em objeto."""
+
+    name: str
+    arguments: dict
+    id: str | None = None
+
+
+@dataclass(frozen=True)
+class RemoteTurn:
+    """Uma volta do laco no destino remoto: o que ele disse e o que ele pediu."""
+
+    text: str
+    tool_calls: tuple[RemoteToolCall, ...] = ()
+    finish_reason: str = ""
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
+def _argumentos_como_texto(valor) -> str:
+    """`arguments` no fio da OpenAI e STRING JSON, nunca objeto.
+
+    `_run_one` monta a chamada com dicionario, que e o dialeto do Ollama. Mandar
+    dicionario para a OpenAI devolve 400; reserializar uma string que ja e JSON
+    transformaria `{"a":1}` em `"{\\"a\\":1}"`. Por isso o tipo decide.
+    """
+    if isinstance(valor, str):
+        return valor
+    return json.dumps(valor or {}, ensure_ascii=False)
+
+
+def _mensagens_para_openai(mensagens: list[dict]) -> list[dict]:
+    """O historico do laco traduzido para o fio da OpenAI. NAO muta a entrada.
+
+    Nao mutar e requisito: `_run_one` reusa a mesma lista `working` entre
+    rodadas, e reescrever no lugar corromperia o laco a partir da segunda volta.
+
+    Chamada sem `id` recebe um: `tool_call_id` e obrigatorio na resposta da
+    ferramenta, e sem ele o par nao fecha e o provedor recusa a mensagem
+    seguinte — erro que apareceria uma volta depois da causa.
+    """
+    saida: list[dict] = []
+    for indice, mensagem in enumerate(mensagens):
+        chamadas = mensagem.get("tool_calls")
+        if not chamadas:
+            saida.append(mensagem)
+            continue
+        traduzidas = []
+        for posicao, chamada in enumerate(chamadas):
+            funcao = chamada.get("function") or {}
+            traduzidas.append(
+                {
+                    "id": chamada.get("id") or f"call_{indice}_{posicao}",
+                    "type": "function",
+                    "function": {
+                        "name": funcao.get("name", ""),
+                        "arguments": _argumentos_como_texto(funcao.get("arguments")),
+                    },
+                }
+            )
+        saida.append({**mensagem, "tool_calls": traduzidas})
+    return saida
+
+
+def _ferramentas_chamadas(mensagem: dict) -> tuple[RemoteToolCall, ...]:
+    """As chamadas da resposta, com `arguments` convertido de string para objeto.
+
+    Sempre `json.loads`, nunca casamento de string: o mesmo modelo escapa unicode
+    e barra de formas diferentes entre chamadas, e comparar texto serializado
+    falha de um jeito que nao aparece em teste.
+
+    Argumento malformado vira `{}` em vez de excecao: a ferramenta recusa, o
+    modelo tenta de novo, e isso e o laco funcionando. Derrubar o turno por causa
+    de uma virgula seria pior.
+    """
+    chamadas: list[RemoteToolCall] = []
+    for chamada in mensagem.get("tool_calls") or []:
+        funcao = (chamada or {}).get("function") or {}
+        nome = funcao.get("name")
+        if not nome:
+            # Chamada sem nome nao e executavel; guardar produziria
+            # `unknown_tool` numa volta seguinte, longe da causa.
+            continue
+        bruto = funcao.get("arguments")
+        if isinstance(bruto, dict):
+            argumentos = bruto
+        else:
+            try:
+                argumentos = json.loads(bruto) if bruto else {}
+            except (TypeError, ValueError):
+                argumentos = {}
+        if not isinstance(argumentos, dict):
+            argumentos = {}
+        chamadas.append(
+            RemoteToolCall(name=nome, arguments=argumentos, id=chamada.get("id"))
+        )
+    return tuple(chamadas)
+
+
 class JudgeBackend(Protocol):
     """O contrato. Uma funcao: julgar um payload."""
 
@@ -549,6 +662,49 @@ class OpenAICompatBackend:
             raise JudgeError(
                 f"{self.label}: resposta fora do formato chat/completions."
             ) from exc
+
+    def chat(
+        self,
+        mensagens: list[dict],
+        *,
+        tools: list[dict] | None = None,
+        max_tokens: int = 1024,
+    ) -> RemoteTurn:
+        """UMA volta de conversa, com ferramentas. Nao fecha o laco.
+
+        Separado de `generate` porque `generate` devolve texto e nao tem como
+        expressar "o modelo pediu uma ferramenta". Quem fecha o laco e
+        `Orchestrator._run_one`, que ja existe — esta funcao e so o transporte
+        que ele estava faltando.
+
+        `tools` ausente NAO manda a chave: `tools: []` e diferente de ausente, e
+        alguns provedores recusam a lista vazia.
+        """
+        corpo: dict = {
+            "model": self.model,
+            "messages": _mensagens_para_openai(mensagens),
+            "max_tokens": max_tokens,
+        }
+        if tools:
+            corpo["tools"] = tools
+
+        dados = self._post(corpo)
+        try:
+            escolha = dados["choices"][0]
+            mensagem = escolha["message"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise JudgeError(
+                f"{self.label}: resposta fora do formato chat/completions."
+            ) from exc
+
+        uso = dados.get("usage") or {}
+        return RemoteTurn(
+            text=mensagem.get("content") or "",
+            tool_calls=_ferramentas_chamadas(mensagem),
+            finish_reason=escolha.get("finish_reason") or "",
+            prompt_tokens=int(uso.get("prompt_tokens") or 0),
+            completion_tokens=int(uso.get("completion_tokens") or 0),
+        )
 
 
 # ── Deteccao ─────────────────────────────────────────────────────────────
