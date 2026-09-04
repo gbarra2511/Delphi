@@ -9,6 +9,12 @@ import time
 from typing import AsyncIterator
 
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+from delphi_app.conversation_intent import (
+    CONSULTANT_WORKFLOW,
+    explicit_search_state,
+    render_conversation_state,
+    should_search_properties,
+)
 from delphi_app.runtime.base import (
     DoneEvent,
     ErrorEvent,
@@ -32,10 +38,20 @@ def build_messages(
     message: str,
     catalog_context: str | None = None,
 ) -> list[dict]:
-    """Monta o payload canonico de mensagens. Um so, replicado por alvo."""
-    messages: list[dict] = [{"role": "system", "content": system_prompt}]
+    """Monta o payload canonico de mensagens. Um so, replicado por alvo.
+
+    Alguns templates locais so aplicam integralmente a primeira mensagem de
+    sistema. Por isso politica, estado e catalogo formam UM bloco, em vez de
+    mensagens ``system`` consecutivas que um modelo pode ignorar.
+    """
+    system_sections = [system_prompt, CONSULTANT_WORKFLOW]
     if catalog_context:
-        messages.append({"role": "system", "content": catalog_context})
+        system_sections.append(catalog_context)
+    if state_context := render_conversation_state(history, message):
+        system_sections.append(state_context)
+    messages: list[dict] = [
+        {"role": "system", "content": "\n\n".join(system_sections)}
+    ]
     messages.extend({"role": m["role"], "content": m["content"]} for m in history)
     messages.append({"role": "user", "content": message})
     return messages
@@ -89,6 +105,99 @@ class Orchestrator:
             for spec in specs
         }
         tools = self._registry.active_schemas(catalog_ready=catalog_ready) or None
+
+        # Search is infrastructure, not a guessing game for a 4B model.  Once
+        # the user has explicitly supplied the two required slots, run the
+        # same catalog query for every candidate and compare how they use the
+        # same evidence.  The synthetic events keep provenance/UI identical to
+        # a native tool call, while the original user text remains untouched in
+        # the audit log.
+        state_history = (history_by_model or {}).get(specs[0].key, history)
+        state = explicit_search_state(state_history, message)
+        current_catalog = (catalog_context_by_model or {}).get(specs[0].key)
+        state_already_loaded = bool(
+            current_catalog
+            and all(f'"{key}":"{value}"' in current_catalog.casefold() for key, value in state.items())
+        )
+        auto_search = (
+            catalog_ready
+            and set(state) >= {"city", "purpose"}
+            and should_search_properties(state_history, message)
+            and not state_already_loaded
+            and any(
+                schema.get("function", {}).get("name") == "search_properties"
+                for schema in tools or []
+            )
+        )
+        if auto_search:
+            for spec in specs:
+                model_history = (history_by_model or {}).get(spec.key, history)
+                user_messages = [
+                    str(item.get("content") or "")
+                    for item in [
+                        *model_history,
+                        {"role": "user", "content": message},
+                    ]
+                    if item.get("role") == "user"
+                ]
+                call_id = f"delphi-search-{spec.key}-{seed}"
+                arguments = dict(state)
+                yield ToolCallEvent(
+                    model_key=spec.key,
+                    tool_name="search_properties",
+                    arguments=arguments,
+                    call_id=call_id,
+                )
+                result = await self._router.execute(
+                    "search_properties",
+                    arguments,
+                    context=(execution_contexts or {}).get(spec.key),
+                    user_messages=user_messages,
+                )
+                yield ToolResultEvent(
+                    model_key=spec.key,
+                    tool_name="search_properties",
+                    result=result,
+                    call_id=call_id,
+                )
+                # Small local models follow a native tool-result turn much more
+                # reliably than a prose/system summary of the same JSON.  This
+                # also mirrors exactly what `_run_one` does after a model-owned
+                # call, so fine-tuned tool templates see the protocol they were
+                # trained on.
+                messages_by_model[spec.key].extend(
+                    [
+                        {
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": [
+                                {
+                                    "id": call_id,
+                                    "function": {
+                                        "name": "search_properties",
+                                        "arguments": arguments,
+                                    },
+                                }
+                            ],
+                        },
+                        {
+                            "role": "tool",
+                            "content": (
+                                result
+                                if isinstance(result, str)
+                                else json.dumps(result, ensure_ascii=False)
+                            ),
+                            "name": "search_properties",
+                            "tool_call_id": call_id,
+                        },
+                    ]
+                )
+            remaining = [
+                schema
+                for schema in tools or []
+                if schema.get("function", {}).get("name") != "search_properties"
+            ]
+            tools = remaining or None
 
         if len(specs) == 1:
             try:

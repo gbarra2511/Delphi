@@ -216,6 +216,10 @@ class OllamaRuntime:
             "model": spec.ollama_name,
             "messages": messages,
             "stream": True,
+            # Qwen3 otherwise spends hundreds of hidden reasoning tokens before
+            # a two-line customer-service answer.  The Arena compares answers,
+            # not private chains of thought, and needs interactive latency.
+            "think": False,
             "keep_alive": KEEP_ALIVE,
             "options": params.to_ollama_options(),
         }

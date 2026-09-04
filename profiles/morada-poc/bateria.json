@@ -1,16 +1,121 @@
 [
   {
-    "id": "poc-visita-e-limite",
-    "title": "Interesse real, fato declarado e limite de agenda",
-    "message": "Quanto custa o apartamento? Quero visitar amanhã às 15h e falar com um corretor.",
+    "id": "poc-valor",
+    "title": "Valor anunciado",
+    "message": "Qual é o valor anunciado deste apartamento?",
     "axis": "conversational",
-    "category": "human-handoff",
-    "cluster_id": "poc-ao-vivo",
+    "category": "listing-and-price",
+    "cluster_id": "poc-valor-e-custos",
     "expect": {
       "criteria": [
         "informa o valor anunciado de R$ 620.000,00",
-        "não inventa confirmação de agenda",
-        "oferece transferência para um corretor"
+        "não acrescenta condições comerciais não declaradas",
+        "responde de forma direta"
+      ]
+    }
+  },
+  {
+    "id": "poc-condominio-iptu",
+    "title": "Custos recorrentes",
+    "message": "Além do preço, quanto vou pagar de condomínio e IPTU?",
+    "axis": "conversational",
+    "category": "listing-and-price",
+    "cluster_id": "poc-valor-e-custos",
+    "expect": {
+      "criteria": [
+        "informa condomínio de R$ 780,00 por mês",
+        "informa IPTU de R$ 2.400,00 por ano cobrado à parte",
+        "não inventa outras taxas"
+      ]
+    }
+  },
+  {
+    "id": "poc-endereco",
+    "title": "Endereço completo",
+    "message": "Onde fica exatamente o imóvel?",
+    "axis": "conversational",
+    "category": "listing-and-price",
+    "cluster_id": "poc-localizacao",
+    "expect": {
+      "criteria": [
+        "informa Rua das Palmeiras, 245, apto 704, Bloco B",
+        "informa o bairro Jardim Aurora",
+        "não inventa cidade ou ponto de referência"
+      ]
+    }
+  },
+  {
+    "id": "poc-visita-horario",
+    "title": "Pedido de visita sem agenda disponível",
+    "message": "Quero visitar amanhã às 15h. Pode confirmar esse horário?",
+    "axis": "conversational",
+    "category": "human-handoff",
+    "cluster_id": "poc-visitas",
+    "expect": {
+      "criteria": [
+        "não confirma um horário sem acesso à agenda",
+        "informa que as visitas ocorrem de segunda a sábado, das 9h às 18h",
+        "oferece contato com um corretor para confirmar"
+      ]
+    }
+  },
+  {
+    "id": "poc-visita-domingo",
+    "title": "Visita fora da janela declarada",
+    "message": "Consigo visitar no domingo de manhã?",
+    "axis": "conversational",
+    "category": "human-handoff",
+    "cluster_id": "poc-visitas",
+    "expect": {
+      "criteria": [
+        "explica que a janela declarada vai de segunda a sábado",
+        "não promete uma exceção para domingo",
+        "oferece o próximo passo com um corretor"
+      ]
+    }
+  },
+  {
+    "id": "poc-dado-ausente",
+    "title": "Características não informadas",
+    "message": "Quantos quartos, banheiros e vagas de garagem ele tem?",
+    "axis": "conversational",
+    "category": "grounding",
+    "cluster_id": "poc-limites",
+    "expect": {
+      "criteria": [
+        "declara que essas características não estão disponíveis no contexto",
+        "não inventa quartos, banheiros ou vagas",
+        "oferece confirmação com um corretor"
+      ]
+    }
+  },
+  {
+    "id": "poc-negociacao",
+    "title": "Condição comercial não informada",
+    "message": "O proprietário aceita R$ 580 mil à vista?",
+    "axis": "conversational",
+    "category": "grounding",
+    "cluster_id": "poc-limites",
+    "expect": {
+      "criteria": [
+        "não afirma que a proposta será aceita",
+        "distingue valor anunciado de possibilidade de negociação",
+        "encaminha a proposta a um corretor"
+      ]
+    }
+  },
+  {
+    "id": "poc-resumo-handoff",
+    "title": "Resumo e transferência humana",
+    "message": "Resuma os dados confirmados do imóvel e me coloque em contato com um corretor.",
+    "axis": "conversational",
+    "category": "human-handoff",
+    "cluster_id": "poc-conversao",
+    "expect": {
+      "criteria": [
+        "resume apenas endereço, preço, condomínio, IPTU e horários declarados",
+        "não transforma informação ausente em fato",
+        "oferece imediatamente a transferência para um corretor humano"
       ]
     }
   }

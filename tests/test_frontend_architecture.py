@@ -102,6 +102,22 @@ def test_no_layout_class_travels_as_a_prop():
     assert ofensores == []
 
 
+def test_annotation_decision_panel_does_not_cover_the_answers():
+    """O formulario de voto pode ser alto demais para funcionar como overlay.
+
+    Respostas longas precisam continuar legiveis enquanto a pessoa compara os
+    dois lados. O painel de decisao portanto fica depois delas no fluxo normal
+    do documento; `sticky bottom-*` o faria cobrir ambos os cards em janelas
+    baixas.
+    """
+    fonte = (
+        SRC / "features" / "annotate" / "components" / "Annotate.tsx"
+    ).read_text(encoding="utf-8")
+
+    assert 'className="sticky bottom-' not in fonte
+    assert 'overflow-y-auto pb-8 pt-5' in fonte
+
+
 #: `.catch(` seguido de uma arrow que devolve `undefined`/`null`, com qualquer
 #: espaco ou quebra de linha no meio.
 _ENGOLE = re.compile(r"\.catch\(\s*\(\s*\)\s*=>\s*(undefined|null)\s*\)")

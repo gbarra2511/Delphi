@@ -26,9 +26,11 @@ async def test_chat_stream_emits_tokens_and_done():
         body = json.loads(request.content)
         assert body["model"] == "morada-base"
         assert body["stream"] is True
+        assert body["think"] is False
         # num_ctx precisa ir explicito senao o Ollama honra os 262144 do GGUF
         assert body["options"]["num_ctx"] == 8192
         assert body["options"]["temperature"] == 0.7
+        assert body["options"]["num_predict"] == 768
         return httpx.Response(
             200,
             content=_ndjson(

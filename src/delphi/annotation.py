@@ -49,6 +49,9 @@ class Assignment:
     #: Ordem sorteada POR ANOTADOR, gravada para a analise desinverter.
     presented_order: str
     criteria: list[str] = field(default_factory=list)
+    #: Estado somente do servidor. `to_screen` deliberadamente nao o emite:
+    #: revelar que o item e repetido destruiria a medida intra-anotador.
+    is_retest: bool = False
 
     def to_screen(self) -> dict:
         """O que vai para a interface. Deliberadamente menos que o objeto."""
@@ -196,6 +199,7 @@ def build_assignments(
                     criteria=list(
                         (criteria_by_case or {}).get(case_id, criteria or [])
                     ),
+                    is_retest=eh_reteste,
                 )
             )
 

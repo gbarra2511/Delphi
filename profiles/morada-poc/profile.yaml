@@ -5,8 +5,10 @@ design: comparison
 # controle de identidade, este perfil espera que sejam pesos distintos.
 model_keys: [a, b]
 
-# A demonstracao inteira cabe em 15 minutos: duas geracoes, duas chamadas do
-# Judge (ordens AB e BA) e uma escolha humana cega.
+# A bateria curta cobre oito comportamentos da PoC. Sem Judge, sao dezesseis
+# geracoes locais e oito pares humanos primarios. A fila acrescenta um reteste
+# cego para medir consistencia. O Judge continua opcional; se habilitado,
+# acrescenta duas chamadas por par (ordens AB e BA).
 n_samples: 1
 base_seed: 20260904
 swap: true

@@ -1,6 +1,10 @@
 import pytest
 
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
+from delphi_app.conversation_intent import (
+    explicit_search_state,
+    should_search_properties,
+)
 from delphi_app.orchestrator import Orchestrator, build_messages
 from delphi_app.runtime.base import (
     DoneEvent,
@@ -11,6 +15,8 @@ from delphi_app.runtime.base import (
     ToolResultEvent,
 )
 from delphi_app.tools.registry import ToolRegistry
+from delphi_app.tools.execution import ToolExecutionRouter
+from delphi_app.tools.registry import ToolDefinition
 from tests.fakes import FakeRuntime, RecordedCall
 
 MODEL_A = ModelSpec(key="a", label="A", ollama_name="morada-base", gguf_path="/tmp/a.gguf")
@@ -25,7 +31,8 @@ def _config() -> AppConfig:
 
 def test_build_messages_puts_system_first():
     msgs = build_messages("sou o sistema", [], "oi")
-    assert msgs[0] == {"role": "system", "content": "sou o sistema"}
+    assert msgs[0]["role"] == "system"
+    assert msgs[0]["content"].startswith("sou o sistema\n\n")
     assert msgs[-1] == {"role": "user", "content": "oi"}
 
 
@@ -35,7 +42,36 @@ def test_build_messages_preserves_history_order():
         {"role": "assistant", "content": "resposta"},
     ]
     msgs = build_messages("sys", history, "segunda")
-    assert [m["content"] for m in msgs] == ["sys", "primeira", "resposta", "segunda"]
+    conversational = [m for m in msgs if m["role"] != "system"]
+    assert [m["content"] for m in conversational] == ["primeira", "resposta", "segunda"]
+
+
+def test_build_messages_carries_explicit_search_slots_across_short_followups():
+    history = [
+        {"role": "user", "content": "me mostre imóveis em São Paulo"},
+        {"role": "assistant", "content": "Você quer comprar ou alugar?"},
+    ]
+
+    msgs = build_messages("sys", history, "comprar")
+
+    state = msgs[0]["content"]
+    assert "city=são paulo" in state
+    assert "purpose=sale" in state
+    assert "não peça que o cliente os repita" in state
+
+
+def test_latest_explicit_city_replaces_the_previous_city():
+    history = [
+        {"role": "user", "content": "quero comprar em BH"},
+        {"role": "assistant", "content": "certo"},
+    ]
+
+    msgs = build_messages("sys", history, "agora procure em São Paulo")
+
+    state = msgs[0]["content"]
+    assert "city=são paulo" in state
+    assert "city=belo horizonte" not in state
+    assert "purpose=sale" in state
 
 
 async def test_single_target_streams_only_that_model():
@@ -116,6 +152,134 @@ async def test_tools_are_sent_when_registry_has_active_tools():
         pass
     names = {s["function"]["name"] for s in rt.calls[0].tools}
     assert "searchPlans" in names
+
+
+async def test_complete_search_followup_is_executed_for_both_models():
+    class Catalog:
+        def __init__(self):
+            self.calls = []
+
+        async def run(self, arguments):
+            self.calls.append(arguments)
+            return {
+                "properties": [
+                    {
+                        "property_id": "sp-1",
+                        "city": "São Paulo",
+                        "purpose": "sale",
+                        "price_brl": 400_000,
+                    }
+                ]
+            }
+
+    registry = ToolRegistry()
+    for definition in list(registry.list()):
+        registry.delete(definition.name)
+    registry.upsert(
+        ToolDefinition(
+            name="search_properties",
+            description="Search",
+            parameters={},
+            mock_result={},
+            requires_catalog=True,
+            catalog_operation="search",
+        )
+    )
+    catalog = Catalog()
+    runtime = FakeRuntime(scripts={"a": ["A"], "b": ["B"]})
+    orchestrator = Orchestrator(
+        runtime,
+        _config(),
+        registry,
+        ToolExecutionRouter(
+            registry,
+            catalog_executors={"search": catalog},
+        ),
+    )
+    history = [
+        {"role": "user", "content": "me mostre imóveis em São Paulo"},
+        {"role": "assistant", "content": "Você quer comprar ou alugar?"},
+    ]
+
+    events = [
+        event
+        async for event in orchestrator.run_turn(
+            "comprar", ["a", "b"], history, seed=7
+        )
+    ]
+
+    calls = [event for event in events if isinstance(event, ToolCallEvent)]
+    results = [event for event in events if isinstance(event, ToolResultEvent)]
+    assert [(event.model_key, event.arguments) for event in calls] == [
+        ("a", {"city": "são paulo", "purpose": "sale"}),
+        ("b", {"city": "são paulo", "purpose": "sale"}),
+    ]
+    assert len(results) == 2
+    assert catalog.calls == [
+        {"city": "São Paulo", "purpose": "sale"},
+        {"city": "São Paulo", "purpose": "sale"},
+    ]
+    assert all(
+        any(message["role"] == "tool" and "sp-1" in message["content"] for message in call.messages)
+        for call in runtime.calls
+    )
+    assert all(call.tools is None for call in runtime.calls)
+
+
+def test_explicit_neighborhood_is_kept_in_automatic_search_state():
+    msgs = build_messages(
+        "sys",
+        [{"role": "user", "content": "quais você tem em BH?"}],
+        "comprar no barro Savassi",
+    )
+
+    assert "neighborhood=savassi" in msgs[0]["content"]
+
+
+def test_purchase_with_neighborhood_completes_the_existing_search_request():
+    history = [
+        {"role": "user", "content": "quero agendar uma visita no imóvel x em bh"},
+        {"role": "assistant", "content": "qual imóvel?"},
+        {"role": "user", "content": "quais você tem?"},
+        {"role": "assistant", "content": "quer comprar ou alugar?"},
+    ]
+
+    assert should_search_properties(history, "comprar no barro Savassi") is True
+
+
+def test_new_city_clears_a_neighborhood_from_the_previous_city():
+    history = [
+        {"role": "user", "content": "quero comprar em BH"},
+        {"role": "assistant", "content": "qual bairro?"},
+        {"role": "user", "content": "no bairro Savassi"},
+        {"role": "assistant", "content": "encontrei opções"},
+    ]
+
+    assert explicit_search_state(history, "agora mostre imóveis em São Paulo") == {
+        "city": "são paulo",
+        "purpose": "sale",
+    }
+
+
+async def test_property_details_followup_does_not_repeat_the_search():
+    registry = ToolRegistry()
+    runtime = FakeRuntime(scripts={"a": ["detalhes"]})
+    orchestrator = Orchestrator(runtime, _config(), registry)
+    history = [
+        {"role": "user", "content": "imóveis em São Paulo"},
+        {"role": "assistant", "content": "comprar ou alugar?"},
+        {"role": "user", "content": "comprar"},
+        {"role": "assistant", "content": "encontrei opções"},
+    ]
+
+    events = [
+        event
+        async for event in orchestrator.run_turn(
+            "mostre os detalhes da primeira opção", ["a"], history, seed=8
+        )
+    ]
+
+    assert not any(isinstance(event, ToolCallEvent) for event in events)
 
 
 async def test_no_tools_sent_when_all_disabled():

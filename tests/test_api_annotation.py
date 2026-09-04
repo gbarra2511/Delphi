@@ -211,6 +211,45 @@ def test_the_screen_cannot_see_whether_a_pair_is_a_retest(client):
     assert "retest" not in str(corpo).lower()
 
 
+def test_retest_is_served_and_recorded_without_being_revealed(runs):
+    """O par repetido mede confiabilidade; ele nao pode sumir com o original."""
+    app = FastAPI()
+    app.include_router(
+        create_annotation_router(
+            runs,
+            annotators=["ana"],
+            seed=1,
+            retest_fraction=0.5,
+        )
+    )
+    cliente = TestClient(app)
+
+    totais = set()
+    for _ in range(4):  # 3 pares + floor(3 * 0.5) reteste
+        corpo = cliente.get(
+            "/api/annotate/r1/next", params={"annotator": "ana"}
+        ).json()
+        assert corpo["done"] is False
+        assert "retest" not in str(corpo).lower()
+        totais.add(corpo["total"])
+        resposta = cliente.post(
+            "/api/annotate/r1/submit",
+            json={
+                "assignment_id": corpo["assignment"]["assignment_id"],
+                "winner": "empate",
+            },
+        )
+        assert resposta.status_code == 200
+
+    fim = cliente.get(
+        "/api/annotate/r1/next", params={"annotator": "ana"}
+    ).json()
+    assert totais == {4}
+    assert fim == {"done": True, "completed": 4, "total": 4}
+    anotacoes = RunStore.open(runs / "r1").read_annotations()
+    assert sum(a.is_retest for a in anotacoes) == 1
+
+
 def test_submitting_lands_in_the_run(client, runs):
     corpo = client.get("/api/annotate/r1/next", params={"annotator": "ana"}).json()
     resposta = client.post(
@@ -382,6 +421,67 @@ def test_the_annotation_routes_are_mounted_on_the_real_app(tmp_path):
     assert "/api/annotate/runs" in caminhos
     assert "/api/annotate/{run_id}/next" in caminhos
     assert "/api/annotate/{run_id}/submit" in caminhos
+
+
+def test_runs_are_listed_newest_first(runs):
+    """Depois de importar perguntas, a rodada nova deve ser a selecao padrao.
+
+    A interface usa o primeiro item quando ainda nao ha run na URL. A ordem
+    crescente anterior reabria a demo velha de um par e fazia o lote recem
+    gerado parecer ausente.
+    """
+    for run_id, criado_em in (
+        ("antigo", "2026-09-01T10:00:00+00:00"),
+        ("novo", "2026-09-03T10:00:00+00:00"),
+    ):
+        store = RunStore.create(runs, run_id)
+        store.freeze_cases(
+            [
+                CaseRecord(
+                    id="c1",
+                    title="t",
+                    message="m",
+                    axis="conversational",
+                    cluster_id="k",
+                )
+            ]
+        )
+        for modelo in ("a", "b"):
+            store.append_sample(
+                Sample(
+                    case_id="c1",
+                    model_key=modelo,
+                    index=0,
+                    seed=1,
+                    text=f"resp {modelo}",
+                )
+            )
+        store.write_manifest(
+            RunManifest(
+                run_id=run_id,
+                created_at=criado_em,
+                quick=True,
+                models=[
+                    ModelFingerprint("a", "A", "a", "/a", "aa"),
+                    ModelFingerprint("b", "B", "b", "/b", "bb"),
+                ],
+                generation={"n_samples": 1},
+                battery_sha256="battery",
+                profile_sha256="profile",
+                contamination={"checked_against": 1},
+                git_sha="git",
+                git_dirty=False,
+                platform={"os": "test"},
+                acceleration={"using_gpu": True},
+                protocol={"gold_fraction": 1.0},
+            )
+        )
+
+    app = FastAPI()
+    app.include_router(create_annotation_router(runs, annotators=["ana"], seed=1))
+    ids = [item["run_id"] for item in TestClient(app).get("/api/annotate/runs").json()]
+
+    assert ids.index("novo") < ids.index("antigo")
 
 
 def test_any_annotator_name_is_accepted_by_default(tmp_path):

@@ -236,7 +236,7 @@ export function Annotate({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto pb-40 pt-5">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-8 pt-5">
         <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
           {/* A mensagem do cliente, no mesmo vocabulário da arena: balão
               escuro alinhado à direita = foi o usuário que disse. */}
@@ -270,7 +270,13 @@ export function Annotate({
             <Resposta posicao="second" texto={assignment.second} />
           </div>
 
-          <DataCard className="sticky bottom-3 z-10 shadow-lg dark:shadow-dark-sm">
+          {/* A decisao vem depois das duas respostas no fluxo do documento.
+              Este painel ja foi `sticky bottom-*`; como ele pode crescer com
+              confianca, criterios e erros, em telas baixas acabava cobrindo as
+              respostas que a pessoa precisava comparar. Manter o formulario
+              no fluxo evita o overlay e tambem preserva a ordem de leitura e
+              de tabulacao. */}
+          <DataCard className="shadow-sm dark:shadow-dark-sm">
             <div className="space-y-5">
               <div>
                 <span className={LABEL}>{t.label.qualRespondeuMelhor}</span>

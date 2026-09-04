@@ -27,6 +27,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from delphi.battery import load_battery
 from delphi_app.api import create_app
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.ollama import AccelerationReport
@@ -144,6 +145,25 @@ def test_com_varios_perfis_a_leitura_nao_adivinha_qual(app):
     ]
     assert plano["profile"] is None
     assert plano["steps"] == []
+
+
+def test_a_bateria_da_poc_entrega_uma_fila_representativa():
+    """A PoC nao pode voltar silenciosamente a uma unica pergunta.
+
+    Um run antigo continua imutavel e pode ter um par; uma rodada NOVA do
+    perfil ao vivo precisa exercitar tanto fatos sustentados quanto limites e
+    transferencia humana.
+    """
+    casos = load_battery(RAIZ / "profiles" / "morada-poc" / "bateria.json")
+
+    assert len(casos) == 8
+    assert len({caso.id for caso in casos}) == 8
+    assert {caso.category for caso in casos} == {
+        "listing-and-price",
+        "grounding",
+        "human-handoff",
+    }
+    assert all(caso.expect.criteria for caso in casos)
 
 
 def test_o_juri_recusa_provedor_desconhecido_ANTES_de_gastar(app):

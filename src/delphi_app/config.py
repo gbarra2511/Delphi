@@ -25,12 +25,15 @@ class GenerationParams:
     top_p: float = 0.8
     top_k: int = 20
     num_ctx: int = DEFAULT_NUM_CTX
+    max_tokens: int = 768
     seed: int | None = None
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
 
     def __post_init__(self) -> None:
         if self.num_ctx <= 0:
             raise ValueError("num_ctx deve ser positivo")
+        if self.max_tokens <= 0:
+            raise ValueError("max_tokens deve ser positivo")
         if not 0.0 <= self.temperature <= 2.0:
             raise ValueError("temperature deve estar entre 0.0 e 2.0")
         if not 0.0 < self.top_p <= 1.0:
@@ -45,6 +48,7 @@ class GenerationParams:
             "top_p": self.top_p,
             "top_k": self.top_k,
             "num_ctx": self.num_ctx,
+            "num_predict": self.max_tokens,
         }
         if self.seed is not None:
             opts["seed"] = self.seed

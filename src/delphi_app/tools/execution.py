@@ -89,10 +89,17 @@ class ToolExecutionRouter:
             return {"error": "tool_disabled", "message": "Tool is disabled."}
 
         if definition.side_effect == "write" or definition.requires_catalog:
+            validated_arguments = arguments
+            if definition.requires_catalog and definition.catalog_operation == "search":
+                from delphi_app.tools.search_normalization import (
+                    normalize_search_arguments,
+                )
+
+                validated_arguments = normalize_search_arguments(arguments)
             try:
                 refused = self._registry.validate_call(
                     name,
-                    arguments,
+                    validated_arguments,
                     user_messages=user_messages,
                 )
             except Exception:  # noqa: BLE001 - guard tambem e fronteira de entrada
@@ -133,7 +140,14 @@ class ToolExecutionRouter:
             if executor is None:
                 return dict(_CATALOG_UNAVAILABLE)
             try:
-                return await executor.run(arguments)
+                executable_arguments = arguments
+                if operation == "search":
+                    from delphi_app.tools.search_normalization import (
+                        normalize_search_arguments,
+                    )
+
+                    executable_arguments = normalize_search_arguments(arguments)
+                return await executor.run(executable_arguments)
             except Exception:  # noqa: BLE001 - fronteira de capability
                 logger.exception("Catalog tool operation failed: %s", operation)
                 return dict(_CATALOG_UNAVAILABLE)

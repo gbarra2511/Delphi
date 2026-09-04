@@ -239,6 +239,15 @@ def create_annotation_router(
                     "quick": manifesto.quick,
                 }
             )
+        # A antessala escolhe o primeiro item quando a URL ainda nao carrega um
+        # run. Retornar em ordem alfabetica crescente fazia uma importacao nova
+        # parecer ter falhado: a tela continuava abrindo a rodada mais antiga,
+        # frequentemente a demo historica de um unico par. `created_at` faz
+        # parte do manifesto e `run_id` desempata artefatos antigos.
+        saida.sort(
+            key=lambda item: (item.get("created_at") or "", item["run_id"]),
+            reverse=True,
+        )
         return saida
 
     @router.get("/{run_id}/next")
@@ -255,8 +264,15 @@ def create_annotation_router(
         }
 
         fila = [a for a in _fila(run_id, _fila_de(annotator)) if a.annotator == annotator]
+        # Original e reteste sao duas unidades da fila. Comparar sempre contra
+        # `False` fazia o reteste desaparecer assim que o original era feito;
+        # pior, a fila ainda anunciava o total com o reteste, terminando em
+        # "8 de 9". A marca permanece somente no servidor — a tela continua
+        # cega quanto a qual item se repetiu.
         pendentes = [
-            a for a in fila if (a.case_id, a.sample_index, False) not in feitos
+            a
+            for a in fila
+            if (a.case_id, a.sample_index, a.is_retest) not in feitos
         ]
 
         if not pendentes:
@@ -311,7 +327,7 @@ def create_annotation_router(
                 scores=_unswap_scores(envio.scores, alvo.presented_order),
                 confidence=envio.confidence,
                 presented_order=alvo.presented_order,
-                is_retest=False,
+                is_retest=alvo.is_retest,
                 note=envio.note,
             )
         )
