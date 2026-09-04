@@ -120,7 +120,7 @@ const vazia = (): Resposta => ({ text: "", trace: [], streaming: true });
 const aplicaNaResposta = (
   t: Turno,
   stage: string | undefined,
-  muda: (r: Resposta) => Resposta,
+  muda: (r: Resposta) => Resposta
 ): Turno => {
   if (stage === "remote") return { ...t, remote: muda(t.remote ?? vazia()) };
   if (stage === "local") return { ...t, local: muda(t.local) };
@@ -131,7 +131,7 @@ const aplicaChamada = (
   t: Turno,
   stage: string | undefined,
   tool: string,
-  args?: Record<string, unknown>,
+  args?: Record<string, unknown>
 ): Turno =>
   aplicaNaResposta(t, stage, (r) => ({
     ...r,
@@ -142,7 +142,7 @@ const aplicaResultado = (
   t: Turno,
   stage: string | undefined,
   tool: string,
-  result: unknown,
+  result: unknown
 ): Turno =>
   aplicaNaResposta(t, stage, (r) => {
     const trace = r.trace.slice();
