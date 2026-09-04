@@ -152,6 +152,47 @@ class ToolUpsert(BaseModel):
     mock_result: dict | str = Field(default_factory=dict)
 
 
+def contexto_do_turno_de_relay(turno) -> tuple[str, list[dict]]:
+    """O texto ENTREGUE e o trace de ferramenta do turno, que nao sao do mesmo.
+
+    No Routing um turno tem ate duas respostas — 'local' e 'remote' — e
+    `delivered_by` diz qual o cliente leu. O texto tem de sair dessa, porque e
+    dela que o proximo turno e continuacao.
+
+    O TRACE nao. Hoje so o local tem ferramentas, entao um turno que escalou tem
+    o texto no remoto e a busca no local. Tirar o trace da resposta entregue
+    devolvia lista vazia, o workspace de catalogo nunca nascia, e o modelo
+    inventava `property_id` no turno seguinte — exatamente o defeito que este
+    caminho existe para corrigir. Foi encontrado rodando, nao lendo.
+
+    Entao o trace e a uniao, com o da entregue por ULTIMO:
+    `_latest_successful_search` varre de tras para frente, e assim a busca de
+    quem respondeu ganha quando os dois tiverem feito uma — que e o que
+    acontece quando o remoto tambem ganhar ferramentas.
+    """
+    respostas = list(getattr(turno, "answers", []) or [])
+    entregue = None
+    if getattr(turno, "delivered_by", None):
+        entregue = next(
+            (r for r in respostas if r.role == turno.delivered_by), None
+        )
+    if entregue is None:
+        # Turno que morreu antes de entregar ainda traz a busca que chegou a
+        # acontecer. Descartar perderia o workspace por causa de um erro de
+        # geracao.
+        entregue = respostas[0] if respostas else None
+
+    trace: list[dict] = []
+    for resposta in respostas:
+        if resposta is entregue:
+            continue
+        trace.extend(resposta.tool_calls or [])
+    if entregue is not None:
+        trace.extend(entregue.tool_calls or [])
+
+    return (entregue.text if entregue is not None else ""), trace
+
+
 def _historico(mensagens: list["MensagemDoHistorico"]) -> list[dict]:
     """De modelo validado para o dicionario que o orquestrador espera.
 
@@ -447,24 +488,11 @@ def create_app(
 
         snapshot = None
         for turn in turns:
-            entregue = None
-            if turn.delivered_by:
-                entregue = next(
-                    (r for r in turn.answers if r.role == turn.delivered_by), None
-                )
-            if entregue is None:
-                # Turno que morreu antes de entregar ainda traz a busca que o
-                # modelo chegou a fazer. Descartar perderia o workspace por
-                # causa de um erro de geracao.
-                entregue = turn.answers[0] if turn.answers else None
-            if entregue is None:
+            texto, trace = contexto_do_turno_de_relay(turn)
+            if not texto and not trace:
                 continue
             snapshot = context_policy.advance(
-                snapshot,
-                _CHAVE_DO_RELAY,
-                turn.question,
-                entregue.text,
-                entregue.tool_calls,
+                snapshot, _CHAVE_DO_RELAY, turn.question, texto, trace
             )
         return snapshot
 
