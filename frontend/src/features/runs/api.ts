@@ -278,9 +278,7 @@ async function analisarRun(
     const frames = buffer.split("\n\n");
     buffer = done ? "" : (frames.pop() ?? "");
     for (const frame of frames) {
-      const data = frame
-        .split("\n")
-        .find((line) => line.startsWith("data: "));
+      const data = frame.split("\n").find((line) => line.startsWith("data: "));
       if (!data) continue;
       const event = JSON.parse(data.slice(6)) as AnalysisEvent;
       onEvent(event);

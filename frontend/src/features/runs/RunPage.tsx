@@ -1054,8 +1054,6 @@ export function RunPage() {
   const detalhe = recurso.data;
   const { summary, report } = detalhe;
   const avisos = ressalvas(summary, t);
-  const contaminacaoChecada =
-    Number(detalhe.manifest.contamination.checked_against ?? 0) > 0;
 
   /*
    * `decision` GOVERNA o desenho da página, e a ausência dela é um estado
@@ -1181,7 +1179,7 @@ export function RunPage() {
               >
                 <AcaoDeAnalise
                   runId={summary.run_id}
-                  exploratory={!contaminacaoChecada || summary.quick}
+                  exploratory
                   aoConcluir={recurso.refresh}
                 />
               </EmptyState>
