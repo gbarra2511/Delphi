@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable
+from decimal import Decimal, InvalidOperation
 
 _CITY_ALIASES = {
     "belo horizonte": ("belo horizonte", "bh"),
@@ -42,6 +43,12 @@ _CIDADES_DO_CATALOGO: tuple[str, ...] = ()
 _PURPOSE_ALIASES = {
     "sale": ("comprar", "compra", "venda", "adquirir", "financiar"),
     "rent": ("alugar", "aluguel", "locacao", "locar"),
+}
+
+_PROPERTY_TYPE_ALIASES = {
+    "apartamento": ("apartamento", "apartamentos"),
+    "casa": ("casa", "casas"),
+    "cobertura": ("cobertura", "coberturas"),
 }
 
 _SEARCH_WORDS = (
@@ -130,8 +137,81 @@ def _mentions(text: str, phrase: str) -> bool:
     return bool(target) and bool(re.search(rf"(?<!\w){re.escape(target)}(?!\w)", words))
 
 
-def explicit_search_state(history: list[dict], message: str) -> dict[str, str]:
-    """Return only city/purpose values literally supported by user messages."""
+def _numero(raw: str) -> int | float | None:
+    """Converte numero escrito no formato brasileiro sem adivinhar unidade."""
+    try:
+        valor = Decimal(raw.replace(".", "").replace(",", "."))
+    except InvalidOperation:
+        return None
+    if not valor.is_finite() or valor < 0:
+        return None
+    return int(valor) if valor == valor.to_integral_value() else float(valor)
+
+
+def _intervalo(text: str, substantivo: str) -> tuple[str, int | float] | None:
+    """Extrai exato, minimo ou maximo somente quando a unidade esta explicita."""
+    numero = r"(\d+(?:[.,]\d+)?)"
+    minimo = re.search(
+        rf"\b(?:pelo menos|minimo(?: de)?|a partir de)\s+{numero}\s+{substantivo}\b",
+        text,
+    )
+    if minimo and (valor := _numero(minimo.group(1))) is not None:
+        return "min", valor
+    maximo = re.search(
+        rf"\b(?:ate|no maximo)\s+{numero}\s+{substantivo}\b", text
+    )
+    if maximo and (valor := _numero(maximo.group(1))) is not None:
+        return "max", valor
+    exato = re.search(rf"\b{numero}\s+{substantivo}\b", text)
+    if exato and (valor := _numero(exato.group(1))) is not None:
+        return "exact", valor
+    return None
+
+
+def _aplicar_intervalo(
+    state: dict[str, object],
+    resultado: tuple[str, int | float] | None,
+    *,
+    exact: str,
+    minimum: str,
+    maximum: str,
+) -> None:
+    if resultado is None:
+        return
+    tipo, valor = resultado
+    for chave in (exact, minimum, maximum):
+        state.pop(chave, None)
+    state[{"exact": exact, "min": minimum, "max": maximum}[tipo]] = valor
+
+
+def _orcamento_maximo(text: str) -> int | float | None:
+    """Reconhece teto monetario, mas nunca confunde quantidade com preco."""
+    encontrado = re.search(
+        r"\b(?P<rotulo>ate|no maximo|orcamento(?: maximo)?|preco maximo|valor maximo)"
+        r"(?:\s+de)?\s*(?P<moeda>r\s*\$\s*)?"
+        r"(?P<numero>\d[\d.]*(?:,\d+)?)\s*"
+        r"(?P<escala>milhoes?|milhao|mil)?\b",
+        text,
+    )
+    if encontrado is None:
+        return None
+    # "ate 3 opcoes" tem a mesma abertura de um teto, mas nao e dinheiro.
+    if not encontrado.group("moeda") and not encontrado.group("escala") and not any(
+        palavra in encontrado.group("rotulo")
+        for palavra in ("orcamento", "preco", "valor")
+    ):
+        return None
+    valor = _numero(encontrado.group("numero"))
+    if valor is None:
+        return None
+    escala = encontrado.group("escala") or ""
+    multiplicador = 1_000_000 if escala.startswith("milhao") else 1_000 if escala == "mil" else 1
+    total = Decimal(str(valor)) * multiplicador
+    return int(total) if total == total.to_integral_value() else float(total)
+
+
+def explicit_search_state(history: list[dict], message: str) -> dict[str, object]:
+    """Retorna somente filtros sustentados literalmente pelas falas do cliente."""
 
     user_messages = [
         str(item.get("content") or "")
@@ -139,7 +219,7 @@ def explicit_search_state(history: list[dict], message: str) -> dict[str, str]:
         if item.get("role") == "user"
     ]
     user_messages.append(message)
-    state: dict[str, str] = {}
+    state: dict[str, object] = {}
     for text in user_messages:
         mentioned_cities = [
             canonical
@@ -161,6 +241,52 @@ def explicit_search_state(history: list[dict], message: str) -> dict[str, str]:
             if any(_mentions(text, alias) for alias in aliases):
                 state["purpose"] = canonical
         normalized = _normalized(text)
+        for canonical, aliases in _PROPERTY_TYPE_ALIASES.items():
+            if any(_mentions(normalized, alias) for alias in aliases):
+                state["property_type"] = canonical
+
+        _aplicar_intervalo(
+            state,
+            _intervalo(normalized, "quartos?"),
+            exact="bedrooms",
+            minimum="min_bedrooms",
+            maximum="max_bedrooms",
+        )
+        _aplicar_intervalo(
+            state,
+            _intervalo(normalized, "banheiros?"),
+            exact="bathrooms",
+            minimum="min_bathrooms",
+            maximum="max_bathrooms",
+        )
+        _aplicar_intervalo(
+            state,
+            _intervalo(normalized, "vagas?"),
+            exact="parking_spaces",
+            minimum="min_parking_spaces",
+            maximum="max_parking_spaces",
+        )
+        _aplicar_intervalo(
+            state,
+            _intervalo(normalized, "m2"),
+            exact="area_m2",
+            minimum="min_area_m2",
+            maximum="max_area_m2",
+        )
+
+        if (orcamento := _orcamento_maximo(normalized)) is not None:
+            state.pop("price_brl", None)
+            state.pop("min_price_brl", None)
+            state["max_price_brl"] = orcamento
+
+        limite = re.search(
+            r"\b(?:mostre|liste|traga|quero|exiba)\s+(?:ate\s+)?(\d+)\s+"
+            r"(?:opcoes|resultados|imoveis|apartamentos|casas)\b",
+            normalized,
+        )
+        if limite is not None and 1 <= int(limite.group(1)) <= 20:
+            state["limit"] = int(limite.group(1))
+
         neighborhood = re.search(
             r"\b(?:no|na)\s+(?:bairro|barro)\s+(.+?)"
             r"(?=\s+(?:com|por|ate|de)\b|[,.;!?]|$)",
