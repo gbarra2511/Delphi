@@ -10,6 +10,8 @@ passa e nao protege de nada.
 """
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -180,6 +182,45 @@ def test_o_ajuste_e_lembrado_entre_chamadas(backend, monkeypatch):
 
     assert len(transporte.corpos) == 3
     assert transporte.corpos[2]["max_completion_tokens"] == 2000
+
+
+def test_duas_chamadas_paralelas_retentam_o_mesmo_ajuste(backend, monkeypatch):
+    """O juri com swap envia duas ordens ao mesmo backend em paralelo.
+
+    As duas podem receber o mesmo 400 antes de qualquer thread registrar o
+    ajuste. A segunda nao pode transformar essa corrida numa abstencao.
+    """
+    barreira = threading.Barrier(2)
+    original = _ajuste_para
+
+    def ajuste_sincronizado(erro):
+        resultado = original(erro)
+        barreira.wait(timeout=2)
+        return resultado
+
+    def transporte(url, *, json=None, headers=None, timeout=None):
+        if "max_tokens" in json:
+            return httpx.Response(
+                400,
+                text=ERRO_MAX_TOKENS,
+                request=httpx.Request("POST", url),
+            )
+        return httpx.Response(
+            200,
+            text=json_module.dumps(RESPOSTA_OK),
+            request=httpx.Request("POST", url),
+        )
+
+    # Evita sombrear o modulo `json` pelo parametro exigido por `httpx.post`.
+    json_module = json
+    monkeypatch.setattr("delphi.backends._ajuste_para", ajuste_sincronizado)
+    monkeypatch.setattr(httpx, "post", transporte)
+
+    corpo = {"model": "m", "max_tokens": 2000}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        resultados = list(pool.map(backend._post, (corpo, corpo)))
+
+    assert resultados == [RESPOSTA_OK, RESPOSTA_OK]
 
 
 def test_400_que_nao_sabemos_ajustar_sobe_com_o_corpo(backend, monkeypatch):

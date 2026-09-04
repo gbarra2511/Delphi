@@ -585,10 +585,14 @@ class OpenAICompatBackend:
             if resp.status_code != 400:
                 break
             ajuste = _ajuste_para(resp.text)
-            if ajuste is None or ajuste in self._ajustes:
-                # Ou nao sabemos ajustar, ou ja tentamos este e o provedor
-                # continua recusando. Nos dois casos o 400 e real: sobe.
+            if ajuste is None:
+                # Nao sabemos ajustar este 400: ele e um erro real e sobe.
                 break
+            # `add` e idempotente de proposito. No juri com swap, duas threads
+            # podem receber a mesma recusa antes de uma delas registrar o
+            # ajuste. A segunda precisa repetir com o estado compartilhado, e
+            # nao transformar a corrida numa abstencao. O limite do `for`
+            # continua impedindo laco caso o provedor repita a recusa.
             self._ajustes.add(ajuste)
 
         if resp.status_code in (401, 403):
