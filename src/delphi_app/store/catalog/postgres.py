@@ -59,6 +59,23 @@ def _brl_to_centavos(value: int | float | Decimal) -> int:
     return int(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) * 100)
 
 
+def _clausula_de_ordenacao(*, prefer_with_media: bool) -> str:
+    """A ordem dos resultados da busca.
+
+    `media_count` era o PRIMEIRO criterio. Com 6 imoveis fotografados em 656 ele
+    quase nunca desempata, e quando desempata sobe justamente o anuncio
+    comercial — que e o que a plateia via primeiro. Foto continua valendo, so
+    que como desempate depois do preco.
+
+    `p.id ASC` fecha a ordem sempre: sem ele o Postgres pode devolver ordens
+    diferentes para a mesma busca, e a lista mudaria sozinha entre dois turnos.
+    """
+    # `media_count` e o alias da subconsulta em `_SEARCH_COLUMNS`, nao uma coluna
+    # de `catalog_properties`; por isso ele nao recebe o prefixo `p.`.
+    media = ", media_count DESC" if prefer_with_media else ""
+    return f"p.quality_score DESC, p.price_centavos ASC{media}, p.id ASC"
+
+
 def _build_search_query(filters: SearchFilters) -> tuple[str, tuple]:
     """Monta SQL parametrizado; somente nomes de colunas controlados viram SQL."""
     predicates = ["p.transaction_type = %s"]
@@ -102,7 +119,6 @@ def _build_search_query(filters: SearchFilters) -> tuple[str, tuple]:
     if has_price_filter:
         predicates.append("p.price_centavos > 0")
 
-    media_order = "media_count DESC, " if filters.prefer_with_media else ""
     params.append(filters.limit + 1)
     sql = f"""
         WITH active_snapshot AS (
@@ -112,7 +128,7 @@ def _build_search_query(filters: SearchFilters) -> tuple[str, tuple]:
         FROM catalog_properties p
         JOIN active_snapshot s ON s.id = p.snapshot_id
         WHERE {' AND '.join(predicates)}
-        ORDER BY {media_order}p.quality_score DESC, p.price_centavos ASC, p.id ASC
+        ORDER BY {_clausula_de_ordenacao(prefer_with_media=filters.prefer_with_media)}
         LIMIT %s
     """
     return sql, tuple(params)
