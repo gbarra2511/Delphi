@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- A mesma marca da navegacao, dentro do mesmo ladrilho claro. O caminho
+       versionado existe porque o Chrome conserva favicons antigos por origem. -->
+  <rect x="1" y="1" width="30" height="30" rx="6" fill="#F7F8FB"/>
+  <g fill="#0E131F" stroke="#0E131F">
+    <circle cx="7.6" cy="17.4" r="1.75"/>
+    <circle cx="10.4" cy="12.6" r="1.75"/>
+    <circle cx="16" cy="10.9" r="1.75"/>
+    <circle cx="21.6" cy="12.6" r="1.75"/>
+    <circle cx="24.4" cy="17.4" r="1.75"/>
+    <path d="M9.5 23h13" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M9.5 20.9v4.2M22.5 20.9v4.2" stroke-width="2.1" stroke-linecap="round"/>
+    <circle cx="16" cy="23" r="2.7"/>
+  </g>
+</svg>

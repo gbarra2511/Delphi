@@ -1609,3 +1609,15 @@ def test_todo_link_interno_aponta_para_uma_rota_que_existe():
     assert not quebrados, "link interno para rota inexistente: " + "; ".join(
         sorted(quebrados)
     )
+
+
+def test_o_favicon_usa_a_marca_do_delphi_e_um_caminho_versionado():
+    """O Chrome guarda favicon por URL por muito tempo, inclusive no localhost."""
+    html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+    caminho = ROOT / "frontend" / "public" / "delphi-favicon-v3.svg"
+
+    assert '/static/delphi-favicon-v3.svg' in html
+    assert caminho.is_file()
+    svg = caminho.read_text(encoding="utf-8")
+    assert 'rx="6"' in svg, "falta o ladrilho arredondado da marca"
+    assert svg.count("<circle") == 6, "a marca perdeu os cinco assentos ou o ponto"
