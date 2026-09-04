@@ -980,7 +980,16 @@ def create_app(
             "model": info.model,
             "substituted": info.substituiu,
             "available": info.backend is not None,
-            "price_matches_answerer": mesma_familia,
+            #: `True` quando o preco descreve quem respondeu, `False` quando
+            #: descreve outro fornecedor, `None` quando o perfil nao afirma
+            #: preco nenhum.
+            #:
+            #: Os tres sao diferentes: `False` e um aviso ("nao vou tratar isso
+            #: como custo desta resposta"), `None` e silencio. Colapsar os dois
+            #: faria a tela avisar sobre um preco que ninguem declarou.
+            "price_matches_answerer": (
+                None if perfil.remote.price is None else mesma_familia
+            ),
         }
 
     @app.get("/api/relay/status")

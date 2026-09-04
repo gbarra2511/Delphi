@@ -49,7 +49,15 @@ export type RelayStatus = {
      * economia com números de um provedor que não atendeu. Entre deployments do
      * mesmo modelo (Claude API e Foundry) o modelo é o mesmo e ela vale.
      */
-    price_matches_answerer: boolean;
+    /**
+     * `true` quando o preço descreve quem respondeu, `false` quando descreve
+     * outro fornecedor, `null` quando o perfil não afirma preço nenhum.
+     *
+     * Os três são diferentes: `false` é um aviso, `null` é silêncio. Testar por
+     * falsidade colapsaria os dois e faria a tela avisar sobre um preço que
+     * ninguém declarou.
+     */
+    price_matches_answerer: boolean | null;
     price: {
       input_per_mtok: number;
       output_per_mtok: number;

@@ -284,7 +284,7 @@ export function RelayPage() {
       error ||
       (pronto && !pronto.remote) ||
       pronto?.remote?.substituted ||
-      (pronto?.remote && !pronto.remote.price_matches_answerer) ? (
+      pronto?.remote?.price_matches_answerer === false ? (
         <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
           {/*
             OS DOIS AVISOS ESTAVAM CRAVADOS EM INGLÊS, com as chaves já escritas
@@ -320,7 +320,7 @@ export function RelayPage() {
               )}
             </Banner>
           )}
-          {pronto?.remote && !pronto.remote.price_matches_answerer && (
+          {pronto?.remote?.price_matches_answerer === false && (
             <Banner kind="warning">{t.relay.precoNaoComparavel}</Banner>
           )}
           {error && <Banner kind="error">{error}</Banner>}

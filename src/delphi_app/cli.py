@@ -1001,6 +1001,17 @@ def cmd_route(args) -> int:
     if profile.remote is None:
         return _fail("The profile declares no `remote`.")
 
+    # A curva de deferimento e sobre CUSTO por taxa de escalacao: sem tabela de
+    # preco nao ha eixo vertical. O perfil pode declarar destino sem afirmar
+    # custo — e valido para rotear ao vivo —, e este comando e o unico lugar em
+    # que a ausencia impede o trabalho, entao e aqui que ela e dita.
+    if profile.remote.price is None:
+        return _fail(
+            "The profile's `remote` declares no `price`, and the deferral curve "
+            "reports cost saved per escalation rate. Add `price` with "
+            "input_per_mtok, output_per_mtok, source and retrieved_at."
+        )
+
     local_key = args.local or profile.model_keys[0]
     remote_key = profile.remote.key
 

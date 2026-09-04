@@ -77,15 +77,27 @@ class RemoteTarget:
     #: preferencia quando da e cai no que existe quando nao, dizendo qual foi.
     backend: str | None
     model: str
-    price: PriceTable
+    #: `None` quando o perfil declara destino sem AFIRMAR custo.
+    #:
+    #: Ter destino remoto e saber quanto ele custa sao dois fatos. Exigir os dois
+    #: juntos obrigava quem nao vai reportar economia a omitir `remote` — e ai a
+    #: tela avisa "nenhum destino remoto disponivel" sobre uma configuracao
+    #: correta. A regra de procedencia continua valendo para quem afirma: preco
+    #: AUSENTE e permitido, preco INCOMPLETO nao.
+    price: PriceTable | None
 
     def to_dict(self) -> dict:
-        return {
+        dados = {
             "key": self.key,
             "backend": self.backend,
             "model": self.model,
-            "price": self.price.to_dict(),
         }
+        # A chave SOME em vez de virar `null`: a tela distingue "sem afirmacao de
+        # custo" de "custo zero", e emitir nulo faria a segunda leitura parecer
+        # possivel.
+        if self.price is not None:
+            dados["price"] = self.price.to_dict()
+        return dados
 
 
 @dataclass(frozen=True)
@@ -264,7 +276,19 @@ def _parse_remote(bruto) -> RemoteTarget | None:
     """
     if not bruto:
         return None
+
     preco = bruto.get("price") or {}
+    if not preco:
+        # Sem bloco de preco: o perfil declara o destino e NAO afirma custo. A
+        # tela deixa de reportar economia, que e o comportamento honesto — o
+        # contrario seria exigir um numero so para poder rotear.
+        return RemoteTarget(
+            key=bruto.get("key", "remoto"),
+            backend=bruto.get("backend") or None,
+            model=bruto.get("model", ""),
+            price=None,
+        )
+
     faltando = [c for c in ("input_per_mtok", "output_per_mtok", "source", "retrieved_at")
                 if not preco.get(c)]
     if faltando:
@@ -273,7 +297,8 @@ def _parse_remote(bruto) -> RemoteTarget | None:
             + ", ".join(("input_per_mtok", "output_per_mtok", "source", "retrieved_at"))
             + f". Missing: {', '.join(faltando)}.\n"
             "Prices change; without a source and a date the reported cost is not "
-            "verifiable."
+            "verifiable. Omit `price` entirely to declare the destination "
+            "without claiming a cost."
         )
     try:
         tabela = PriceTable(

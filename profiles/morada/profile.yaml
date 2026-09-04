@@ -166,7 +166,25 @@ duplicate_threshold: 0.8
 # Annotate). Gold set e bateria sao disjuntos no nivel de CONVERSA.
 gold_fraction: 0.25
 
-# Sem destino `remote`: este perfil e so para gerar + julgar + rotular as
-# perguntas na tela Annotate. Se um dia quiser medir roteamento local/remoto
-# (comandos `label`/`remote`/`route`), adicione um bloco `remote:` igual ao
-# de profiles/delphi/profile.yaml, com preco, fonte e data reais.
+# O destino remoto do roteamento.
+#
+# Declara o que ESTA MAQUINA de fato tem. O perfil `delphi` pede `anthropic`, e
+# numa maquina com credencial do Foundry/OpenAI `resolver_remoto` substitui e a
+# tela avisa duas vezes — "o perfil pediu anthropic mas quem responde e outro" e
+# "o preco salvo e de outro fornecedor, nao vou tratar como custo desta
+# resposta". Os dois avisos estao certos e sao ruido numa demonstracao: a
+# resposta e declarar a verdade aqui, nao silenciar o aviso.
+#
+# `price` descreve o modelo DECLARADO. Quando ele e da familia de quem
+# respondeu, `deferral.py` pode calcular a economia; quando nao e, a tela
+# recusa o numero em vez de somar precos de fornecedores diferentes.
+#
+# A CREDENCIAL sai do ambiente, nunca deste arquivo.
+# SEM `price`: este perfil declara o destino e nao afirma custo. A tela roteia e
+# deixa de reportar economia — o contrario seria colocar um numero inventado no
+# palco. Para medir a curva de deferimento (`delphi deferral`), acrescente
+# `price` com input_per_mtok, output_per_mtok, source e retrieved_at reais.
+remote:
+  key: remoto
+  backend: foundry-openai
+  model: gpt-5.6-sol
