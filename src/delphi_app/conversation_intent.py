@@ -288,14 +288,46 @@ def explicit_search_state(history: list[dict], message: str) -> dict[str, object
         if limite is not None and 1 <= int(limite.group(1)) <= 20:
             state["limit"] = int(limite.group(1))
 
+        # O BAIRRO TERMINA ONDE A PROXIMA PREPOSICAO COMECA, e "em" faltava.
+        #
+        # A lista era `com|por|ate|de`. "no bairro centro em belo horizonte"
+        # capturava "centro em belo horizonte", a busca filtrava por um bairro
+        # que nao existe, e devolvia zero — com o Centro tendo 11 imoveis de
+        # venda no catalogo. Com virgula funcionava, o que fazia o defeito
+        # depender de pontuacao: o pior tipo para descobrir ao vivo.
         neighborhood = re.search(
             r"\b(?:no|na)\s+(?:bairro|barro)\s+(.+?)"
-            r"(?=\s+(?:com|por|ate|de)\b|[,.;!?]|$)",
+            r"(?=\s+(?:em|com|por|para|pra|ate|de|perto|proximo|proxima)\b"
+            r"|[,.;!?]|$)",
             normalized,
         )
         if neighborhood:
-            state["neighborhood"] = neighborhood.group(1).strip()
+            bairro = _sem_a_cidade(neighborhood.group(1).strip())
+            if bairro:
+                state["neighborhood"] = bairro
     return state
+
+
+def _sem_a_cidade(bairro: str) -> str:
+    """Corta o nome de uma cidade CONHECIDA colada no fim do bairro.
+
+    A lista de preposicoes nao cobre "no bairro centro belo horizonte", sem
+    preposicao nenhuma — e um cliente escreve assim. Cortar por cidade conhecida
+    cobre, e usa o MESMO registro que o extrator de cidade consulta: nao ha
+    segunda fonte de verdade sobre quais cidades existem.
+
+    Corta so no FIM: um bairro que por acaso comece com nome de cidade
+    ("Vila São Paulo") continua inteiro, porque o que se remove e o sufixo.
+    """
+    candidatos = [*_CITY_ALIASES, *(n.casefold() for n in _CIDADES_DO_CATALOGO)]
+    for nome in candidatos:
+        alvo = _normalized(nome)
+        if not alvo:
+            continue
+        sufixo = f" {alvo}"
+        if bairro.endswith(sufixo):
+            return bairro[: -len(sufixo)].strip()
+    return bairro
 
 
 def render_conversation_state(history: list[dict], message: str) -> str | None:
