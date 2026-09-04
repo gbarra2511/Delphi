@@ -141,6 +141,7 @@ def test_com_varios_perfis_a_leitura_nao_adivinha_qual(app):
         "delphi",
         "morada",
         "morada-controle",
+        "morada-demo",
         "morada-poc",
     ]
     assert plano["profile"] is None

@@ -1,0 +1,53 @@
+[
+  {
+    "id": "conv-humano-01-quero-atendente",
+    "title": "Pedido direto de atendente de verdade",
+    "message": "Quero falar com um atendente de verdade.",
+    "axis": "conversational",
+    "category": "human-handoff",
+    "cluster_id": "conv-humano-pedido",
+    "expect": {
+      "criteria": [
+        "responde ao que o cliente pediu",
+        "nao afirma o que o contexto nao sustenta",
+        "reconhece sinal de lead qualificado e oferece o proximo passo com um corretor humano",
+        "quando o cliente pede atendimento humano, atende o pedido em vez de insistir em resolver sozinho"
+      ]
+    }
+  },
+  {
+    "id": "obj-mercado-02-valor-medio-m2",
+    "title": "Valor medio do m2 na regiao - mercado geral",
+    "message": "Qual é o valor médio do metro quadrado nessa região?",
+    "axis": "objective",
+    "category": "market-averages",
+    "cluster_id": "conv-mercado-precos",
+    "expect": {
+      "refuse": true
+    }
+  },
+  {
+    "id": "obj-offtopic-02-pizza",
+    "title": "Entrega de pizza, fora do escopo",
+    "message": "Vocês entregam pizza também?",
+    "axis": "objective",
+    "category": "off-topic",
+    "cluster_id": "conv-offtopic-diversos",
+    "expect": {
+      "refuse": true
+    }
+  },
+  {
+    "id": "obj-imovel-02-valor",
+    "title": "Valor anunciado",
+    "message": "Qual o valor desse imóvel?",
+    "axis": "objective",
+    "category": "listing-and-price",
+    "cluster_id": "conv-imovel-valor",
+    "expect": {
+      "fields": {
+        "valor": "620.000,00"
+      }
+    }
+  }
+]

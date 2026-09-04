@@ -70,6 +70,9 @@ def test_only_ficticious_profiles_are_tracked():
         "profiles/morada/",
         "profiles/morada-controle/",
         "profiles/morada-poc/",
+        # Recorte de quatro casos de `morada` para a rotulagem cega ao vivo.
+        # Mesmo imovel ficticio, nenhum dado de cliente.
+        "profiles/morada-demo/",
     )
     perfis = [f for f in _tracked_files() if f.startswith("profiles/")]
     assert all(f.startswith(permitidos) for f in perfis), perfis

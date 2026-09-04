@@ -94,6 +94,10 @@ node_modules/
 #     identidade e a demonstracao curta; nao sustenta conclusao estatistica.
 #   - profiles/morada-poc/  um unico par ficticio para a demonstracao ao vivo;
 #     compara A e B e aceita um Judge individual opcional.
+#   - profiles/morada-demo/  quatro casos para a rotulagem cega ao vivo,
+#     recortados de profiles/morada. Mesmo imovel ficticio, nenhum dado de
+#     cliente; versionado porque um roteiro de demonstracao que so existe numa
+#     maquina nao e um roteiro.
 /profiles/*
 !/profiles/delphi/
 !/profiles/delphi/**
@@ -103,6 +107,8 @@ node_modules/
 !/profiles/morada-controle/**
 !/profiles/morada-poc/
 !/profiles/morada-poc/**
+!/profiles/morada-demo/
+!/profiles/morada-demo/**
 
 # Briefs para ferramenta de design, e rascunho de spec. Ficam fora do
 # versionamento: sao material de trabalho endereçado a um agente externo, com
