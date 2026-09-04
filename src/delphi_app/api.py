@@ -46,7 +46,12 @@ from delphi_app.store.leads.postgres import PgLeadRepository
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
 from delphi_app.tools.midias import aplicar_catalogo, digests_mostrados
-from delphi_app.tools.catalog import PropertyDetailsExecutor, PropertySearchExecutor
+from delphi_app.conversation_intent import registrar_cidades
+from delphi_app.tools.catalog import (
+    AvailableCitiesExecutor,
+    PropertyDetailsExecutor,
+    PropertySearchExecutor,
+)
 from delphi_app.tools.execution import (
     ToolExecutionContext,
     ToolExecutionRouter,
@@ -408,6 +413,11 @@ def create_app(
             catalog_executors = {
                 "search": PropertySearchExecutor(catalog),
                 "details": PropertyDetailsExecutor(catalog),
+                # "quais cidades voces tem?" e a pergunta que abre a conversa, e
+                # `search_properties` exige cidade e finalidade — sem esta
+                # ferramenta a pergunta nao tem resposta possivel e o modelo
+                # inventa uma lista de capitais. Aconteceu numa demonstracao.
+                "cities": AvailableCitiesExecutor(catalog),
             }
         return (
             ToolExecutionRouter(
@@ -532,6 +542,20 @@ def create_app(
         fora do ar, as ferramentas respondem sem digest — que e o comportamento
         de sempre, e e melhor que uma conversa que nao acontece.
         """
+        # As cidades que o extrator de estado reconhece saem do catalogo ATIVO,
+        # e nao de uma lista fixa. Pela mesma razao de a midia ser lida aqui: o
+        # catalogo pode ser reimportado com o servidor de pe, e uma lista
+        # resolvida no boot deixaria "quero em Manaus" sem cidade ate reiniciar.
+        database = _database()
+        if database is not None:
+            try:
+                linhas = await PgCatalogRepository(database).cities()
+                registrar_cidades(
+                    {str(l.get("city") or "") for l in linhas if isinstance(l, dict)}
+                )
+            except Exception as exc:  # noqa: BLE001 — a fronteira da persistencia
+                logger.warning("Cidades do catalogo nao registradas: %s", exc)
+
         alvo = store_runtime.assets() if store_runtime is not None else None
         if alvo is None:
             return
