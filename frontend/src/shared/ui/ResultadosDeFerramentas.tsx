@@ -104,8 +104,27 @@ function CartaoDeMidia({
 }) {
   const { t } = useIdioma();
   const titulo = midia.categoria ?? midia.arquivo ?? t.midias.midia;
-  const naoEImagem =
-    midia.mediaType !== undefined && !midia.mediaType.startsWith("image/");
+
+  /*
+   * `type` DO CATÁLOGO NÃO É MIME TYPE, e tratar como se fosse escondia todas
+   * as fotos.
+   *
+   * `property_media.tipo` vale `"foto"` — é o TIPO de mídia, vocabulário do
+   * catálogo. O MIME real vive no ativo (`image/jpeg`, `image/png`), e chega
+   * por `/api/assets/{sha}`, não aqui. A checagem antiga era
+   * `!mediaType.startsWith("image/")`, então `"foto"` dava "não é imagem": os
+   * quatro cartões de um imóvel viravam links "Open file", com o digest e a
+   * legenda corretos ao lado. O backend servia o JPEG com HTTP 200 o tempo
+   * todo.
+   *
+   * Agora só desiste da miniatura quando o valor é um MIME de verdade — tem
+   * barra — e não é de imagem. Tipo desconhecido TENTA a miniatura, porque
+   * `MiniaturaDeAtivo` já cai para "sem bytes" quando o `<img>` falha: errar
+   * para o lado de tentar mostra a foto quando ela existe, e não mostra nada
+   * pior quando não existe.
+   */
+  const pareceMime = midia.mediaType?.includes("/") ?? false;
+  const naoEImagem = pareceMime && !midia.mediaType!.startsWith("image/");
 
   return (
     <figure className="m-0 w-40 max-w-[72vw] min-w-0 flex-none snap-start overflow-hidden rounded-xl bg-sunken ring-1 ring-inset ring-[color:var(--border-default)]">
