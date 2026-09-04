@@ -26,18 +26,23 @@ import type { TEXTOS } from "../textos";
 export function Acoes({ t }: { t: (typeof TEXTOS)[keyof typeof TEXTOS] }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      <ActionLink
-        to="/start"
-        size="md"
-        iconAfter={<ChevronRightIcon size={15} />}
-      >
+      {/*
+        OS ÍCONES ESTAVAM TROCADOS ENTRE OS DOIS BOTÕES.
+        "Configuração guiada" levava a seta e "Entrar" levava o livro — o livro
+        é `DocsIcon`, e ele pertence ao passo a passo; a seta é o gesto de
+        entrar. Cada botão prometia o destino do outro.
+
+        A POSIÇÃO também segue o sentido: livro ANTES do texto, porque
+        classifica o que vem depois; seta DEPOIS, porque aponta para onde se vai.
+      */}
+      <ActionLink to="/start" size="md" icon={<DocsIcon size={15} />}>
         {t.docs}
       </ActionLink>
       <ActionLink
         to="/runs"
         variant="outline"
         size="md"
-        icon={<DocsIcon size={15} />}
+        iconAfter={<ChevronRightIcon size={15} />}
       >
         {t.entrar}
       </ActionLink>
