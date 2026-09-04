@@ -198,6 +198,7 @@ class ParsedCatalog:
     source_date_max: date
     warnings: tuple[str, ...] = field(default_factory=tuple)
     rejected_count: int = 0
+    sanity_rejected_count: int = 0
     condo_sanitized_count: int = 0
     description_null_count: int = 0
     url_null_count: int = 0

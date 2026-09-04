@@ -22,6 +22,36 @@ _REQUIRED_COLUMNS = frozenset(
     }
 )
 _PROPERTY_TYPES = frozenset({"apartamento", "casa", "cobertura", "outro"})
+#: Termos que identificam anuncio NAO residencial pelo titulo.
+#:
+#: O catalogo traz "Conjunto de Salas" e "Casa Comercial" com
+#: `property_type='casa'` e `bedrooms` nulo, e a origem perdeu
+#: `flag_commercial_or_land` (todas as 656 linhas vem `False`). O titulo e o
+#: unico campo que ainda carrega a informacao, entao e por ele que se filtra.
+_TITULO_COMERCIAL = re.compile(
+    r"\b(conjunto de salas?|sala comercial|salas? comerciais|casa comercial|"
+    r"pr[ée]dio comercial|loja|lojas|galp[ãa]o|dep[óo]sito|terreno|lote|"
+    r"pousada|hotel|fazenda|s[íi]tio|ch[áa]cara|garagem|vaga de garagem)\b",
+    re.IGNORECASE,
+)
+
+#: Area minima plausivel para um residencial com dois ou mais quartos.
+_AREA_MINIMA_MULTIQUARTO = Decimal("25")
+#: Acima disto, vaga de garagem em residencial e anuncio comercial disfarcado.
+_VAGAS_MAXIMAS = 8
+
+_MOTIVO_NAO_RESIDENCIAL = "commercial or non-residential listing"
+_MOTIVO_VAGAS_IMPLAUSIVEIS = "implausible parking count for a residential listing"
+_MOTIVO_AREA_IMPLAUSIVEL = "implausible area for the declared bedroom count"
+_MOTIVO_SEM_QUARTOS = "residential listing with no bedroom count"
+_MOTIVOS_SANIDADE = frozenset(
+    {
+        _MOTIVO_NAO_RESIDENCIAL,
+        _MOTIVO_VAGAS_IMPLAUSIVEIS,
+        _MOTIVO_AREA_IMPLAUSIVEL,
+        _MOTIVO_SEM_QUARTOS,
+    }
+)
 _TITLE_LOCATION = re.compile(
     r",\s*([^,]+?)\s+-\s*([^,]+),\s*([A-Z]{2})\s+-\s*\d",
     re.IGNORECASE,
@@ -32,6 +62,45 @@ _TITLE_NEIGHBORHOOD = re.compile(
 )
 _CONDO_FEE_MAX_CENTAVOS = 1_000_000
 _DESCRIPTION_MAX_LENGTH = 4_000
+
+
+def _linha_insegura(
+    title: str,
+    property_type: str,
+    area_m2: Decimal | None,
+    bedrooms: int | None,
+    parking_spaces: int | None,
+) -> str | None:
+    """O motivo para quarentenar a linha, ou `None` quando ela passa.
+
+    A origem perdeu as flags de qualidade, entao o criterio e recalculado aqui.
+    Funcao pura e separada do parser de proposito: ela e a regra que precisa de
+    teste, e testa-la atraves de um CSV inteiro esconderia qual clausula pegou
+    a linha.
+
+    **Dado AUSENTE nunca quarentena.** Area desconhecida e ignorancia, nao erro;
+    derrubar por ela tiraria do catalogo anuncio bom com preenchimento parcial.
+    """
+    if _TITULO_COMERCIAL.search(title or ""):
+        return _MOTIVO_NAO_RESIDENCIAL
+
+    if parking_spaces is not None and parking_spaces > _VAGAS_MAXIMAS:
+        return _MOTIVO_VAGAS_IMPLAUSIVEIS
+
+    if (
+        area_m2 is not None
+        and bedrooms is not None
+        and bedrooms >= 2
+        and area_m2 < _AREA_MINIMA_MULTIQUARTO
+    ):
+        return _MOTIVO_AREA_IMPLAUSIVEL
+
+    # Residencial sem quarto e, na pratica, anuncio comercial que escapou do
+    # titulo. `property_type='outro'` fica de fora: ele ja declara que nao sabe.
+    if property_type in {"apartamento", "casa", "cobertura"} and bedrooms is None:
+        return _MOTIVO_SEM_QUARTOS
+
+    return None
 
 
 def price_to_centavos(value: str | None) -> int:
@@ -71,7 +140,7 @@ def parse_csv(path: Path) -> ParsedCatalog:
     warnings: list[str] = []
     seen: set[str] = set()
     source_dates: list[date] = []
-    rejected = condo_sanitized = description_null = url_null = 0
+    rejected = sanity_rejected = condo_sanitized = description_null = url_null = 0
     location_corrected = city_corrected = state_corrected = neighborhood_corrected = 0
 
     for line_number, raw_row in enumerate(reader, start=2):
@@ -80,6 +149,9 @@ def parse_csv(path: Path) -> ParsedCatalog:
             source_dates.append(row_date)
         if quarantine is not None:
             rejected += 1
+            sanity_rejected += any(
+                quarantine.endswith(f"{motivo}.") for motivo in _MOTIVOS_SANIDADE
+            )
             warnings.append(quarantine)
             continue
         assert parsed is not None and row_date is not None
@@ -113,6 +185,7 @@ def parse_csv(path: Path) -> ParsedCatalog:
         rows=tuple(rows), csv_hash=digest,
         source_date_min=min(source_dates), source_date_max=max(source_dates),
         warnings=tuple(warnings), rejected_count=rejected,
+        sanity_rejected_count=sanity_rejected,
         condo_sanitized_count=condo_sanitized,
         description_null_count=description_null, url_null_count=url_null,
         location_corrected_count=location_corrected,
@@ -166,6 +239,21 @@ def _parse_row(
             f"Row {line_number}: title corrected {field} ({old!r} -> {new!r}); title is explicit."
         )
 
+    area_m2 = _optional_decimal(row.get("area_m2"), "area_m2", line_number)
+    bedrooms = _optional_integer(row.get("bedrooms"), "bedrooms", line_number)
+    parking_spaces = _optional_integer(
+        row.get("parking_spaces"), "parking_spaces", line_number
+    )
+    insegura = _linha_insegura(
+        title=title,
+        property_type=property_type,
+        area_m2=area_m2,
+        bedrooms=bedrooms,
+        parking_spaces=parking_spaces,
+    )
+    if insegura is not None:
+        return None, source_date, f"Row {line_number}: {insegura}."
+
     condo_fee_centavos, condo_was_sanitized = _sanitize_condo_fee(
         row.get("condo_fee_brl"), merge_key
     )
@@ -178,11 +266,11 @@ def _parse_row(
         neighborhood=neighborhood, title=title,
         quality_score=_decimal(row.get("_quality_score"), "_quality_score", line_number),
         url=_optional(row.get("url")),
-        area_m2=_optional_decimal(row.get("area_m2"), "area_m2", line_number),
-        bedrooms=_optional_integer(row.get("bedrooms"), "bedrooms", line_number),
+        area_m2=area_m2,
+        bedrooms=bedrooms,
         bathrooms=_optional_integer(row.get("bathrooms"), "bathrooms", line_number),
         suites=_optional_integer(row.get("suites"), "suites", line_number),
-        parking_spaces=_optional_integer(row.get("parking_spaces"), "parking_spaces", line_number),
+        parking_spaces=parking_spaces,
         condo_fee_centavos=condo_fee_centavos,
         iptu_centavos=price_to_centavos(row.get("iptu_brl")),
         description=_truncate(_optional(row.get("description")), _DESCRIPTION_MAX_LENGTH),
