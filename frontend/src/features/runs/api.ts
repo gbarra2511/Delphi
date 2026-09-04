@@ -237,10 +237,67 @@ export type RunDetail = {
   report: RunReport | null;
 };
 
+export type AnalysisEvent =
+  | {
+      type: "step";
+      name: "analyze";
+      argv: string[];
+      cost: "none";
+    }
+  | { type: "line"; step: "analyze"; text: string }
+  | {
+      type: "done";
+      ok: boolean;
+      failed_step: "analyze" | null;
+      run_id: string;
+    };
+
+async function analisarRun(
+  runId: string,
+  exploratory: boolean,
+  onEvent: (event: AnalysisEvent) => void
+): Promise<Extract<AnalysisEvent, { type: "done" }>> {
+  const response = await fetch("/api/study/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ run_id: runId, exploratory }),
+  });
+  if (!response.ok || !response.body) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(detail.detail ?? `HTTP ${response.status}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let doneEvent: Extract<AnalysisEvent, { type: "done" }> | null = null;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    const frames = buffer.split("\n\n");
+    buffer = done ? "" : (frames.pop() ?? "");
+    for (const frame of frames) {
+      const data = frame
+        .split("\n")
+        .find((line) => line.startsWith("data: "));
+      if (!data) continue;
+      const event = JSON.parse(data.slice(6)) as AnalysisEvent;
+      onEvent(event);
+      if (event.type === "done") doneEvent = event;
+    }
+    if (done) break;
+  }
+
+  if (!doneEvent) throw new Error("Analysis stream ended without a result.");
+  return doneEvent;
+}
+
 export const runsApi = {
   list: listarRuns,
   get: (runId: string) =>
     json<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`),
+  analyze: analisarRun,
 };
 
 /* ── Leitura de validade ───────────────────────────────────────────────────

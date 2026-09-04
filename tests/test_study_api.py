@@ -538,6 +538,74 @@ def test_nenhuma_credencial_atravessa_o_stream_do_estudo(perfis, monkeypatch):
     assert "[redigido]" in resp.text or "[redacted]" in resp.text
 
 
+# ── ANALISAR UMA RODADA EXISTENTE ─────────────────────────────────────────
+
+
+def test_analisar_run_existente_transmite_progresso_e_usa_o_cli(tmp_path):
+    """A tela dispara o MESMO `delphi analyze`, sem pedir um terminal."""
+    perfis = tmp_path / "profiles"
+    perfis.mkdir()
+    run = tmp_path / "runs" / "2026-09-04--demo"
+    run.mkdir(parents=True)
+    executados = []
+
+    def executor(argv, ao_sair=None, **kwargs):
+        executados.append((argv, kwargs))
+        yield "Analyzing 4 pairs"
+        if ao_sair:
+            ao_sair(0)
+
+    cliente = _app(perfis, executor=executor)
+    resp = cliente.post(
+        "/api/study/analyze",
+        json={"run_id": run.name, "exploratory": True},
+    )
+
+    assert resp.status_code == 200
+    eventos = [
+        json.loads(bloco[6:])
+        for bloco in resp.text.strip().split("\n\n")
+        if bloco.startswith("data: ")
+    ]
+    assert eventos[0] == {
+        "type": "step",
+        "name": "analyze",
+        "argv": ["delphi", "analyze", "--run", str(run), "--exploratory"],
+        "cost": "none",
+    }
+    assert eventos[1] == {
+        "type": "line",
+        "step": "analyze",
+        "text": "Analyzing 4 pairs",
+    }
+    assert eventos[-1] == {
+        "type": "done",
+        "ok": True,
+        "failed_step": None,
+        "run_id": run.name,
+    }
+    assert executados[0][1]["cwd"] == tmp_path
+
+
+@pytest.mark.parametrize("run_id", ["../fora", "a/b", r"a\b", ".oculto"])
+def test_analisar_run_recusa_travessia_antes_do_processo(tmp_path, run_id):
+    perfis = tmp_path / "profiles"
+    perfis.mkdir()
+    executado = []
+    cliente = _app(
+        perfis,
+        executor=lambda argv, **kwargs: executado.append((argv, kwargs)),
+    )
+
+    resp = cliente.post(
+        "/api/study/analyze",
+        json={"run_id": run_id, "exploratory": True},
+    )
+
+    assert resp.status_code == 400
+    assert executado == []
+
+
 # ── PREFLIGHT: tudo que impede, de uma vez, antes de gastar ────────────────
 
 

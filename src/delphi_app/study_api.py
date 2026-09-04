@@ -65,6 +65,7 @@ from pydantic import BaseModel, Field
 import yaml
 
 from delphi.run.store import RunStore
+from delphi_app.run_lookup import abrir_run
 
 #: O que cada passo consome. A tela pede autorizacao por natureza de custo, e
 #: nao um "ok" generico para tres coisas diferentes.
@@ -140,6 +141,13 @@ class ImportarPerguntas(BaseModel):
     profile: str | None = Field(default=None, max_length=120)
     filename: str = Field(min_length=1, max_length=240)
     content: str = Field(min_length=1, max_length=2_000_000)
+
+
+class PedidoDeAnalise(BaseModel):
+    """Uma rodada existente que a interface quer analisar pelo CLI oficial."""
+
+    run_id: str = Field(min_length=1, max_length=240)
+    exploratory: bool = False
 
 
 def parse_question_file(filename: str, content: str) -> list[dict]:
@@ -777,6 +785,73 @@ def create_study_router(
                         "ok": falhou is None,
                         "failed_step": falhou,
                         "run_id": run_id,
+                    }
+                )
+            finally:
+                guarda.sair()
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @router.post("/analyze")
+    def analisar_run(pedido: PedidoDeAnalise) -> StreamingResponse:
+        """Dispara `delphi analyze` para um run existente e transmite o log.
+
+        Continua sendo um lancador: a unica implementacao da analise permanece
+        no CLI. O `run_id` primeiro passa pela mesma resolucao segura usada nas
+        rotas de leitura e anotacao; somente o caminho resolvido pelo servidor
+        chega ao subprocesso.
+        """
+        store = abrir_run(raiz_do_projeto / "runs", pedido.run_id)
+        argv = ["delphi", "analyze", "--run", str(store.root)]
+        if pedido.exploratory:
+            argv.append("--exploratory")
+        else:
+            preregistro = raiz_do_projeto / "preregistro.yaml"
+            if not preregistro.is_file():
+                raise HTTPException(
+                    422,
+                    "A publishable analysis requires preregistro.yaml at the "
+                    "project root. Use exploratory analysis for a PoC run.",
+                )
+            argv.extend(["--preregistration", str(preregistro)])
+
+        if not guarda.tentar_entrar():
+            raise HTTPException(409, "Another study operation is already running.")
+
+        def stream():
+            try:
+                yield _sse(
+                    {
+                        "type": "step",
+                        "name": "analyze",
+                        "argv": argv,
+                        "cost": CUSTOS["analyze"],
+                    }
+                )
+                codigo = {"valor": 0}
+                for linha in rodar_comando(
+                    argv,
+                    ao_sair=lambda c: codigo.update(valor=c),
+                    cwd=raiz_do_projeto,
+                ):
+                    yield _sse(
+                        {
+                            "type": "line",
+                            "step": "analyze",
+                            "text": redigir(linha),
+                        }
+                    )
+                sucesso = codigo["valor"] == 0
+                yield _sse(
+                    {
+                        "type": "done",
+                        "ok": sucesso,
+                        "failed_step": None if sucesso else "analyze",
+                        "run_id": pedido.run_id,
                     }
                 )
             finally:

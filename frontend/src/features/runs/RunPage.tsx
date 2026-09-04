@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   runsApi,
@@ -26,6 +27,7 @@ import {
   valorP,
 } from "../../shared/lib/format";
 import {
+  ActionButton,
   ChevronRightIcon,
   Comando,
   Secao,
@@ -37,6 +39,7 @@ import {
   Metric,
   PageContainer,
   PageHeader,
+  PlayIcon,
   Skeleton,
   StatusBadge,
   type Status,
@@ -957,6 +960,69 @@ function Auditoria({
   );
 }
 
+function AcaoDeAnalise({
+  runId,
+  exploratory,
+  aoConcluir,
+}: {
+  runId: string;
+  exploratory: boolean;
+  aoConcluir: () => void;
+}) {
+  const t = useT();
+  const [rodando, setRodando] = useState(false);
+  const [ultimaLinha, setUltimaLinha] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function rodar() {
+    if (rodando) return;
+    setRodando(true);
+    setUltimaLinha(null);
+    setErro(null);
+    let detalheDaFalha: string | null = null;
+    try {
+      const fim = await runsApi.analyze(runId, exploratory, (evento) => {
+        if (evento.type === "line") {
+          detalheDaFalha = evento.text;
+          setUltimaLinha(evento.text);
+        }
+      });
+      if (!fim.ok) throw new Error(detalheDaFalha ?? t.run.falhaAnalise);
+      aoConcluir();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : t.run.falhaAnalise);
+    } finally {
+      setRodando(false);
+    }
+  }
+
+  return (
+    <div className="flex max-w-lg flex-col items-center gap-3">
+      <ActionButton
+        size="md"
+        icon={<PlayIcon size={15} />}
+        loading={rodando}
+        onClick={() => void rodar()}
+      >
+        {rodando ? t.run.rodandoAnalise : t.run.rodarAnalise}
+      </ActionButton>
+      {rodando && (
+        <p aria-live="polite" className="text-xs text-secondary">
+          {ultimaLinha ?? t.run.preparandoAnalise}
+        </p>
+      )}
+      {erro && (
+        <p
+          role="alert"
+          className="max-w-md text-sm leading-relaxed text-invalid-fg"
+        >
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function RunPage() {
   const t = useT();
   const { runId = "" } = useParams();
@@ -1113,11 +1179,11 @@ export function RunPage() {
                   contagem(summary.counts.verdicts)
                 )}
               >
-                <Comando>
-                  {contaminacaoChecada && !summary.quick
-                    ? `delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`
-                    : `delphi analyze --run runs/${summary.run_id} --exploratory`}
-                </Comando>
+                <AcaoDeAnalise
+                  runId={summary.run_id}
+                  exploratory={!contaminacaoChecada || summary.quick}
+                  aoConcluir={recurso.refresh}
+                />
               </EmptyState>
             ) : (
               <Auditoria report={report} decisao={null} />

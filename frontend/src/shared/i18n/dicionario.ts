@@ -337,7 +337,11 @@ const EN = {
 
     semAnaliseTitulo: "Analysis has not run yet",
     semAnaliseDescricao: (n: string) =>
-      `This run has ${n} verdicts on disk and no report. Analysis costs neither GPU nor API. Supply a plan to Analyze; to prove that it predates the result, commit it before generation.`,
+      `This run has ${n} verdicts on disk and no report. Analysis costs neither GPU nor API and can run here without opening a terminal.`,
+    rodarAnalise: "Run analysis",
+    rodandoAnalise: "Running analysis…",
+    preparandoAnalise: "Preparing the run…",
+    falhaAnalise: "Analysis failed. Review the last message and try again.",
     desfechoPrimario: "Primary endpoint",
     taxaDeVitoriaModelo: (modelo: string) => `Win rate of model ${modelo}`,
     reamostragem: (clusters: string, decididos: string, total: string) =>
@@ -2131,7 +2135,11 @@ const PT: Dicionario = {
 
     semAnaliseTitulo: "A análise ainda não rodou",
     semAnaliseDescricao: (n: string) =>
-      `Esta rodada tem ${n} veredictos no disco e nenhum relatório. Analisar não custa GPU nem API. Informe um plano ao Analyze; para provar que ele antecede o resultado, faça o commit antes da geração.`,
+      `Esta rodada tem ${n} veredictos no disco e nenhum relatório. Analisar não custa GPU nem API e pode ser feito aqui, sem abrir o terminal.`,
+    rodarAnalise: "Rodar análise",
+    rodandoAnalise: "Analisando…",
+    preparandoAnalise: "Preparando a rodada…",
+    falhaAnalise: "A análise falhou. Revise a última mensagem e tente de novo.",
     desfechoPrimario: "Desfecho primário",
     taxaDeVitoriaModelo: (modelo: string) =>
       `Taxa de vitória do modelo ${modelo}`,
