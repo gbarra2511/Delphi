@@ -74,13 +74,30 @@ _DETAIL_WORDS = (
     "segunda",
 )
 
+#: As regras do fluxo, injetadas DEPOIS do system prompt em `build_messages`.
+#:
+#: Por vir depois, elas ganham quando discordam dele — e a regra de visita
+#: discordava. Ela dizia que "um pedido de visita sem imóvel identificado começa
+#: pela busca ou identificação do imóvel", e um modelo de 4B lia "sem imóvel
+#: identificado" como "sem imóvel citado NESTA mensagem". Medido: depois de
+#: mostrar as fotos de um imóvel, "quero agendar uma visita" produzia "preciso
+#: saber qual imóvel" em 4 de 4 execuções, nos dois modelos, com a instrução
+#: contrária já escrita no system prompt.
+#:
+#: A regra continua existindo — pedir visita antes de qualquer imóvel de fato
+#: começa pela busca. O que mudou é dizer que um imóvel JÁ TRATADO na conversa
+#: conta como identificado, que é o que um corretor humano entenderia.
 CONSULTANT_WORKFLOW = (
     "Regras do fluxo imobiliário: use as restrições explícitas mais recentes do "
     "cliente ao longo da conversa. Não pergunte novamente um dado que já consta "
     "no estado da conversa. Assim que cidade e finalidade estiverem disponíveis, "
     "chame search_properties; filtros opcionais como bairro, preço e quartos não "
-    "devem impedir a busca. Um pedido de visita sem imóvel identificado começa "
-    "pela busca ou identificação do imóvel. Peça dados de contato somente depois "
+    "devem impedir a busca. "
+    "Um pedido de visita, proposta ou contato humano sobre um imóvel que já "
+    "apareceu na conversa é sobre ESSE imóvel: chame handoff_to_broker com o "
+    "property_id dele, sem perguntar qual imóvel de novo. Só quando nenhum "
+    "imóvel tiver aparecido é que o pedido começa pela busca. "
+    "Peça dados de contato somente depois "
     "que um imóvel for selecionado e o cliente ainda quiser visita ou contato humano."
 )
 
@@ -177,6 +194,19 @@ def should_search_properties(history: list[dict], message: str) -> bool:
     if any(_mentions(current, word) for word in _DETAIL_WORDS):
         return False
     if any(_mentions(current, word) for word in _SEARCH_WORDS):
+        return True
+
+    # A MENSAGEM QUE JA TRAZ OS DOIS FILTROS OBRIGATORIOS.
+    #
+    # "quero comprar em Belo Horizonte" tem cidade e finalidade — e tudo que a
+    # busca precisa — e nao disparava nada, porque faltava a palavra "imovel".
+    # Uma conversa inteira rodava sem imovel nenhum, e o sintoma aparecia tres
+    # turnos adiante como "o modelo nao encaminha para o corretor".
+    #
+    # Sobre a mensagem SO, e nao sobre o estado acumulado: com o estado, "quero
+    # agendar uma visita" herdaria cidade e finalidade dos turnos anteriores e
+    # viraria uma busca no lugar de um encaminhamento.
+    if set(explicit_search_state([], message)) >= {"city", "purpose"}:
         return True
 
     purpose_only = any(
