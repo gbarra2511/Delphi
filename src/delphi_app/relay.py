@@ -158,6 +158,27 @@ def _evento(tipo: str, **campos) -> str:
     return f"data: {json.dumps({'type': tipo, **campos}, ensure_ascii=False)}\n\n"
 
 
+def _extras_do_turno(
+    local_key: str, catalog_context: str | None, execution_context
+) -> dict:
+    """Os kwargs opcionais de `run_turn`, montados UMA vez.
+
+    Os dois momentos chamam `run_turn` em lugares diferentes, e montar o
+    dicionario em cada um deixaria o modo `antes` recebendo catalogo e o
+    `depois` nao — o workspace passaria a existir ou nao dependendo de um botao
+    da tela.
+
+    Chave por modelo, e a chave vem de `local_key`: cravar 'a' faria o contexto
+    sumir quando o assento local vira 'b' na tela de Modelos.
+    """
+    extras: dict = {}
+    if catalog_context is not None:
+        extras["catalog_context_by_model"] = {local_key: catalog_context}
+    if execution_context is not None:
+        extras["execution_contexts"] = {local_key: execution_context}
+    return extras
+
+
 def payload_do_juiz(rubric: Rubric, mensagem: str, historico: list[dict], resposta: str) -> JudgePayload:
     """O que sai da maquina para o juiz — montado aqui para poder ser mostrado.
 
@@ -335,6 +356,24 @@ async def rodar_turno(
     #: JOGADO FORA, porque nao havia por onde entrar aqui. As duas situacoes
     #: exigem acoes opostas: editar `profile.yaml` ou exportar uma variavel.
     motivo_do_remoto: str | None = None,
+    #: O workspace de catalogo do turno: os `property_id` da ultima busca desta
+    #: conversa, renderizados como dado.
+    #:
+    #: A Arena passa isto (`api.py`) e o Routing nao passava. O efeito foi
+    #: medido: mesma mensagem, mesmo seed, na Arena os dois modelos chamaram
+    #: `get_property_details("lugarcerto:353363177")` e no Routing chamaram
+    #: `get_property_details("1")` e `get_property_details("apartment_1")` —
+    #: identificadores inventados, porque nao havia nenhum a que se referir.
+    #:
+    #: `None` quando nao ha conversa gravada. Nesse caso o kwarg nao viaja ate o
+    #: orquestrador: o Routing roda sem persistencia, e obrigar todo
+    #: orquestrador a aceitar um parametro que aquele caminho nao usa trocaria
+    #: um defeito por um acoplamento.
+    catalog_context: str | None = None,
+    #: A autoridade de escrita e a allowlist de imoveis deste turno. Sem ele, a
+    #: ferramenta de escrita de lead cai num contexto 'legacy' com allowlist
+    #: vazia e recusa qualquer imovel — inclusive o que acabou de ser mostrado.
+    execution_context=None,
     #: `async (Registro) -> (id_da_conversa | None, aviso | None)`.
     #:
     #: Injetado, e nao um store importado aqui, pela regra de sempre: este modulo
@@ -370,6 +409,7 @@ async def rodar_turno(
         system_prompt=system_prompt,
         seed=seed,
         motivo_do_remoto=motivo_do_remoto,
+        extras_do_turno=_extras_do_turno(local_key, catalog_context, execution_context),
         registro=registro,
     ):
         yield frame
@@ -405,6 +445,8 @@ async def _frames(
     system_prompt: str,
     seed: int,
     motivo_do_remoto: str | None,
+    #: Ver `_extras_do_turno`. Vazio quando nao ha conversa gravada.
+    extras_do_turno: dict,
     registro: Registro,
 ) -> AsyncIterator[str]:
     """Emite os frames SSE do turno inteiro, nos dois momentos.
@@ -483,6 +525,7 @@ async def _frames(
             orquestrador, turno, local_key, seed, TokenEvent, DoneEvent, ErrorEvent,
             ToolCallEvent, ToolResultEvent,
             registro=registro, local_modelo=local_modelo,
+            extras_do_turno=extras_do_turno,
         ):
             yield frame
         registro.delivered_by = "local"
@@ -497,7 +540,7 @@ async def _frames(
     inicio = time.monotonic()
 
     async for evento in orquestrador.run_turn(
-        turno.message, [local_key], turno.historico, seed
+        turno.message, [local_key], turno.historico, seed, **extras_do_turno
     ):
         if isinstance(evento, TokenEvent):
             local_texto += evento.text
@@ -663,6 +706,7 @@ async def _rodar_local(
     orquestrador, turno: Turno, local_key: str, seed: int,
     TokenEvent, DoneEvent, ErrorEvent, ToolCallEvent, ToolResultEvent,
     *, registro: Registro, local_modelo: str | None,
+    extras_do_turno: dict | None = None,
 ) -> AsyncIterator[str]:
     """A geracao local como sequencia de frames. Usado pelo modo `antes`."""
     timings: dict = {}
@@ -670,7 +714,7 @@ async def _rodar_local(
     chamadas = _Chamadas()
     inicio = time.monotonic()
     async for evento in orquestrador.run_turn(
-        turno.message, [local_key], turno.historico, seed
+        turno.message, [local_key], turno.historico, seed, **(extras_do_turno or {})
     ):
         if isinstance(evento, TokenEvent):
             # O texto era so retransmitido e esquecido. No modo `antes` esta e a

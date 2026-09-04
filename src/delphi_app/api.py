@@ -407,6 +407,67 @@ def create_app(
                 )
         return snapshot
 
+    #: A chave sob a qual o Routing guarda o contexto.
+    #:
+    #: A Arena tem uma por modelo — 'a' e 'b' respondem a mesma mensagem em
+    #: paralelo e nao podem ler um ao outro. O Routing tem UMA conversa: local e
+    #: remoto se revezam, e o que entra no historico e o que foi ENTREGUE. Uma
+    #: chave so e o que descreve isso.
+    #:
+    #: Fixa, e nao a chave do modelo local: trocar o assento local de 'a' para
+    #: 'b' na tela de Modelos nao pode apagar o workspace de uma conversa em
+    #: andamento.
+    _CHAVE_DO_RELAY = "relay"
+
+    async def _context_snapshot_do_relay(conversa_id: str | None) -> dict | None:
+        """O contexto do Routing, reconstruido do log imutavel.
+
+        Nao da para reusar `_context_snapshot`: ele so considera respostas cujo
+        `role` e chave de modelo ('a', 'b'), e o Routing grava 'local' e
+        'remote' (ver `RespostaGravada.role`). O snapshot voltava sempre VAZIO,
+        o workspace de catalogo nunca existia, e o modelo inventava
+        `property_id` — medido: `get_property_details("1")` e
+        `get_property_details("apartment_1")` na mesma mensagem em que a Arena
+        acertou `lugarcerto:353363177`.
+
+        Avanca com a resposta ENTREGUE, e nao com a primeira do turno: se o
+        turno escalou, quem o cliente leu foi o remoto, e e desse texto que o
+        proximo turno e continuacao.
+        """
+        if not conversa_id:
+            return None
+        store = store_runtime.conversations() if store_runtime is not None else None
+        if store is None:
+            return None
+        try:
+            turns = await store.turnos(conversa_id)
+        except Exception as exc:  # noqa: BLE001 - contexto nao derruba o turno
+            logger.warning("Contexto da conversa %s indisponivel: %s", conversa_id, exc)
+            return None
+
+        snapshot = None
+        for turn in turns:
+            entregue = None
+            if turn.delivered_by:
+                entregue = next(
+                    (r for r in turn.answers if r.role == turn.delivered_by), None
+                )
+            if entregue is None:
+                # Turno que morreu antes de entregar ainda traz a busca que o
+                # modelo chegou a fazer. Descartar perderia o workspace por
+                # causa de um erro de geracao.
+                entregue = turn.answers[0] if turn.answers else None
+            if entregue is None:
+                continue
+            snapshot = context_policy.advance(
+                snapshot,
+                _CHAVE_DO_RELAY,
+                turn.question,
+                entregue.text,
+                entregue.tool_calls,
+            )
+        return snapshot
+
     def _nome_resolvido(chave: str) -> str | None:
         """A chave do `models.yaml` vira o nome que o Ollama de fato carregou.
 
@@ -1014,6 +1075,32 @@ def create_app(
         # ANTES de `rodar_turno` — e o ultimo ponto sincrono antes do gerador.
         await catalogar_no_registro()
 
+        # O MESMO workspace de catalogo que a Arena monta. Ver
+        # `_context_snapshot_do_relay`: sem isto o modelo nao tem `property_id`
+        # nenhum a que se referir e inventa um.
+        compilado = context_policy.compile(
+            await _context_snapshot_do_relay(req.conversation_id),
+            _CHAVE_DO_RELAY,
+            _historico(req.history),
+        )
+        contexto_de_execucao = ToolExecutionContext(
+            model_key=local,
+            turn_id="turn_" + secrets.token_hex(12),
+            # `dry_run`: o Routing nao tem a tela de confirmacao de escrita que a
+            # Arena tem, e escrever de verdade sem ela seria efeito colateral sem
+            # dono.
+            policy=ToolPolicy(),
+            lead_context_id=req.conversation_id or ("leadctx_" + secrets.token_hex(12)),
+            user_messages=tuple(
+                str(item.get("content") or "")
+                for item in [*compilado.history, {"role": "user", "content": req.message}]
+                if item.get("role") == "user"
+            ),
+            allowed_property_ids=frozenset(
+                compilado.property_ids_by_position.values()
+            ),
+        )
+
         async def gravar(registro) -> tuple[str | None, str | None]:
             return await gravar_conversa(
                 req.conversation_id,
@@ -1042,6 +1129,8 @@ def create_app(
                 motivo_do_remoto=motivo_do_remoto,
                 system_prompt=state["config"].params.system_prompt,
                 seed=seed,
+                catalog_context=compilado.catalog_context,
+                execution_context=contexto_de_execucao,
                 gravar=gravar,
             ),
             media_type="text/event-stream",
