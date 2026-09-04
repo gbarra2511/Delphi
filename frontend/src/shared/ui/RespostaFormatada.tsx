@@ -44,6 +44,25 @@ const COMPONENTES: Components = {
       {children}
     </code>
   ),
+  /*
+   * MARKDOWN DE IMAGEM NÃO VIRA `<img>`. Duas razões, e a segunda pesa mais.
+   *
+   * 1. Sempre quebra. O modelo escreve `![foto](url)` com uma URL que ele
+   *    inventa — ele não tem como saber a nossa. As fotos reais são servidas
+   *    por digest em `/api/assets/{sha}/bytes`, e os cartões de mídia já as
+   *    mostram. O sintoma era três caixas vazias com um "?" no meio da fala.
+   *
+   * 2. É vetor de exfiltração. Um `src` externo escrito pelo modelo faz o
+   *    navegador buscar aquela URL: vaza que a conversa aconteceu e o que o
+   *    modelo puser no caminho. O cabeçalho deste arquivo já promete "sem HTML
+   *    bruto"; imagem em markdown passava por baixo dessa promessa.
+   *
+   * O texto alternativo SOBREVIVE. Ele é fala do modelo — "Varanda", "Sala" —
+   * e apagá-lo tiraria da conversa uma palavra que o modelo disse. O que não
+   * sobrevive é a requisição.
+   */
+  img: ({ alt }) =>
+    alt ? <span className="text-secondary italic">{alt}</span> : null,
 };
 
 /** Markdown do modelo, sem HTML bruto: preserva a fala e elimina sintaxe crua. */
