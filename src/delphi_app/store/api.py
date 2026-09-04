@@ -40,6 +40,7 @@ de problema, e nao e a que esta spec resolve.
 
 from __future__ import annotations
 
+import inspect
 import os
 from dataclasses import replace
 
@@ -162,7 +163,7 @@ def carregar_url_do_disco() -> str | None:
     return salva
 
 
-def create_store_router(store_runtime) -> APIRouter:
+def create_store_router(store_runtime, *, on_changed=None) -> APIRouter:
     """`store_runtime` precisa de `.status`, `.settings` e `.conversations()`.
 
     ## Conectar em execucao muda O OBJETO, nao a referencia
@@ -275,6 +276,10 @@ def create_store_router(store_runtime) -> APIRouter:
         atributos. Esta rota so decide QUANDO adotar.
         """
         await store_runtime.adotar(novo)
+        if on_changed is not None:
+            retorno = on_changed()
+            if inspect.isawaitable(retorno):
+                await retorno
 
     def _recusar(novo: StoreRuntime, codigo: int) -> HTTPException:
         return HTTPException(

@@ -128,6 +128,21 @@ async def test_error_in_one_model_does_not_stop_the_other():
     assert any(isinstance(e, TokenEvent) and e.model_key == "b" for e in events)
 
 
+async def test_unexpected_single_model_failure_becomes_an_error_event():
+    class Broken(FakeRuntime):
+        async def chat_stream(self, spec, messages, params, tools):
+            raise RuntimeError("internal details must not escape")
+            yield  # pragma: no cover - keeps this an async generator
+
+    orch = Orchestrator(Broken(scripts={}), _config(), ToolRegistry())
+
+    events = [event async for event in orch.run_turn("m", ["a"], [], seed=1)]
+
+    assert events == [
+        ErrorEvent(model_key="a", message="Model generation failed unexpectedly.")
+    ]
+
+
 async def test_unknown_target_key_raises():
     rt = FakeRuntime(scripts={})
     orch = Orchestrator(rt, _config(), ToolRegistry())
@@ -145,6 +160,16 @@ async def test_tools_are_sent_when_registry_has_active_tools():
     assert "searchPlans" in names
 
 
+async def test_catalog_tools_are_not_advertised_without_a_readiness_signal():
+    rt = FakeRuntime(scripts={"a": ["x"]})
+    orch = Orchestrator(rt, _config(), _catalog_registry())
+
+    async for _ in orch.run_turn("m", ["a"], [], seed=1):
+        pass
+
+    assert rt.calls[0].tools is None
+
+
 async def test_no_tools_sent_when_all_disabled():
     rt = FakeRuntime(scripts={"a": ["x"]})
     reg = ToolRegistry()
@@ -154,6 +179,72 @@ async def test_no_tools_sent_when_all_disabled():
     async for _ in orch.run_turn("m", ["a"], [], seed=1):
         pass
     assert rt.calls[0].tools is None
+
+
+async def test_multiple_tool_calls_keep_ids_and_one_assistant_batch():
+    class TwoCallsThenAnswer(FakeRuntime):
+        def __init__(self):
+            super().__init__(scripts={})
+            self.round = 0
+
+        async def chat_stream(self, spec, messages, params, tools):
+            self.calls.append(RecordedCall(spec.key, [dict(m) for m in messages], params, tools))
+            self.round += 1
+            if self.round == 1:
+                yield ToolCallEvent(
+                    model_key=spec.key,
+                    tool_name="catalog_search",
+                    arguments={"mode": "sale"},
+                    call_id="call-1",
+                )
+                yield ToolCallEvent(
+                    model_key=spec.key,
+                    tool_name="catalog_search",
+                    arguments={"mode": "rent"},
+                    call_id="call-2",
+                )
+            else:
+                yield TokenEvent(model_key=spec.key, text="done")
+            yield DoneEvent(model_key=spec.key, timings=_T)
+
+    class Router:
+        async def execute(self, name, arguments):
+            return {"mode": arguments["mode"]}
+
+    runtime = TwoCallsThenAnswer()
+    orch = Orchestrator(runtime, _config(), _catalog_registry(), router=Router())
+    events = [event async for event in orch.run_turn("m", ["a"], [], seed=1)]
+
+    results = [event for event in events if isinstance(event, ToolResultEvent)]
+    assert [result.call_id for result in results] == ["call-1", "call-2"]
+    assert runtime.calls[1].messages[-3:] == [
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "function": {"name": "catalog_search", "arguments": {"mode": "sale"}},
+                    "id": "call-1",
+                },
+                {
+                    "function": {"name": "catalog_search", "arguments": {"mode": "rent"}},
+                    "id": "call-2",
+                },
+            ],
+        },
+        {
+            "role": "tool",
+            "content": '{"mode": "sale"}',
+            "name": "catalog_search",
+            "tool_call_id": "call-1",
+        },
+        {
+            "role": "tool",
+            "content": '{"mode": "rent"}',
+            "name": "catalog_search",
+            "tool_call_id": "call-2",
+        },
+    ]
 
 
 async def test_catalog_schema_availability_is_resolved_once_per_turn():

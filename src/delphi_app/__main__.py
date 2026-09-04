@@ -172,7 +172,14 @@ def serve() -> int:
 
     profile_dir = ROOT / "profiles" / "morada"
     profile = load_profile(profile_dir)
-    registry = ToolRegistry.from_profile(profile.tools)
+    # O perfil e a fonte mais especifica; sem ferramentas declaradas, a web usa
+    # o mesmo arquivo editado pela tela e pelo CLI. Antes `serve()` produzia um
+    # registro vazio enquanto o batch ja fazia este fallback.
+    registry = (
+        ToolRegistry.from_profile(profile.tools)
+        if profile.tools
+        else ToolRegistry.load(ROOT / "tools.json")
+    )
 
     # `serve()` le o ambiente e injeta; `create_app` nao le ambiente nem abre
     # conexao na construcao sincrona. O pool abre no `lifespan`, e uma URL

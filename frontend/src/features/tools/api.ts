@@ -9,7 +9,7 @@ export type Tool = {
 };
 
 export const toolsApi = {
-  list: () => json<Tool[]>("/api/tools"),
+  list: () => json<Tool[]>("/api/tools?include_inactive=true"),
 
   toggle: (name: string, enabled: boolean) =>
     json(`/api/tools/${encodeURIComponent(name)}/toggle`, asPost({ enabled })),

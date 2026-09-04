@@ -89,8 +89,15 @@ export type EventoRelay =
       stage: Estagio;
       tool: string;
       arguments: Record<string, unknown>;
+      call_id?: string;
     }
-  | { type: "tool_result"; stage: Estagio; tool: string; result: unknown }
+  | {
+      type: "tool_result";
+      stage: Estagio;
+      tool: string;
+      result: unknown;
+      call_id?: string;
+    }
   | {
       type: "route";
       escalate: boolean;

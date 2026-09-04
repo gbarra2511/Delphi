@@ -38,9 +38,9 @@ SENHA = "sup3rs3cr3t"
 URL_MORTA = f"postgresql://delphi:{SENHA}@127.0.0.1:1/delphi"
 
 
-def _app(runtime) -> TestClient:
+def _app(runtime, on_changed=None) -> TestClient:
     app = FastAPI()
-    app.include_router(create_store_router(runtime))
+    app.include_router(create_store_router(runtime, on_changed=on_changed))
     return TestClient(app)
 
 
@@ -524,3 +524,13 @@ def test_sem_export_a_url_salva_volta_a_valer(isolado):
 
     assert store_api.carregar_url_do_disco() == "postgresql://salva@h/x"
     assert os.environ[VARIAVEL] == "postgresql://salva@h/x"
+
+
+def test_backend_change_notifies_consumers_after_runtime_adoption(disco):
+    changes = []
+    client = _app(disco, on_changed=lambda: changes.append(True))
+
+    response = client.delete("/api/store/connection")
+
+    assert response.status_code == 200
+    assert changes == [True]

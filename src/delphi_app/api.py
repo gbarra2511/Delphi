@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import logging
 import random
+import secrets
+from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import AsyncIterator
+from typing import AsyncIterator, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
@@ -40,7 +42,8 @@ from delphi_app.setup_api import create_profiles_router, create_setup_router
 from delphi_app.store.api import create_store_router
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
-from delphi_app.tools.execution import ToolExecutionRouter
+from delphi_app.tools.execution import ToolExecutionRouter, ToolPolicy
+from delphi_app.tools.lead_update import LeadUpdateExecutor
 from delphi_app.tools.midias import aplicar_catalogo, digests_mostrados
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
@@ -74,9 +77,14 @@ class MensagemDoHistorico(BaseModel):
     content: str
 
 
+class ToolPolicyRequest(BaseModel):
+    write_mode: Literal["dry_run", "confirm", "automatic"] = "dry_run"
+    writer: str | None = None
+
+
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1)
-    targets: list[str] = Field(min_length=1)
+    message: str = Field(min_length=1, max_length=8000)
+    targets: list[str] = Field(min_length=1, max_length=2)
     history: list[MensagemDoHistorico] = Field(default_factory=list)
     seed: int | None = None
     #: A conversa a que este turno pertence. **Ausente no primeiro turno**, e o
@@ -87,6 +95,12 @@ class ChatRequest(BaseModel):
     #: (`s${Date.now()}`), gravado em `sessions/<id>.json` por um store que
     #: nenhuma rota lia. Eram 41 arquivos que o produto nunca conseguiu mostrar.
     conversation_id: str | None = None
+    #: Contexto opaco devolvido pelo servidor depois da primeira proposta ou
+    #: escrita. Nunca entra no schema visto pelo modelo.
+    lead_context_id: str | None = Field(
+        default=None, max_length=100, pattern=r"^lead_[A-Za-z0-9_-]+$"
+    )
+    tool_policy: ToolPolicyRequest = Field(default_factory=ToolPolicyRequest)
 
 
 class ConfigUpdate(BaseModel):
@@ -154,6 +168,8 @@ def event_to_sse(event: StreamEvent) -> str:
             "tool": event.tool_name,
             "arguments": event.arguments,
         }
+        if event.call_id is not None:
+            payload["call_id"] = event.call_id
     elif isinstance(event, ToolResultEvent):
         payload = {
             "type": "tool_result",
@@ -161,6 +177,14 @@ def event_to_sse(event: StreamEvent) -> str:
             "tool": event.tool_name,
             "result": event.result,
         }
+        if event.call_id is not None:
+            payload["call_id"] = event.call_id
+        if event.outcome is not None:
+            payload["outcome"] = event.outcome
+        if event.proposal_id is not None:
+            payload["proposal_id"] = event.proposal_id
+        if event.lead_context_id is not None:
+            payload["lead_context_id"] = event.lead_context_id
     elif isinstance(event, DoneEvent):
         payload = {"type": "done", "model": event.model_key, "timings": event.timings.to_dict()}
     elif isinstance(event, ErrorEvent):
@@ -198,33 +222,52 @@ def create_app(
     # "leia o ambiente e descubra". `create_app` e sincrona e nao le ambiente
     # nem abre conexao: quem injeta e `serve()`, e e o `lifespan` que abre o
     # pool. Sem isso, os testes que constroem o app teriam de ter um Postgres.
-    tool_state = {"router": ToolExecutionRouter(registry)}
+    lead_executor_inicial = LeadUpdateExecutor(None)
+    tool_state = {
+        "router": ToolExecutionRouter(
+            registry,
+            side_effect_executors={"lead_update": lead_executor_inicial},
+        ),
+        "lead_executor": lead_executor_inicial,
+    }
 
     def catalog_ready() -> bool:
         """Whether the optional PostgreSQL catalog is ready for this request."""
         return store_runtime is not None and store_runtime.database() is not None
 
+    def recompose_tools() -> None:
+        """Build executors from the StoreRuntime state currently being served."""
+        database = store_runtime.database() if store_runtime is not None else None
+        lead_repository = None
+        catalog_executors = {}
+        if database is not None:
+            from delphi_app.store.catalog.postgres import PgCatalogRepository
+            from delphi_app.store.leads.postgres import PgLeadRepository
+            from delphi_app.tools.get_property_details import GetPropertyDetailsExecutor
+            from delphi_app.tools.search_properties import SearchPropertiesExecutor
+
+            catalog_repository = PgCatalogRepository(database)
+            catalog_executors = {
+                "search": SearchPropertiesExecutor(catalog_repository),
+                "details": GetPropertyDetailsExecutor(catalog_repository),
+            }
+            lead_repository = PgLeadRepository(database)
+
+        lead_executor = LeadUpdateExecutor(lead_repository)
+        tool_state["lead_executor"] = lead_executor
+        tool_state["router"] = ToolExecutionRouter(
+            registry,
+            catalog_executors=catalog_executors,
+            side_effect_executors={"lead_update": lead_executor},
+        )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # Recria sem executor a cada ciclo: se uma inicializacao posterior do
         # banco falhar, nao pode restar um repositorio ligado ao pool anterior.
-        tool_state["router"] = ToolExecutionRouter(registry)
         if store_runtime is not None:
             await store_runtime.start()
-            database = store_runtime.database()
-            if database is not None:
-                from delphi_app.store.catalog.postgres import PgCatalogRepository
-                from delphi_app.tools.get_property_details import GetPropertyDetailsExecutor
-                from delphi_app.tools.search_properties import SearchPropertiesExecutor
-
-                repository = PgCatalogRepository(database)
-                tool_state["router"] = ToolExecutionRouter(
-                    registry,
-                    catalog_executors={
-                        "search": SearchPropertiesExecutor(repository),
-                        "details": GetPropertyDetailsExecutor(repository),
-                    },
-                )
+            recompose_tools()
         try:
             yield
         finally:
@@ -338,7 +381,7 @@ def create_app(
     # e indistinguivel de "esta versao nao tem essa tela".
     app.include_router(create_conversations_router(store_runtime))
     app.include_router(create_assets_router(store_runtime))
-    app.include_router(create_store_router(store_runtime))
+    app.include_router(create_store_router(store_runtime, on_changed=recompose_tools))
 
     def orchestrator() -> Orchestrator:
         return Orchestrator(
@@ -585,6 +628,8 @@ def create_app(
 
     @app.post("/api/chat")
     async def chat(req: ChatRequest) -> StreamingResponse:
+        if len(set(req.targets)) != len(req.targets):
+            raise HTTPException(status_code=422, detail="Targets must be unique.")
         known = {m.key for m in state["config"].models}
         unknown = [t for t in req.targets if t not in known]
         if unknown:
@@ -594,6 +639,14 @@ def create_app(
                     f"Modelo(s) desconhecido(s): {', '.join(unknown)}. "
                     f"Disponiveis: {', '.join(sorted(known))}"
                 ),
+            )
+        if (
+            req.tool_policy.write_mode != "dry_run"
+            and req.tool_policy.writer not in req.targets
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="The selected writer must be one of this turn's targets.",
             )
 
         # Precedencia: seed do request > seed fixada na Orquestracao >
@@ -629,11 +682,29 @@ def create_app(
             # `catalogar_no_registro`.
             await catalogar_no_registro()
 
+            turn_id = "turn_" + secrets.token_urlsafe(18)
+            lead_context_id = req.lead_context_id or (
+                "lead_" + secrets.token_urlsafe(18)
+            )
+            effective_policy = ToolPolicy(
+                write_mode=req.tool_policy.write_mode,
+                writer=req.tool_policy.writer,
+            )
+            for target in req.targets:
+                yield _frame(
+                    "tool_policy",
+                    model=target,
+                    write_mode=effective_policy.write_mode,
+                    writer=effective_policy.writer,
+                    database_available=catalog_ready(),
+                )
+
             texts: dict[str, str] = {}
             traces: dict[str, list] = {}
             timings: dict[str, dict] = {}
             errors: dict[str, str] = {}
-            pending_args: dict[tuple[str, str], dict] = {}
+            pending_args_by_id: dict[tuple[str, str], tuple[str, dict]] = {}
+            pending_args_by_name: dict[tuple[str, str], deque[tuple[str | None, dict]]] = {}
 
             async for event in orchestrator().run_turn(
                 req.message,
@@ -641,12 +712,33 @@ def create_app(
                 compiled_context.history,
                 seed,
                 catalog_context=compiled_context.catalog_context,
+                tool_policy=effective_policy,
+                turn_id=turn_id,
+                lead_context_id=lead_context_id,
             ):
                 if isinstance(event, TokenEvent):
                     texts[event.model_key] = texts.get(event.model_key, "") + event.text
                 elif isinstance(event, ToolCallEvent):
-                    pending_args[(event.model_key, event.tool_name)] = event.arguments
+                    key = (event.model_key, event.tool_name)
+                    entry = (event.call_id, event.arguments)
+                    pending_args_by_name.setdefault(key, deque()).append(entry)
+                    if event.call_id is not None:
+                        pending_args_by_id[(event.model_key, event.call_id)] = entry
                 elif isinstance(event, ToolResultEvent):
+                    entry = None
+                    if event.call_id is not None:
+                        entry = pending_args_by_id.pop(
+                            (event.model_key, event.call_id), None
+                        )
+                        fila = pending_args_by_name.get((event.model_key, event.tool_name))
+                        if fila is not None:
+                            pending_args_by_name[(event.model_key, event.tool_name)] = deque(
+                                item for item in fila if item[0] != event.call_id
+                            )
+                    else:
+                        fila = pending_args_by_name.get((event.model_key, event.tool_name))
+                        if fila:
+                            entry = fila.popleft()
                     try:
                         catalog_operation = registry.get(event.tool_name).catalog_operation
                     except KeyError:
@@ -654,11 +746,12 @@ def create_app(
                     traces.setdefault(event.model_key, []).append(
                         {
                             "tool": event.tool_name,
-                            "arguments": pending_args.get(
-                                (event.model_key, event.tool_name), {}
-                            ),
+                            "arguments": entry[1] if entry is not None else {},
                             "result": event.result,
                             "catalog_operation": catalog_operation,
+                            "call_id": event.call_id,
+                            "outcome": event.outcome,
+                            "proposal_id": event.proposal_id,
                         }
                     )
                 elif isinstance(event, DoneEvent):
@@ -672,6 +765,11 @@ def create_app(
                     errors[event.model_key] = event.message
 
                 yield event_to_sse(event)
+                if (
+                    isinstance(event, ToolResultEvent)
+                    and event.lead_context_id is not None
+                ):
+                    yield _frame("lead_context", id=event.lead_context_id)
 
             # A Arena manda para DOIS modelos, e `answers` e a lista dos dois no
             # mesmo turno — nao dois turnos. E o que mantem a pergunta unica e as
@@ -964,7 +1062,7 @@ def create_app(
         )
 
     @app.get("/api/tools")
-    def get_tools() -> list[dict]:
+    def get_tools(include_inactive: bool = False) -> list[dict]:
         return [
             {
                 "name": t.name,
@@ -972,22 +1070,62 @@ def create_app(
                 "parameters": t.parameters,
                 "mock_result": t.mock_result,
                 "enabled": registry.is_enabled(t.name),
+                "operation": t.executable_operation,
+                "requires_database": t.requires_database,
+                "side_effect": t.side_effect,
+                "available": not t.requires_catalog or catalog_ready(),
             }
-            for t in registry.active_definitions(catalog_ready=catalog_ready())
+            for t in (
+                registry.list()
+                if include_inactive
+                else registry.active_definitions(catalog_ready=catalog_ready())
+            )
         ]
+
+    @app.post("/api/tools/lead-proposals/{proposal_id}/confirm")
+    async def confirm_lead_proposal(proposal_id: str) -> dict:
+        if not proposal_id.startswith("leadprop_") or len(proposal_id) > 100:
+            raise HTTPException(status_code=404, detail="Lead proposal not found.")
+        try:
+            result = await tool_state["lead_executor"].confirm(proposal_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Lead proposal not found.") from exc
+        if result.get("error") == "database_unavailable":
+            raise HTTPException(status_code=409, detail=result["message"])
+        return result
 
     @app.put("/api/tools/{name}")
     def upsert_tool(name: str, body: ToolUpsert) -> dict:
-        registry.upsert(
-            ToolDefinition(
-                name=name,
-                description=body.description,
-                parameters=body.parameters,
-                mock_result=body.mock_result,
-            )
+        try:
+            anterior = registry.get(name)
+            enabled = registry.is_enabled(name)
+        except KeyError:
+            anterior = None
+            enabled = True
+        atualizada = ToolDefinition(
+            name=name,
+            description=body.description,
+            parameters=body.parameters,
+            mock_result=body.mock_result,
+            mock_handler=anterior.mock_handler if anterior else None,
+            mock_data=anterior.mock_data if anterior else {},
+            requires_catalog=anterior.requires_catalog if anterior else False,
+            catalog_operation=anterior.catalog_operation if anterior else None,
+            operation=anterior.operation if anterior else None,
+            requires_database=anterior.requires_database if anterior else False,
+            side_effect=anterior.side_effect if anterior else "none",
         )
-        if tools_path is not None:
-            registry.save(tools_path)
+        registry.upsert(atualizada)
+        try:
+            if tools_path is not None:
+                registry.save(tools_path)
+        except Exception as exc:
+            if anterior is None:
+                registry.delete(name)
+            else:
+                registry.upsert(anterior)
+                registry.set_enabled(name, enabled)
+            raise HTTPException(500, "Tool registry could not be saved.") from exc
         return {"status": "ok", "name": name}
 
     @app.delete("/api/tools/{name}")
@@ -1001,19 +1139,31 @@ def create_app(
         """
         if not any(t.name == name for t in registry.list()):
             raise HTTPException(404, f"Ferramenta '{name}' nao registrada.")
+        anterior = registry.get(name)
+        enabled = registry.is_enabled(name)
         registry.delete(name)
-        if tools_path is not None:
-            registry.save(tools_path)
+        try:
+            if tools_path is not None:
+                registry.save(tools_path)
+        except Exception as exc:
+            registry.upsert(anterior)
+            registry.set_enabled(name, enabled)
+            raise HTTPException(500, "Tool registry could not be saved.") from exc
         return {"status": "ok"}
 
     @app.post("/api/tools/{name}/toggle")
     def toggle_tool(name: str, body: ToggleRequest) -> dict:
         try:
+            anterior = registry.is_enabled(name)
             registry.set_enabled(name, body.enabled)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        if tools_path is not None:
-            registry.save(tools_path)
+        try:
+            if tools_path is not None:
+                registry.save(tools_path)
+        except Exception as exc:
+            registry.set_enabled(name, anterior)
+            raise HTTPException(500, "Tool registry could not be saved.") from exc
         return {"status": "ok", "enabled": body.enabled}
 
     @app.get("/api/scenarios")

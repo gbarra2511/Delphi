@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { streamChat, type ChatMessage, type Timings } from "./api";
+import {
+  confirmLeadProposal,
+  streamChat,
+  type ChatMessage,
+  type Timings,
+  type ToolPolicy,
+} from "./api";
 import {
   conversaParaRetomar,
   medicoesGravadas,
@@ -8,10 +14,15 @@ import {
 } from "../../shared/lib/conversas";
 
 export type TraceEntry = {
-  kind: "call" | "result";
+  callId?: string;
   tool: string;
+  arguments: Record<string, unknown>;
   /** Resultado de ferramenta pode ser objeto ou texto. */
-  payload: unknown;
+  result?: unknown;
+  outcome?: string;
+  proposalId?: string;
+  confirming?: boolean;
+  confirmationError?: string;
 };
 
 export type Answer = {
@@ -45,18 +56,23 @@ function exchangeRetomado(gravado: TurnoGravado): Exchange {
         resposta.role,
         {
           text: resposta.text,
-          trace: resposta.tool_calls.flatMap((c): TraceEntry[] => [
-            { kind: "call", tool: c.tool, payload: c.arguments ?? {} },
-            ...(c.result === null
-              ? []
-              : [
-                  {
-                    kind: "result" as const,
-                    tool: c.tool,
-                    payload: c.result,
-                  },
-                ]),
-          ]),
+          trace: resposta.tool_calls.map((c): TraceEntry => ({
+            tool: c.tool,
+            arguments: c.arguments ?? {},
+            result: c.result === null ? undefined : c.result,
+            outcome:
+              typeof c.result === "object" &&
+              c.result !== null &&
+              "status" in c.result
+                ? String(c.result.status)
+                : undefined,
+            proposalId:
+              typeof c.result === "object" &&
+              c.result !== null &&
+              "proposal_id" in c.result
+                ? String(c.result.proposal_id)
+                : undefined,
+          })),
           timings: medicoesGravadas(resposta.timings),
           error: resposta.error ?? undefined,
           streaming: false,
@@ -67,6 +83,25 @@ function exchangeRetomado(gravado: TurnoGravado): Exchange {
   };
 }
 
+function leadContextRetomado(turnos: TurnoGravado[]): string | null {
+  for (const turno of turnos.slice().reverse()) {
+    for (const resposta of turno.answers.slice().reverse()) {
+      for (const chamada of resposta.tool_calls.slice().reverse()) {
+        const result = chamada.result;
+        if (
+          typeof result === "object" &&
+          result !== null &&
+          "lead_context_id" in result &&
+          typeof result.lead_context_id === "string"
+        ) {
+          return result.lead_context_id;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export function useArena() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
@@ -75,6 +110,11 @@ export function useArena() {
   const [aviso, setAviso] = useState<string | null>(null);
   /** A conversa a que os turnos pertencem, adotada do servidor. */
   const conversaId = useRef<string | null>(null);
+  /** Identidade do lead pertence ao servidor e nunca entra no schema da tool. */
+  const leadContextId = useRef<string | null>(null);
+  const [databaseAvailable, setDatabaseAvailable] = useState<boolean | null>(
+    null
+  );
   /** A conversa gravada mais recente, oferecida para retomada. */
   const [retomada, setRetomada] = useState<Retomada>({ estado: "buscando" });
 
@@ -92,6 +132,7 @@ export function useArena() {
     if (retomada.estado !== "pronta") return;
     setExchanges(retomada.turnos.map(exchangeRetomado));
     conversaId.current = retomada.conversa.id;
+    leadContextId.current = leadContextRetomado(retomada.turnos);
     setError(null);
     setAviso(null);
     setRetomada({ estado: "vazia" });
@@ -102,6 +143,8 @@ export function useArena() {
     setError(null);
     setAviso(null);
     conversaId.current = null;
+    leadContextId.current = null;
+    setDatabaseAvailable(null);
     setRetomada({ estado: "vazia" });
   }, []);
 
@@ -125,7 +168,8 @@ export function useArena() {
     async (
       message: string,
       targets: string[],
-      presetHistory?: ChatMessage[]
+      presetHistory?: ChatMessage[],
+      toolPolicy: ToolPolicy = { write_mode: "dry_run", writer: null }
     ) => {
       if (busy || !message.trim() || targets.length === 0) return;
 
@@ -180,6 +224,8 @@ export function useArena() {
             history,
             seed,
             conversation_id: conversaId.current,
+            lead_context_id: leadContextId.current,
+            tool_policy: toolPolicy,
           },
           (ev) => {
             switch (ev.type) {
@@ -191,17 +237,38 @@ export function useArena() {
                   ...a,
                   trace: [
                     ...a.trace,
-                    { kind: "call", tool: ev.tool, payload: ev.arguments },
+                    {
+                      callId: ev.call_id,
+                      tool: ev.tool,
+                      arguments: ev.arguments,
+                    },
                   ],
                 }));
                 break;
               case "tool_result":
                 patch(ev.model, (a) => ({
                   ...a,
-                  trace: [
-                    ...a.trace,
-                    { kind: "result", tool: ev.tool, payload: ev.result },
-                  ],
+                  trace: (() => {
+                    const copy = a.trace.slice();
+                    const index = ev.call_id
+                      ? copy.findIndex((entry) => entry.callId === ev.call_id)
+                      : copy.findIndex(
+                          (entry) =>
+                            entry.tool === ev.tool && entry.result === undefined
+                        );
+                    const paired: TraceEntry = {
+                      ...(index >= 0
+                        ? copy[index]
+                        : { tool: ev.tool, arguments: {} }),
+                      callId: ev.call_id,
+                      result: ev.result,
+                      outcome: ev.outcome,
+                      proposalId: ev.proposal_id,
+                    };
+                    if (index >= 0) copy[index] = paired;
+                    else copy.push(paired);
+                    return copy;
+                  })(),
                 }));
                 break;
               case "done":
@@ -220,6 +287,12 @@ export function useArena() {
                 break;
               case "conversation":
                 conversaId.current = ev.id;
+                break;
+              case "lead_context":
+                leadContextId.current = ev.id;
+                break;
+              case "tool_policy":
+                setDatabaseAvailable(ev.database_available);
                 break;
               case "storage":
                 setAviso(ev.message);
@@ -247,6 +320,34 @@ export function useArena() {
     [busy, exchanges, patch]
   );
 
+  const confirmProposal = useCallback(
+    async (model: string, callId: string | undefined, proposalId: string) => {
+      const update = (changes: Partial<TraceEntry>) =>
+        patch(model, (answer) => ({
+          ...answer,
+          trace: answer.trace.map((entry) =>
+            entry.callId === callId && entry.proposalId === proposalId
+              ? { ...entry, ...changes }
+              : entry
+          ),
+        }));
+
+      update({ confirming: true, confirmationError: undefined });
+      try {
+        const result = await confirmLeadProposal(proposalId);
+        leadContextId.current = result.lead_context_id;
+        update({ confirming: false, result, outcome: "written" });
+      } catch (error) {
+        update({
+          confirming: false,
+          confirmationError:
+            error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+    [patch]
+  );
+
   return {
     exchanges,
     busy,
@@ -257,5 +358,7 @@ export function useArena() {
     setError,
     retomada,
     retomar,
+    databaseAvailable,
+    confirmProposal,
   };
 }

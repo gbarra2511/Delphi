@@ -31,8 +31,10 @@ def _migration_sql() -> str:
 
 def test_catalog_migration_is_discovered_after_existing_migrations():
     migrations = descobrir()
-    assert [migration.version for migration in migrations][-1] == 4
-    assert migrations[-1].name == "0004_catalog_detail.sql"
+    assert migrations[2].name == "0003_catalog.sql"
+    assert migrations[3].name == "0004_catalog_detail.sql"
+    assert migrations[-1].version == 5
+    assert migrations[-1].name == "0005_leads.sql"
 
 
 def test_detail_migration_adds_only_the_columns_missing_from_0003() -> None:

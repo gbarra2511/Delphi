@@ -11,6 +11,7 @@ import {
 import { digestsDeResultados } from "../../../shared/lib/ativos";
 import { duracaoMs } from "../../../shared/lib/format";
 import { useT, type Dicionario } from "../../../shared/i18n";
+import { ControleDeAutoScroll } from "../autoScroll";
 
 /**
  * Rótulo do modelo.
@@ -110,7 +111,15 @@ function summarize(payload: unknown): string {
   return parts.join("  ") + (entries.length > 3 ? "  …" : "");
 }
 
-function Trace({ entry }: { entry: TraceEntry }) {
+function Trace({
+  entry,
+  onConfirm,
+  t,
+}: {
+  entry: TraceEntry;
+  onConfirm: (callId: string | undefined, proposalId: string) => void;
+  t: Dicionario;
+}) {
   /*
     `in` SÓ VALE SOBRE OBJETO, e o resultado de ferramenta nem sempre é um.
 
@@ -124,51 +133,103 @@ function Trace({ entry }: { entry: TraceEntry }) {
     uma ferramenta de texto na Arena — só apareceu quando as fotos passaram a
     chegar na conversa e alguém finalmente pediu o catálogo.
   */
-  const payload: unknown = entry.payload;
+  const payload: unknown = entry.result;
   const erroDaFerramenta =
-    entry.kind === "result" &&
+    entry.result !== undefined &&
     typeof payload === "object" &&
     payload !== null &&
     "error" in payload
       ? String((payload as { error: unknown }).error)
       : null;
   const isError = erroDaFerramenta !== null;
-  const arrow = entry.kind === "call" ? "→" : isError ? "✕" : "←";
-  const label =
-    entry.kind === "call"
-      ? `called ${entry.tool}`
-      : isError
-        ? `${entry.tool} — ${erroDaFerramenta}`
-        : `${entry.tool} replied`;
+  const reason =
+    typeof payload === "object" && payload !== null && "reason" in payload
+      ? String((payload as { reason: unknown }).reason)
+      : null;
+  const outcome =
+    entry.outcome ?? (entry.result === undefined ? "proposed" : null);
+  const status = isError
+    ? t.arena.toolFalhou
+    : reason === "not_writer"
+      ? t.arena.toolOutroGravador
+      : outcome === "written"
+        ? t.arena.toolGravado
+        : outcome === "pending_confirmation"
+          ? t.arena.toolPendente
+          : outcome === "already_committed"
+            ? t.arena.toolJaGravado
+            : outcome === "already_pending"
+              ? t.arena.toolJaPendente
+              : outcome === "dry_run"
+                ? t.arena.toolSimulado
+                : t.arena.toolProposto;
 
   return (
-    <details
+    <article
       className={`group overflow-hidden rounded-lg ${
         isError ? "bg-red-50 dark:bg-red-900/20" : "bg-sunken"
       }`}
     >
-      <summary
-        className={`trace-summary flex cursor-pointer select-none items-center gap-2 px-4 py-3 font-mono text-xs transition-colors duration-200 ${
-          isError
-            ? "text-red-700 dark:text-red-300"
-            : "text-secondary hover:bg-pressed"
+      <div
+        className={`flex items-center gap-2 px-4 py-3 font-mono text-xs ${
+          isError ? "text-red-700 dark:text-red-300" : "text-secondary"
         }`}
       >
         <span
           className={`flex-none font-bold ${isError ? "" : "text-[color:var(--m)]"}`}
           aria-hidden="true"
         >
-          {arrow}
+          {isError ? "✕" : "→"}
         </span>
-        <span className="flex-none">{label}</span>
-        <code className="min-w-0 flex-1 truncate text-right text-tertiary group-open:hidden">
-          {summarize(entry.payload)}
-        </code>
-      </summary>
-      <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs leading-relaxed text-secondary">
-        {JSON.stringify(entry.payload, null, 2)}
-      </pre>
-    </details>
+        <span className="min-w-0 flex-1 truncate font-semibold text-primary">
+          {entry.tool}
+        </span>
+        <span className="text-right text-tertiary">{status}</span>
+      </div>
+
+      <details className="border-t border-subtle px-4 py-2.5">
+        <summary className="trace-summary cursor-pointer text-xs font-medium text-secondary">
+          {t.arena.toolArgumentos} · {summarize(entry.arguments)}
+        </summary>
+        <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-secondary">
+          {JSON.stringify(entry.arguments, null, 2)}
+        </pre>
+      </details>
+
+      {entry.result !== undefined && (
+        <details className="border-t border-subtle px-4 py-2.5">
+          <summary className="trace-summary cursor-pointer text-xs font-medium text-secondary">
+            {t.arena.toolResultado} · {summarize(entry.result)}
+          </summary>
+          <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-secondary">
+            {JSON.stringify(entry.result, null, 2)}
+          </pre>
+        </details>
+      )}
+
+      {entry.outcome === "pending_confirmation" && entry.proposalId && (
+        <div className="border-t border-subtle px-4 py-3">
+          <button
+            type="button"
+            disabled={entry.confirming}
+            onClick={() => onConfirm(entry.callId, entry.proposalId!)}
+            className="min-h-11 rounded-lg bg-action px-3 text-xs font-semibold text-action-fg transition-opacity duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {entry.confirming
+              ? t.arena.toolConfirmando
+              : t.arena.toolConfirmarEscrita}
+          </button>
+          {entry.confirmationError && (
+            <p
+              role="alert"
+              className="mt-2 text-xs text-red-700 dark:text-red-300"
+            >
+              {entry.confirmationError}
+            </p>
+          )}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -176,10 +237,12 @@ function AnswerView({
   answer,
   best,
   t,
+  onConfirm,
 }: {
   answer: Answer;
   best: boolean;
   t: Dicionario;
+  onConfirm: (callId: string | undefined, proposalId: string) => void;
 }) {
   /*
     As imagens saem do RESULTADO das ferramentas desta resposta.
@@ -205,7 +268,7 @@ function AnswerView({
   const digests =
     answer.assets ??
     digestsDeResultados(
-      answer.trace.filter((e) => e.kind === "result").map((e) => e.payload)
+      answer.trace.filter((e) => e.result !== undefined).map((e) => e.result)
     );
 
   return (
@@ -218,7 +281,12 @@ function AnswerView({
       </p>
       <MidiasDaResposta digests={digests} />
       {answer.trace.map((entry, i) => (
-        <Trace key={i} entry={entry} />
+        <Trace
+          key={entry.callId ?? i}
+          entry={entry}
+          onConfirm={onConfirm}
+          t={t}
+        />
       ))}
       {answer.error && (
         <p
@@ -237,10 +305,16 @@ function ExchangeView({
   exchange,
   models,
   t,
+  onConfirm,
 }: {
   exchange: Exchange;
   models: ModelInfo[];
   t: Dicionario;
+  onConfirm: (
+    model: string,
+    callId: string | undefined,
+    proposalId: string
+  ) => void;
 }) {
   // Marca a coluna mais rapida, mas so quando as duas ja concluiram.
   const rates = models
@@ -306,7 +380,14 @@ function ExchangeView({
               </div>
 
               {answer ? (
-                <AnswerView answer={answer} best={best} t={t} />
+                <AnswerView
+                  answer={answer}
+                  best={best}
+                  t={t}
+                  onConfirm={(callId, proposalId) =>
+                    onConfirm(m.key, callId, proposalId)
+                  }
+                />
               ) : (
                 <p className="m-0 text-sm italic text-tertiary">
                   {t.arena.naoParticipouTurno}
@@ -324,17 +405,25 @@ export function Arena({
   models,
   exchanges,
   busy,
+  onConfirm,
 }: {
   models: ModelInfo[];
   exchanges: Exchange[];
   busy: boolean;
+  onConfirm: (
+    model: string,
+    callId: string | undefined,
+    proposalId: string
+  ) => void;
 }) {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const autoScrollRef = useRef<ControleDeAutoScroll | null>(null);
+  autoScrollRef.current ??= new ControleDeAutoScroll();
 
   useEffect(() => {
     const node = scrollRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
+    if (node) autoScrollRef.current?.atualizarConteudo(node);
   }, [exchanges]);
 
   const last = exchanges[exchanges.length - 1];
@@ -342,6 +431,9 @@ export function Arena({
   return (
     <div
       ref={scrollRef}
+      onScroll={(event) =>
+        autoScrollRef.current?.registrarScroll(event.currentTarget)
+      }
       className={`flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-thin pb-6 ${RAIL}`}
     >
       {/* Cabecalhos grudam no topo — a coluna continua identificada ao rolar. */}
@@ -419,7 +511,13 @@ export function Arena({
       ) : (
         <div className="flex flex-col">
           {exchanges.map((x) => (
-            <ExchangeView key={x.id} exchange={x} models={models} t={t} />
+            <ExchangeView
+              key={x.id}
+              exchange={x}
+              models={models}
+              t={t}
+              onConfirm={onConfirm}
+            />
           ))}
         </div>
       )}

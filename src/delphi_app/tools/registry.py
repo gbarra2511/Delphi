@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Teto do loop agentico. Impede que um modelo em laco trave a demo.
 MAX_TOOL_ITERATIONS = 3
@@ -34,6 +36,19 @@ class ToolDefinition:
     requires_catalog: bool = False
     #: Operacao declarada pelo perfil para o dispatcher generico de catalogo.
     catalog_operation: str | None = None
+    #: Operacao executavel generica. `catalog_operation` continua aceito para
+    #: nao invalidar perfis e arquivos escritos por versoes anteriores.
+    operation: str | None = None
+    #: A execucao real precisa do backend PostgreSQL. O schema ainda pode ser
+    #: oferecido em dry-run, portanto isto nao equivale a `requires_catalog`.
+    requires_database: bool = False
+    #: `none` para leitura/mock, `write` para efeito persistente.
+    side_effect: str = "none"
+
+    @property
+    def executable_operation(self) -> str | None:
+        """Return the canonical operation while preserving catalog aliases."""
+        return self.operation or self.catalog_operation
 
     def to_ollama_schema(self) -> dict:
         """Schema no formato que o Ollama espera. Nao vaza o mock_result."""
@@ -144,7 +159,28 @@ class ToolRegistry:
             "tools": [asdict(t) for t in self._tools.values()],
             "enabled": self._enabled,
         }
-        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        serializado = json.dumps(payload, indent=2, ensure_ascii=False)
+        # Escrever no mesmo diretorio e substituir e atomico nos filesystems
+        # suportados. Uma queda no meio nao pode truncar o unico catalogo de
+        # ferramentas nem deixar memoria e disco descrevendo registros distintos.
+        temporario: Path | None = None
+        try:
+            with NamedTemporaryFile(
+                "w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as arquivo:
+                arquivo.write(serializado)
+                arquivo.flush()
+                os.fsync(arquivo.fileno())
+                temporario = Path(arquivo.name)
+            os.replace(temporario, path)
+        finally:
+            if temporario is not None and temporario.exists():
+                temporario.unlink()
 
     @classmethod
     def from_profile(cls, tools: list[dict]) -> ToolRegistry:
@@ -179,6 +215,9 @@ class ToolRegistry:
                 mock_data=bruto.get("mock_data") or {},
                 requires_catalog=bool(bruto.get("requires_catalog", False)),
                 catalog_operation=bruto.get("catalog_operation"),
+                operation=bruto.get("operation"),
+                requires_database=bool(bruto.get("requires_database", False)),
+                side_effect=_side_effect(bruto.get("side_effect", "none")),
             )
             materializadas[tool.name] = tool
             ligadas[tool.name] = bruto.get("enabled", True)
@@ -192,7 +231,10 @@ class ToolRegistry:
             return cls()
 
         raw = json.loads(path.read_text(encoding="utf-8"))
-        tools = {t["name"]: ToolDefinition(**t) for t in raw.get("tools", [])}
+        tools = {
+            t["name"]: ToolDefinition(**_normalizar_definition(t))
+            for t in raw.get("tools", [])
+        }
         enabled = raw.get("enabled", {})
         # Construir com dicionario vazio acionaria `__post_init__` e ressuscitaria
         # as ferramentas-semente depois que a pessoa apagou todas pela tela.
@@ -202,3 +244,53 @@ class ToolRegistry:
         for name in tools:
             reg._enabled.setdefault(name, True)
         return reg
+
+
+def _side_effect(value: object) -> str:
+    """Normalize the two persisted representations used by Delphi releases."""
+    if isinstance(value, bool):
+        return "write" if value else "none"
+    if value in {None, "none", "read"}:
+        return "none"
+    if value == "write":
+        return "write"
+    raise ValueError("Tool side_effect must be 'none' or 'write'.")
+
+
+def _normalizar_definition(bruto: dict) -> dict:
+    """Read old and new tool files into the current explicit contract."""
+    permitidos = {
+        "name",
+        "description",
+        "parameters",
+        "mock_result",
+        "mock_handler",
+        "mock_data",
+        "requires_catalog",
+        "catalog_operation",
+        "operation",
+        "requires_database",
+        "side_effect",
+    }
+    normalizado = {k: v for k, v in bruto.items() if k in permitidos}
+    normalizado.setdefault("description", "")
+    normalizado.setdefault("parameters", {})
+    normalizado.setdefault("mock_result", {})
+    normalizado["side_effect"] = _side_effect(normalizado.get("side_effect", "none"))
+    # Perfis de catalogo antigos declaravam a capability em campos proprios.
+    # Mantemos ambos: serializar de novo nao destrói o contrato que os carregou.
+    if normalizado.get("requires_catalog"):
+        normalizado.setdefault("requires_database", True)
+    if normalizado.get("catalog_operation"):
+        normalizado.setdefault("operation", normalizado["catalog_operation"])
+    # O primeiro contrato executavel usava apenas os tres campos genericos para
+    # catalogo. Escritas (`lead_update`) nao podem cair nessa traducao.
+    if (
+        normalizado.get("requires_database")
+        and normalizado["side_effect"] == "none"
+        and normalizado.get("operation")
+        and "requires_catalog" not in normalizado
+    ):
+        normalizado["requires_catalog"] = True
+        normalizado.setdefault("catalog_operation", normalizado["operation"])
+    return normalizado

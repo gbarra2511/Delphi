@@ -49,6 +49,7 @@ export type EstadoEstagio =
 export type Estagios = Record<Estagio, EstadoEstagio>;
 
 export type Chamada = {
+  callId?: string;
   tool: string;
   arguments?: Record<string, unknown>;
   result?: unknown;
@@ -434,7 +435,11 @@ export function useRelay() {
                   ...t.local,
                   trace: [
                     ...t.local.trace,
-                    { tool: e.tool, arguments: e.arguments },
+                    {
+                      callId: e.call_id,
+                      tool: e.tool,
+                      arguments: e.arguments,
+                    },
                   ],
                 },
               }));
@@ -444,9 +449,11 @@ export function useRelay() {
               // separados obrigaria o leitor a emparelhar de olho.
               patch((t) => {
                 const trace = t.local.trace.slice();
-                for (let i = trace.length - 1; i >= 0; i--) {
+                for (let i = 0; i < trace.length; i++) {
                   if (
-                    trace[i].tool === e.tool &&
+                    (e.call_id
+                      ? trace[i].callId === e.call_id
+                      : trace[i].tool === e.tool) &&
                     trace[i].result === undefined
                   ) {
                     trace[i] = { ...trace[i], result: e.result };
@@ -457,7 +464,10 @@ export function useRelay() {
                   ...t,
                   local: {
                     ...t.local,
-                    trace: [...trace, { tool: e.tool, result: e.result }],
+                    trace: [
+                      ...trace,
+                      { callId: e.call_id, tool: e.tool, result: e.result },
+                    ],
                   },
                 };
               });

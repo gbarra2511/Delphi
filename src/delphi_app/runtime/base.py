@@ -59,6 +59,7 @@ class ToolCallEvent:
     model_key: str
     tool_name: str
     arguments: dict
+    call_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,12 @@ class ToolResultEvent:
     #: `str` quando o mock devolve texto formatado, como varias ferramentas do
     #: dataset real fazem.
     result: dict | str
+    call_id: str | None = None
+    #: Metadados aditivos para interfaces de auditoria. O resultado continua
+    #: sendo o payload reinserido no protocolo nativo do modelo.
+    outcome: str | None = None
+    proposal_id: str | None = None
+    lead_context_id: str | None = None
 
 
 @dataclass(frozen=True)

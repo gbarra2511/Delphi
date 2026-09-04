@@ -63,6 +63,17 @@ async def test_router_keeps_legacy_tool_execution_on_the_registry_path() -> None
 
 
 @pytest.mark.asyncio
+async def test_router_refuses_a_tool_disabled_after_schema_snapshot() -> None:
+    """A stale or hallucinated call must not bypass the UI toggle."""
+    registry = _registry()
+    registry.set_enabled("legacy_search", False)
+
+    result = await ToolExecutionRouter(registry).execute("legacy_search", {})
+
+    assert result == {"error": "tool_disabled", "message": "Tool is disabled."}
+
+
+@pytest.mark.asyncio
 async def test_router_returns_unavailable_when_the_catalog_executor_is_not_composed() -> None:
     """A declared catalog tool cannot silently fall back to a mock response."""
     router = ToolExecutionRouter(_registry(catalog=True))

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { arenaApi, type Scenario } from "./api";
+import { arenaApi, type Scenario, type WriteMode } from "./api";
 import { Arena } from "./components/Arena";
 import { useArena } from "./useArena";
 import { useJuri } from "./useJuri";
@@ -23,6 +23,7 @@ import {
   SendIcon,
   SpinnerIcon,
   TrashIcon,
+  ToolsIcon,
 } from "../../shared/ui";
 import { Banner } from "../../app/Banner";
 import { useT } from "../../shared/i18n";
@@ -54,6 +55,8 @@ export function ArenaPage() {
   const [warning, setWarning] = useState<string | null>(null);
   const [target, setTarget] = useState<Target>("both");
   const [input, setInput] = useState("");
+  const [writeMode, setWriteMode] = useState<WriteMode>("dry_run");
+  const [writer, setWriter] = useState("a");
 
   const {
     exchanges,
@@ -65,6 +68,8 @@ export function ArenaPage() {
     setError,
     retomada,
     retomar,
+    databaseAvailable,
+    confirmProposal,
   } = useArena();
   const juri = useJuri();
 
@@ -110,6 +115,20 @@ export function ArenaPage() {
     [models, targetKeys]
   );
 
+  useEffect(() => {
+    if (targetKeys.length > 0 && !targetKeys.includes(writer)) {
+      setWriter(targetKeys[0]);
+    }
+  }, [targetKeys, writer]);
+
+  const toolPolicy = useMemo(
+    () => ({
+      write_mode: writeMode,
+      writer: writeMode === "dry_run" ? null : writer,
+    }),
+    [writeMode, writer]
+  );
+
   const drifted = config
     ? Object.keys(DEFAULTS).filter(
         (k) => config[k as keyof Config] !== DEFAULTS[k]
@@ -153,7 +172,7 @@ export function ArenaPage() {
         chrome — ele recua para o conteúdo aparecer.
       */}
       <div
-        className={`flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
+        className={`relative flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
       >
         <SegmentedControl
           ariaLabel={t.arena.alvoModelos}
@@ -180,6 +199,95 @@ export function ArenaPage() {
             },
           ]}
         />
+
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-raised hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <ToolsIcon size={14} aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {t.arena.politicaFerramentas}
+            </span>
+            <span className="font-mono text-2xs text-tertiary">
+              {writeMode === "dry_run"
+                ? t.arena.modoSimulacaoCurto
+                : writeMode === "confirm"
+                  ? t.arena.modoConfirmacaoCurto
+                  : t.arena.modoAutomaticoCurto}
+            </span>
+          </summary>
+          <div className="absolute left-4 right-4 top-full z-40 mt-2 space-y-4 rounded-xl bg-card p-4 shadow-lg ring-1 ring-black/10 sm:left-6 sm:right-auto sm:w-[22rem] lg:left-8 dark:ring-white/10">
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold text-primary">
+                {t.arena.modoDeEscrita}
+              </legend>
+              {(["dry_run", "confirm", "automatic"] as const).map((mode) => (
+                <label
+                  key={mode}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-raised"
+                >
+                  <input
+                    type="radio"
+                    name="arena-write-mode"
+                    value={mode}
+                    checked={writeMode === mode}
+                    onChange={() => setWriteMode(mode)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-primary">
+                      {mode === "dry_run"
+                        ? t.arena.modoSimulacao
+                        : mode === "confirm"
+                          ? t.arena.modoConfirmacao
+                          : t.arena.modoAutomatico}
+                    </span>
+                    <span className="block text-xs leading-relaxed text-tertiary">
+                      {mode === "dry_run"
+                        ? t.arena.modoSimulacaoDica
+                        : mode === "confirm"
+                          ? t.arena.modoConfirmacaoDica
+                          : t.arena.modoAutomaticoDica}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {writeMode !== "dry_run" && (
+              <div className="space-y-1.5 border-t border-subtle pt-3">
+                <label
+                  htmlFor="arena-tool-writer"
+                  className="block text-xs font-semibold text-primary"
+                >
+                  {t.arena.modeloGravador}
+                </label>
+                <select
+                  id="arena-tool-writer"
+                  value={writer}
+                  onChange={(event) => setWriter(event.target.value)}
+                  className="min-h-11 w-full rounded-lg border border-default bg-page px-3 text-sm text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  {activeModels.map((model) => (
+                    <option key={model.key} value={model.key}>
+                      {model.key.toUpperCase()} — {model.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs leading-relaxed text-tertiary">
+                  {t.arena.modeloGravadorDica}
+                </p>
+              </div>
+            )}
+
+            {writeMode !== "dry_run" && databaseAvailable === false && (
+              <p
+                role="status"
+                className="text-xs leading-relaxed text-red-700 dark:text-red-300"
+              >
+                {t.arena.bancoIndisponivelParaEscrita}
+              </p>
+            )}
+          </div>
+        </details>
 
         {config && (
           <Link
@@ -294,7 +402,7 @@ export function ArenaPage() {
                       disabled={busy}
                       onClick={() => {
                         setError(null);
-                        send(s.message, targetKeys, s.history);
+                        send(s.message, targetKeys, s.history, toolPolicy);
                       }}
                       className="group flex w-full items-center gap-2.5 rounded-xl bg-card px-3.5 py-2.5 text-left shadow-sm ring-1 ring-black/[0.04] transition-shadow duration-200 hover:shadow-md disabled:opacity-40"
                     >
@@ -359,7 +467,12 @@ export function ArenaPage() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <Arena models={activeModels} exchanges={exchanges} busy={busy} />
+          <Arena
+            models={activeModels}
+            exchanges={exchanges}
+            busy={busy}
+            onConfirm={confirmProposal}
+          />
           {/*
             A convocação vive DEPOIS da transcrição, e só quando há par.
 
@@ -404,7 +517,7 @@ export function ArenaPage() {
           e.preventDefault();
           const value = input;
           setInput("");
-          send(value, targetKeys);
+          send(value, targetKeys, undefined, toolPolicy);
         }}
         className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
       >

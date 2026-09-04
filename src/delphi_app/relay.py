@@ -507,16 +507,18 @@ async def _frames(
             # para mostrar. Descarta-la fazia o turno parecer parado enquanto o
             # modelo buscava um imovel, e a resposta aparecia do nada citando
             # dados que ninguem viu de onde vieram.
-            chamadas.chamou(evento.tool_name, evento.arguments)
+            chamadas.chamou(evento.tool_name, evento.arguments, evento.call_id)
             yield _evento(
                 "tool_call", stage="local", tool=evento.tool_name,
                 arguments=evento.arguments,
+                **({"call_id": evento.call_id} if evento.call_id is not None else {}),
             )
         elif isinstance(evento, ToolResultEvent):
-            chamadas.voltou(evento.tool_name, evento.result)
+            chamadas.voltou(evento.tool_name, evento.result, evento.call_id)
             yield _evento(
                 "tool_result", stage="local", tool=evento.tool_name,
                 result=evento.result,
+                **({"call_id": evento.call_id} if evento.call_id is not None else {}),
             )
         elif isinstance(evento, DoneEvent):
             local_timings = evento.timings.to_dict()
@@ -606,34 +608,50 @@ async def _frames(
 
 
 class _Chamadas:
-    """Emparelha `tool_call` com o `tool_result` do mesmo nome.
+    """Emparelha `tool_call` com o `tool_result` correspondente.
 
     O stream emite os dois separados, porque a tela quer mostrar a chamada no
     instante em que ela acontece. `RespostaGravada.tool_calls` quer o par junto —
     `{tool, arguments, result}` —, senao quem le a conversa depois teria de
     emparelhar de olho o que o modelo pediu com o que voltou.
 
-    Casa com a ULTIMA chamada pendente do mesmo nome, e nao pela ordem global:
-    duas buscas seguidas com argumentos diferentes trocariam de resultado entre
-    si, e a conversa afirmaria que o modelo pediu o bairro A e recebeu os imoveis
-    do bairro B.
+    Quando o runtime fornece um id nativo, ele e a chave. No protocolo legado
+    sem id, resultados chegam na mesma ordem das chamadas e a fila FIFO evita
+    trocar argumentos entre duas buscas consecutivas.
     """
 
     def __init__(self) -> None:
         self._itens: list[dict] = []
 
-    def chamou(self, tool: str, arguments: dict) -> None:
-        self._itens.append({"tool": tool, "arguments": arguments, "result": None})
+    def chamou(self, tool: str, arguments: dict, call_id: str | None = None) -> None:
+        item = {"tool": tool, "arguments": arguments, "result": None}
+        if call_id is not None:
+            item["call_id"] = call_id
+        self._itens.append(item)
 
-    def voltou(self, tool: str, result) -> None:
-        for item in reversed(self._itens):
-            if item["tool"] == tool and item["result"] is None:
+    def voltou(self, tool: str, result, call_id: str | None = None) -> None:
+        for item in self._itens:
+            if item["result"] is not None:
+                continue
+            if call_id is not None and item.get("call_id") == call_id:
                 item["result"] = result
                 return
+            if call_id is None and item["tool"] == tool:
+                item["result"] = result
+                return
+        if call_id is not None:
+            for item in self._itens:
+                if item["tool"] == tool and item["result"] is None:
+                    item["result"] = result
+                    item.setdefault("call_id", call_id)
+                    return
         # Resultado sem chamada nao e descartado: e o modelo tendo usado uma
         # ferramenta cujo pedido nao chegou ao stream, e some-lo esconderia o
         # dado que o modelo de fato leu.
-        self._itens.append({"tool": tool, "arguments": {}, "result": result})
+        item = {"tool": tool, "arguments": {}, "result": result}
+        if call_id is not None:
+            item["call_id"] = call_id
+        self._itens.append(item)
 
     def lista(self) -> list[dict]:
         return list(self._itens)
@@ -659,16 +677,18 @@ async def _rodar_local(
             texto += evento.text
             yield _evento("token", stage="local", text=evento.text)
         elif isinstance(evento, ToolCallEvent):
-            chamadas.chamou(evento.tool_name, evento.arguments)
+            chamadas.chamou(evento.tool_name, evento.arguments, evento.call_id)
             yield _evento(
                 "tool_call", stage="local", tool=evento.tool_name,
                 arguments=evento.arguments,
+                **({"call_id": evento.call_id} if evento.call_id is not None else {}),
             )
         elif isinstance(evento, ToolResultEvent):
-            chamadas.voltou(evento.tool_name, evento.result)
+            chamadas.voltou(evento.tool_name, evento.result, evento.call_id)
             yield _evento(
                 "tool_result", stage="local", tool=evento.tool_name,
                 result=evento.result,
+                **({"call_id": evento.call_id} if evento.call_id is not None else {}),
             )
         elif isinstance(evento, DoneEvent):
             timings = evento.timings.to_dict()

@@ -10,7 +10,11 @@ Node instalado, entao cabem na suite de Python sem pesar.
 """
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "frontend" / "src"
@@ -39,6 +43,83 @@ def _alvos(arquivo: Path) -> list[Path]:
 
 def _dentro_de(caminho: Path, subdir: str) -> bool:
     return str(caminho).startswith(str((SRC / subdir).resolve()))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")
+def test_dialogo_e_montado_fora_de_contextos_de_empilhamento_da_tela(tmp_path):
+    """Cards animados nao podem disputar a pilha visual com uma camada modal."""
+    substituto = tmp_path / "react-dom-capturado.mjs"
+    substituto.write_text(
+        """
+export function createPortal(children, container) {
+  globalThis.__alvoDoDialogo = container;
+  return children;
+}
+""".strip(),
+        encoding="utf-8",
+    )
+    script = r"""
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+
+const alvo = { nodeType: 1 };
+globalThis.document = { activeElement: null, body: alvo };
+
+const servidor = await createServer({
+  root: process.cwd(),
+  configFile: false,
+  appType: "custom",
+  server: { middlewareMode: true },
+  optimizeDeps: { noDiscovery: true },
+  resolve: {
+    alias: [{ find: /^react-dom$/, replacement: process.argv[1] }],
+  },
+});
+
+try {
+  const { Dialogo } = await servidor.ssrLoadModule(
+    "/src/shared/ui/Dialogo.tsx"
+  );
+  const { IdiomaProvider } = await servidor.ssrLoadModule(
+    "/src/shared/i18n/IdiomaProvider.tsx"
+  );
+  renderToStaticMarkup(
+    createElement(
+      IdiomaProvider,
+      null,
+      createElement(
+        Dialogo,
+        { aberto: true, aoFechar() {}, titulo: "Historico" },
+        "conteudo"
+      )
+    )
+  );
+  assert.equal(
+    globalThis.__alvoDoDialogo,
+    document.body,
+    "o Dialogo deve montar sua camada em document.body"
+  );
+} finally {
+  await servidor.close();
+}
+"""
+    proc = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "--eval",
+            script,
+            str(substituto),
+        ],
+        cwd=ROOT / "frontend",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 def test_shared_does_not_import_from_features():

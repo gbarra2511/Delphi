@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 import pytest
 
@@ -157,3 +158,31 @@ def test_load_preserves_an_intentionally_empty_registry(tmp_path: Path):
 
     loaded = ToolRegistry.load(path)
     assert loaded.list() == []
+
+
+def test_load_accepts_legacy_persisted_tool_fields(tmp_path: Path):
+    path = tmp_path / "tools.json"
+    path.write_text(
+        json.dumps(
+            {
+                "tools": [
+                    {
+                        "name": "legacy_catalog_tool",
+                        "description": "old profile",
+                        "parameters": {"type": "object"},
+                        "mock_result": {},
+                        "operation": "details",
+                        "requires_database": True,
+                        "side_effect": False,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = ToolRegistry.load(path)
+
+    tool = loaded.get("legacy_catalog_tool")
+    assert tool.requires_catalog is True
+    assert tool.catalog_operation == "details"

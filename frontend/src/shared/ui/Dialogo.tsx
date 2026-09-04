@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { XIcon } from "./Icons";
 import { useT } from "../i18n";
 
@@ -99,7 +100,13 @@ export function Dialogo({
 
   if (!aberto) return null;
 
-  return (
+  /*
+   * A camada sai da arvore visual do chamador. Um ancestral com `transform`
+   * ou `opacity` (como os cards de uma lista animada) cria seu proprio contexto
+   * de empilhamento; nesse contexto, nem `z-50` consegue cobrir os irmaos do
+   * card. Montar no `body` mantem o modal na pilha da viewport.
+   */
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6"
       role="dialog"
@@ -158,7 +165,8 @@ export function Dialogo({
           </footer>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

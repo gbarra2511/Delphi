@@ -15,6 +15,9 @@ export type Scenario = {
   history: ChatMessage[];
 };
 
+export type WriteMode = "dry_run" | "confirm" | "automatic";
+export type ToolPolicy = { write_mode: WriteMode; writer: string | null };
+
 export type StreamEvent =
   | { type: "token"; model: string; text: string }
   | {
@@ -22,12 +25,17 @@ export type StreamEvent =
       model: string;
       tool: string;
       arguments: Record<string, unknown>;
+      call_id?: string;
     }
   | {
       type: "tool_result";
       model: string;
       tool: string;
       result: unknown;
+      call_id?: string;
+      outcome?: string;
+      proposal_id?: string;
+      lead_context_id?: string;
     }
   | { type: "done"; model: string; timings: Timings }
   | { type: "error"; model: string; message: string }
@@ -43,6 +51,14 @@ export type StreamEvent =
    * armazenamento — e aí a conversa funciona sem sobreviver ao F5.
    */
   | { type: "conversation"; id: string }
+  | {
+      type: "tool_policy";
+      model: string;
+      write_mode: WriteMode;
+      writer: string | null;
+      database_available: boolean;
+    }
+  | { type: "lead_context"; id: string }
   /**
    * O turno não foi gravado. Não é erro da conversa: a resposta está na tela.
    *
@@ -73,6 +89,8 @@ export async function streamChat(
     seed: number;
     /** Ausente no primeiro turno: quem cria a conversa é o servidor. */
     conversation_id?: string | null;
+    lead_context_id?: string | null;
+    tool_policy?: ToolPolicy;
   },
   onEvent: (event: StreamEvent) => void
 ): Promise<void> {
@@ -108,6 +126,20 @@ export async function streamChat(
       }
     }
   }
+}
+
+/** Commits exactly the validated proposal represented by this opaque id. */
+export function confirmLeadProposal(proposalId: string) {
+  return json<{
+    status: "written";
+    applied: true;
+    proposal_id: string;
+    lead_context_id: string;
+    version: number;
+    replayed: boolean;
+  }>(`/api/tools/lead-proposals/${encodeURIComponent(proposalId)}/confirm`, {
+    method: "POST",
+  });
 }
 
 /* ── O JÚRI AO VIVO ──────────────────────────────────────────────────────── */

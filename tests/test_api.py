@@ -167,6 +167,16 @@ def test_event_to_sse_formats_tool_call():
     }
 
 
+def test_event_to_sse_preserves_tool_call_id_when_present():
+    ev = ToolCallEvent(
+        model_key="a", tool_name="buscar", arguments={"q": "x"}, call_id="call-1"
+    )
+
+    payload = json.loads(event_to_sse(ev)[6:].strip())
+
+    assert payload["call_id"] == "call-1"
+
+
 def test_event_to_sse_escapes_newlines_safely():
     """Quebra de linha no token nao pode quebrar o frame SSE."""
     line = event_to_sse(TokenEvent(model_key="a", text="linha1\nlinha2"))
