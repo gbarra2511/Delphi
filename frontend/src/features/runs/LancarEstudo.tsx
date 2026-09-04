@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { json } from "../../shared/lib/http";
 import { useResource } from "../../shared/lib/useResource";
@@ -73,9 +73,11 @@ const CUSTO: Record<string, "degradado" | "invalido" | "dado"> = {
 export function LancarEstudo({
   aoTerminar,
   perfilInicial,
+  abertoInicialmente = false,
 }: {
   aoTerminar: () => void;
   perfilInicial?: string;
+  abertoInicialmente?: boolean;
 }) {
   const t = useT();
   const navegar = useNavigate();
@@ -110,7 +112,7 @@ export function LancarEstudo({
     escolhido ?? (plano.status === "ready" ? plano.data.profile : null),
     exploratorio
   );
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abertoInicialmente);
   const [rodando, setRodando] = useState(false);
   const [linhas, setLinhas] = useState<string[]>([]);
   const [passoAtual, setPassoAtual] = useState<string | null>(null);
@@ -119,7 +121,6 @@ export function LancarEstudo({
     null
   );
   const [erro, setErro] = useState<string | null>(null);
-  const abortar = useRef<AbortController | null>(null);
 
   async function rodar() {
     if (plano.status !== "ready" || !plano.data.profile || rodando) return;
@@ -132,9 +133,6 @@ export function LancarEstudo({
     setLinhas([]);
     setFim(null);
     setErro(null);
-    const controle = new AbortController();
-    abortar.current = controle;
-
     try {
       const resp = await fetch("/api/study/run", {
         method: "POST",
@@ -146,7 +144,6 @@ export function LancarEstudo({
           until: ate,
           exploratory: exploratorio,
         }),
-        signal: controle.signal,
       });
       if (!resp.ok || !resp.body) {
         const detalhe = await resp.json().catch(() => ({}));
@@ -188,7 +185,6 @@ export function LancarEstudo({
       if ((e as Error).name !== "AbortError") setErro((e as Error).message);
     } finally {
       setRodando(false);
-      abortar.current = null;
       aoTerminar();
     }
   }
@@ -233,9 +229,8 @@ export function LancarEstudo({
       <Dialogo
         aberto={aberto}
         aoFechar={() => {
-          // Fechar com um estudo em andamento NÃO o cancela: são minutos de GPU
-          // já gastos, e abortar por engano ao clicar fora seria caro. O
-          // cancelamento é explícito, no botão.
+          // Fechar com um estudo em andamento NAO o cancela. O subprocesso
+          // continua no servidor; a tela apenas deixa de ocupar o primeiro plano.
           setAberto(false);
         }}
         titulo={t.estudo.titulo}
@@ -249,9 +244,9 @@ export function LancarEstudo({
           <>
             {plano.status === "error" || semPerfil ? null : rodando ? (
               <ActionButton
-                variant="danger"
+                variant="outline"
                 size="md"
-                onClick={() => abortar.current?.abort()}
+                onClick={() => setAberto(false)}
               >
                 {t.estudo.cancelar}
               </ActionButton>
@@ -394,7 +389,11 @@ export function LancarEstudo({
                 {t.estudo.rotulagemCegaTitulo}
               </span>
               <StatusBadge status="dado" size="sm">
-                {t.estudo.umParNaDemo}
+                {t.estudo.paresNaDemo(
+                  prontidao.status === "ready"
+                    ? (prontidao.data.budget?.pairs_to_label ?? 0)
+                    : 0
+                )}
               </StatusBadge>
             </div>
             <p className="mt-1 max-w-[70ch] text-xs leading-relaxed text-secondary">

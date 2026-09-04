@@ -95,6 +95,11 @@ class Orchestrator:
     ) -> AsyncIterator[StreamEvent]:
         """Executa um modelo, fechando o loop agentico ate MAX_TOOL_ITERATIONS."""
         working = [dict(m) for m in messages]
+        user_messages = [
+            str(item.get("content") or "")
+            for item in messages
+            if item.get("role") == "user"
+        ]
 
         for iteration in range(MAX_TOOL_ITERATIONS):
             pending: list[ToolCallEvent] = []
@@ -115,7 +120,11 @@ class Orchestrator:
                 return
 
             for call in pending:
-                result = self._registry.execute(call.tool_name, call.arguments)
+                result = self._registry.execute(
+                    call.tool_name,
+                    call.arguments,
+                    user_messages=user_messages,
+                )
                 yield ToolResultEvent(
                     model_key=spec.key,
                     tool_name=call.tool_name,

@@ -29,7 +29,7 @@ const CICLO = [
     nome: "Generate",
     texto: "teseGerar",
     custo: "teseGerarCusto",
-    onde: "ondeLinhaDeComando",
+    onde: "ondeInterfaceOuCli",
     icon: TerminalIcon,
   },
   {
@@ -37,7 +37,7 @@ const CICLO = [
     nome: "Judge",
     texto: "teseJulgar",
     custo: "teseJulgarCusto",
-    onde: "ondeLinhaDeComando",
+    onde: "ondeInterfaceOuCli",
     icon: JudgeIcon,
   },
   {

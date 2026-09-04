@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import type { EscolhaDeModelo, Procedencia } from "./hub";
 import { ProcedenciaHub } from "./ProcedenciaHub";
@@ -14,6 +13,7 @@ import {
 import { useResource } from "../lib/useResource";
 import {
   ActionButton,
+  ActionLink,
   CheckIcon,
   Dialogo,
   DiskIcon,
@@ -354,11 +354,14 @@ export function SeletorDeModelo({
             title={t.procedencia.abaApi}
             description={t.procedencia.apiTexto}
           >
-            <Link to="/config/keys" onClick={aoFechar}>
-              <ActionButton size="md" icon={<KeyIcon size={15} />}>
-                {t.procedencia.apiBotao}
-              </ActionButton>
-            </Link>
+            <ActionLink
+              to="/config/keys"
+              onClick={aoFechar}
+              size="md"
+              icon={<KeyIcon size={15} />}
+            >
+              {t.procedencia.apiBotao}
+            </ActionLink>
           </EmptyState>
         )}
       </div>

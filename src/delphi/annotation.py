@@ -134,6 +134,7 @@ def build_assignments(
     seed: int,
     message_of: dict[str, str] | None = None,
     criteria: list[str] | None = None,
+    criteria_by_case: dict[str, list[str]] | None = None,
 ) -> list[Assignment]:
     """Monta a fila de anotacao, cega e com reteste embutido.
 
@@ -192,7 +193,9 @@ def build_assignments(
                     first=primeiro,
                     second=segundo,
                     presented_order=ordem,
-                    criteria=list(criteria or []),
+                    criteria=list(
+                        (criteria_by_case or {}).get(case_id, criteria or [])
+                    ),
                 )
             )
 

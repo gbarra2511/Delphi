@@ -32,11 +32,21 @@ export type RunListing = {
   git_dirty: boolean;
   /** `null` = aceleração não medida, que NÃO é o mesmo que "rodou em CPU". */
   using_gpu: boolean | null;
+  /** Sem comparação contra IDs de treino, a rodada é exploratória. */
+  contamination_checked: boolean;
   models: { key: string; label: string; quantization: string | null }[];
   rubric_id: string | null;
   jurors: number;
   counts: RunCounts;
   has_report: boolean;
+  /** Só resultados válidos entram no filtro Publicável; `null` cobre legado. */
+  decision_verdict:
+    | "decisive"
+    | "inconclusive"
+    | "uncalibrated"
+    | "untrustworthy"
+    | "control"
+    | null;
   /**
    * A curva de deferral existe.
    *

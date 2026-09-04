@@ -18,6 +18,7 @@ from delphi_app import setup_api
 from delphi_app.setup import (
     Slot,
     compare_slots,
+    diagnose_slots,
     inspect_gguf,
     models_root,
     resolve_gguf_path,
@@ -50,7 +51,13 @@ async def test_interromper_a_resposta_fecha_o_download_no_ollama(
     assert fechou is True
 
 
-def _gguf_falso(caminho, *, arquitetura=b"qwen3", quantizacao=15) -> None:
+def _gguf_falso(
+    caminho,
+    *,
+    arquitetura=b"qwen3",
+    quantizacao=15,
+    chat_template: bytes | None = None,
+) -> None:
     """Um GGUF minimo com os campos que o header reader procura.
 
     Escrito a mao em vez de baixado: o teste precisa de um arquivo com header
@@ -68,6 +75,9 @@ def _gguf_falso(caminho, *, arquitetura=b"qwen3", quantizacao=15) -> None:
     n += 1
     kvs += string(b"general.file_type") + struct.pack("<I", 4) + struct.pack("<I", quantizacao)
     n += 1
+    if chat_template is not None:
+        kvs += string(b"tokenizer.chat_template") + struct.pack("<I", 8) + string(chat_template)
+        n += 1
 
     cabecalho = b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", n)
     caminho.write_bytes(cabecalho + kvs)
@@ -213,6 +223,22 @@ def test_a_file_that_is_not_a_gguf_says_so(tmp_path):
     assert "GGUF" in insp.error
 
 
+def test_an_os_error_while_reading_a_gguf_becomes_a_diagnostic(monkeypatch, tmp_path):
+    import delphi_app.setup as setup
+
+    caminho = tmp_path / "modelo.gguf"
+    _gguf_falso(caminho)
+    monkeypatch.setattr(
+        setup,
+        "read_gguf_header",
+        lambda _path: (_ for _ in ()).throw(PermissionError("permission denied")),
+    )
+
+    insp = inspect_gguf(str(caminho))
+    assert insp.exists is True
+    assert "permission denied" in insp.error
+
+
 # ── comparacao entre assentos (R9) ───────────────────────────────────────
 
 
@@ -225,12 +251,12 @@ def test_two_identical_models_produce_no_warning(tmp_path):
 
 
 def test_different_architectures_are_flagged(tmp_path):
-    """A diferenca observada nao seria atribuivel ao treino."""
+    """A diferenca pode ser comparada, mas nao atribuida apenas ao treino."""
     a, b = tmp_path / "a.gguf", tmp_path / "b.gguf"
     _gguf_falso(a, arquitetura=b"qwen3")
     _gguf_falso(b, arquitetura=b"llama")
     avisos = compare_slots([Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))])
-    assert any("Different architectures" in x for x in avisos)
+    assert any("arquitetura divergente" in x for x in avisos)
 
 
 def test_different_quantizations_are_flagged(tmp_path):
@@ -239,7 +265,40 @@ def test_different_quantizations_are_flagged(tmp_path):
     _gguf_falso(a, quantizacao=15)  # Q4_K_M
     _gguf_falso(b, quantizacao=7)  # Q8_0
     avisos = compare_slots([Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))])
-    assert any("Different quantizations" in x for x in avisos)
+    assert any("quantizacao divergente" in x for x in avisos)
+
+
+def test_different_chat_templates_are_flagged_before_generate(tmp_path):
+    a, b = tmp_path / "a.gguf", tmp_path / "b.gguf"
+    _gguf_falso(a, chat_template=b"{{ messages }}")
+    _gguf_falso(b, chat_template=b"<chat>{{ messages }}</chat>")
+
+    avisos = compare_slots(
+        [Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))]
+    )
+
+    assert any("chat template divergente" in x for x in avisos)
+
+
+@pytest.mark.parametrize("conteudo", [None, b"isto nao e GGUF"])
+def test_missing_or_invalid_gguf_blocks_the_preflight(tmp_path, conteudo):
+    a, b = tmp_path / "a.gguf", tmp_path / "b.gguf"
+    _gguf_falso(a)
+    if conteudo is not None:
+        b.write_bytes(conteudo)
+
+    avisos = compare_slots(
+        [Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))]
+    )
+
+    assert any("Could not fingerprint model 'b'" in x for x in avisos)
+    assert any(str(b) in x for x in avisos)
+
+    diagnostico = diagnose_slots(
+        [Slot("a", "A", "m-a", str(a)), Slot("b", "B", "m-b", str(b))]
+    )
+    assert diagnostico.read_errors
+    assert diagnostico.divergences == []
 
 
 def test_a_single_slot_has_nothing_to_compare(tmp_path):

@@ -38,10 +38,54 @@ SEMENTE = 20260825
 #: leitura HONESTA que a plataforma existe para produzir — a barra hachurada e
 #: o rotulo "atravessa o nulo" nao sao estado de erro, sao o resultado.
 RUNS = (
-    {"sufixo": "efeito-forte", "efeito": 0.80, "clusters": 20, "quick": False, "analisar": True},
-    {"sufixo": "inconclusivo", "efeito": 0.56, "clusters": 20, "quick": False, "analisar": True},
-    {"sufixo": "sem-analise", "efeito": 0.62, "clusters": 12, "quick": False, "analisar": False},
-    {"sufixo": "modo-rapido", "efeito": 0.62, "clusters": 4, "quick": True, "analisar": False},
+    {
+        "sufixo": "decisivo",
+        "efeito": 0.80,
+        "inconsistencia": 0.0,
+        "clusters": 20,
+        "quick": False,
+        "analisar": True,
+    },
+    {
+        "sufixo": "inconclusivo-honesto",
+        "efeito": 0.56,
+        "inconsistencia": 0.0,
+        "clusters": 20,
+        "quick": False,
+        "analisar": True,
+    },
+    {
+        "sufixo": "efeito-forte",
+        "efeito": 0.80,
+        "inconsistencia": 0.12,
+        "clusters": 20,
+        "quick": False,
+        "analisar": True,
+    },
+    {
+        "sufixo": "inconclusivo",
+        "efeito": 0.56,
+        "inconsistencia": 0.12,
+        "clusters": 20,
+        "quick": False,
+        "analisar": True,
+    },
+    {
+        "sufixo": "sem-analise",
+        "efeito": 0.62,
+        "inconsistencia": 0.12,
+        "clusters": 12,
+        "quick": False,
+        "analisar": False,
+    },
+    {
+        "sufixo": "modo-rapido",
+        "efeito": 0.62,
+        "inconsistencia": 0.12,
+        "clusters": 4,
+        "quick": True,
+        "analisar": False,
+    },
 )
 
 #: Perguntas por conversa. O bootstrap reamostra de fora para dentro, e precisa
@@ -145,7 +189,14 @@ def _desinverte(vencedor_no_prompt: str, ordem: str) -> str:
     return "b" if vencedor_no_prompt == "a" else "a"
 
 
-def construir(raiz: Path, sufixo: str, efeito: float, clusters: int, quick: bool) -> RunStore:
+def construir(
+    raiz: Path,
+    sufixo: str,
+    efeito: float,
+    clusters: int,
+    quick: bool,
+    inconsistencia: float = 0.12,
+) -> RunStore:
     rng = random.Random(SEMENTE)
     run_id = f"2026-08-25T09-14-02--demo-{sufixo}"
     store = RunStore.create(raiz, run_id)
@@ -187,7 +238,7 @@ def construir(raiz: Path, sufixo: str, efeito: float, clusters: int, quick: bool
         for indice in range(N_AMOSTRAS):
             b_ganha = rng.random() < efeito
             vencedor_conteudo = "b" if b_ganha else "a"
-            inconsistente = rng.random() < 0.12
+            inconsistente = rng.random() < inconsistencia
             empate = rng.random() < 0.08
 
             if empate:
@@ -228,6 +279,10 @@ def construir(raiz: Path, sufixo: str, efeito: float, clusters: int, quick: bool
     # da anotacao; o schema recusa, e com razao.
     def rotulo_humano(chave, prob_concordar: float) -> str:
         do_juiz = vereditos[chave]
+        if inconsistencia == 0 and do_juiz in ("a", "b", "empate"):
+            # Os demos de leitura honesta usam uma referencia humana estável;
+            # o ruído deliberado fica nos demos de instrumento enviesado.
+            return do_juiz
         if do_juiz in ("a", "b", "empate") and rng.random() < prob_concordar:
             return do_juiz
         return rng.choice(["a", "b", "empate"])
@@ -273,7 +328,13 @@ def construir(raiz: Path, sufixo: str, efeito: float, clusters: int, quick: bool
         },
         battery_sha256="d" * 64,
         profile_sha256="e" * 64,
-        contamination={"excluded_by_id": [], "excluded_by_similarity": [], "threshold": 0.8, "kept": len(casos)},
+        contamination={
+            "checked_against": len(casos),
+            "excluded_by_id": [],
+            "excluded_by_similarity": [],
+            "threshold": 0.8,
+            "kept": len(casos),
+        },
         git_sha="0" * 40,
         git_dirty=False,
         platform={"os": "Darwin", "python": "3.13", "machine": "arm64"},
@@ -281,7 +342,12 @@ def construir(raiz: Path, sufixo: str, efeito: float, clusters: int, quick: bool
         ollama_version="0.32.14",
         rubric_id="demo-pareada",
         rubric_sha256="f" * 64,
-        protocol={"name": "pairwise", "swap": not quick},
+        protocol={
+            "name": "pairwise",
+            "swap": not quick,
+            "criteria": ["fidelidade ao contexto", "não alucinar"],
+            "gold_fraction": 1.0,
+        },
         jurors=[{"key": "j1", "backend": "anthropic", "model": "demo-juiz", "family": "anthropic"}],
     )
     manifesto.validate_for_judge()
@@ -307,30 +373,52 @@ def main() -> int:
     for spec in RUNS:
         destino = raiz / f"2026-08-25T09-14-02--demo-{spec['sufixo']}"
         if destino.exists():
-            print(f"ja existe: {destino}")
-            continue
-
-        store = construir(
-            raiz, spec["sufixo"], spec["efeito"], spec["clusters"], spec["quick"]
-        )
+            # Os DADOS sinteticos continuam imutaveis; o relatorio, porem, deve
+            # acompanhar o analisador atual. Sem isto uma demo criada antes de
+            # `decision`/`by_category` fica presa no layout legado e deixa de
+            # demonstrar justamente a promessa da tela inicial.
+            store = RunStore(destino)
+            manifesto = store.read_manifest()
+            manifesto.contamination = {
+                **manifesto.contamination,
+                "checked_against": int(manifesto.contamination.get("kept", 0)),
+            }
+            manifesto.protocol = {
+                **manifesto.protocol,
+                "criteria": ["fidelidade ao contexto", "não alucinar"],
+                "gold_fraction": 1.0,
+            }
+            store.write_manifest(manifesto)
+        else:
+            store = construir(
+                raiz,
+                spec["sufixo"],
+                spec["efeito"],
+                spec["clusters"],
+                spec["quick"],
+                spec["inconsistencia"],
+            )
         linha = f"  {spec['sufixo']:<14}"
 
         if not spec["analisar"]:
             # `quick` e recusado pelo `analyze` de proposito por estar marcado
             # como nao publicavel; o run sem analise existe para a tela mostrar
             # o estado vazio com o comando que falta rodar.
-            print(linha + "sem relatorio" + (" · modo rapido" if spec["quick"] else ""))
+            print(
+                linha
+                + "sem relatorio"
+                + (" · modo rapido" if spec["quick"] else "")
+            )
             continue
 
         relatorio = analyze(store, plano, seed=SEMENTE, iterations=2000, positive="b")
         write_report(store, relatorio)
         boot = relatorio["primary_endpoint"]["bootstrap"] or {}
         if boot:
-            atravessa = boot["ci_low"] <= 0.5 <= boot["ci_high"]
             print(
                 linha
                 + f"{boot['estimate']:.3f} [{boot['ci_low']:.3f}, {boot['ci_high']:.3f}] "
-                + ("atravessa o nulo" if atravessa else "DECISIVO")
+                + relatorio["decision"]["verdict"].upper()
             )
 
     print("\nAbra http://localhost:8000/runs\n")

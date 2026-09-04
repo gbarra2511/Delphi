@@ -318,6 +318,27 @@ def test_the_profile_generation_params_override_models_yaml(tmp_path):
     assert misturado.models == config.models
 
 
+def test_comparison_refuses_two_copies_of_the_same_weights():
+    from delphi_app.cli import _validate_model_weights
+
+    modelos = [
+        ModelFingerprint(
+            key=key,
+            label=key,
+            ollama_name=f"tag-{key}",
+            gguf_path=f"/different/{key}.gguf",
+            sha256="same-bytes",
+            architecture="qwen3",
+            quantization="Q4_K_M",
+            chat_template_sha256="template",
+        )
+        for key in ("a", "b")
+    ]
+
+    assert "same model weights" in _validate_model_weights(modelos, "comparison")
+    assert _validate_model_weights(modelos, "identity_control") is None
+
+
 def test_a_profile_without_generation_params_leaves_the_config_alone(tmp_path):
     from delphi_app.cli import _config_com_perfil
     from delphi_app.config import AppConfig, GenerationParams
@@ -328,3 +349,32 @@ def test_a_profile_without_generation_params_leaves_the_config_alone(tmp_path):
     (raiz / "profile.yaml").write_text("name: p\n", encoding="utf-8")
     config = AppConfig(models=[], params=GenerationParams(system_prompt="original"))
     assert _config_com_perfil(config, load_profile(raiz)).params.system_prompt == "original"
+
+
+def test_the_server_profile_can_be_selected_by_name(monkeypatch):
+    from delphi_app import __main__ as servidor
+
+    monkeypatch.setenv("DELPHI_PROFILE", "morada-poc")
+
+    assert servidor._perfil_ativo() == servidor.ROOT / "profiles" / "morada-poc"
+
+
+def test_the_server_profile_rejects_an_arbitrary_path(monkeypatch, tmp_path):
+    from delphi_app import __main__ as servidor
+
+    invasor = tmp_path / "perfil"
+    invasor.mkdir()
+    (invasor / "profile.yaml").write_text("name: fora\n", encoding="utf-8")
+    monkeypatch.setenv("DELPHI_PROFILE", str(invasor))
+
+    with pytest.raises(SystemExit, match="does not exist"):
+        servidor._perfil_ativo()
+
+
+def test_the_server_profile_rejects_a_typo_instead_of_using_another_study(monkeypatch):
+    from delphi_app import __main__ as servidor
+
+    monkeypatch.setenv("DELPHI_PROFILE", "morada-pocc")
+
+    with pytest.raises(SystemExit, match="morada-pocc"):
+        servidor._perfil_ativo()

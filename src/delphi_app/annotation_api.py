@@ -15,6 +15,7 @@ Tres coisas nunca chegam a tela, e cada uma contaminaria o rotulo de um jeito:
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -28,6 +29,7 @@ from delphi.annotation import (
     unswap_winner,
 )
 from delphi.run.store import RunStore
+from delphi.goldset import stratify
 
 from .run_lookup import abrir_run
 from delphi.stages.judge import pair_samples
@@ -62,10 +64,19 @@ def _unswap_scores(scores: dict, presented_order: str) -> dict:
         if not isinstance(valores, dict):
             continue
         primeira, segunda = valores.get("first"), valores.get("second")
+        pontuadas = {}
         if presented_order == "ab":
-            saida[criterio] = {"a": primeira, "b": segunda}
+            if primeira is not None:
+                pontuadas["a"] = primeira
+            if segunda is not None:
+                pontuadas["b"] = segunda
         else:
-            saida[criterio] = {"a": segunda, "b": primeira}
+            if segunda is not None:
+                pontuadas["a"] = segunda
+            if primeira is not None:
+                pontuadas["b"] = primeira
+        if pontuadas:
+            saida[criterio] = pontuadas
     return saida
 
 
@@ -134,12 +145,63 @@ def create_annotation_router(
         store = _store(run_id)
         casos = {c.id: c for c in store.read_cases()}
         pares = pair_samples(store.read_samples(), _chaves_do_run(store))
+        try:
+            manifesto = store.read_manifest()
+            criterios = list((manifesto.protocol or {}).get("criteria") or [])
+            gold_fraction = (manifesto.protocol or {}).get("gold_fraction")
+        except Exception:  # noqa: BLE001 — runs antigos podem nao ter manifesto
+            criterios = []
+            gold_fraction = None
+        criterios_por_caso: dict[str, list[str]] | None = None
+        if not criterios:
+            # Compatibilidade com runs anteriores ao congelamento da rubrica:
+            # os criterios especificos do caso ainda estao dentro do run. Eles
+            # permanecem POR CASO: unir a bateria inteira mostrava ao anotador
+            # criterios que nao se aplicavam ao par que estava na tela.
+            criterios_por_caso = {
+                caso.id: list((caso.expect or {}).get("criteria", []))
+                for caso in casos.values()
+            }
+        pares_do_gold = pares
+        if (
+            isinstance(gold_fraction, (int, float))
+            and 0.0 < gold_fraction < 1.0
+        ):
+            # Um par por caso, depois amostragem estratificada pela diferença
+            # entre as respostas. Assim a fila realiza o MESMO orçamento que o
+            # preflight anuncia (`casos × gold_fraction`) mesmo quando o estudo
+            # gerou várias amostras por modelo.
+            por_caso: dict[str, list[tuple]] = {}
+            for par in pares:
+                por_caso.setdefault(par[0], []).append(par)
+            rng = random.Random(f"{seed}:gold-pair")
+            candidato = {
+                case_id: rng.choice(sorted(itens, key=lambda p: p[1]))
+                for case_id, itens in sorted(por_caso.items())
+                if case_id in casos
+            }
+            respostas = {
+                case_id: tuple(par[2][k] for k in sorted(par[2]))
+                for case_id, par in candidato.items()
+            }
+            alvo = max(1, round(len(candidato) * float(gold_fraction)))
+            selecionados, _ = stratify(
+                [casos[case_id] for case_id in candidato],
+                respostas,
+                n=alvo,
+                seed=seed,
+            )
+            ids = {caso.id for caso in selecionados}
+            pares_do_gold = [candidato[case_id] for case_id in sorted(ids)]
+
         return build_assignments(
-            pares,
+            pares_do_gold,
             quem or annotators,
             retest_fraction=retest_fraction,
             seed=seed,
             message_of={cid: c.message for cid, c in casos.items()},
+            criteria=criterios,
+            criteria_by_case=criterios_por_caso,
         )
 
     @router.get("/runs")

@@ -193,6 +193,12 @@ def load_profile(root: Path) -> Profile:
     ]
     _validate_jurors(jurados)
 
+    gold_fraction = float(bruto.get("gold_fraction", 0.25))
+    if not 0.0 < gold_fraction <= 1.0:
+        raise ProfileError(
+            f"`gold_fraction` must be in (0, 1], got {gold_fraction}."
+        )
+
     return Profile(
         name=bruto.get("name") or raiz.name,
         root=raiz,
@@ -208,7 +214,7 @@ def load_profile(root: Path) -> Profile:
         base_seed=int(bruto.get("base_seed", 20260817)),
         swap=bool(bruto.get("swap", True)),
         duplicate_threshold=float(bruto.get("duplicate_threshold", 0.8)),
-        gold_fraction=float(bruto.get("gold_fraction", 0.25)),
+        gold_fraction=gold_fraction,
     )
 
 

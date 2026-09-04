@@ -206,6 +206,11 @@ def test_unanimous_units_become_the_ground_truth():
     assert adjudicate(anots) == {("c1", 0): "b"}
 
 
+def test_one_annotation_is_not_called_human_consensus():
+    anots = [FakeAnnotation("c1", 0, "ana", "b")]
+    assert adjudicate(anots) == {}
+
+
 def test_disagreements_are_left_out_not_tie_broken():
     """Desempate por regra colocaria ruido de anotacao dentro da correcao do
     juiz — que e exatamente o que a §7.4 quer evitar. Vai para a sessao

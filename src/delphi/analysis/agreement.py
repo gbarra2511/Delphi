@@ -144,17 +144,20 @@ def adjudicate(annotations: list) -> dict[tuple[str, int], str]:
     dentro da correcao do juiz, que e exatamente o que a §7.4 quer evitar. Os
     itens excluidos sao para a sessao conjunta de adjudicacao humana.
     """
-    por_unidade: dict[tuple[str, int], list[str]] = {}
+    por_unidade: dict[tuple[str, int], list[tuple[str, str]]] = {}
     for a in annotations:
         if a.is_retest:
             continue  # reteste mede o anotador, nao a unidade
-        por_unidade.setdefault((a.case_id, a.sample_index), []).append(a.winner)
+        por_unidade.setdefault((a.case_id, a.sample_index), []).append(
+            (a.annotator, a.winner)
+        )
 
     consenso: dict[tuple[str, int], str] = {}
-    for chave, votos in por_unidade.items():
-        distintos = set(votos)
-        if len(distintos) == 1:
-            consenso[chave] = votos[0]
+    for chave, registros in por_unidade.items():
+        por_anotador = {anotador: voto for anotador, voto in registros}
+        votos = set(por_anotador.values())
+        if len(por_anotador) >= 2 and len(votos) == 1:
+            consenso[chave] = next(iter(votos))
     return consenso
 
 

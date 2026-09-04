@@ -1,46 +1,45 @@
 import type { Panorama } from "../../home/panorama";
-import { Comando } from "../../../shared/ui";
 import { CheckCircleIcon, StatusBadge } from "../../../shared/ui";
 import { useT } from "../../../shared/i18n";
 import { runDeDemonstracao } from "../../../shared/lib/runs";
+import { LancarEstudo } from "../../../features/runs/LancarEstudo";
 
 /**
  * Passo 5. A primeira rodada.
  *
- * Aqui a interface entrega o bastão para o terminal, e diz por quê. Um botão
- * "Gerar" produziria uma rodada cuja origem ninguém reconstrói seis meses
- * depois — a proveniência (SHA do git, árvore suja, plataforma, impressão
- * digital dos GGUF) só existe onde o comando roda.
+ * O launcher executa o mesmo CLI no servidor local e preserva a proveniência.
+ * A pessoa vê custos e comando antes de iniciar, sem precisar trocar de tela.
  */
 
 /*
   A sequência, e `texto` é nome de CHAVE.
 
-  O comando fica aqui porque comando é identificador: `delphi generate` não roda
-  traduzido, e ter comando e prosa no mesmo objeto é o convite para alguém
-  traduzir os dois juntos na próxima passada.
+  A sequência continua explícita, mas o comando não é duplicado aqui: o
+  launcher é a única fonte do plano que efetivamente será executado.
 */
 const SEQUENCIA = [
   {
     n: 1,
-    comando:
-      "delphi generate --profile profiles/morada-poc --allow-uncontaminated",
     texto: "rodadaGerar" as const,
   },
   {
     n: 2,
-    comando: "delphi judge --run runs/<id> --profile profiles/morada-poc",
     texto: "rodadaJulgar" as const,
   },
-  { n: 3, comando: null, texto: "rodadaRotular" as const },
+  { n: 3, texto: "rodadaRotular" as const },
   {
     n: 4,
-    comando: "delphi analyze --run runs/<id> --exploratory",
     texto: "rodadaAnalisar" as const,
   },
 ] as const;
 
-export function PassoRodada({ panorama }: { panorama: Panorama }) {
+export function PassoRodada({
+  panorama,
+  recarregar,
+}: {
+  panorama: Panorama;
+  recarregar: () => void;
+}) {
   const t = useT();
   const rodadas = panorama.runs.filter((run) => !runDeDemonstracao(run));
   const temRodada = rodadas.length > 0;
@@ -80,15 +79,12 @@ export function PassoRodada({ panorama }: { panorama: Panorama }) {
               <span className="block max-w-[62ch] text-sm leading-relaxed text-secondary">
                 {t.onboarding[s.texto]}
               </span>
-              {s.comando && (
-                <span className="block overflow-x-auto">
-                  <Comando>{s.comando}</Comando>
-                </span>
-              )}
             </span>
           </li>
         ))}
       </ol>
+
+      <LancarEstudo aoTerminar={recarregar} perfilInicial="morada-poc" />
 
       {temRodada ? (
         <p className="flex items-start gap-2.5 rounded-lg border border-default bg-sunken p-4 text-sm text-secondary">

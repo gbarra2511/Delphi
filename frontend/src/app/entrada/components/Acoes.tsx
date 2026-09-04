@@ -1,5 +1,4 @@
-import { Link } from "react-router-dom";
-import { ActionButton, ChevronRightIcon, DocsIcon } from "../../../shared/ui";
+import { ActionLink, ChevronRightIcon, DocsIcon } from "../../../shared/ui";
 import type { TEXTOS } from "../textos";
 
 /**
@@ -27,16 +26,21 @@ import type { TEXTOS } from "../textos";
 export function Acoes({ t }: { t: (typeof TEXTOS)[keyof typeof TEXTOS] }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      <Link to="/runs">
-        <ActionButton size="md" iconAfter={<ChevronRightIcon size={15} />}>
-          {t.entrar}
-        </ActionButton>
-      </Link>
-      <Link to="/start">
-        <ActionButton variant="outline" size="md" icon={<DocsIcon size={15} />}>
-          {t.docs}
-        </ActionButton>
-      </Link>
+      <ActionLink
+        to="/start"
+        size="md"
+        iconAfter={<ChevronRightIcon size={15} />}
+      >
+        {t.docs}
+      </ActionLink>
+      <ActionLink
+        to="/runs"
+        variant="outline"
+        size="md"
+        icon={<DocsIcon size={15} />}
+      >
+        {t.entrar}
+      </ActionLink>
     </div>
   );
 }

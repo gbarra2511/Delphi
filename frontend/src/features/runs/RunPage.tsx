@@ -42,6 +42,7 @@ import {
   type Status,
 } from "../../shared/ui";
 import { useT } from "../../shared/i18n";
+import { runDeDemonstracao } from "../../shared/lib/runs";
 
 /**
  * A página do relatório — e a coisa que mudou aqui não foi o conteúdo.
@@ -156,6 +157,7 @@ function ADecisao({
   const tom: Record<Decisao["verdict"], Status> = {
     decisive: "decisivo",
     inconclusive: "inconclusivo",
+    uncalibrated: "inconclusivo",
     untrustworthy: "invalido",
     control: "dado",
   };
@@ -163,6 +165,9 @@ function ADecisao({
   const vencedor =
     rotuloDoModelo(manifesto, decisao.winner) ??
     (decisao.winner ?? modeloPositivo).toUpperCase();
+  const divergencias = Array.isArray(manifesto.protocol.model_divergences)
+    ? manifesto.protocol.model_divergences
+    : [];
 
   return (
     <section className="space-y-3">
@@ -176,9 +181,11 @@ function ADecisao({
             ? t.run.decisaoMelhor(vencedor)
             : decisao.verdict === "inconclusive"
               ? t.run.decisaoIndecisaTitulo
-              : decisao.verdict === "control"
-                ? t.run.decisaoControleTitulo
-                : t.run.decisaoNaoValeTitulo}
+              : decisao.verdict === "uncalibrated"
+                ? t.run.decisaoSemCalibracaoTitulo
+                : decisao.verdict === "control"
+                  ? t.run.decisaoControleTitulo
+                  : t.run.decisaoNaoValeTitulo}
         </h2>
 
         {decisao.verdict === "decisive" && decisao.fraction && (
@@ -193,6 +200,12 @@ function ADecisao({
         {decisao.verdict === "inconclusive" && (
           <p className="max-w-[60ch] text-base leading-relaxed text-secondary">
             {t.run.decisaoIndecisaFrase}
+          </p>
+        )}
+
+        {decisao.verdict === "uncalibrated" && (
+          <p className="max-w-[60ch] text-base leading-relaxed text-secondary">
+            {t.run.decisaoSemCalibracaoFrase}
           </p>
         )}
 
@@ -220,6 +233,18 @@ function ADecisao({
           </ul>
         )}
       </div>
+
+      {divergencias.length > 0 && (
+        <div
+          role="note"
+          className="max-w-[66ch] rounded-lg border border-degraded-border bg-degraded-bg px-4 py-3 text-sm text-degraded-fg"
+        >
+          <p className="font-semibold">{t.run.comparacaoDescritivaTitulo}</p>
+          <p className="mt-1 leading-relaxed">
+            {t.run.comparacaoDescritivaFrase}
+          </p>
+        </div>
+      )}
     </section>
   );
 }
@@ -526,6 +551,53 @@ function SaudeDoJuiz({ report }: { report: RunReport }) {
   );
 }
 
+function IndependenciaDoJuri({ report }: { report: RunReport }) {
+  const t = useT();
+  const juri = report.jury_independence;
+  if (!juri || juri.jurors.length < 2) return null;
+
+  return (
+    <EnvelopeDeSecao
+      titulo={t.run.independenciaDoJuri}
+      subtitulo={t.run.independenciaDoJuriDescricao(
+        contagem(juri.jurors.length)
+      )}
+    >
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+        <Metric
+          label={t.run.kappaEntreJurados}
+          value={coeficiente(juri.mean)}
+          hint={t.run.kappaEntreJuradosDica}
+        />
+        <Metric
+          label={t.run.unanimidadeDoJuri}
+          value={percentual(juri.unanimity, juri.units)}
+          hint={t.run.unanimidadeDoJuriDica(contagem(juri.units))}
+        />
+        <Metric
+          label={t.run.descartesDoJuri}
+          value={
+            Object.keys(juri.discard_rate).length
+              ? Object.entries(juri.discard_rate)
+                  .map(([nome, taxa]) => `${nome} ${percentual(taxa)}`)
+                  .join(" · ")
+              : AUSENTE
+          }
+          hint={t.run.descartesDoJuriDica}
+        />
+      </div>
+
+      {Object.keys(juri.pairs).length > 0 && (
+        <p className="border-t border-subtle pt-4 font-mono text-xs tabular-nums text-secondary">
+          {Object.entries(juri.pairs)
+            .map(([par, kappa]) => `${par} κ ${coeficiente(kappa)}`)
+            .join(" · ")}
+        </p>
+      )}
+    </EnvelopeDeSecao>
+  );
+}
+
 function CalibracaoHumana({ report }: { report: RunReport }) {
   const t = useT();
   const cal = report.human_calibration;
@@ -646,6 +718,15 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
   const t = useT();
   const m = detalhe.manifest;
   const g = m.generation ?? {};
+  const contaminacao = m.contamination ?? {};
+  const checados = Number(contaminacao.checked_against ?? 0);
+  const excluidos =
+    (Array.isArray(contaminacao.excluded_by_id)
+      ? contaminacao.excluded_by_id.length
+      : 0) +
+    (Array.isArray(contaminacao.excluded_by_similarity)
+      ? contaminacao.excluded_by_similarity.length
+      : 0);
 
   /*
    * O `lg:sticky` saiu daqui e foi para quem POSICIONA.
@@ -692,6 +773,16 @@ function Proveniencia({ detalhe }: { detalhe: RunDetail }) {
 
           <KeyValue label={t.run.bateria}>
             <Hash value={hashCurto(m.battery_sha256)} />
+          </KeyValue>
+          <KeyValue label={t.run.contaminacaoLabel}>
+            <span className="text-xs text-secondary">
+              {checados > 0
+                ? t.run.contaminacaoResumo(
+                    contagem(checados),
+                    contagem(excluidos)
+                  )
+                : t.run.contaminacaoNaoChecada}
+            </span>
           </KeyValue>
           <KeyValue label={t.run.perfil}>
             <Hash value={hashCurto(m.profile_sha256)} />
@@ -852,6 +943,7 @@ function Auditoria({
       </div>
 
       <SaudeDoJuiz report={report} />
+      <IndependenciaDoJuri report={report} />
       <CalibracaoHumana report={report} />
 
       {report.secondary_endpoints.latency_suppressed_reason && (
@@ -896,6 +988,8 @@ export function RunPage() {
   const detalhe = recurso.data;
   const { summary, report } = detalhe;
   const avisos = ressalvas(summary, t);
+  const contaminacaoChecada =
+    Number(detalhe.manifest.contamination.checked_against ?? 0) > 0;
 
   /*
    * `decision` GOVERNA o desenho da página, e a ausência dela é um estado
@@ -925,11 +1019,20 @@ export function RunPage() {
             <span>{dataHora(summary.created_at)}</span>
           </span>
         }
-        actions={avisos.map((r) => (
-          <StatusBadge key={r.rotulo} status={r.status} title={r.porque}>
-            {r.rotulo}
-          </StatusBadge>
-        ))}
+        actions={
+          <span className="flex flex-wrap items-center gap-2">
+            {runDeDemonstracao(summary) && (
+              <StatusBadge status="dado" title={t.runs.exemplosAviso}>
+                {t.run.exemploSintetico}
+              </StatusBadge>
+            )}
+            {avisos.map((r) => (
+              <StatusBadge key={r.rotulo} status={r.status} title={r.porque}>
+                {r.rotulo}
+              </StatusBadge>
+            ))}
+          </span>
+        }
       />
 
       {/* As ressalvas invalidantes vêm ANTES dos números, não depois. Se a
@@ -964,7 +1067,7 @@ export function RunPage() {
             modeloPositivo={report.primary_endpoint.positive_model}
           />
 
-          {recorte && (
+          {recorte && decisao.verdict === "decisive" && (
             <OndeGanhaEPerde
               recorte={recorte}
               foco={decisao.winner ?? recorte.positive_model}
@@ -1010,7 +1113,11 @@ export function RunPage() {
                   contagem(summary.counts.verdicts)
                 )}
               >
-                <Comando>{`delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`}</Comando>
+                <Comando>
+                  {contaminacaoChecada && !summary.quick
+                    ? `delphi analyze --run runs/${summary.run_id} --preregistration preregistro.yaml`
+                    : `delphi analyze --run runs/${summary.run_id} --exploratory`}
+                </Comando>
               </EmptyState>
             ) : (
               <Auditoria report={report} decisao={null} />
@@ -1020,6 +1127,22 @@ export function RunPage() {
           <div className="lg:sticky lg:top-6">
             <Proveniencia detalhe={detalhe} />
           </div>
+        </div>
+      )}
+
+      {report !== null && summary.counts.annotations > 0 && (
+        <div className="space-y-2 border-t border-default pt-5">
+          <p className="text-sm font-semibold text-primary">
+            {decisao?.verdict === "decisive"
+              ? t.run.proximoPasso
+              : t.run.exportarPares}
+          </p>
+          <p className="max-w-[70ch] text-xs leading-relaxed text-secondary">
+            {decisao?.verdict === "decisive"
+              ? t.run.exportarDescricao
+              : t.run.exportarDescricaoExploratoria}
+          </p>
+          <Comando>{`delphi export --run runs/${summary.run_id} --as preference > pairs.jsonl`}</Comando>
         </div>
       )}
     </PageContainer>

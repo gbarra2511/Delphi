@@ -124,6 +124,8 @@ node_modules/
 # pasta inteira sairia do versionamento em silencio.
 /assets/
 /conversations/
+# Manifestos do importador de imagens contem URLs e o recorte local da PoC.
+/imports/
 
 # Worktrees de agente e nota de retomada. A SKILL de operacao (`.claude/skills/`)
 # e versionada de proposito: ela viaja com o repositorio e e o que permite a

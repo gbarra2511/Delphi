@@ -51,6 +51,10 @@ class QuickRunRefused(RuntimeError):
     """Tentativa de gerar tabela de artigo a partir de um run do modo rapido."""
 
 
+class UnsupportedTieHandling(RuntimeError):
+    """O plano pediu uma convenção que a estatística ainda não implementa."""
+
+
 def _units(store: RunStore) -> list[Unit]:
     """Vereditos ancorados no cluster de conversa que os gerou."""
     cluster_de = {c.id: (c.cluster_id or c.id) for c in store.read_cases()}
@@ -193,6 +197,11 @@ def analyze(
 ) -> dict:
     """Produz o relatorio. Nao escreve — quem escreve e `write_report`."""
     manifesto = store.read_manifest()
+    if preregistration.tie_handling != "excluir":
+        raise UnsupportedTieHandling(
+            "Only tie_handling='excluir' is implemented. Refusing to ignore "
+            f"the preregistered value {preregistration.tie_handling!r}."
+        )
     if manifesto.quick:
         raise QuickRunRefused(
             f"Run '{manifesto.run_id}' was marked as quick mode and does not "
@@ -251,6 +260,7 @@ def analyze(
             quick=manifesto.quick,
             positional_bias=positional_bias(tabela),
             judge_kappa=calibracao.get("judge_kappa"),
+            human_alpha=calibracao.get("alpha"),
             study_design=manifesto.study_design,
         ).to_dict(),
         "primary_endpoint": {

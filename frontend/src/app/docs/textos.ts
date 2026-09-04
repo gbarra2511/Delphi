@@ -71,11 +71,11 @@ const PASSOS_EN: Passos = {
     titulo: "Generate",
     diz: "Every candidate answers every case in the battery, n times each. The battery is copied into the run, not referenced — so the run stays readable when the source moves.",
     ressalva:
-      "`--allow-uncontaminated` skips the contamination check and marks the run exploratory. In a real study pass `--training-ids treino.txt`: a case the model already saw measures memorization, not generalization.",
+      "This is the publishable path. For a clearly exploratory rehearsal, use `--allow-uncontaminated`; a case the model already saw measures memorization, not generalization.",
   },
   julgar: {
     titulo: "Judge",
-    diz: "The jury votes on every pair, in both orders. Needs at least one key configured — and jurors from distinct families, or their errors correlate.",
+    diz: "A Judge votes on every pair, in both orders. One configured key is enough; if you use a panel, choose distinct model families so their errors are less correlated.",
     telaLabel: "Open API keys",
   },
   rotular: {
@@ -85,7 +85,7 @@ const PASSOS_EN: Passos = {
   },
   analisar: {
     titulo: "Analyze",
-    diz: "The statistical cut: hierarchical bootstrap over cases and judges, the judge-error correction, and the decision. Reads the disk only — no GPU, no API, free, months later.",
+    diz: "The statistical cut: hierarchical bootstrap over conversation clusters, cases and generations, plus gold-set resampling when available. Reads the disk only — no GPU or API.",
     // "Open Study", e não "Open Runs": o rótulo tem de casar com o que a barra
     // lateral diz, senão o passo manda abrir uma tela que não existe com esse
     // nome. `/runs` continua sendo `/runs` — o que mudou foi o nome, não a URL.
@@ -114,11 +114,11 @@ const PASSOS_PT: Passos = {
     titulo: "Gere",
     diz: "Cada candidato responde cada caso da bateria, n vezes. A bateria é copiada para dentro da rodada, não referenciada — assim a rodada continua legível quando a origem mudar de lugar.",
     ressalva:
-      "`--allow-uncontaminated` pula a checagem de contaminação e marca a rodada como exploratória. Num estudo de verdade passe `--training-ids treino.txt`: um caso que o modelo já viu mede memorização, não generalização.",
+      "Este é o caminho publicável. Para um ensaio explicitamente exploratório, use `--allow-uncontaminated`; um caso que o modelo já viu mede memorização, não generalização.",
   },
   julgar: {
     titulo: "Julgue",
-    diz: "O júri vota em cada par, nas duas ordens. Precisa de pelo menos uma chave configurada — e de jurados de famílias distintas, senão os erros deles se correlacionam.",
+    diz: "Um Judge vota em cada par, nas duas ordens. Uma chave configurada basta; se você usar um painel, escolha famílias de modelos distintas para reduzir erros correlacionados.",
     telaLabel: "Abrir as chaves de API",
   },
   rotular: {
@@ -128,7 +128,7 @@ const PASSOS_PT: Passos = {
   },
   analisar: {
     titulo: "Analise",
-    diz: "O corte estatístico: bootstrap hierárquico sobre casos e juízes, a correção do erro do juiz, e a decisão. Só lê o disco — sem GPU, sem API, de graça, meses depois.",
+    diz: "O corte estatístico: bootstrap hierárquico sobre clusters de conversa, casos e gerações, mais reamostragem do padrão-ouro quando disponível. Só lê o disco — sem GPU nem API.",
     telaLabel: "Abrir o Estudo",
   },
 };
@@ -153,12 +153,12 @@ const EN = {
 
   secaoDisco: "What stays on disk",
   secaoDiscoDiz:
-    "The split is structural, not conventional: publishing is copying the root. `data/` never leaves, because it carries text derived from your dataset — and the read API respects the same rule, serving only counts out of it.",
+    "Publishing copies only the run root; the read API exposes only counts from `data/`. Judge and Remote operations still transmit the necessary prompt and responses to the provider you configured.",
   colunaArquivo: "File",
   colunaConteudo: "What it holds",
-  colunaSai: "Leaves the machine",
+  colunaSai: "In published artifact",
   sai: "yes",
-  naoSai: "never",
+  naoSai: "no",
 
   custaApi: "costs API",
   custaApiTitulo: "This step calls the judge API, and every call is paid.",
@@ -169,12 +169,12 @@ const EN = {
   passos: PASSOS_EN,
 
   ensaio: {
-    titulo: "Mark rehearsals honestly",
-    diz: "`--quick` marks the run as non-publishable, but it does not reduce cases, samples, swap or jury calls by itself. Use the synthetic demo below for a no-cost rehearsal, or create a separate small profile before calling real providers.",
+    titulo: "See blockers and cost before running",
+    diz: "`doctor` calls no model. It shows GPU generations, paid Judge requests, human labels and every blocker in one pass. Use the synthetic demo below for a no-cost rehearsal.",
   },
   demonstracao: {
     titulo: "No key yet?",
-    diz: "Four synthetic runs, covering the four states the screens know how to draw: a strong effect, an inconclusive one, one with no analysis, one in quick mode. The texts are made up; the report comes out of the real `analyze`, so the intervals and the confusion matrix are production arithmetic.",
+    diz: "Six synthetic runs cover decisive, inconclusive, biased-instrument, incomplete and quick-mode states. The texts are made up; the report comes out of the real `analyze`, so the intervals and confusion matrix are production arithmetic.",
   },
 
   roteamento: {
@@ -219,12 +219,12 @@ const PT: TextosDosDocs = {
 
   secaoDisco: "O que fica no disco",
   secaoDiscoDiz:
-    "A divisão é estrutural, não convencional: publicar é copiar a raiz. `data/` nunca sai, porque carrega texto derivado do seu conjunto de dados — e a API de leitura respeita a mesma regra, servindo só contagens de dentro dele.",
+    "A publicação copia apenas a raiz do run; a API de leitura expõe somente contagens de `data/`. Operações Judge e Remote ainda enviam o prompt e as respostas necessários ao provedor que você configurou.",
   colunaArquivo: "Arquivo",
   colunaConteudo: "O que guarda",
-  colunaSai: "Sai da máquina",
+  colunaSai: "No artefato publicado",
   sai: "sim",
-  naoSai: "nunca",
+  naoSai: "não",
 
   custaApi: "custa API",
   custaApiTitulo: "Este passo chama a API do juiz, e toda chamada é paga.",
@@ -235,12 +235,12 @@ const PT: TextosDosDocs = {
   passos: PASSOS_PT,
 
   ensaio: {
-    titulo: "Marque ensaios com honestidade",
-    diz: "`--quick` marca a rodada como não publicável, mas não reduz sozinho casos, amostras, swap ou chamadas do júri. Use a demonstração sintética abaixo para ensaiar sem custo ou crie um perfil pequeno antes de chamar providers reais.",
+    titulo: "Cheque antes de gastar",
+    diz: "`doctor` verifica bloqueios e mostra o orçamento antes de usar GPU ou API. Para um ensaio, use um perfil pequeno e `--quick`; esse marcador torna a rodada não publicável, mas não reduz sozinho casos, amostras, swap ou chamadas do júri.",
   },
   demonstracao: {
     titulo: "Ainda sem chave?",
-    diz: "Quatro rodadas sintéticas, cobrindo os quatro estados que as telas sabem desenhar: um efeito forte, uma inconclusiva, uma sem análise, uma em modo rápido. Os textos são inventados; o relatório sai do `analyze` de verdade, então os intervalos e a matriz de confusão são aritmética de produção.",
+    diz: "Seis rodadas sintéticas cobrem decisão, inconclusão honesta, instrumento enviesado, ausência de análise e modo rápido. Os textos são inventados; o relatório sai do `analyze` de verdade, então os intervalos e a matriz de confusão são aritmética de produção.",
   },
 
   roteamento: {

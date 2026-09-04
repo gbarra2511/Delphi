@@ -6,9 +6,13 @@ import {
   BoltIcon,
   EmptyState,
   MidiasDaResposta,
+  ModelSeal,
   RAIL,
+  RespostaFormatada,
+  ResultadosDeFerramentas,
 } from "../../../shared/ui";
 import { digestsDeResultados } from "../../../shared/lib/ativos";
+import { midiasDeResultados } from "../../../shared/lib/resultadosImobiliarios";
 import { duracaoMs } from "../../../shared/lib/format";
 import { useT, type Dicionario } from "../../../shared/i18n";
 
@@ -36,6 +40,49 @@ function RotuloModelo({
         {m[2]}
       </span>
     </span>
+  );
+}
+
+function IdentidadeDoModelo({
+  model,
+  streaming = false,
+  compacta = false,
+  t,
+}: {
+  model: ModelInfo;
+  streaming?: boolean;
+  compacta?: boolean;
+  t: Dicionario;
+}) {
+  return (
+    <div
+      data-model={model.key}
+      className={
+        compacta
+          ? "inline-flex w-fit max-w-full items-center gap-2.5 rounded-lg border border-default bg-card px-2.5 py-1.5 shadow-sm"
+          : "flex min-h-10 w-fit max-w-full min-w-0 items-center gap-2.5 rounded-lg border border-default bg-card px-3 py-2 shadow-sm"
+      }
+    >
+      <ModelSeal modelKey={model.key} size={compacta ? 20 : 24} />
+      <div className="min-w-0 flex-1">
+        <RotuloModelo
+          label={model.label}
+          className={`block font-semibold leading-tight text-primary ${
+            compacta ? "text-xs" : "text-sm"
+          }`}
+        />
+        {!compacta && (
+          <code className="mt-0.5 block truncate font-mono text-2xs leading-tight text-tertiary">
+            {model.ollama_name}
+          </code>
+        )}
+      </div>
+      {streaming && (
+        <span className="flex-none whitespace-nowrap rounded-full bg-[color:var(--m-soft)] px-2 py-0.5 text-2xs font-medium text-[color:var(--m)]">
+          {t.arena.gerando}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -142,16 +189,14 @@ function Trace({ entry }: { entry: TraceEntry }) {
         : `${entry.tool} replied`;
 
   return (
-    <details
-      className={`group overflow-hidden rounded-lg ${
+    <div
+      className={`overflow-hidden rounded-lg ${
         isError ? "bg-red-50 dark:bg-red-900/20" : "bg-sunken"
       }`}
     >
-      <summary
-        className={`trace-summary flex cursor-pointer select-none items-center gap-2 px-4 py-3 font-mono text-xs transition-colors duration-200 ${
-          isError
-            ? "text-red-700 dark:text-red-300"
-            : "text-secondary hover:bg-pressed"
+      <div
+        className={`flex items-center gap-2 px-4 py-3 font-mono text-xs ${
+          isError ? "text-red-700 dark:text-red-300" : "text-secondary"
         }`}
       >
         <span
@@ -161,14 +206,14 @@ function Trace({ entry }: { entry: TraceEntry }) {
           {arrow}
         </span>
         <span className="flex-none">{label}</span>
-        <code className="min-w-0 flex-1 truncate text-right text-tertiary group-open:hidden">
+        <code className="min-w-0 flex-1 truncate text-right text-tertiary">
           {summarize(entry.payload)}
         </code>
-      </summary>
+      </div>
       <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs leading-relaxed text-secondary">
         {JSON.stringify(entry.payload, null, 2)}
       </pre>
-    </details>
+    </div>
   );
 }
 
@@ -202,24 +247,34 @@ function AnswerView({
     quadro do mesmo tamanho que mostra o digest e diz que os bytes saíram do
     acervo.
   */
-  const digests =
-    answer.assets ??
-    digestsDeResultados(
-      answer.trace.filter((e) => e.kind === "result").map((e) => e.payload)
-    );
+  const resultados = answer.trace
+    .filter((e) => e.kind === "result")
+    .map((e) => e.payload);
+  const digests = answer.assets ?? digestsDeResultados(resultados);
+  const descritos = new Set(
+    midiasDeResultados(resultados).midias.flatMap((midia) =>
+      midia.sha ? [midia.sha] : []
+    )
+  );
+  const digestsSemDescricao = digests.filter((sha) => !descritos.has(sha));
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
-        {answer.text}
-        {answer.streaming && (
-          <span className="cursor-stream" aria-hidden="true" />
-        )}
-      </p>
-      <MidiasDaResposta digests={digests} />
-      {answer.trace.map((entry, i) => (
-        <Trace key={i} entry={entry} />
-      ))}
+      <RespostaFormatada texto={answer.text} streaming={answer.streaming} />
+      <ResultadosDeFerramentas resultados={resultados} />
+      <MidiasDaResposta digests={digestsSemDescricao} />
+      {answer.trace.length > 0 && (
+        <details className="group rounded-lg bg-sunken">
+          <summary className="trace-summary cursor-pointer select-none px-4 py-3 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-pressed">
+            {t.midias.rastroTecnico}
+          </summary>
+          <div className="space-y-2 border-t border-subtle p-2">
+            {answer.trace.map((entry, i) => (
+              <Trace key={i} entry={entry} />
+            ))}
+          </div>
+        </details>
+      )}
       {answer.error && (
         <p
           role="alert"
@@ -288,21 +343,8 @@ function ExchangeView({
                 Empilhado no celular, o cabecalho fixo do topo nao identifica
                 mais qual coluna e qual. O rotulo abaixo de `md` faz esse papel.
               */}
-              <div className="mb-2 flex items-center gap-2 md:hidden">
-                <span
-                  className={`grid h-5 w-5 flex-none place-items-center rounded text-[0.625rem] font-bold ${
-                    m.key === "a"
-                      ? "bg-action text-action-fg"
-                      : "border-2 border-[color:var(--text-primary)] text-primary"
-                  }`}
-                  aria-hidden="true"
-                >
-                  {m.key.toUpperCase()}
-                </span>
-                <RotuloModelo
-                  label={m.label}
-                  className="text-xs font-semibold text-secondary"
-                />
+              <div className="mb-3 md:hidden">
+                <IdentidadeDoModelo model={m} compacta t={t} />
               </div>
 
               {answer ? (
@@ -344,57 +386,24 @@ export function Arena({
       ref={scrollRef}
       className={`flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-thin pb-6 ${RAIL}`}
     >
-      {/* Cabecalhos grudam no topo — a coluna continua identificada ao rolar. */}
+      {/*
+        Cards compactos, sem preencher a coluna. A cor fica contida no selo
+        A/B; o fundo neutro não se expande nem cria uma faixa concorrendo com
+        a conversa.
+      */}
       <div
-        className="answers-grid sticky top-0 z-10 hidden border-b border-default bg-card pb-3 pt-1 md:grid"
+        className="answers-grid sticky top-0 z-10 hidden border-b border-default bg-page py-2 md:grid"
         style={{ "--columns": models.length } as React.CSSProperties}
       >
         {models.map((m) => {
           const streaming = busy && Boolean(last?.answers[m.key]?.streaming);
           return (
-            <div
+            <IdentidadeDoModelo
               key={m.key}
-              data-model={m.key}
-              className="flex min-w-0 items-center gap-3 rounded-lg border border-default bg-card px-3 py-2.5 shadow-sm dark:shadow-dark-sm"
-            >
-              {/*
-                Selo A/B. Em preto e branco a letra é o identificador mais
-                direto que existe — o ponto colorido de antes não dizia QUAL
-                coluna era, só que havia duas. Preenchido no A, vazado no B:
-                a mesma distinção por forma dos filetes.
-              */}
-              <span
-                className={`grid h-7 w-7 flex-none place-items-center rounded-md text-xs font-bold ${
-                  m.key === "a"
-                    ? "bg-action text-action-fg"
-                    : "border-2 border-[color:var(--text-primary)] text-primary"
-                } ${streaming ? "dot-stream" : ""}`}
-                aria-hidden="true"
-              >
-                {m.key.toUpperCase()}
-              </span>
-
-              {/*
-                Nome e id empilhados. Lado a lado com `ml-auto`, o id ficava a
-                900px do nome numa tela larga — dois dados do mesmo objeto sem
-                nada que os ligasse. Empilhados, a proximidade faz o trabalho.
-              */}
-              <div className="min-w-0 flex-1">
-                <RotuloModelo
-                  label={m.label}
-                  className="block text-sm font-semibold leading-tight text-primary"
-                />
-                <code className="mt-0.5 block truncate font-mono text-xs leading-tight text-tertiary">
-                  {m.ollama_name}
-                </code>
-              </div>
-
-              {streaming && (
-                <span className="flex-none whitespace-nowrap rounded-full bg-action px-2 py-0.5 text-xs font-medium text-action-fg">
-                  {t.arena.gerando}
-                </span>
-              )}
-            </div>
+              model={m}
+              streaming={streaming}
+              t={t}
+            />
           );
         })}
       </div>

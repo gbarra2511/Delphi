@@ -46,7 +46,12 @@ from delphi.run.provenance import (
 )
 from delphi.run.schema import CaseRecord, ManifestIncomplete
 from delphi.run.store import RunStore
-from delphi.stages.analyze import QuickRunRefused, analyze, write_report
+from delphi.stages.analyze import (
+    QuickRunRefused,
+    UnsupportedTieHandling,
+    analyze,
+    write_report,
+)
 from delphi.stages.generate import generate
 from delphi.protocols.pointwise import PointwiseProtocol
 from delphi.routing.loader import (
@@ -129,29 +134,31 @@ def cmd_generate(args) -> int:
     except (TypeError, ValueError) as exc:
         return _fail(f"Invalid generation parameters in the profile: {exc}")
 
-    # R9: os candidatos precisam diferir apenas pelo treino. Isto roda ANTES de
-    # qualquer geracao porque um run com modelos incompativeis nao vale nada, e
-    # descobrir isso depois custa a bateria inteira.
+    # A compatibilidade e lida ANTES da geracao para que o escopo da conclusao
+    # fique explicito. Modelos de arquiteturas diferentes podem ser comparados
+    # quanto as respostas; o que nao podem sustentar e a atribuicao causal da
+    # diferenca ao data augmentation.
     print("Lendo os headers GGUF...")
     try:
         fingerprints = [
             fingerprint_model(m.key, m.label, m.ollama_name, m.gguf_path)
             for m in config.models
+            if m.key in profile.model_keys
         ]
     except Exception as exc:  # noqa: BLE001 — mensagem acionavel, nao stacktrace
         return _fail(f"Falha ao ler GGUF: {exc}")
 
     divergencias = check_model_compatibility(fingerprints)
+    problema_de_identidade = _validate_model_weights(fingerprints, profile.design)
+    if problema_de_identidade:
+        return _fail(problema_de_identidade)
     if divergencias:
         print("\n".join(f"  ! {d}" for d in divergencias), file=sys.stderr)
-        if not args.force:
-            return _fail(
-                "The models differ in something that is not training (R9). The "
-                "observed difference would not be attributable to the data "
-                "augmentation.\n"
-                "Use --force if the divergence is deliberate and documented."
-            )
-        print("  (--force: proceeding with the divergence above)\n", file=sys.stderr)
+        print(
+            "  Proceeding with a descriptive response comparison. Do not "
+            "attribute the observed difference solely to data augmentation.\n",
+            file=sys.stderr,
+        )
 
     # Bateria e contaminacao.
     casos = load_battery(profile.battery_path)
@@ -201,6 +208,13 @@ def cmd_generate(args) -> int:
     )
     manifesto.rubric_id = profile.rubric.id
     manifesto.rubric_sha256 = profile.rubric.sha256
+    manifesto.protocol = {
+        "name": "pairwise",
+        "swap": profile.swap,
+        "criteria": list(profile.rubric.criteria),
+        "gold_fraction": profile.gold_fraction,
+        "model_divergences": divergencias,
+    }
     try:
         manifesto.validate()
     except ManifestIncomplete as exc:
@@ -248,6 +262,24 @@ def cmd_generate(args) -> int:
 
     print(f"\nDone. Judge it with:\n  delphi judge --run {store.root}\n")
     return 0
+
+
+def _validate_model_weights(fingerprints, design: str) -> str | None:
+    """Garante que o desenho declarado corresponde aos bytes selecionados."""
+    if len(fingerprints) < 2:
+        return None
+    pesos_identicos = len({m.sha256 for m in fingerprints}) == 1
+    if design == "comparison" and pesos_identicos:
+        return (
+            "The selected seats contain the same model weights. Use distinct "
+            "checkpoints for a comparison, or declare design: identity_control."
+        )
+    if design == "identity_control" and not pesos_identicos:
+        return (
+            "The profile declares an identity control, but the selected seats "
+            "contain different model weights."
+        )
+    return None
 
 
 def _config_com_perfil(config, profile):
@@ -396,7 +428,22 @@ def cmd_judge(args) -> int:
     ]
     protocolo = membros[0] if len(membros) == 1 else JuryProtocol(membros)
 
-    manifesto.protocol = {"name": protocolo.name, "swap": profile.swap}
+    manifesto.protocol = {
+        "name": protocolo.name,
+        "swap": profile.swap,
+        "criteria": list(profile.rubric.criteria),
+        # A fila humana pertence ao desenho congelado no generate. Se o perfil
+        # mudar antes do judge, não se altera retroativamente o orçamento nem a
+        # amostra desta rodada.
+        "gold_fraction": (manifesto.protocol or {}).get(
+            "gold_fraction", profile.gold_fraction
+        ),
+        # Preserva no artefato a ressalva registrada antes da geracao. O judge
+        # atualiza o protocolo, mas nao pode apagar o escopo da inferencia.
+        "model_divergences": (manifesto.protocol or {}).get(
+            "model_divergences", []
+        ),
+    }
     # O modelo gravado e o RESOLVIDO, nao o declarado.
     #
     # O perfil pode omitir `model` e receber o default do provedor. Gravar
@@ -451,7 +498,7 @@ def cmd_analyze(args) -> int:
     elif args.exploratory:
         prereg = Preregistration(
             primary_endpoint="EXPLORATORY — no preregistration",
-            tie_handling="categoria-propria",
+            tie_handling="excluir",
             notes="Run analyzed with no preregistered plan. Not usable for a paper.",
         )
     else:
@@ -465,7 +512,7 @@ def cmd_analyze(args) -> int:
         relatorio = analyze(
             store, prereg, seed=args.seed, iterations=args.iterations
         )
-    except QuickRunRefused as exc:
+    except (QuickRunRefused, UnsupportedTieHandling) as exc:
         return _fail(str(exc))
 
     write_report(store, relatorio)
@@ -539,6 +586,7 @@ def cmd_doctor(args) -> int:
     para PRODUZIR o relatorio (perfil ilegivel, bateria ausente).
     """
     from delphi_app.config import load_config
+    from delphi_app.setup import Slot, diagnose_slots
     from delphi_app.prontidao import (
         avaliar,
         coletar_modelos_do_ollama,
@@ -559,14 +607,20 @@ def cmd_doctor(args) -> int:
     if not casos:
         return _fail(f"Bateria vazia ou ausente: {profile.battery_path}")
 
+    modelos = [m for m in config.models if m.key in profile.model_keys]
+    diagnostico = diagnose_slots(
+        [Slot(m.key, m.label, m.ollama_name, m.gguf_path) for m in modelos]
+    )
     prontidao = avaliar(
         perfil=profile,
         casos=len(casos),
-        modelos=config.models,
+        modelos=modelos,
         modelos_no_ollama=asyncio.run(coletar_modelos_do_ollama()),
         credenciais=credenciais_configuradas(),
         tem_training_ids=bool(args.training_ids),
         tem_preregistro=bool(args.preregistration),
+        incompatibilidades_modelos=diagnostico.divergences,
+        falhas_modelos=diagnostico.read_errors,
     )
 
     print(f"\nStudy: {profile.name}  ({len(casos)} cases)\n")
@@ -697,7 +751,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="run without the contamination check (EXPLORATORY run)",
     )
     g.add_argument("--quick", action="store_true", help="quick mode; does not produce a paper table")
-    g.add_argument("--force", action="store_true", help="ignore divergence between the models (R9)")
+    g.add_argument(
+        "--force",
+        action="store_true",
+        help="deprecated compatibility flag; model divergences are recorded as warnings",
+    )
     g.set_defaults(func=cmd_generate)
 
     j = sub.add_parser("judge", help="judge the pairs (costs money)")

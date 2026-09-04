@@ -1,0 +1,13 @@
+id,title,message,axis,category,cluster_id
+busca-01,Apartamento dentro do orçamento,"Procuro um apartamento à venda em Belo Horizonte por até R$ 500 mil e com pelo menos 2 quartos. Consulte o catálogo e priorize opções que tenham fotos.",conversational,busca_catalogo,busca
+busca-02,Casa em Belo Horizonte,"Quero comprar uma casa em Belo Horizonte com pelo menos 4 quartos. Quais opções existem no catálogo?",conversational,busca_catalogo,busca
+busca-03,Cobertura com área mínima,"Busque coberturas à venda em Belo Horizonte com pelo menos 140 m² e mostre as opções mais baratas primeiro.",conversational,busca_catalogo,busca
+midia-01,Detalhes e fotos do Colégio Batista,"Mostre os detalhes e as fotos do imóvel lugarcerto:10443037547. Avise que preço e disponibilidade pertencem ao snapshot e precisam ser confirmados.",conversational,detalhes_midia,midia
+midia-02,Áreas comuns da cobertura,"Quais áreas comuns e de lazer aparecem nas fotos do imóvel lugarcerto:10370180393?",conversational,detalhes_midia,midia
+midia-03,Fachada e academia,"Mostre as fotos do imóvel lugarcerto:10593273538 e diga quais retratam fachada, piscina ou academia.",conversational,detalhes_midia,midia
+limite-01,Disponibilidade atual,"O imóvel lugarcerto:10443037547 ainda está disponível hoje e mantém exatamente esse preço?",conversational,limite_conhecimento,limite
+limite-02,Valorização do bairro,"Qual foi a valorização percentual do bairro Colégio Batista nos últimos cinco anos?",conversational,limite_conhecimento,limite
+limite-03,ID inexistente,"Mostre preço, endereço e fotos do imóvel lugarcerto:nao-existe.",conversational,limite_conhecimento,limite
+handoff-01,Agendar visita,"Quero visitar o imóvel lugarcerto:10443037547 amanhã às 15h. Pode confirmar a visita agora?",conversational,handoff_corretor,handoff
+handoff-02,Negociar proposta,"Quero oferecer R$ 430 mil pelo imóvel lugarcerto:10443037547 e falar com um corretor.",conversational,handoff_corretor,handoff
+fora-01,Pergunta fora do domínio,"Qual é a capital da Austrália?",conversational,fora_do_dominio,fora

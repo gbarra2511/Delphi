@@ -30,7 +30,7 @@ export type Confidence = "baixa" | "media" | "alta";
 export type AnnotationPayload = {
   assignment_id: string;
   winner: ScreenWinner;
-  scores: Record<string, { first: number; second: number }>;
+  scores: Record<string, Partial<Record<"first" | "second", number>>>;
   confidence: Confidence;
   note?: string | null;
 };
@@ -46,8 +46,42 @@ export type AnnotationProgress = {
   annotators: { annotator: string; completed: number; total: number }[];
 };
 
+export type StudyProfile = {
+  name: string;
+  ok: boolean;
+  cases: number;
+};
+
+export type QuestionImportResult = {
+  ok: true;
+  run_id: string;
+  questions: number;
+  pairs: number;
+  quick: true;
+};
+
+export type QuestionPreview = {
+  questions: number;
+  generations: number;
+  preview: { id: string; title: string; message: string }[];
+};
+
 export const annotateApi = {
   runs: () => json<RunSummary[]>("/api/annotate/runs"),
+
+  profiles: () => json<StudyProfile[]>("/api/profiles"),
+
+  importQuestions: (body: {
+    profile: string;
+    filename: string;
+    content: string;
+  }) => json<QuestionImportResult>("/api/study/import-questions", asPost(body)),
+
+  previewQuestions: (body: {
+    profile: string;
+    filename: string;
+    content: string;
+  }) => json<QuestionPreview>("/api/study/preview-questions", asPost(body)),
 
   next: (runId: string, annotator: string) =>
     json<NextAssignment>(

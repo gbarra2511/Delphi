@@ -17,6 +17,7 @@ type TextosDoMock = {
   decisao: string;
   fracao: string;
   selo: string;
+  seloExemplo: string;
   ondeGanha: string;
   ondePerde: string;
   comoFoiMedido: string;
@@ -157,6 +158,9 @@ export function AppPreview({ txt }: { txt: TextosDoMock }) {
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <StatusBadge status="dado" size="sm">
+              {txt.seloExemplo}
+            </StatusBadge>
             <StatusBadge status="decisivo" size="sm">
               {txt.selo}
             </StatusBadge>

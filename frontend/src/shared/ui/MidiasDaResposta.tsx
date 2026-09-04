@@ -31,12 +31,12 @@ export function MidiasDaResposta({
       <p className="m-0 text-2xs uppercase tracking-wide text-tertiary">
         {t.midias.mostradas(digests.length)}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-2 scrollbar-thin">
         {digests.map((sha) => (
           <MiniaturaDeAtivo
             key={sha}
             sha={sha}
-            className="h-24 w-32 flex-none rounded-lg border border-default"
+            className="h-24 w-32 flex-none snap-start rounded-lg border border-default"
           />
         ))}
       </div>

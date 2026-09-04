@@ -34,6 +34,9 @@ export const PASSOS: DefinicaoDePasso[] = [
     // sinal de que a pessoa já usou a plataforma.
     feito: (p) =>
       p.setup.ready || p.runs.some((run) => !runDeDemonstracao(run)),
+    // É um passo de leitura, sem ação persistível. A pessoa precisa conseguir
+    // seguir após entendê-lo mesmo quando ainda não configurou o ambiente.
+    opcional: true,
   },
   {
     id: "ollama",

@@ -11,7 +11,7 @@ from delphi_app import setup_api
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
 from delphi_app.runtime.ollama import AccelerationReport
-from delphi_app.tools.registry import ToolRegistry
+from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 from tests.fakes import FakeRuntime
 
 MODEL_A = ModelSpec(key="a", label="Sem aug", ollama_name="m-a", gguf_path="/tmp/a.gguf")
@@ -294,6 +294,44 @@ def test_upsert_tool():
     )
     assert resp.status_code == 200
     assert "minha_tool" in {t["name"] for t in client.get("/api/tools").json()}
+
+
+def test_upsert_preserves_private_handler_and_data(tmp_path):
+    """Editar o contrato na tela nao pode desconectar a fonte local de dados."""
+    tools_path = tmp_path / "tools.json"
+    registry = ToolRegistry()
+    registry.upsert(
+        ToolDefinition(
+            name="search_properties",
+            description="antiga",
+            parameters={},
+            mock_result={},
+            mock_handler="buscar",
+            mock_data={"catalog_path": "catalogo_imoveis.csv"},
+        )
+    )
+    app = create_app(
+        AppConfig(models=[MODEL_A], params=GenerationParams()),
+        ArenaRuntime(scripts={"a": ["Ola"]}),
+        registry,
+        Path("/tmp/nao_existe_arena.json"),
+        tools_path=tools_path,
+    )
+    client = TestClient(app)
+
+    resposta = client.put(
+        "/api/tools/search_properties",
+        json={
+            "description": "nova",
+            "parameters": {"type": "object", "properties": {}},
+            "mock_result": {"ok": True},
+        },
+    )
+
+    assert resposta.status_code == 200
+    salvo = ToolRegistry.load(tools_path).get("search_properties")
+    assert salvo.mock_handler == "buscar"
+    assert salvo.mock_data == {"catalog_path": "catalogo_imoveis.csv"}
 
 
 def test_delete_tool():

@@ -26,7 +26,7 @@ export function useAnnotation(runId: string, annotator: string) {
   const [winner, setWinner] = useState<ScreenWinner | null>(null);
   const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [scores, setScores] = useState<
-    Record<string, { first: number; second: number }>
+    Record<string, Partial<Record<"first" | "second", number>>>
   >({});
   const [note, setNote] = useState("");
 
@@ -68,7 +68,7 @@ export function useAnnotation(runId: string, annotator: string) {
   const pontuar = useCallback(
     (criterio: string, lado: "first" | "second", valor: number) => {
       setScores((atual) => {
-        const anterior = atual[criterio] ?? { first: 0, second: 0 };
+        const anterior = atual[criterio] ?? {};
         return { ...atual, [criterio]: { ...anterior, [lado]: valor } };
       });
     },

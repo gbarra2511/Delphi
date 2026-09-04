@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Link, type LinkProps } from "react-router-dom";
 import { SpinnerIcon } from "./Icons";
 
 /**
@@ -55,6 +56,20 @@ const sizeClasses = {
   lg: "px-5 py-2.5 min-h-[44px] text-sm",
 };
 
+function classesDaAcao(
+  variant: keyof typeof variantClasses,
+  size: keyof typeof sizeClasses,
+  state = "",
+  fullWidth = false,
+  className = ""
+) {
+  const base =
+    "inline-flex items-center justify-center gap-2 font-semibold rounded-lg transition-all duration-200 touch-manipulation touch-target whitespace-nowrap";
+  return `${base} ${variantClasses[variant]} ${sizeClasses[size]} ${state} ${
+    fullWidth ? "w-full" : ""
+  } ${className}`.trim();
+}
+
 export function ActionButton({
   variant = "primary",
   size = "md",
@@ -75,17 +90,13 @@ export function ActionButton({
    * Press escurece e MANTÉM a geometria — sem `scale`, sem `translate`. Uma
    * ferramenta que reporta medição não deve saltar.
    */
-  const base =
-    "inline-flex items-center justify-center gap-2 font-semibold rounded-lg transition-all duration-200 touch-manipulation touch-target whitespace-nowrap";
   const state = disabled || loading ? "opacity-40 cursor-not-allowed" : "";
 
   return (
     <button
       type="button"
       disabled={disabled || loading}
-      className={`${base} ${variantClasses[variant]} ${sizeClasses[size]} ${state} ${
-        fullWidth ? "w-full" : ""
-      } ${className}`.trim()}
+      className={classesDaAcao(variant, size, state, fullWidth, className)}
       {...props}
     >
       {loading ? (
@@ -98,6 +109,37 @@ export function ActionButton({
         <span className="flex-shrink-0">{iconAfter}</span>
       )}
     </button>
+  );
+}
+
+/** Navegação com a mesma hierarquia visual de uma ação, sem `<a><button>`. */
+export function ActionLink({
+  variant = "primary",
+  size = "md",
+  icon,
+  iconAfter,
+  fullWidth = false,
+  className = "",
+  children,
+  ...props
+}: Omit<LinkProps, "className" | "children"> & {
+  variant?: keyof typeof variantClasses;
+  size?: keyof typeof sizeClasses;
+  icon?: ReactNode;
+  iconAfter?: ReactNode;
+  fullWidth?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      className={classesDaAcao(variant, size, "", fullWidth, className)}
+      {...props}
+    >
+      {icon && <span className="flex-shrink-0">{icon}</span>}
+      <span>{children}</span>
+      {iconAfter && <span className="flex-shrink-0">{iconAfter}</span>}
+    </Link>
   );
 }
 

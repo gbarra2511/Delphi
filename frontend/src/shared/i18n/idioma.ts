@@ -29,11 +29,15 @@ export type Idioma = "en" | "pt";
 
 export const CHAVE_DO_IDIOMA = "delphi:idioma";
 
-/** Inglês é o padrão: é a língua em que a plataforma foi escrita, e a que o
- *  README e os artefatos usam. Português é escolha, não fallback. */
+/** Sem preferência salva, acompanha o idioma do navegador. Artefatos e comandos
+ * continuam em inglês; a interface começa na língua da pessoa. */
 export function lerIdioma(): Idioma {
   try {
-    return window.localStorage.getItem(CHAVE_DO_IDIOMA) === "pt" ? "pt" : "en";
+    const salvo = window.localStorage.getItem(CHAVE_DO_IDIOMA);
+    if (salvo === "pt" || salvo === "en") return salvo;
+    return window.navigator.language.toLowerCase().startsWith("pt")
+      ? "pt"
+      : "en";
   } catch {
     return "en";
   }

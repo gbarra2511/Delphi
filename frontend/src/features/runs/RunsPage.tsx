@@ -1,20 +1,18 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { runsApi, ressalvas, type RunListing } from "./api";
 import { IntervalBar } from "./components/IntervalBar";
 import { StageRail } from "./components/StageRail";
 import { useResource } from "../../shared/lib/useResource";
-import { contagem, dataHora, shaCurto } from "../../shared/lib/format";
+import { contagem, dataHora } from "../../shared/lib/format";
 import { runDeDemonstracao } from "../../shared/lib/runs";
 import {
   Comando,
   ActionButton,
   ChevronRightIcon,
-  CommitIcon,
   DataCard,
   EmptyState,
   ErrorState,
-  ModelSeal,
   PageContainer,
   PageHeader,
   RunsIcon,
@@ -98,15 +96,17 @@ function RunIntervalo({ runId }: { runId: string }) {
 function CartaoDeRun({ run }: { run: RunListing }) {
   const t = useT();
   const navegar = useNavigate();
-  const { rotulo, carimbo } = partesDoId(run.run_id);
-  const avisos = ressalvas(run, t);
+  const { rotulo } = partesDoId(run.run_id);
+  const avisos = ressalvas(run, t).filter(
+    (r) => r.rotulo === t.runs.ressalvaRapida
+  );
 
   return (
-    <DataCard padding="lg" hoverable>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-3">
+    <DataCard padding="sm" hoverable>
+      <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[minmax(0,1fr)_18rem_auto]">
+        <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="min-w-0 truncate text-lg font-semibold text-primary">
+            <h3 className="min-w-0 truncate text-base font-semibold text-primary">
               {rotulo || run.run_id}
             </h3>
             {avisos.map((r) => (
@@ -119,22 +119,9 @@ function CartaoDeRun({ run }: { run: RunListing }) {
                 {r.rotulo}
               </StatusBadge>
             ))}
-            {run.stage !== "analyzed" && (
-              <StatusBadge
-                status="inconclusivo"
-                size="sm"
-                title={t.runs.faltaAnaliseDica}
-              >
-                {t.runs.semRelatorio}
-              </StatusBadge>
-            )}
           </div>
 
-          <p className="mono text-2xs text-secondary">
-            {carimbo || run.run_id}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-secondary">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary">
             <span>{dataHora(run.created_at)}</span>
             <span className="tabular">
               {t.runs.casos(contagem(run.counts.cases))}
@@ -147,30 +134,36 @@ function CartaoDeRun({ run }: { run: RunListing }) {
                 {t.runs.juri(contagem(run.jurors))}
               </span>
             )}
-            <span className="inline-flex items-center gap-1.5">
-              <CommitIcon size={13} className="flex-none" />
-              <span className="mono" title={run.git_sha}>
-                {shaCurto(run.git_sha)}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              {run.models.map((m) => (
-                <ModelSeal key={m.key} modelKey={m.key} size={14} />
-              ))}
+            <span className="truncate">
+              {run.models.map((m) => m.label).join(" × ")}
             </span>
           </div>
 
           <StageRail stage={run.stage} />
         </div>
 
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0">
           {run.has_report ? (
             <RunIntervalo runId={run.run_id} />
           ) : (
-            <p className="text-sm leading-relaxed text-secondary">
-              {t.runs.julgadaSemAnalise}{" "}
-              <code className="mono text-primary">delphi analyze</code>.
+            <p className="text-xs text-secondary">
+              {run.stage === "generated"
+                ? t.runs.proximoJulgar
+                : t.runs.proximoAnalisar}
             </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 lg:justify-end">
+          {run.stage === "generated" && (
+            <ActionButton
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                navegar(`/annotate/${encodeURIComponent(run.run_id)}`)
+              }
+            >
+              {t.runs.anotarAgora}
+            </ActionButton>
           )}
           {/*
             O cartão inteiro não é link: dentro dele há `title` em cada selo e
@@ -196,6 +189,8 @@ type Colecao = "estudo" | "exemplos";
 
 export function RunsPage() {
   const t = useT();
+  const [busca] = useSearchParams();
+  const abrirEstudo = busca.get("launch") === "1";
   const recurso = useResource(() => runsApi.list(), []);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [colecao, setColecao] = useState<Colecao>("estudo");
@@ -209,16 +204,22 @@ export function RunsPage() {
     return base.filter((r) => {
       if (filtro === "todos") return true;
       // "Publicável" é a condição que a análise exige, não uma preferência:
-      // modo rápido e CPU são recusados por `stages/analyze.py`.
+      // modo rápido, CPU e contaminação não checada não sustentam publicação.
       if (filtro === "publicavel")
-        return r.stage === "analyzed" && !r.quick && r.using_gpu !== false;
+        return (
+          r.stage === "analyzed" &&
+          !r.quick &&
+          r.using_gpu !== false &&
+          r.contamination_checked &&
+          ["decisive", "inconclusive", "control"].includes(
+            r.decision_verdict ?? ""
+          )
+        );
       return r.stage !== "analyzed";
     });
   }, [base, filtro]);
 
   const total = base.length;
-  const semAnalise = base.filter((r) => r.stage !== "analyzed").length;
-
   return (
     <PageContainer maxWidth="wide">
       {/*
@@ -247,6 +248,8 @@ export function RunsPage() {
               aoTerminar={
                 recurso.status === "ready" ? recurso.refresh : () => {}
               }
+              perfilInicial={abrirEstudo ? "morada-poc" : undefined}
+              abertoInicialmente={abrirEstudo}
             />
           ) : undefined
         }
@@ -274,20 +277,6 @@ export function RunsPage() {
                     },
                   ]}
                 />
-              )}
-              {total > 0 && (
-                <StatusBadge status="dado" size="sm">
-                  {t.runs.noDisco(contagem(total))}
-                </StatusBadge>
-              )}
-              {colecao === "estudo" && semAnalise > 0 && (
-                <StatusBadge
-                  status="inconclusivo"
-                  size="sm"
-                  title={t.runs.naoAnalisadasDica}
-                >
-                  {t.runs.naoAnalisadas(contagem(semAnalise))}
-                </StatusBadge>
               )}
               {colecao === "estudo" && total > 0 && (
                 <SegmentedControl
@@ -338,6 +327,7 @@ export function RunsPage() {
               <LancarEstudo
                 aoTerminar={recurso.refresh}
                 perfilInicial="morada-poc"
+                abertoInicialmente={abrirEstudo}
               />
               <details className="w-full max-w-xl text-left">
                 <summary className="mx-auto w-fit cursor-pointer text-xs font-medium text-secondary hover:text-primary">

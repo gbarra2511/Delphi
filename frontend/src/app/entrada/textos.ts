@@ -61,8 +61,9 @@ export const TEXTOS = {
     mock: {
       estudo: "Study",
       decisao: "qwen3-4b-aug is better.",
-      fracao: "Wins in 3 out of every 5 conversations.",
+      fracao: "Wins in 3 out of every 5 decided pairs.",
       selo: "decisive",
+      seloExemplo: "synthetic example",
       ondeGanha: "Where it wins",
       ondePerde: "Where it loses",
       comoFoiMedido: "How this was measured",
@@ -94,7 +95,7 @@ export const TEXTOS = {
         saida: "models.yaml · sha256 per seat",
       },
       Runs: {
-        diz: "Every number ships with its interval. The bootstrap resamples cases and judges, so the bar counts both sources of error instead of one.",
+        diz: "Every number ships with its interval. The bootstrap resamples conversation clusters, cases and generations, including the uncertainty of the human gold set.",
         saida: "report.md · decision.json",
       },
       Label: {
@@ -156,8 +157,9 @@ export const TEXTOS = {
     mock: {
       estudo: "Estudo",
       decisao: "qwen3-4b-aug é melhor.",
-      fracao: "Vence em 3 de cada 5 conversas.",
+      fracao: "Vence em 3 de cada 5 pares decididos.",
       selo: "decisivo",
+      seloExemplo: "exemplo sintético",
       ondeGanha: "Onde ganha",
       ondePerde: "Onde perde",
       comoFoiMedido: "Como isso foi medido",
@@ -175,7 +177,7 @@ export const TEXTOS = {
         saida: "models.yaml · sha256 por assento",
       },
       Runs: {
-        diz: "Todo número sai com o intervalo dele. O bootstrap reamostra casos e juízes, então a barra conta as duas fontes de erro em vez de uma.",
+        diz: "Todo número sai com seu intervalo. O bootstrap reamostra clusters de conversa, casos e gerações, incluindo a incerteza do padrão-ouro humano.",
         saida: "report.md · decision.json",
       },
       Label: {

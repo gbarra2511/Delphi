@@ -6,9 +6,19 @@ retorno de um que acertou, e o erro ficava invisivel. Estes testes protegem a
 discriminacao recuperada.
 """
 
+import csv
+
 import pytest
 
-from delphi_app.tools.mocks import HANDLERS, apresentar_imovel, buscar, catalogo_de_midias
+from delphi_app.tools.mocks import (
+    HANDLERS,
+    apresentar_imovel,
+    buscar,
+    buscar_imoveis_csv,
+    catalogo_de_midias,
+    detalhes_imovel_csv,
+    validar_busca_imoveis,
+)
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 CATALOGO = {
@@ -147,6 +157,426 @@ def test_unknown_arguments_are_ignored_not_fatal():
 
 def test_search_reports_which_filters_it_applied():
     assert buscar({"nome": "Ultra"}, DADOS)["filtros_aplicados"] == {"nome": "Ultra"}
+
+
+# ── catalogo imobiliario em CSV ─────────────────────────────────────────
+
+
+COLUNAS_IMOVEIS = [
+    "_merge_key",
+    "source_listing_id",
+    "source_name",
+    "url",
+    "title",
+    "description",
+    "transaction_type",
+    "property_type",
+    "price_sale_brl",
+    "rent_monthly_brl",
+    "condo_fee_brl",
+    "iptu_brl",
+    "area_m2",
+    "bedrooms",
+    "bathrooms",
+    "parking_spaces",
+    "city",
+    "state",
+    "neighborhood",
+    "_source_snapshot_date",
+    "scraped_at",
+]
+
+
+def _catalogo_csv(path):
+    base = {
+        "source_name": "fonte",
+        "description": "Descricao confirmada no snapshot.",
+        "property_type": "apartamento",
+        "rent_monthly_brl": "",
+        "condo_fee_brl": "600",
+        "iptu_brl": "100",
+        "bathrooms": "2",
+        "parking_spaces": "1",
+        "state": "GO",
+        "_source_snapshot_date": "2026-06-13",
+        "scraped_at": "2026-06-13T12:00:00-03:00",
+    }
+    rows = [
+        {
+            **base,
+            "_merge_key": "fonte:2",
+            "source_listing_id": "2",
+            "url": "https://example.test/2",
+            "title": "Casa mais barata",
+            "transaction_type": "sale",
+            "property_type": "casa",
+            "price_sale_brl": "300000",
+            "condo_fee_brl": "300000",
+            "area_m2": "100",
+            "bedrooms": "3",
+            "city": "Goiania",
+            "neighborhood": "Centro",
+        },
+        {
+            **base,
+            "_merge_key": "fonte:1",
+            "source_listing_id": "1",
+            "url": "https://example.test/1",
+            "title": "Apartamento no Bueno",
+            "transaction_type": "sale",
+            "price_sale_brl": "500000",
+            "area_m2": "80",
+            "bedrooms": "2",
+            "city": "Goiânia",
+            "neighborhood": "Setor Bueno",
+        },
+        {
+            **base,
+            "_merge_key": "fonte:3",
+            "source_listing_id": "3",
+            "url": "https://example.test/3",
+            "title": "Apartamento para alugar",
+            "transaction_type": "rent",
+            "price_sale_brl": "",
+            "rent_monthly_brl": "1500",
+            "area_m2": "60",
+            "bedrooms": "2",
+            "city": "Goiânia",
+            "neighborhood": "Centro",
+        },
+        {
+            **base,
+            "_merge_key": "fonte:4",
+            "source_listing_id": "4",
+            "url": "https://example.test/4",
+            "title": "Apartamento em Recife",
+            "transaction_type": "sale",
+            "price_sale_brl": "250000",
+            "area_m2": "50",
+            "bedrooms": "1",
+            "city": "Recife",
+            "state": "PE",
+            "neighborhood": "Boa Viagem",
+        },
+    ]
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUNAS_IMOVEIS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def test_property_search_reads_configured_csv_filters_and_limits(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    data = {
+        "catalog_path": str(path),
+        "required_filters": ["city", "purpose"],
+        "default_limit": 5,
+        "max_limit": 20,
+    }
+
+    result = buscar_imoveis_csv(
+        {
+            "city": "GOIÂNIA",
+            "purpose": "sale",
+            "max_price": 600_000,
+            "min_bedrooms": 2,
+            "limit": 1,
+        },
+        data,
+    )
+
+    assert result["total"] == 2
+    assert result["returned"] == 1
+    assert result["properties"][0]["property_id"] == "fonte:2"
+    assert result["properties"][0]["availability_status"] == "not_verified"
+    assert result["sort"] == "price_asc,property_id_asc"
+
+
+def test_property_search_combines_exact_ranges_location_and_parking(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    data = {"catalog_path": str(path)}
+
+    result = buscar_imoveis_csv(
+        {
+            "city": "GOIÂNIA",
+            "state": "go",
+            "purpose": "sale",
+            "property_type": "apartamento",
+            "neighborhood": "Setor Bueno",
+            "bedrooms": 2,
+            "bathrooms": 2,
+            "parking_spaces": 1,
+            "min_price": 450_000,
+            "max_price": 550_000,
+            "min_area_m2": 75,
+            "max_area_m2": 85,
+        },
+        data,
+    )
+
+    assert result["total"] == 1
+    assert result["properties"][0]["property_id"] == "fonte:1"
+    assert result["filters_applied"] == {
+        "city": "GOIÂNIA",
+        "state": "go",
+        "neighborhood": "Setor Bueno",
+        "purpose": "sale",
+        "property_type": "apartamento",
+        "bedrooms": 2.0,
+        "bathrooms": 2.0,
+        "parking_spaces": 1.0,
+        "min_price": 450_000.0,
+        "max_price": 550_000.0,
+        "min_area_m2": 75.0,
+        "max_area_m2": 85.0,
+    }
+
+
+def test_property_search_rejects_fractional_counts_and_inverted_ranges(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    data = {"catalog_path": str(path)}
+
+    fractional = buscar_imoveis_csv({"bedrooms": 2.5}, data)
+    assert fractional["error"] == "invalid_filters"
+    assert fractional["invalid_filters"] == ["bedrooms"]
+
+    inverted = buscar_imoveis_csv(
+        {"min_price": 600_000, "max_price": 300_000}, data
+    )
+    assert inverted["error"] == "invalid_filter_ranges"
+    assert inverted["invalid_ranges"] == [["min_price", "max_price"]]
+
+
+def test_property_search_recovers_neighborhood_from_lugarcerto_title(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    rows[0]["city"] = "Belo Horizonte"
+    rows[0]["neighborhood"] = "Belo Horizonte"
+    rows[0]["title"] = (
+        "Apartamento com 3 quartos à venda no bairro Colégio Batista, 68m²"
+    )
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUNAS_IMOVEIS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    result = buscar_imoveis_csv(
+        {"city": "Belo Horizonte", "neighborhood": "colegio batista"},
+        {"catalog_path": str(path)},
+    )
+
+    assert result["total"] == 1
+    assert result["properties"][0]["neighborhood"] == "Colégio Batista"
+
+
+def test_property_search_guard_rejects_a_city_invented_by_the_model(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+
+    refused = validar_busca_imoveis(
+        {
+            "city": "São Paulo",
+            "purpose": "sale",
+            "property_type": "apartamento",
+        },
+        {"catalog_path": str(path)},
+        ["Quero comprar um apartamento."],
+    )
+
+    assert refused is not None
+    assert refused["error"] == "unsupported_filter_values"
+    assert refused["unsupported_filters"] == {"city": "São Paulo"}
+    assert refused["action"] == "ask_user_for_missing_information"
+
+
+def test_property_search_guard_accepts_confirmed_multiturn_filters(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+
+    accepted = validar_busca_imoveis(
+        {
+            "city": "Goiânia",
+            "state": "GO",
+            "purpose": "sale",
+            "property_type": "apartamento",
+            "bedrooms": 2,
+            "max_price": 500_000,
+            "limit": 5,
+        },
+        {"catalog_path": str(path)},
+        [
+            "Quero comprar um apartamento com 2 quartos.",
+            "Em Goiânia, por até R$ 500 mil.",
+        ],
+    )
+
+    assert accepted is None
+
+
+def test_property_search_guard_rejects_an_invented_numeric_filter(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+
+    refused = validar_busca_imoveis(
+        {"city": "Goiânia", "purpose": "sale", "min_bedrooms": 3},
+        {"catalog_path": str(path)},
+        ["Quero comprar em Goiânia."],
+    )
+
+    assert refused is not None
+    assert refused["unsupported_filters"] == {"min_bedrooms": 3}
+
+
+def test_property_search_prefers_explicit_title_location_over_bad_csv_columns(
+    tmp_path,
+):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    rows[0]["city"] = "Belo Horizonte"
+    rows[0]["state"] = "MG"
+    rows[0]["neighborhood"] = "Belo Horizonte"
+    rows[0]["title"] = (
+        "Apartamento 3 quartos à venda, Rio Vermelho - Salvador, BA - 110m² "
+        "- ID 2 | Lugarcerto"
+    )
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUNAS_IMOVEIS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    wrong_city = buscar_imoveis_csv(
+        {"city": "Belo Horizonte", "purpose": "sale"},
+        {"catalog_path": str(path)},
+    )
+    correct_city = buscar_imoveis_csv(
+        {"city": "Salvador", "state": "BA", "purpose": "sale"},
+        {"catalog_path": str(path)},
+    )
+
+    assert "fonte:2" not in {
+        item["property_id"] for item in wrong_city["properties"]
+    }
+    recovered = next(
+        item for item in correct_city["properties"] if item["property_id"] == "fonte:2"
+    )
+    assert recovered["city"] == "Salvador"
+    assert recovered["state"] == "BA"
+    assert recovered["neighborhood"] == "Rio Vermelho"
+
+
+def test_property_search_is_deterministic_and_caps_the_limit(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    data = {"catalog_path": str(path), "default_limit": 2, "max_limit": 2}
+    arguments = {"city": "goiania", "purpose": "sale", "limit": 200}
+
+    first = buscar_imoveis_csv(arguments, data)
+    second = buscar_imoveis_csv(arguments, data)
+
+    assert first == second
+    assert first["limit"] == 2
+    assert [item["property_id"] for item in first["properties"]] == [
+        "fonte:2",
+        "fonte:1",
+    ]
+
+
+def test_property_search_keeps_full_result_but_prioritizes_media_ready(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+
+    result = buscar_imoveis_csv(
+        {"city": "Goiânia", "purpose": "sale", "limit": 2},
+        {
+            "catalog_path": str(path),
+            "media_ready_property_ids": ["fonte:1"],
+        },
+    )
+
+    assert result["total"] == 2
+    assert [item["property_id"] for item in result["properties"]] == [
+        "fonte:1",
+        "fonte:2",
+    ]
+    assert result["properties"][0]["has_images"] is True
+    assert result["properties"][1]["has_images"] is False
+    assert result["sort"] == "media_ready_desc,price_asc,property_id_asc"
+    assert result["media_coverage"]["catalog_properties_with_images"] == 1
+
+
+def test_property_search_reports_missing_required_filters(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    result = buscar_imoveis_csv(
+        {"city": "Goiânia"},
+        {"catalog_path": str(path), "required_filters": ["city", "purpose"]},
+    )
+    assert result["error"] == "missing_required_filters"
+    assert result["missing_filters"] == ["purpose"]
+
+
+def test_property_details_look_up_merge_key_and_include_existing_medias(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    data = {
+        "catalog_path": str(path),
+        "imoveis": {
+            "fonte:2": {
+                "midias": [
+                    {
+                        "ordem": 1,
+                        "tipo": "foto",
+                        "categoria": "Fachada",
+                        "mime": "image/jpeg",
+                        "arquivo": "fachada.jpg",
+                        "asset_sha": "a" * 64,
+                    }
+                ]
+            }
+        },
+    }
+
+    result = detalhes_imovel_csv({"property_id": "fonte:2"}, data)
+
+    assert result["property_id"] == "fonte:2"
+    assert result["price_brl"] == 300_000
+    assert result["charges"]["condo_fee_brl"] is None
+    assert "condo_fee_excluded_as_suspicious" in result["data_warnings"]
+    assert result["medias"] == [
+        {
+            "type": "image/jpeg",
+            "filename": "fachada.jpg",
+            "categoria": "Fachada",
+            "sha256": "a" * 64,
+            "ordem": 1,
+        }
+    ]
+    assert "address" not in result
+    assert "visiting_hours" not in result
+
+
+def test_property_details_do_not_fall_back_to_listing_id(tmp_path):
+    path = tmp_path / "catalogo.csv"
+    _catalogo_csv(path)
+    data = {"catalog_path": str(path)}
+
+    assert detalhes_imovel_csv({"property_id": "2"}, data)["error"] == "unknown_property"
+
+
+def test_property_catalog_failure_is_explicit(tmp_path):
+    missing = buscar_imoveis_csv({}, {"catalog_path": str(tmp_path / "missing.csv")})
+    assert missing["error"] == "catalog_unavailable"
+
+    malformed = tmp_path / "malformed.csv"
+    malformed.write_text("_merge_key,title\nfonte:1,X\n", encoding="utf-8")
+    result = buscar_imoveis_csv({}, {"catalog_path": str(malformed)})
+    assert result["error"] == "invalid_catalog_schema"
+    assert "city" in result["missing_columns"]
 
 
 # ── integracao com o registro ────────────────────────────────────────────

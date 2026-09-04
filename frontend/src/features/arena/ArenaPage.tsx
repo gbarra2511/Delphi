@@ -13,10 +13,11 @@ import {
   ActionButton,
   BackIcon,
   ArenaSkeleton,
-  ChevronRightIcon,
   ConviteDeRetomada,
+  Dialogo,
   ErrorState,
   IconButton,
+  JudgeIcon,
   MessageIcon,
   RAIL,
   SegmentedControl,
@@ -78,6 +79,7 @@ export function ArenaPage() {
     julgado". A transcrição volta com um clique.
   */
   const [naSala, setNaSala] = useState(false);
+  const [seletorDeJuriAberto, setSeletorDeJuriAberto] = useState(false);
 
   useEffect(() => {
     arenaApi
@@ -213,7 +215,7 @@ export function ArenaPage() {
           <Link
             to="/conversations"
             title={t.armazenamento.conversas.historicoDica}
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary"
           >
             <MessageIcon size={13} className="flex-none" />
             {t.armazenamento.conversas.historico}
@@ -301,10 +303,7 @@ export function ArenaPage() {
                       <span className="min-w-0 flex-1 truncate text-sm text-primary">
                         {s.title}
                       </span>
-                      <ChevronRightIcon
-                        size={14}
-                        className="flex-none text-tertiary"
-                      />
+                      <SendIcon size={14} className="flex-none text-tertiary" />
                     </button>
                   ))}
                 </div>
@@ -369,31 +368,50 @@ export function ArenaPage() {
           */}
           {temPar && (
             <div className={`flex-none pt-3 ${RAIL}`}>
-              <div className="mx-auto w-full max-w-3xl">
-                <Convocacao
-                  temPar={temPar}
-                  ocupado={juri.deliberando}
-                  candidatos={models.map((m) => ({
-                    label: m.label,
-                    ollama_name: m.ollama_name,
-                  }))}
-                  aoConvocar={(jurados, candidatos) => {
-                    setNaSala(true);
-                    void juri.convocar({
-                      message: ultimo.question,
-                      responses: { a: respostaA, b: respostaB },
-                      jurors: jurados,
-                      // Os candidatos entram na conta da FAMÍLIA: jurado da
-                      // família de um candidato mede afinidade com o próprio
-                      // treino junto com qualidade, e o relatório não tem como
-                      // descontar isso depois.
-                      candidates: candidatos,
-                    });
-                  }}
-                />
+              <div className="mx-auto flex w-full max-w-3xl justify-end">
+                <ActionButton
+                  variant="outline"
+                  size="sm"
+                  icon={<JudgeIcon size={15} />}
+                  onClick={() => setSeletorDeJuriAberto(true)}
+                >
+                  {t.juri.avaliarRespostas}
+                </ActionButton>
               </div>
             </div>
           )}
+
+          <Dialogo
+            aberto={seletorDeJuriAberto}
+            aoFechar={() => setSeletorDeJuriAberto(false)}
+            titulo={t.juri.escolherJurados}
+            descricao={t.juri.avaliarRespostasDescricao}
+            largura="lg"
+          >
+            <Convocacao
+              embutida
+              temPar={temPar}
+              ocupado={juri.deliberando}
+              candidatos={models.map((m) => ({
+                label: m.label,
+                ollama_name: m.ollama_name,
+              }))}
+              aoConvocar={(jurados, candidatos) => {
+                setSeletorDeJuriAberto(false);
+                setNaSala(true);
+                void juri.convocar({
+                  message: ultimo.question,
+                  responses: { a: respostaA, b: respostaB },
+                  jurors: jurados,
+                  // Os candidatos entram na conta da FAMÍLIA: jurado da
+                  // família de um candidato mede afinidade com o próprio
+                  // treino junto com qualidade, e o relatório não tem como
+                  // descontar isso depois.
+                  candidates: candidatos,
+                });
+              }}
+            />
+          </Dialogo>
         </div>
       )}
 

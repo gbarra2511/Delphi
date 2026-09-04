@@ -226,11 +226,10 @@ uv run delphi export --run runs/<id> --as preference > pairs.jsonl
 **`--run` takes a PATH, not an id** — `runs/2026-08-25T09-14-02--my-study`. The
 screen prints `<run-id>` and that misleads.
 
-**A jury of one is refused by construction.** The verdict would come out
-`inconsistent` on every pair, because the quorum needs two consistent seats. And
-the jurors must be from **different families** — three from the same one is one
-juror counted three times, and the agreement would be high by construction
-instead of by agreement.
+**A single Judge is a valid individual evaluation.** It does not produce an
+inter-juror agreement measure. When configuring a panel, use jurors from
+**different families** — three deployments from the same family are correlated,
+not three independent measurements.
 
 ---
 
@@ -247,7 +246,7 @@ format, ready for DPO — plus `--as sft` and `--as kto`.
 
 The `weight` is the part nobody else can give you. A human-labelled pair weighs
 `1.0`. A jury pair weighs **the measured Cohen's κ of that judge against the
-adjudicated human consensus** — the platform knows how wrong its own synthetic
+unanimous human consensus** — the platform knows how wrong its own synthetic
 labels are, so it tells you how much to trust each one. With no gold set the
 weight comes out `null`, never a default: `0.5` written to a file becomes
 indistinguishable from a measurement.
@@ -552,8 +551,9 @@ annotator — which is the forgotten one: humans have position bias too, and
 without randomising it, κ inherits that bias and the judge correction points in
 the direction of the error.
 
-With two annotators, disagreements go to a **joint adjudication session**,
-after both have finished their own queues — never during.
+With two annotators, only unanimous labels enter the consensus. Disagreements
+are excluded and reported; the current product does not provide a joint
+adjudication screen.
 
 ---
 

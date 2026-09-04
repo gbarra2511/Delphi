@@ -45,6 +45,7 @@ __all__ = [
     "CONTROL",
     "DECISIVE",
     "INCONCLUSIVE",
+    "UNCALIBRATED",
     "UNTRUSTWORTHY",
     "Decisao",
     "decidir",
@@ -53,6 +54,7 @@ __all__ = [
 DECISIVE = "decisive"
 INCONCLUSIVE = "inconclusive"
 UNTRUSTWORTHY = "untrustworthy"
+UNCALIBRATED = "uncalibrated"
 CONTROL = "control"
 
 #: Fracoes que a frase pode usar, e o alvo de cada uma.
@@ -78,6 +80,7 @@ P_VIES = 0.01
 #: corrigir por um instrumento assim amplifica o ruido do gold set mais do que
 #: remove o vies do juiz — a mesma razao do `MIN_INFORMATIVENESS` da correcao.
 KAPPA_MINIMO = 0.4
+ALPHA_MINIMO = 0.667
 
 
 @dataclass(frozen=True)
@@ -125,7 +128,11 @@ def _fracao(taxa: float) -> tuple[int, int]:
 
 
 def _motivos_de_desconfianca(
-    *, quick: bool, positional_bias: dict | None, judge_kappa: float | None
+    *,
+    quick: bool,
+    positional_bias: dict | None,
+    judge_kappa: float | None,
+    human_alpha: float | None,
 ) -> list[str]:
     """O que torna o run inutilizavel para afirmar, com o codigo do motivo.
 
@@ -143,8 +150,15 @@ def _motivos_de_desconfianca(
     # `None` NAO entra: sem gold set nao ha kappa, e ausencia de medida nao e
     # medida ruim. Um run sem anotacao humana e menos calibrado, nao suspeito —
     # e trata-lo como suspeito faria a plataforma desconfiar de todo primeiro run.
-    if judge_kappa is not None and judge_kappa < KAPPA_MINIMO:
+    if isinstance(judge_kappa, (int, float)) and judge_kappa < KAPPA_MINIMO:
         motivos.append("judge-at-chance")
+
+    # Quando ha mais de um anotador, desacordo humano baixo deixa o consenso
+    # seletivo demais para sustentar uma manchete de vencedor. Ausencia de
+    # medida continua neutra: o primeiro run ainda pode ser lido, mas sem
+    # fingir que uma calibracao inexistente falhou.
+    if human_alpha is not None and human_alpha < ALPHA_MINIMO:
+        motivos.append("human-disagreement")
 
     return motivos
 
@@ -157,6 +171,7 @@ def decidir(
     quick: bool = False,
     positional_bias: dict | None = None,
     judge_kappa: float | None = None,
+    human_alpha: float | None = None,
     study_design: str = "comparison",
     null: float = 0.5,
 ) -> Decisao:
@@ -168,7 +183,10 @@ def decidir(
     afirmando o contrario do relatorio.
     """
     motivos = _motivos_de_desconfianca(
-        quick=quick, positional_bias=positional_bias, judge_kappa=judge_kappa
+        quick=quick,
+        positional_bias=positional_bias,
+        judge_kappa=judge_kappa,
+        human_alpha=human_alpha,
     )
     if motivos:
         return Decisao(verdict=UNTRUSTWORTHY, reasons=motivos)
@@ -181,9 +199,13 @@ def decidir(
     if study_design == "identity_control":
         return Decisao(verdict=CONTROL)
 
-    baixo = (bootstrap or {}).get("ci_low")
-    alto = (bootstrap or {}).get("ci_high")
-    ponto = (bootstrap or {}).get("estimate")
+    # Se a calibracao humana produziu um intervalo corrigido, e ELE que governa
+    # a decisao. Mostrar a barra corrigida e anunciar um vencedor pelo intervalo
+    # bruto faria o topo contradizer a propria medicao exibida logo abaixo.
+    intervalo = (bootstrap or {}).get("corrected", bootstrap or {})
+    baixo = intervalo.get("ci_low")
+    alto = intervalo.get("ci_high")
+    ponto = intervalo.get("estimate")
     if baixo is None or alto is None or ponto is None:
         # Sem intervalo nao ha o que afirmar, e isso e inconclusivo e nao
         # suspeito: e o estado de um run que ainda nao foi analisado.
@@ -191,6 +213,12 @@ def decidir(
 
     if baixo <= null <= alto:
         return Decisao(verdict=INCONCLUSIVE)
+
+    # Um intervalo bruto decisivo ainda nao e uma decisao calibrada. Sem pares
+    # de consenso humano nao sabemos o erro do juiz e, portanto, nao anunciamos
+    # vencedor nem deixamos o run parecer publicavel.
+    if judge_kappa is None:
+        return Decisao(verdict=UNCALIBRATED, reasons=["no-human-calibration"])
 
     # O intervalo exclui o nulo. Quem vence depende do LADO em que ele ficou:
     # `positive_model` diz de quem e a TAXA, nao quem ganhou. Um intervalo

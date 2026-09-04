@@ -62,11 +62,18 @@ export type ConfusionMatrix = {
  * [65,1–89,0]` é informação para quem sabe lê-lo e ruído para quem não sabe.
  */
 export type Decisao = {
-  verdict: "decisive" | "inconclusive" | "untrustworthy" | "control";
+  verdict:
+    "decisive" | "inconclusive" | "uncalibrated" | "untrustworthy" | "control";
   fraction: [number, number] | null;
   /** A CHAVE do modelo (`b`), não o rótulo. O rótulo legível vem do manifesto. */
   winner: string | null;
-  reasons: string[];
+  reasons: Array<
+    | "quick-mode"
+    | "position-bias"
+    | "judge-at-chance"
+    | "human-disagreement"
+    | "no-human-calibration"
+  >;
 };
 
 /**
@@ -156,6 +163,14 @@ export type RunReport = {
       n_ee: number;
       n_mixed: number;
     };
+  };
+  jury_independence?: {
+    pairs: Record<string, number | null>;
+    mean: number | null;
+    jurors: string[];
+    unanimity: number | null;
+    units: number;
+    discard_rate: Record<string, number>;
   };
   human_calibration: {
     annotators: number;

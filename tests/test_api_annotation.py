@@ -6,7 +6,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from delphi.run.schema import CaseRecord, Sample, VerdictRecord
+from delphi.run.schema import (
+    CaseRecord,
+    ModelFingerprint,
+    RunManifest,
+    Sample,
+    VerdictRecord,
+)
 from delphi.run.store import RunStore
 from delphi_app.annotation_api import create_annotation_router
 
@@ -23,6 +29,7 @@ def runs(tmp_path):
             CaseRecord(
                 id=f"c{i}", title="t", message=f"pergunta {i}",
                 axis="conversational", cluster_id=f"conv-{i}",
+                expect={"criteria": ["criterio do caso"]},
             )
             for i in range(3)
         ]
@@ -58,6 +65,136 @@ def test_the_assignment_never_returns_the_model_key(client):
     assert "model_key" not in atrib
     assert "presented_order" not in atrib
     assert set(atrib) == {"assignment_id", "message", "first", "second", "criteria"}
+
+
+def test_the_assignment_carries_the_frozen_case_criteria(runs):
+    app = FastAPI()
+    app.include_router(create_annotation_router(runs, annotators=ANOTADORES, seed=1))
+    corpo = TestClient(app).get(
+        "/api/annotate/r1/next", params={"annotator": "ana"}
+    ).json()
+    assert corpo["assignment"]["criteria"] == ["criterio do caso"]
+
+
+def test_legacy_case_criteria_are_not_mixed_between_assignments(runs):
+    store = RunStore.create(runs, "r2")
+    store.freeze_cases(
+        [
+            CaseRecord(
+                id=f"c{i}",
+                title="t",
+                message=f"pergunta {i}",
+                axis="conversational",
+                expect={"criteria": [f"somente c{i}"]},
+            )
+            for i in range(3)
+        ]
+    )
+    for i in range(3):
+        for modelo in ("a", "b"):
+            store.append_sample(
+                Sample(
+                    case_id=f"c{i}",
+                    model_key=modelo,
+                    index=0,
+                    seed=1,
+                    text=f"resposta {modelo} {i}",
+                )
+            )
+
+    app = FastAPI()
+    app.include_router(create_annotation_router(runs, annotators=["ana"], seed=1))
+    cliente = TestClient(app)
+
+    vistos = {}
+    for _ in range(3):
+        corpo = cliente.get("/api/annotate/r2/next", params={"annotator": "ana"}).json()
+        atribuicao = corpo["assignment"]
+        vistos[atribuicao["message"]] = atribuicao["criteria"]
+        cliente.post(
+            "/api/annotate/r2/submit",
+            json={"assignment_id": atribuicao["assignment_id"], "winner": "empate"},
+        )
+
+    assert vistos == {
+        "pergunta 0": ["somente c0"],
+        "pergunta 1": ["somente c1"],
+        "pergunta 2": ["somente c2"],
+    }
+
+
+def test_the_queue_applies_the_frozen_gold_fraction(runs):
+    store = RunStore.create(runs, "r-gold")
+    store.freeze_cases(
+        [
+            CaseRecord(
+                id=f"c{i}",
+                title="t",
+                message=f"pergunta {i}",
+                axis="conversational",
+                cluster_id=f"conv-{i}",
+            )
+            for i in range(8)
+        ]
+    )
+    for i in range(8):
+        for indice in range(3):
+            for modelo in ("a", "b"):
+                store.append_sample(
+                    Sample(
+                        case_id=f"c{i}",
+                        model_key=modelo,
+                        index=indice,
+                        seed=indice,
+                        text=f"resposta {modelo} {i} {indice}",
+                    )
+                )
+    store.write_manifest(
+        RunManifest(
+            run_id="r-gold",
+            created_at="2026-09-03T00:00:00Z",
+            quick=False,
+            models=[
+                ModelFingerprint("a", "A", "a", "/a", "aa"),
+                ModelFingerprint("b", "B", "b", "/b", "bb"),
+            ],
+            generation={"n_samples": 3},
+            battery_sha256="battery",
+            profile_sha256="profile",
+            contamination={"checked_against": 8},
+            git_sha="git",
+            git_dirty=False,
+            platform={"os": "test"},
+            acceleration={"using_gpu": True},
+            protocol={"gold_fraction": 0.25},
+        )
+    )
+
+    app = FastAPI()
+    app.include_router(
+        create_annotation_router(
+            runs, annotators=["ana"], seed=7, retest_fraction=0.0
+        )
+    )
+    cliente = TestClient(app)
+
+    vistos = set()
+    for _ in range(2):
+        corpo = cliente.get(
+            "/api/annotate/r-gold/next", params={"annotator": "ana"}
+        ).json()
+        assert corpo["total"] == 2  # 8 casos × 25%, não 24 pares gerados
+        vistos.add(corpo["assignment"]["message"])
+        cliente.post(
+            "/api/annotate/r-gold/submit",
+            json={"assignment_id": corpo["assignment"]["assignment_id"], "winner": "empate"},
+        )
+
+    fim = cliente.get(
+        "/api/annotate/r-gold/next", params={"annotator": "ana"}
+    ).json()
+    assert fim == {"done": True, "completed": 2, "total": 2}
+    assert len(vistos) == 2
 
 
 def test_the_screen_cannot_see_the_judge_verdict(client):

@@ -328,11 +328,25 @@ def export_preferences(
     # escolhida por regra de sorteio.
     excluidos["annotators-disagree"] += len(disagreements(anotacoes))
 
-    consenso = adjudicate(anotacoes) if anotacoes else {}
-    for unidade in sorted(consenso):
+    # Uma preferência humana individual já é um dado de treino válido, embora
+    # NÃO seja consenso suficiente para calibrar o Judge. Por isso o export
+    # preserva rótulos únicos; `jury_weight` usa `adjudicate`, que exige duas
+    # pessoas independentes.
+    referencias: dict[tuple[str, int], str] = {}
+    por_unidade: dict[tuple[str, int], list[str]] = {}
+    for anotacao in anotacoes:
+        if not anotacao.is_retest:
+            por_unidade.setdefault(
+                (anotacao.case_id, anotacao.sample_index), []
+            ).append(anotacao.winner)
+    for unidade, votos in por_unidade.items():
+        if len(set(votos)) == 1:
+            referencias[unidade] = votos[0]
+
+    for unidade in sorted(referencias):
         par = _par(
             unidade,
-            consenso[unidade],
+            referencias[unidade],
             casos=casos,
             textos=textos,
             modelos=modelos_por_unidade,
@@ -349,7 +363,7 @@ def export_preferences(
         unidade = (registro.case_id, registro.sample_index)
         veredito = registro.verdict or {}
 
-        if unidade in consenso:
+        if unidade in referencias:
             # O humano ja falou sobre este par. A copia sintetica nao acrescenta
             # informacao e, quando discorda, contradiz o gabarito dentro do mesmo
             # arquivo — e um par contraditorio em DPO empurra o modelo para os

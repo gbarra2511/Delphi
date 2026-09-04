@@ -62,49 +62,54 @@ function Trilho({
 }) {
   const t = useT();
   return (
-    <ol className="grid grid-cols-5 gap-2 lg:block lg:space-y-1">
-      {PASSOS.map((p, i) => {
-        const feito = p.feito(panorama);
-        const ativo = i === atual;
-        return (
-          <li key={p.id}>
-            <button
-              type="button"
-              aria-current={ativo ? "step" : undefined}
-              onClick={() => onIr(i)}
-              className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition-colors duration-200 lg:h-auto lg:flex-row lg:items-start lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-left ${
-                ativo ? "bg-pressed" : "hover:bg-raised"
-              }`}
-            >
-              <span
-                className={`grid h-6 w-6 flex-none place-items-center rounded-full text-2xs font-bold tabular-nums transition-colors duration-200 lg:mt-px ${
-                  feito
-                    ? "bg-action text-action-fg"
-                    : ativo
-                      ? "border-2 border-accent text-accent"
-                      : "border border-strong text-tertiary"
+    <>
+      <ol className="grid grid-cols-5 gap-2 lg:block lg:space-y-1">
+        {PASSOS.map((p, i) => {
+          const feito = p.feito(panorama);
+          const ativo = i === atual;
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                aria-current={ativo ? "step" : undefined}
+                onClick={() => onIr(i)}
+                className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition-colors duration-200 lg:h-auto lg:flex-row lg:items-start lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 lg:text-left ${
+                  ativo ? "bg-pressed" : "hover:bg-raised"
                 }`}
-                aria-hidden="true"
               >
-                {feito ? <CheckIcon size={13} strokeWidth={3} /> : i + 1}
-              </span>
-              <span className="sr-only lg:not-sr-only lg:min-w-0">
                 <span
-                  className={`block text-sm font-medium leading-tight ${
-                    ativo ? "text-primary" : "text-secondary"
+                  className={`grid h-6 w-6 flex-none place-items-center rounded-full text-2xs font-bold tabular-nums transition-colors duration-200 lg:mt-px ${
+                    feito
+                      ? "bg-action text-action-fg"
+                      : ativo
+                        ? "border-2 border-accent text-accent"
+                        : "border border-strong text-tertiary"
                   }`}
+                  aria-hidden="true"
                 >
-                  {t.onboarding.passos[p.id].titulo}
+                  {feito ? <CheckIcon size={13} strokeWidth={3} /> : i + 1}
                 </span>
-                <span className="mt-0.5 block text-2xs leading-snug text-tertiary">
-                  {t.onboarding.passos[p.id].resumo}
+                <span className="sr-only lg:not-sr-only lg:min-w-0">
+                  <span
+                    className={`block text-sm font-medium leading-tight ${
+                      ativo ? "text-primary" : "text-secondary"
+                    }`}
+                  >
+                    {t.onboarding.passos[p.id].titulo}
+                  </span>
+                  <span className="mt-0.5 block text-2xs leading-snug text-tertiary">
+                    {t.onboarding.passos[p.id].resumo}
+                  </span>
                 </span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-2 text-center text-xs font-medium text-secondary lg:hidden">
+        {t.onboarding.passos[PASSOS[atual].id].titulo}
+      </p>
+    </>
   );
 }
 

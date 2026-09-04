@@ -2,13 +2,15 @@
 
 **Data de corte:** 2026-09-03 · **Apresentação:** 2026-09-04 · **Revisão 3**
 
-O Delphi nasceu para medir o efeito de *data augmentation* em um modelo local e
-transformar essa medição em uma decisão operacional. A PoC da Morada precisa
+O Delphi nasceu para medir modelos locais e transformar essa medição em uma
+decisão operacional. A PoC da Morada compara as respostas do modelo sem e com
+*data augmentation*; só atribui uma diferença ao treinamento quando identidade,
+arquitetura, quantização, template e bateria estiverem controlados. Ela precisa
 responder duas perguntas diferentes com a mesma bateria:
 
 | Pergunta | Compara | Resultado esperado |
 |---|---|---|
-| O data augmentation melhorou o modelo? | local `a` × local `b` | vitória corrigida, IC e recorte por categoria |
+| Como diferem as respostas sem e com augmentation? | local `a` × local `b` | vitória corrigida, IC, exemplos e recorte por categoria; atribuição causal apenas se os controles permitirem |
 | Quanto pode continuar no modelo local? | local × remoto | curva de escalonamento, qualidade e custo |
 
 A apresentação operacional está em [`POC-AO-VIVO.md`](POC-AO-VIVO.md). Este
@@ -44,10 +46,10 @@ análise ainda dependem dos gates abaixo.
 
 | Gate | Estado observado | Para ficar verde |
 |---|---|---|
-| Modelo base | declarado como `morada-base` | confirmar no Ollama |
-| Controle de identidade | `a` e `b` apontam explicitamente para `morada-base` | usar como smoke test, sem falar em augmentation |
-| Modelo aumentado | ainda não está ligado ao assento `b` | registrar o peso aumentado e obter digest diferente antes do estudo final |
-| Comparabilidade | mesma origem aparente hoje | confirmar arquitetura, quantização e template iguais |
+| Modelo base | Qwen3 4B oficial, sem ajuste Morada | confirmar digest distinto no Ollama |
+| Controle de identidade | `morada-base` e `morada-aug` eram aliases dos mesmos bytes | não usar esse par como A/B de augmentation |
+| Modelo aumentado | GGUF `qwen3-4B instruct_morada.Q4_K_M.gguf` | ligar ao assento `b` e confirmar digest distinto |
+| Comparabilidade | ambos Qwen3/Q4_K_M; aliases usam o mesmo template efetivo, mas o metadata embutido dos GGUFs difere | manter o alerta visível e descrever a PoC como comparação de respostas |
 | Júri curto | GPT Sol e Sonnet 5 via Microsoft Foundry | configurar os dois deployments na máquina da apresentação |
 | Júri completo | Anthropic, OpenAI e Gemini declarados | configurar ao menos duas credenciais de famílias diferentes |
 | Roteamento | `remote:` ausente no perfil Morada | declarar provider, modelo, preço, fonte e data |
@@ -60,10 +62,11 @@ O comando que decide prontidão é:
 uv run delphi doctor --profile profiles/morada
 ```
 
-Não substitua o `doctor` por inspeção visual. No controle de identidade, ele deve
-confirmar o mesmo digest e a apresentação deve assumir empates. No estudo final,
-ele deve confirmar digests diferentes; caso contrário o run mede o instrumento,
-não augmentation.
+Não substitua o `doctor` por inspeção visual. Qwen3 × Phi pode rodar para
+comparar respostas, mas deve ser descrito como comparação entre modelos, sem
+atribuição causal. No estudo de augmentation, o `doctor` deve confirmar pesos
+distintos e arquitetura, quantização e template iguais; caso contrário o run
+mede mais de uma diferença ao mesmo tempo.
 
 ---
 

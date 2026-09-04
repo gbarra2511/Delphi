@@ -173,8 +173,10 @@ def create_setup_router(
             "models_yaml_exists": models_yaml.exists(),
             "configured": configurados,
             "warnings": problemas,
-            # `ready` e a mesma condicao que o servidor exige para subir: sem
-            # isto a tela poderia dizer "pronto" e o boot seguinte recusar.
+            # Divergencia entre arquiteturas/templates e um alerta sobre o que
+            # se pode CONCLUIR, nao uma falha de configuracao: Qwen x Phi ainda
+            # e uma comparacao descritiva valida. Arquivo ausente ou corrompido
+            # continua coberto por `arquivos_ok` e permanece bloqueante.
             "ready": ollama_ok and arquivos_ok,
         }
 
@@ -199,8 +201,8 @@ def create_setup_router(
         """Le o header de um `.gguf` para a tela poder mostrar o que e.
 
         Antes de aceitar o arquivo, e nao depois: arquitetura e quantizacao
-        divergentes entre os assentos invalidam a comparacao (R9), e descobrir
-        isso na configuracao custa um clique.
+        divergentes mudam o escopo da conclusao. A comparacao descritiva ainda
+        vale, mas nao pode ser apresentada como efeito isolado do treinamento.
         """
         return inspect_gguf(pedido.path).to_dict()
 

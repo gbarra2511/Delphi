@@ -9,7 +9,14 @@ e a ressalva nao.
 
 from __future__ import annotations
 
-from delphi.analysis.decisao import CONTROL, DECISIVE, INCONCLUSIVE, UNTRUSTWORTHY, decidir
+from delphi.analysis.decisao import (
+    CONTROL,
+    DECISIVE,
+    INCONCLUSIVE,
+    UNCALIBRATED,
+    UNTRUSTWORTHY,
+    decidir,
+)
 
 
 def _bootstrap(estimate: float, baixo: float, alto: float) -> dict:
@@ -20,7 +27,11 @@ def _bootstrap(estimate: float, baixo: float, alto: float) -> dict:
 
 
 def test_intervalo_que_exclui_o_nulo_e_decisivo():
-    d = decidir(bootstrap=_bootstrap(0.777, 0.651, 0.889), positive_model="b")
+    d = decidir(
+        bootstrap=_bootstrap(0.777, 0.651, 0.889),
+        positive_model="b",
+        judge_kappa=0.8,
+    )
     assert d.verdict == DECISIVE
     assert d.winner == "b"
     assert d.fraction == (3, 4), "0,777 arredonda para 3 de cada 4"
@@ -93,15 +104,32 @@ def test_juiz_no_acaso_derruba_o_run():
     assert d.verdict == UNTRUSTWORTHY and "judge-at-chance" in d.reasons
 
 
-def test_SEM_gold_set_o_run_nao_vira_suspeito():
-    """Ausencia de medida nao e medida ruim.
+def test_desacordo_humano_derruba_o_run_quando_foi_medido():
+    d = decidir(
+        bootstrap=_bootstrap(0.8, 0.7, 0.9),
+        positive_model="b",
+        human_alpha=0.5,
+    )
+    assert d.verdict == UNTRUSTWORTHY
+    assert "human-disagreement" in d.reasons
 
-    `judge_kappa=None` significa que ninguem anotou ainda — o estado de todo
-    primeiro run. Trata-lo como juiz ruim faria a plataforma desconfiar de si
-    mesma na primeira vez que alguem a usa.
-    """
+
+def test_intervalo_corrigido_governa_a_decisao():
+    bruto = _bootstrap(0.8, 0.7, 0.9)
+    bruto["corrected"] = {
+        "estimate": 0.56,
+        "ci_low": 0.43,
+        "ci_high": 0.69,
+        "usable_iterations": 100,
+    }
+    assert decidir(bootstrap=bruto, positive_model="b").verdict == INCONCLUSIVE
+
+
+def test_sem_gold_set_o_run_e_preliminar_e_nao_anuncia_vencedor():
     d = decidir(bootstrap=_bootstrap(0.8, 0.7, 0.9), positive_model="b", judge_kappa=None)
-    assert d.verdict == DECISIVE
+    assert d.verdict == UNCALIBRATED
+    assert d.winner is None
+    assert d.reasons == ["no-human-calibration"]
 
 
 def test_os_motivos_saem_TODOS_e_nao_so_o_primeiro():
@@ -138,7 +166,10 @@ def test_intervalo_abaixo_do_nulo_faz_o_OUTRO_modelo_vencer():
     conclusivos, e sao justamente os que dizem "o modelo novo piorou".
     """
     d = decidir(
-        bootstrap=_bootstrap(0.22, 0.10, 0.35), positive_model="b", other_model="a"
+        bootstrap=_bootstrap(0.22, 0.10, 0.35),
+        positive_model="b",
+        other_model="a",
+        judge_kappa=1.0,
     )
     assert d.verdict == DECISIVE
     assert d.winner == "a"
@@ -155,7 +186,11 @@ def test_a_fracao_nao_finge_precisao_que_o_dado_nao_tem():
     relatorio, um clique abaixo.
     """
     def f(v):
-        return decidir(bootstrap=_bootstrap(v, 0.6, 0.9), positive_model="b").fraction
+        return decidir(
+            bootstrap=_bootstrap(v, 0.6, 0.9),
+            positive_model="b",
+            judge_kappa=1.0,
+        ).fraction
 
     assert f(0.75) == (3, 4)
     assert f(0.80) == (4, 5)
@@ -173,7 +208,11 @@ def test_a_fracao_CEDE_para_o_lado_do_nulo():
     quando ha duas defensaveis.
     """
     def f(v):
-        return decidir(bootstrap=_bootstrap(v, 0.6, 0.95), positive_model="b").fraction
+        return decidir(
+            bootstrap=_bootstrap(v, 0.6, 0.95),
+            positive_model="b",
+            judge_kappa=1.0,
+        ).fraction
 
     assert f(0.777) == (3, 4), "0,777 nao vira '4 de cada 5'"
     assert f(0.799) == (3, 4)

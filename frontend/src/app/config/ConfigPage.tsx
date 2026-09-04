@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   DataCard,
   DiskIcon,
+  ErrorState,
   JudgeIcon,
   KeyIcon,
   PageContainer,
@@ -33,6 +34,15 @@ import {
 export function ConfigPage() {
   const t = useT();
   const recurso = useResource(() => carregarPanorama(), []);
+
+  if (recurso.status === "error") {
+    return (
+      <PageContainer maxWidth="prose">
+        <PageHeader title={t.config.titulo} description={t.config.descricao} />
+        <ErrorState error={recurso.error} retry={recurso.retry} />
+      </PageContainer>
+    );
+  }
 
   const itens = [
     {

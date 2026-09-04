@@ -42,6 +42,7 @@ export function MiniaturaDeAtivo({
 }) {
   const t = useT();
   const [semBytes, setSemBytes] = useState(false);
+  const [carregando, setCarregando] = useState(true);
   const curto = hashCurto(sha);
 
   /*
@@ -70,14 +71,31 @@ export function MiniaturaDeAtivo({
   }
 
   return (
-    <img
-      src={bytesDoAtivo(sha)}
-      alt={alt ?? t.midias.miniaturaAlt(curto)}
-      title={sha}
-      loading="lazy"
-      onError={() => setSemBytes(true)}
-      className={`bg-sunken object-contain ${className}`}
-    />
+    <span
+      className={`relative block overflow-hidden bg-sunken ${className}`}
+      aria-busy={carregando}
+    >
+      {carregando && (
+        <span
+          className="absolute inset-0 animate-pulse bg-pressed"
+          aria-hidden="true"
+        />
+      )}
+      <img
+        src={bytesDoAtivo(sha)}
+        alt={alt ?? t.midias.miniaturaAlt(curto)}
+        title={sha}
+        loading="lazy"
+        onLoad={() => setCarregando(false)}
+        onError={() => {
+          setCarregando(false);
+          setSemBytes(true);
+        }}
+        className={`h-full w-full object-contain transition-opacity duration-200 ${
+          carregando ? "opacity-0" : "opacity-100"
+        }`}
+      />
+    </span>
   );
 }
 

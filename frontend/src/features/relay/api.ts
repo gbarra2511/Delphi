@@ -65,7 +65,8 @@ export type RelayStatus = {
    */
   remote_reason: string | null;
   moments: Momento[];
-  profile: string;
+  /** Ausente somente quando o servidor nao conseguiu carregar o perfil. */
+  profile?: string;
 };
 
 export type Estagio = "local" | "judge" | "remote";

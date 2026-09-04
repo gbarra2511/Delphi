@@ -134,7 +134,7 @@ def test_dois_modelos_com_o_mesmo_digest_avisam_antes_de_gastar():
 
     assert "modelos-identicos" in _codigos(p)
     aviso = next(c for c in p.checagens if c.codigo == "modelos-identicos")
-    assert aviso.gravidade == AVISA
+    assert aviso.gravidade == IMPEDE
     assert "'a' and 'b'" in aviso.titulo
 
 
@@ -146,9 +146,9 @@ def test_modelos_identicos_NAO_impedem_o_estudo():
     do instrumento. Barrar seria proibir o teste de credibilidade mais barato.
     """
     p = _avaliar(modelos_no_ollama={"m-a": "MESMO", "m-b": "MESMO"})
-    assert p.pode_rodar("generate")
-    assert p.impedimentos == []
+    assert not p.pode_rodar("generate")
     aviso = next(c for c in p.checagens if c.codigo == "modelos-identicos")
+    assert aviso.gravidade == IMPEDE
     assert "identity control" in aviso.acao
     assert "ties" in aviso.acao
 
@@ -186,6 +186,28 @@ def test_o_digest_ganha_do_caminho():
 
 def test_modelos_de_verdade_diferentes_nao_avisam_nada():
     assert "modelos-identicos" not in _codigos(_avaliar())
+
+
+def test_arquiteturas_diferentes_avisam_sem_bloquear_comparacao_descritiva():
+    p = _avaliar(
+        incompatibilidades_modelos=["Different architectures: a is qwen3, b is phi3."]
+    )
+    aviso = next(c for c in p.checagens if c.codigo == "modelos-incompativeis")
+    assert aviso.gravidade == AVISA
+    assert aviso.etapa is None
+    assert p.pode_rodar("generate")
+
+
+def test_falha_ao_ler_gguf_continua_bloqueando_generate():
+    p = _avaliar(
+        falhas_modelos=[
+            "Could not fingerprint model 'a' at '/w/a.gguf': invalid GGUF"
+        ]
+    )
+    bloqueio = next(c for c in p.checagens if c.codigo == "modelos-ilegiveis")
+    assert bloqueio.gravidade == IMPEDE
+    assert bloqueio.etapa == "generate"
+    assert not p.pode_rodar("generate")
 
 
 def test_controle_de_identidade_declarado_confirma_o_mesmo_digest():
@@ -409,19 +431,18 @@ def test_o_caminho_feliz_nao_inventa_problema():
     assert all(p.pode_rodar(e) for e in ("generate", "judge", "analyze"))
 
 
-def test_a_ordem_e_quebrado_depois_escolha_depois_aviso():
+def test_a_ordem_e_impedimentos_depois_escolha():
     """A ordem e a leitura: a primeira linha tem de ser a que impede de andar.
 
-    Quebrado primeiro porque nao ha escolha a fazer enquanto o ambiente nao sobe;
-    escolha depois; aviso por ultimo, porque ele nao trava nada — so muda o
-    significado do resultado.
+    Impedimentos primeiro porque nao ha escolha a fazer enquanto o ambiente nao
+    sobe; a decisao exploratoria vem depois.
     """
     p = _avaliar(
         modelos_no_ollama=None,
         modelos=[FakeModelo("a", "m-a", "/w/igual.gguf"), FakeModelo("b", "m-b", "/w/igual.gguf")],
         tem_training_ids=False,
     )
-    assert [c.gravidade for c in p.checagens] == [IMPEDE, DECIDA, AVISA]
+    assert [c.gravidade for c in p.checagens] == [IMPEDE, IMPEDE, DECIDA]
 
 
 def test_toda_checagem_diz_o_que_fazer():

@@ -81,7 +81,20 @@ def _stage(counts: dict[str, int], has_report: bool) -> str:
 
 def _summary(store: RunStore, manifest: RunManifest) -> dict:
     counts = _counts(store)
-    has_report = (store.root / REPORT_FILE).exists()
+    caminho_relatorio = store.root / REPORT_FILE
+    has_report = caminho_relatorio.exists()
+    decision_verdict = None
+    if has_report:
+        try:
+            decision_verdict = (
+                json.loads(caminho_relatorio.read_text(encoding="utf-8"))
+                .get("decision", {})
+                .get("verdict")
+            )
+        except (OSError, json.JSONDecodeError, AttributeError):
+            # O detalhe explicara o relatorio ilegivel; a lista apenas se recusa
+            # a promove-lo como publicavel.
+            decision_verdict = None
     return {
         "run_id": manifest.run_id,
         "created_at": manifest.created_at,
@@ -90,6 +103,9 @@ def _summary(store: RunStore, manifest: RunManifest) -> dict:
         "git_sha": manifest.git_sha,
         "git_dirty": manifest.git_dirty,
         "using_gpu": (manifest.acceleration or {}).get("using_gpu"),
+        "contamination_checked": int(
+            (manifest.contamination or {}).get("checked_against", 0) or 0
+        ) > 0,
         "models": [
             {"key": m.key, "label": m.label, "quantization": m.quantization}
             for m in manifest.models
@@ -98,6 +114,7 @@ def _summary(store: RunStore, manifest: RunManifest) -> dict:
         "jurors": len(manifest.jurors),
         "counts": counts,
         "has_report": has_report,
+        "decision_verdict": decision_verdict,
         # O roteamento e um eixo independente do pipeline principal: um run
         # pode ter relatorio e nao ter curva, e vice-versa. Por isso ele nao
         # entra em `stage`.

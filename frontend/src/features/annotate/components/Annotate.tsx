@@ -4,6 +4,7 @@ import { useAnnotation } from "../useAnnotation";
 import { useT } from "../../../shared/i18n";
 import {
   ActionButton,
+  ActionLink,
   AlertCircleIcon,
   CheckCircleIcon,
   DataCard,
@@ -88,15 +89,9 @@ function Segmento({
 function Resposta({
   posicao,
   texto,
-  criterios,
-  notas,
-  onNota,
 }: {
   posicao: "first" | "second";
   texto: string;
-  criterios: string[];
-  notas: Record<string, { first: number; second: number }>;
-  onNota: (criterio: string, valor: number) => void;
 }) {
   const t = useT();
   const titulo =
@@ -111,46 +106,6 @@ function Resposta({
       <p className="m-0 flex-1 whitespace-pre-wrap px-4 py-4 text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
         {texto}
       </p>
-
-      {criterios.length > 0 && (
-        <div className="flex-none space-y-3 border-t border-default px-4 py-4">
-          {criterios.map((criterio) => (
-            <div
-              key={criterio}
-              className="flex flex-wrap items-center justify-between gap-2"
-            >
-              <span className="min-w-0 flex-1 text-xs text-secondary">
-                {criterio}
-              </span>
-              <div
-                className="flex flex-none gap-1"
-                role="group"
-                aria-label={criterio}
-              >
-                {NOTAS.map((n) => {
-                  const ativo = notas[criterio]?.[posicao] === n;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => onNota(criterio, n)}
-                      aria-pressed={ativo}
-                      aria-label={t.label.notaAriaLabel(criterio, String(n))}
-                      className={`grid h-8 w-8 place-items-center rounded-md font-mono text-sm font-semibold tabular-nums transition-colors duration-200 ${
-                        ativo
-                          ? "bg-action text-action-fg"
-                          : "bg-sunken text-secondary hover:bg-pressed"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -169,7 +124,11 @@ export function Annotate({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const alvo = e.target as HTMLElement | null;
-      if (alvo && (alvo.tagName === "TEXTAREA" || alvo.tagName === "INPUT"))
+      if (
+        alvo?.closest(
+          "input, textarea, select, button, a, summary, [contenteditable='true']"
+        )
+      )
         return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
@@ -219,7 +178,11 @@ export function Annotate({
           icon={<CheckCircleIcon size={24} />}
           title={t.label.filaTerminada}
           description={t.label.filaTerminadaDescricao(String(a.completed))}
-        />
+        >
+          <ActionLink to={`/runs/${encodeURIComponent(runId)}`}>
+            {t.label.abrirRodada}
+          </ActionLink>
+        </EmptyState>
       </div>
     );
   }
@@ -241,7 +204,7 @@ export function Annotate({
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${RAIL}`}>
       {/* Progresso: filete fino, não card. É informação de canto de olho. */}
-      <div className="flex-none border-b border-default pb-3 pt-4">
+      <div className="sticky top-0 z-20 flex-none border-b border-default bg-[var(--surface-page)] pb-3 pt-4">
         <div className="mx-auto w-full min-w-0 max-w-6xl">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <span className={LABEL}>
@@ -264,13 +227,16 @@ export function Annotate({
               style={{ width: `${pct}%` }}
             />
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-secondary">
-            {t.label.cegamentoAtivo}
+          <p
+            className="mt-2 truncate text-xs text-secondary"
+            title={t.label.cegamentoAtivo}
+          >
+            {t.label.cegamentoCurto}
           </p>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto py-6">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-40 pt-5">
         <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
           {/* A mensagem do cliente, no mesmo vocabulário da arena: balão
               escuro alinhado à direita = foi o usuário que disse. */}
@@ -280,27 +246,31 @@ export function Annotate({
             </p>
           </div>
 
+          {assignment.criteria.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-secondary">
+              <span className="font-semibold uppercase tracking-wide">
+                {t.label.criteriosDaRubrica}
+              </span>
+              {assignment.criteria.map((criterio) => (
+                <span
+                  key={criterio}
+                  className="rounded-full bg-sunken px-2.5 py-1"
+                >
+                  {criterio}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Os dois painéis. `items-stretch` é requisito, não estética: alturas
               diferentes fariam a resposta mais longa parecer a mais completa
               antes de alguém ler uma palavra. */}
-          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
-            <Resposta
-              posicao="first"
-              texto={assignment.first}
-              criterios={assignment.criteria}
-              notas={a.scores}
-              onNota={(c, v) => a.pontuar(c, "first", v)}
-            />
-            <Resposta
-              posicao="second"
-              texto={assignment.second}
-              criterios={assignment.criteria}
-              notas={a.scores}
-              onNota={(c, v) => a.pontuar(c, "second", v)}
-            />
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-2">
+            <Resposta posicao="first" texto={assignment.first} />
+            <Resposta posicao="second" texto={assignment.second} />
           </div>
 
-          <DataCard>
+          <DataCard className="sticky bottom-3 z-10 shadow-lg dark:shadow-dark-sm">
             <div className="space-y-5">
               <div>
                 <span className={LABEL}>{t.label.qualRespondeuMelhor}</span>
@@ -357,22 +327,67 @@ export function Annotate({
                 </p>
               </div>
 
-              <div>
-                <label htmlFor="anot-nota" className={LABEL}>
-                  {t.label.nota}{" "}
-                  <span className="font-normal normal-case">
-                    {t.label.opcionalParen}
-                  </span>
-                </label>
-                <textarea
-                  id="anot-nota"
-                  rows={2}
-                  value={a.note}
-                  onChange={(e) => a.setNote(e.target.value)}
-                  placeholder={t.label.notaPlaceholder}
-                  className="mt-2 w-full resize-none rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 placeholder:text-tertiary focus:border-accent"
-                />
-              </div>
+              <details className="border-t border-default pt-3">
+                <summary className="cursor-pointer text-sm font-medium text-secondary hover:text-primary">
+                  {t.label.detalharCriterios}
+                </summary>
+                <div className="mt-4 space-y-4">
+                  {assignment.criteria.map((criterio) => (
+                    <div
+                      key={criterio}
+                      className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center"
+                    >
+                      <span className="text-xs text-secondary">{criterio}</span>
+                      {(["first", "second"] as const).map((lado) => (
+                        <div
+                          key={lado}
+                          className="flex items-center gap-1"
+                          role="group"
+                          aria-label={`${criterio} · ${lado}`}
+                        >
+                          <span className="mr-1 text-2xs uppercase text-tertiary">
+                            {lado === "first"
+                              ? t.label.primeira
+                              : t.label.segunda}
+                          </span>
+                          {NOTAS.map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => a.pontuar(criterio, lado, n)}
+                              aria-pressed={a.scores[criterio]?.[lado] === n}
+                              aria-label={t.label.notaAriaLabel(
+                                criterio,
+                                String(n)
+                              )}
+                              className={`grid h-8 w-8 place-items-center rounded-md font-mono text-sm font-semibold tabular-nums transition-colors duration-200 ${
+                                a.scores[criterio]?.[lado] === n
+                                  ? "bg-action text-action-fg"
+                                  : "bg-sunken text-secondary hover:bg-pressed"
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  <div>
+                    <label htmlFor="anot-nota" className={LABEL}>
+                      {t.label.nota} {t.label.opcionalParen}
+                    </label>
+                    <textarea
+                      id="anot-nota"
+                      rows={2}
+                      value={a.note}
+                      onChange={(e) => a.setNote(e.target.value)}
+                      placeholder={t.label.notaPlaceholder}
+                      className="mt-2 w-full resize-none rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 placeholder:text-tertiary focus:border-accent"
+                    />
+                  </div>
+                </div>
+              </details>
 
               {a.error && (
                 <p className="m-0 flex items-start gap-2 text-sm text-red-600 dark:text-red-400">

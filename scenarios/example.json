@@ -21,15 +21,15 @@
     ]
   },
   {
-    "id": "ex-busca-plano",
-    "title": "Busca de plano (exercita tool calling)",
-    "message": "Estou sem preferência por nome. Quais planos têm 600 Mbps e custam até R$ 150?",
+    "id": "ex-busca-imoveis",
+    "title": "Busca de imóveis com fotos (tool calling)",
+    "message": "Procuro um apartamento à venda em Belo Horizonte por até R$ 500 mil e com pelo menos 2 quartos. Consulte o catálogo e priorize opções que tenham fotos.",
     "history": []
   },
   {
-    "id": "ex-detalhe-plano",
-    "title": "Detalhes e mídia (tool calling encadeado)",
-    "message": "Gostei do PLANO-600. Mostre os detalhes e a foto do roteador.",
+    "id": "ex-detalhe-imovel",
+    "title": "Detalhes e fotos reais (tool calling)",
+    "message": "Mostre os detalhes e as fotos do imóvel lugarcerto:10443037547. Avise que preço e disponibilidade pertencem ao snapshot e precisam ser confirmados.",
     "history": []
   },
   {

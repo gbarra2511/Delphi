@@ -358,6 +358,29 @@ export function AppSidebar({
         parecerem opcionais.
       */}
       <NavLink
+        to="/start"
+        title={compacto ? t.onboarding.primeirosPassos : undefined}
+        className={({ isActive }) =>
+          [
+            "mx-2 mb-1 flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors duration-200",
+            compacto ? "justify-center" : "",
+            isActive
+              ? "bg-raised text-primary"
+              : "text-tertiary hover:bg-raised hover:text-secondary",
+          ].join(" ")
+        }
+      >
+        <span className="grid h-7 w-7 flex-none place-items-center">
+          <ChevronRightIcon size={15} />
+        </span>
+        {!compacto && (
+          <span className="min-w-0 flex-1 truncate text-sm">
+            {t.onboarding.primeirosPassos}
+          </span>
+        )}
+      </NavLink>
+
+      <NavLink
         to="/docs"
         title={compacto ? t.nav.docs : undefined}
         className={({ isActive }) =>

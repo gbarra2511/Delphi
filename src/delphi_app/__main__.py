@@ -96,6 +96,34 @@ def _porta() -> int:
     return porta
 
 
+def _perfil_ativo() -> Path:
+    """Perfil usado por Arena/Juri/Roteamento durante esta subida.
+
+    O Study escolhe o proprio perfil por rodada. As superficies ao vivo precisam
+    de um contexto estavel, mas cravar ``profiles/delphi`` fazia uma demo Morada
+    ser julgada silenciosamente com a rubrica da Aurora Fibra. A variavel aceita
+    somente o NOME de um diretorio existente — nunca um caminho arbitrario.
+    """
+    import os
+
+    raiz = ROOT / "profiles"
+    configurado = os.environ.get("DELPHI_PROFILE")
+    nome = (configurado or "delphi").strip()
+    disponiveis = {
+        p.name: p
+        for p in raiz.iterdir()
+        if p.is_dir() and (p / "profile.yaml").is_file()
+    }
+    if nome in disponiveis:
+        return disponiveis[nome]
+
+    raise SystemExit(
+        f"DELPHI_PROFILE {nome!r} does not exist. Available profiles: "
+        + ", ".join(sorted(disponiveis))
+        + "."
+    )
+
+
 def _store_runtime():
     """O runtime do armazenamento. SEMPRE um objeto, nunca `None`.
 
@@ -192,7 +220,7 @@ def serve() -> int:
         # caminhos que sairam trocados.
         runs_dir=ROOT / "runs",
         models_yaml=config_path,
-        profile_path=ROOT / "profiles" / "delphi",
+        profile_path=_perfil_ativo(),
         store_runtime=store_runtime,
         tools_path=ROOT / "tools.json",
     )

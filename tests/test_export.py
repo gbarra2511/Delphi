@@ -242,6 +242,7 @@ def _run_com_gold(tmp_path, *, humano: list[str], juiz: list[str], extras: int =
     for i, (h, j) in enumerate(zip(humano, juiz)):
         _amostras(store, f"g{i}")
         _anotacao(store, f"g{i}", h)
+        _anotacao(store, f"g{i}", h, quem="bruno")
         _veredito(store, f"g{i}", j)
     for i in range(extras):
         _amostras(store, f"x{i}")

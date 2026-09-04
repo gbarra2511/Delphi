@@ -42,7 +42,7 @@ export const PASSOS: Passo[] = [
   {
     id: "gerar",
     comando:
-      "uv run delphi generate --profile profiles/my-study --allow-uncontaminated",
+      "uv run delphi generate --profile profiles/my-study --training-ids treino.txt",
     custo: "gpu",
     deixa: "runs/<timestamp>--my-study/data/samples.jsonl",
   },
@@ -68,7 +68,7 @@ export const PASSOS: Passo[] = [
 ];
 
 export const ENSAIO_COMANDO =
-  "uv run delphi generate --profile profiles/my-study --quick";
+  "uv run delphi doctor --profile profiles/my-study";
 export const DEMONSTRACAO_COMANDO = "uv run python scripts/demo_run.py";
 
 /** Os três comandos do roteamento, na ordem. A prosa vem de

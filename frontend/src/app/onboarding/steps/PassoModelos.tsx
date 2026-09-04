@@ -70,7 +70,7 @@ export function PassoModelos({
   async function salvar() {
     setSalvando(true);
     try {
-      const r = await setupApi.save(
+      await setupApi.save(
         prontos.map(({ key, label, ollama_name, gguf_path }) => ({
           key,
           label: label || key.toUpperCase(),
@@ -78,7 +78,6 @@ export function PassoModelos({
           gguf_path,
         }))
       );
-      r.warnings.forEach((w) => toast.warning(w, { duration: 12000 }));
       toast.success(t.onboarding.modelosSalvos);
       recarregar();
     } catch (e) {
@@ -123,15 +122,26 @@ export function PassoModelos({
         ))}
       </div>
 
-      {panorama.setup.warnings.map((w) => (
-        <p
-          key={w}
-          className="flex items-start gap-2 rounded-lg border border-degraded-border bg-degraded-bg px-3 py-2 text-sm text-degraded-fg"
-        >
-          <AlertTriangleIcon size={15} className="mt-0.5 flex-none" />
-          <span className="min-w-0 max-w-[62ch]">{w}</span>
-        </p>
-      ))}
+      {panorama.setup.warnings.length > 0 && (
+        <div className="rounded-lg border border-degraded-border bg-degraded-bg px-3 py-2 text-sm text-degraded-fg">
+          <p className="flex items-start gap-2">
+            <AlertTriangleIcon size={15} className="mt-0.5 flex-none" />
+            <span className="min-w-0 max-w-[62ch]">
+              {t.modelos.avisoComparacaoDescritiva}
+            </span>
+          </p>
+          <details className="ml-6 mt-2">
+            <summary className="cursor-pointer text-xs font-medium">
+              {t.modelos.detalhesTecnicos}
+            </summary>
+            <ul className="mt-2 list-disc space-y-1 pl-4 font-mono text-2xs">
+              {panorama.setup.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <ActionButton

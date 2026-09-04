@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useResource } from "../../../shared/lib/useResource";
 import { modelosApi, type ModeloLocal } from "../../../shared/lib/modelos";
 import { json } from "../../../shared/lib/http";
 import {
   ActionButton,
+  ActionLink,
   JudgeIcon,
   KeyIcon,
   Skeleton,
@@ -55,10 +55,13 @@ export function Convocacao({
   ocupado,
   temPar,
   candidatos,
+  embutida = false,
 }: {
   aoConvocar: (jurados: AssentoDoJuri[], candidatos: AssentoDoJuri[]) => void;
   ocupado: boolean;
   temPar: boolean;
+  /** Dentro do diálogo, o título e a borda já pertencem ao contêiner. */
+  embutida?: boolean;
   /**
    * Os dois modelos sendo julgados, pelo nome com que o Ollama os conhece.
    *
@@ -199,11 +202,19 @@ export function Convocacao({
   const lista = Object.values(escolhidos);
 
   return (
-    <div className="space-y-3 rounded-2xl border border-default bg-card px-4 py-3.5">
+    <div
+      className={
+        embutida
+          ? "space-y-3"
+          : "space-y-3 rounded-2xl border border-default bg-card px-4 py-3.5"
+      }
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold text-primary">
-          {t.juri.escolherJurados}
-        </h3>
+        {!embutida && (
+          <h3 className="text-sm font-semibold text-primary">
+            {t.juri.escolherJurados}
+          </h3>
+        )}
         <span className="text-2xs text-tertiary">
           {t.juri.assentos}: {lista.length}
         </span>
@@ -214,15 +225,14 @@ export function Convocacao({
           <p className="max-w-[62ch] text-sm leading-relaxed text-secondary">
             {t.juri.semJuradosDica}
           </p>
-          <Link to="/config/judge">
-            <ActionButton
-              variant="outline"
-              size="sm"
-              icon={<KeyIcon size={14} />}
-            >
-              {t.config.juiz}
-            </ActionButton>
-          </Link>
+          <ActionLink
+            to="/config/judge"
+            variant="outline"
+            size="sm"
+            icon={<KeyIcon size={14} />}
+          >
+            {t.config.juiz}
+          </ActionLink>
         </div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
@@ -286,6 +296,12 @@ export function Convocacao({
         >
           {t.juri.convocar}
         </ActionButton>
+
+        {lista.length > 0 && (
+          <span className="text-xs tabular-nums text-secondary">
+            {t.juri.chamadas(lista.length * 2)}
+          </span>
+        )}
 
         {!temPar && (
           <span className="text-xs text-secondary">{t.juri.precisaDePar}</span>

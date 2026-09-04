@@ -171,6 +171,50 @@ async def test_tool_call_triggers_mock_execution_and_continuation():
     assert rt.round == 2
 
 
+async def test_tool_guard_receives_only_the_users_conversation():
+    class ToolThenAnswer(FakeRuntime):
+        def __init__(self):
+            super().__init__(scripts={})
+            self.round = 0
+
+        async def chat_stream(self, spec, messages, params, tools):
+            self.round += 1
+            if self.round == 1:
+                yield ToolCallEvent(
+                    model_key=spec.key,
+                    tool_name="searchPlans",
+                    arguments={"nome": "Ultra"},
+                )
+            else:
+                yield TokenEvent(model_key=spec.key, text="ok")
+            yield DoneEvent(model_key=spec.key, timings=_T)
+
+    class RecordingRegistry(ToolRegistry):
+        received_user_messages: list[str] | None = None
+
+        def execute(self, name, arguments, *, user_messages=None):
+            self.received_user_messages = user_messages
+            return super().execute(
+                name, arguments, user_messages=user_messages
+            )
+
+    registry = RecordingRegistry()
+    runtime = ToolThenAnswer()
+    orchestrator = Orchestrator(runtime, _config(), registry)
+    history = [
+        {"role": "user", "content": "quero um apartamento"},
+        {"role": "assistant", "content": "Em qual cidade?"},
+    ]
+
+    async for _ in orchestrator.run_turn("Em São Paulo", ["a"], history, seed=1):
+        pass
+
+    assert registry.received_user_messages == [
+        "quero um apartamento",
+        "Em São Paulo",
+    ]
+
+
 async def test_tool_loop_stops_at_three_iterations():
     """Teto de MAX_TOOL_ITERATIONS impede laco infinito na apresentacao."""
 

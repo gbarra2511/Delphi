@@ -35,6 +35,7 @@ import type { Idioma } from "./idioma";
 const EN = {
   comum: {
     voltar: "Back",
+    voltarAosPrimeirosPassos: "Back to guided setup",
     cancelar: "Cancel",
     salvar: "Save",
     descartar: "Discard",
@@ -151,7 +152,7 @@ const EN = {
       "Synthetic interface examples. They exercise report states, but they are not study evidence and stay separate from your real runs.",
     semFiltroTitulo: "No run matches this filter",
     semFiltroPublicavel:
-      "Publishable requires a finished analysis, outside quick mode, on a GPU. None of your runs meets all three.",
+      "Publishable requires a finished analysis, a valid verdict, checked contamination, GPU execution and no quick mode. None of your runs meets every requirement.",
     todasAnalisadas: "Every run has already been analyzed.",
     taxaDeVitoria: (modelo: string) => `Win rate of ${modelo}`,
     faltaAnaliseDica: "Still needs `delphi analyze`.",
@@ -160,6 +161,11 @@ const EN = {
     amostras: (n: string) => `${n} samples`,
     juri: (n: string) => (n === "1" ? "1 judge" : `jury of ${n}`),
     julgadaSemAnalise: "Judged, not analyzed. The report shows up after",
+    geradaSemJulgamento: "Generated, not judged. Next run",
+    eDepois: ", then",
+    proximoJulgar: "Ready for blind review or automated judging.",
+    proximoAnalisar: "Judged. Analyze to generate the report.",
+    anotarAgora: "Review blindly",
     abrirRelatorio: "Open report",
     abrirRun: "Open run",
     ressalvaRapida: "quick mode",
@@ -246,6 +252,11 @@ const EN = {
   run: {
     titulo: "Run",
     voltarTodas: "All runs",
+    exemploSintetico: "synthetic example",
+    contaminacaoLabel: "Contamination check",
+    contaminacaoNaoChecada: "not checked · exploratory only",
+    contaminacaoResumo: (checados: string, excluidos: string) =>
+      `${checados} training IDs checked · ${excluidos} cases excluded`,
 
     /* ── A DECISÃO ───────────────────────────────────────────────────────────
      * O único bloco que quem abriu a tela para DECIDIR precisa ler.
@@ -263,9 +274,15 @@ const EN = {
      */
     decisaoMelhor: (modelo: string): string => `${modelo} is better.`,
     decisaoVenceEm: (n: string, d: string): string =>
-      `Wins in ${n} out of every ${d} conversations.`,
+      `Wins in ${n} out of every ${d} decided pairs.`,
     decisaoIndecisaTitulo: "Not enough to say yet.",
     decisaoIndecisaFrase: "The interval crosses the tie.",
+    decisaoSemCalibracaoTitulo: "Promising, but not calibrated yet.",
+    decisaoSemCalibracaoFrase:
+      "The raw interval excludes the tie, but there is no independent human consensus to measure the Judge error. Do not claim a winner yet.",
+    comparacaoDescritivaTitulo: "Descriptive response comparison",
+    comparacaoDescritivaFrase:
+      "These models differ in architecture, quantization or chat template. This result compares their responses under this protocol; it does not isolate the effect of data augmentation.",
     decisaoControleTitulo: "Identity control — no model winner.",
     decisaoControleFrase:
       "Inspect ties, swap consistency and position bias. This run tests the instrument; it does not compare training treatments.",
@@ -273,6 +290,7 @@ const EN = {
     decisaoSelo: {
       decisive: "decisive",
       inconclusive: "inconclusive",
+      uncalibrated: "not calibrated",
       untrustworthy: "does not count",
       control: "identity control",
     },
@@ -282,6 +300,9 @@ const EN = {
       "position-bias":
         "the judge changes its mind when the answers swap places",
       "judge-at-chance": "the judge agrees with the human barely above chance",
+      "human-disagreement":
+        "human annotators do not agree enough for the rubric to support a winner",
+      "no-human-calibration": "there is no independent human consensus yet",
     },
 
     /* ── ONDE ganha e onde perde ─────────────────────────────────────────────
@@ -316,7 +337,7 @@ const EN = {
 
     semAnaliseTitulo: "Analysis has not run yet",
     semAnaliseDescricao: (n: string) =>
-      `This run has ${n} verdicts on disk and no report. Analysis costs neither GPU nor API — it only reads the run — but it requires a preregistration, so the primary endpoint is fixed before anyone sees the result.`,
+      `This run has ${n} verdicts on disk and no report. Analysis costs neither GPU nor API. Supply a plan to Analyze; to prove that it predates the result, commit it before generation.`,
     desfechoPrimario: "Primary endpoint",
     taxaDeVitoriaModelo: (modelo: string) => `Win rate of model ${modelo}`,
     reamostragem: (clusters: string, decididos: string, total: string) =>
@@ -353,6 +374,18 @@ const EN = {
     poucasObservacoes: "not enough observations",
     auditoriaDoSwap: "Swap audit",
 
+    independenciaDoJuri: "Jury independence",
+    independenciaDoJuriDescricao: (n: string) =>
+      `${n} jurors compared across the battery — high agreement is useful only when the seats are genuinely independent`,
+    kappaEntreJurados: "Mean inter-juror κ",
+    kappaEntreJuradosDica:
+      "Pairwise agreement corrected for chance; inspect the family of each seat before reading it as independent evidence.",
+    unanimidadeDoJuri: "Panel unanimity",
+    unanimidadeDoJuriDica: (n: string) => `${n} pairs with at least two votes`,
+    descartesDoJuri: "Discarded jurors",
+    descartesDoJuriDica:
+      "Per-seat rate excluded for abstention or inconsistency across presentation orders.",
+
     calibracaoHumana: "Human calibration",
     semGoldSetDescricao:
       "Without a gold set there is no way to know how wrong the judge is",
@@ -362,7 +395,7 @@ const EN = {
     abraRotular: "open Blind review and pick this run",
     anotadores: (n: number, formatado: string) =>
       n === 1 ? `${formatado} annotator` : `${formatado} annotators`,
-    paresAdjudicados: (n: string) => `${n} adjudicated pairs`,
+    paresAdjudicados: (n: string) => `${n} unanimous-consensus pairs`,
     baixo: "low",
     alphaBaixoDica: (limiar: string) =>
       `Below ${limiar}: the annotators are not applying the same yardstick.`,
@@ -376,7 +409,7 @@ const EN = {
     kappaDoJuiz: "Judge κ",
     kappaBaixoDica: "The judge agrees poorly with the human consensus.",
     kappaDica: (n: string) =>
-      `against the adjudicated consensus · ${n} shared pairs`,
+      `against unanimous human consensus · ${n} shared pairs`,
     matrizConfusao: (modelo: string) =>
       `Judge confusion matrix · positive = model ${modelo}`,
     sensibilidade: "Sensitivity",
@@ -401,6 +434,12 @@ const EN = {
     rubrica: (id: string | null) => (id ? `Rubric · ${id}` : "Rubric"),
     plataforma: "Platform",
     modelos: "Models",
+    proximoPasso: "Use the result",
+    exportarPares: "Export human preferences",
+    exportarDescricao:
+      "Export training-ready preference pairs. The command also reports the measured Judge weight and every exclusion; provenance remains in the run manifest.",
+    exportarDescricaoExploratoria:
+      "The study does not support a winner claim, but unanimous human preferences can still be exported. Review the exclusions and keep the run manifest with the dataset.",
   },
 
   label: {
@@ -411,6 +450,21 @@ const EN = {
     semRunDescricao:
       "Generate one pair of answers first. You can then compare them here without configuring an automated Judge.",
     criarPrimeiraRodada: "Generate an answer pair",
+    importarPerguntas: "Import a question batch",
+    importarPerguntasDescricao:
+      "Import questions; both local models answer; Delphi shuffles the sides and creates a blind-review queue. No paid Judge call is made.",
+    perfilDoLote: "Study settings",
+    arquivoDePerguntas: "Question file",
+    formatosImportacao:
+      "TXT: one question per line. CSV: a message or pergunta column. JSON/JSONL: message plus optional id, title and category.",
+    validandoArquivo: "Validating the file…",
+    previewImportacao: (perguntas: number, geracoes: number) =>
+      `${perguntas} valid questions · ${geracoes} local generations`,
+    importacaoExploratoria:
+      "This creates a quick exploratory run. Questions only become reviewable after both answers have been generated.",
+    gerarPares: (n: number) =>
+      n === 1 ? "Generate 1 blind pair" : `Generate ${n} blind pairs`,
+    gerandoPares: "Generating both answers…",
     entrarNaFila: "Start a blind review",
     rodadasComPares: (n: number, formatado: string) =>
       n === 1
@@ -436,6 +490,10 @@ const EN = {
     sairDaFila: "Leave the queue",
     cegamentoAtivo:
       "Blind review: model names, original sides and the automated Judge vote stay hidden while you decide.",
+    cegamentoCurto:
+      "Blind review active · model identity and Judge vote are hidden",
+    criteriosDaRubrica: "Look for",
+    detalharCriterios: "Detail by criterion (optional)",
 
     confiancaBaixa: "Low",
     confiancaMedia: "Medium",
@@ -446,7 +504,8 @@ const EN = {
     anotandoComo: "Labelling as",
     filaTerminada: "Queue finished",
     filaTerminadaDescricao: (n: string) =>
-      `${n} pairs reviewed. Next comes the joint adjudication session — disagreements between annotators are left for you to resolve together, and only after that does the consensus become ground truth.`,
+      `${n} pairs reviewed. Delphi uses unanimous human consensus as ground truth and reports disagreements as exclusions; there is no joint adjudication screen yet.`,
+    abrirRodada: "Open run status",
     nadaParaRotular: "Nothing to review",
     nadaParaRotularDescricao: "This run has no complete pairs generated.",
     semParesCompletos: "This run has no complete pairs generated.",
@@ -458,7 +517,7 @@ const EN = {
     marcarBaixaPrefixo: "Marking",
     baixaAdj: "low",
     marcarBaixaSufixo:
-      "is not weakness: it is what lets the analysis be redone without the doubtful cases, showing the conclusion does not depend on them.",
+      "is not weakness: it records uncertainty for later review. The current analysis still includes every submitted label.",
     nota: "Note",
     opcionalParen: "(optional)",
     notaPlaceholder: "Only if something in the rubric did not cover this pair.",
@@ -554,10 +613,10 @@ const EN = {
     limparConversa: "Clear the conversation",
     tituloAbertura: "One question, two models",
     descricaoAbertura:
-      "The parameters are identical in both columns — any difference you see comes from training.",
+      "Both columns use the same generation settings. Check model architecture, quantization and template compatibility in Models before attributing a difference to training.",
     descricaoControle:
       "Both columns use the same model. In this identity control, ties are expected; a consistent preference for one side would reveal evaluation bias.",
-    comecarDeCenario: "Start from a scenario",
+    comecarDeCenario: "Run a scenario now",
     mensagem: "Message",
     perguntarAmbos: "Ask both models…",
     perguntarUm: "Ask the model…",
@@ -577,7 +636,7 @@ const EN = {
   relay: {
     aberturaTitulo: "One conversation, two models, a decision per turn",
     aberturaTexto:
-      "The local model answers. A pointwise judge scores whether that answer is enough. Below the threshold, the turn escalates to the remote model — which receives the same conversation, so nothing is lost in the handoff.",
+      "In before mode, the Judge predicts from the message and only the chosen model runs. In after mode, the local model answers first and the Judge measures whether that answer is enough. Below the threshold, the turn escalates without losing conversation context.",
     quandoDecideAriaLabel: "When the routing decision is taken",
     rotuloDepois: "after",
     dicaDepois:
@@ -647,6 +706,17 @@ const EN = {
 
     juizCustaTooltip:
       "The judge runs once per turn, and every run is a paid API call.",
+    juizCustaVisivel: (model: string | null): string =>
+      `Judge ${model ?? "configured"} · 1 paid request per message`,
+    perfilAtivo: (profile: string): string => `Active profile: ${profile}`,
+    destinoSubstituido: (
+      requested: string,
+      label: string,
+      model: string
+    ): string =>
+      `The profile requested ${requested}, but ${label} (${model}) will answer on this machine.`,
+    precoNaoComparavel:
+      "The saved price belongs to a different provider. Delphi will not treat it as the cost of this answer.",
     limparConversa: "Clear the conversation",
     faltaModeloLocal: "no local model is configured",
     faltaCredencialJuiz: "no judge credential is configured",
@@ -803,8 +873,8 @@ const EN = {
     claudeFamilia: "Anthropic family · uses the claude-sonnet-5 judge",
     chaveNaoVolta:
       "Saved on this machine and applied immediately. The key is never returned by the API.",
-    gptAplicado: "GPT judge connected.",
-    claudeAplicado: "Claude judge connected.",
+    gptAplicado: "GPT Judge settings saved — connection not tested yet.",
+    claudeAplicado: "Claude Judge settings saved — connection not tested yet.",
     porqueMaisDeUmaFamilia: "When to use more than one Judge",
     regraJuriTexto:
       "One Judge produces a valid individual assessment and is enough for the short PoC. A panel is a stronger instrument: its jurors must come from independent families so correlated errors are not mistaken for agreement. A single-Judge run therefore has no inter-juror agreement metric.",
@@ -889,7 +959,7 @@ const EN = {
     ondeFicaFim:
       "— outside the repository, so no `git add` can ever publish it. On Windows that permission is not enforced: `chmod` there only toggles the read-only bit, so the file stays readable by other users of the machine. Being outside the repository holds everywhere; the mode does not.",
     shellGanha:
-      "A key exported in your shell wins over the saved one, and shows as “from the shell”. A study that needs a specific key must not be silently switched to something saved weeks ago.",
+      "For the provider cards above, a key saved here wins and any different shell value is shown as ignored. The compatible endpoint slot is different: values exported before boot keep precedence until the server restarts.",
 
     // ── onde a chave nasce ──
     console: "Get a key",
@@ -908,7 +978,7 @@ const EN = {
     // ── o slot compatível ──
     compatTitulo: "GPT/OpenAI via Microsoft Foundry or compatible endpoint",
     compatDescricao:
-      "One address, many models, and a free tier to try the whole thing. Serves as the remote routing target and as an Arena candidate.",
+      "One address, many models, and a free tier to try the whole thing. Serves as a remote routing target and, for direct Foundry deployments, as a Judge. Arena candidates are the two local model seats.",
     compatFoundryDescricao:
       "Connect an OpenAI-family deployment from Microsoft Foundry. For the live PoC, enter its base endpoint, deployment name and key here.",
     compatProvedor: "Provider",
@@ -930,7 +1000,8 @@ const EN = {
       "Copy the OpenAI-compatible base endpoint from your Foundry deployment. Delphi appends /chat/completions.",
     compatLigar: "Connect",
     compatDesligar: "Disconnect",
-    compatLigado: (label: string): string => `${label} connected.`,
+    compatLigado: (label: string): string =>
+      `${label} settings saved — connection not tested yet.`,
     compatDesligadoAviso: "Slot disconnected.",
     compatUmSo:
       "One slot only. The three variables the compatible backend reads are process-wide, so there is no “OpenRouter and Groq at the same time”.",
@@ -988,6 +1059,13 @@ const EN = {
     provaGguf: "same GGUF file",
     modelosIguaisAcao:
       "This is an identity control, not a model comparison. With the same weights and seed, expect identical or near-identical answers, ties, and no systematic side preference. Point one seat at other weights before claiming an augmentation effect.",
+    modelosIncompativeis:
+      "The two model seats differ in architecture, quantization or chat template.",
+    modelosIncompativeisAcao:
+      "You can compare their responses, but do not attribute the difference to data augmentation. For that claim, use distinct checkpoints with the same architecture, quantization and chat template.",
+    modelosIlegiveis: "One or more model files could not be read.",
+    modelosIlegiveisAcao:
+      "Open Models and select an existing, valid GGUF file before generating.",
     controleIdentidadeConfirmado: (a: string, b: string, prova: string) =>
       `Identity control confirmed: '${a}' and '${b}' are the same model (${prova}).`,
     controleIdentidadeConfirmadoAcao:
@@ -1025,7 +1103,7 @@ const EN = {
     gerarParaRotular: "Generate for blind review",
     corrijaBloqueios: "Resolve the blockers above",
     irParaRotulagem: "Open blind review",
-    cancelar: "Cancel",
+    cancelar: "Hide progress (study continues)",
     custo: {
       gpu: "minutes of GPU",
       money: "costs money",
@@ -1040,7 +1118,8 @@ const EN = {
     prontoParaRotular:
       "The answer pairs are ready. Judge is still pending, but blind review can start now.",
     rotulagemCegaTitulo: "Blind review",
-    umParNaDemo: "1 pair in the demo",
+    paresNaDemo: (n: number): string =>
+      `${n.toLocaleString()} ${n === 1 ? "pair" : "pairs"} in this run`,
     rotulagemCegaDescricao:
       "After generation, the button below opens one pair as First response and Second response. Model identity and the automated Judge vote stay hidden while you decide.",
     falhouAoIniciar: "The study could not be started.",
@@ -1059,10 +1138,13 @@ const EN = {
     tituloDaSala: "The jury room",
     convocar: "Convene the jury",
     convocarDica:
-      "The jurors judge this pair, live, with the same protocol the batch uses — including the position swap.",
+      "Starts the number of requests shown beside the button immediately, using the same protocol as the batch — including the position swap.",
     deliberando: "Deliberating",
-    desistir: "Give up",
+    desistir: "Hide deliberation (requests continue)",
     voltar: "Back to the transcript",
+    avaliarRespostas: "Evaluate with jurors",
+    avaliarRespostasDescricao:
+      "Optional. Choose independent jurors only when you want a formal assessment of the latest pair; ordinary conversation does not need this step.",
     assentos: "Seats",
     escolherJurados: "Choose the jurors",
     semJurados: "No juror seated",
@@ -1214,6 +1296,7 @@ const EN = {
 
   onboarding: {
     primeirosPassos: "first steps",
+    voltarAosPrimeirosPassos: "Back to guided setup",
     naoLeuEstado: "Could not read the platform state",
     entrarNaPlataforma: "Enter the platform",
     continuar: "Continue",
@@ -1281,7 +1364,7 @@ const EN = {
     modelosTitulo: "The two seats",
     configurado: "configured",
     modelosDescricao:
-      "Choose what occupies A and B. For this PoC, both seats intentionally use the same model: that is the identity control.",
+      "Choose what occupies A and B. For a training comparison, use different checkpoints with the same architecture, quantization and chat template.",
     modelosProveniencia:
       "Each seat needs the .gguf file on disk so Delphi can record its fingerprint and make the run reproducible.",
     escritoEm: "written to",
@@ -1322,6 +1405,7 @@ const EN = {
       "out comes the number, with an interval, corrected for judge error",
     teseAnalisarCusto: "costs nothing",
     ondeLinhaDeComando: "command line",
+    ondeInterfaceOuCli: "in the app or command line",
     ondeAqui: "here in the app",
 
     rodadaGerar:
@@ -1397,6 +1481,9 @@ const EN = {
     nomeOllama: "Name in Ollama",
     arquivo: "file",
     detalhesAvancados: "Display name and technical details",
+    avisoComparacaoDescritiva:
+      "The seats have structural differences. You can compare their answers, but this run alone cannot attribute the difference to data augmentation.",
+    detalhesTecnicos: "Technical details",
     salvarModelos: (n: number) =>
       n === 1 ? "Save 1 model" : `Save ${n} models`,
     reinicieTitulo: "Restart the server to apply the change",
@@ -1708,6 +1795,32 @@ const EN = {
       quantas === 1
         ? "Shown in this answer"
         : `Shown in this answer (${quantas})`,
+    resultadosDeImoveis: "Property results",
+    dadosDoCatalogo: "Catalogue data",
+    encontrados: (quantos: number): string =>
+      quantos === 1 ? "1 property found" : `${quantos} properties found`,
+    resultadosOcultos: (visiveis: number, ocultos: number): string =>
+      `Showing the first ${visiveis}. ${ocultos} more remain in the technical trace; refine the search to narrow the list.`,
+    nenhumImovel: "No property matched this search.",
+    imagensApresentadas: "Media shown in the answer",
+    nenhumaMidia: "No media was returned for this property.",
+    imovel: "Property",
+    midia: "Media",
+    arquivo: "File",
+    disponivel: "available",
+    indisponivel: "unavailable",
+    quartos: (n: string): string => `${n} bd`,
+    banheiros: (n: string): string => `${n} ba`,
+    area: (n: string): string => `${n} m²`,
+    semArquivoCatalogado: "Media not catalogued",
+    semDigest: "no content digest",
+    abrirArquivo: "Open file",
+    fotoAnterior: "Previous photo",
+    proximaFoto: "Next photo",
+    galeriaRolavel: "Property photos; scroll horizontally",
+    miniaturaDoImovel: (categoria: string, imovel: string): string =>
+      `${categoria} of property ${imovel}`,
+    rastroTecnico: "Technical tool trace",
     miniaturaAlt: (digest: string): string => `Image ${digest}`,
     semBytes: "not in the store",
   },
@@ -1719,6 +1832,7 @@ export type Dicionario = typeof EN;
 const PT: Dicionario = {
   comum: {
     voltar: "Voltar",
+    voltarAosPrimeirosPassos: "Voltar aos primeiros passos",
     cancelar: "Cancelar",
     salvar: "Salvar",
     descartar: "Descartar",
@@ -1813,7 +1927,7 @@ const PT: Dicionario = {
       "Exemplos sintéticos da interface. Eles exercitam os estados do relatório, mas não são evidência do estudo e ficam separados das rodadas reais.",
     semFiltroTitulo: "Nenhuma rodada corresponde a este filtro",
     semFiltroPublicavel:
-      "Publicável exige análise concluída, fora do modo rápido, em GPU. Nenhuma das suas rodadas cumpre as três condições.",
+      "Publicável exige análise concluída, veredito válido, contaminação checada, execução em GPU e ausência de modo rápido. Nenhuma rodada cumpre todos os requisitos.",
     todasAnalisadas: "Todas as rodadas já foram analisadas.",
     taxaDeVitoria: (modelo: string) => `Taxa de vitória de ${modelo}`,
     faltaAnaliseDica: "Falta rodar `delphi analyze`.",
@@ -1822,6 +1936,11 @@ const PT: Dicionario = {
     amostras: (n: string) => `${n} amostras`,
     juri: (n: string) => (n === "1" ? "1 juiz" : `júri de ${n}`),
     julgadaSemAnalise: "Julgada, não analisada. O relatório aparece depois de",
+    geradaSemJulgamento: "Gerada, ainda não julgada. Agora rode",
+    eDepois: ", e depois",
+    proximoJulgar: "Pronta para anotação cega ou julgamento automático.",
+    proximoAnalisar: "Julgada. Analise para gerar o relatório.",
+    anotarAgora: "Anotar às cegas",
     abrirRelatorio: "Abrir relatório",
     abrirRun: "Abrir rodada",
     ressalvaRapida: "modo rápido",
@@ -1906,13 +2025,24 @@ const PT: Dicionario = {
   run: {
     titulo: "Rodada",
     voltarTodas: "Todas as rodadas",
+    exemploSintetico: "exemplo sintético",
+    contaminacaoLabel: "Checagem de contaminação",
+    contaminacaoNaoChecada: "não checada · apenas exploratório",
+    contaminacaoResumo: (checados: string, excluidos: string) =>
+      `${checados} IDs de treino checados · ${excluidos} casos excluídos`,
 
     // ── A DECISÃO ─────────────────────────────────────────────────────────
     decisaoMelhor: (modelo: string): string => `${modelo} é melhor.`,
     decisaoVenceEm: (n: string, d: string): string =>
-      `Vence em ${n} de cada ${d} conversas.`,
+      `Vence em ${n} de cada ${d} pares decididos.`,
     decisaoIndecisaTitulo: "Não dá para dizer ainda.",
     decisaoIndecisaFrase: "O intervalo atravessa o empate.",
+    decisaoSemCalibracaoTitulo: "Promissor, mas ainda sem calibração.",
+    decisaoSemCalibracaoFrase:
+      "O intervalo bruto exclui o empate, mas ainda não há consenso humano independente para medir o erro do Judge. Não anuncie um vencedor.",
+    comparacaoDescritivaTitulo: "Comparação descritiva de respostas",
+    comparacaoDescritivaFrase:
+      "Estes modelos diferem em arquitetura, quantização ou chat template. O resultado compara suas respostas neste protocolo; ele não isola o efeito do data augmentation.",
     decisaoControleTitulo: "Controle de identidade — sem modelo vencedor.",
     decisaoControleFrase:
       "Leia os empates, a consistência do swap e o viés de posição. Esta rodada testa o instrumento; não compara tratamentos de treino.",
@@ -1920,6 +2050,7 @@ const PT: Dicionario = {
     decisaoSelo: {
       decisive: "decisivo",
       inconclusive: "inconclusivo",
+      uncalibrated: "sem calibração",
       untrustworthy: "não vale",
       control: "controle de identidade",
     },
@@ -1929,6 +2060,9 @@ const PT: Dicionario = {
       "position-bias":
         "o juiz muda de opinião quando as respostas trocam de lugar",
       "judge-at-chance": "o juiz concorda com o humano pouco acima do acaso",
+      "human-disagreement":
+        "os anotadores humanos não concordam o bastante para a rubrica sustentar um vencedor",
+      "no-human-calibration": "ainda não há consenso humano independente",
     },
 
     // ── ONDE ganha e onde perde ───────────────────────────────────────────
@@ -1956,7 +2090,7 @@ const PT: Dicionario = {
 
     semAnaliseTitulo: "A análise ainda não rodou",
     semAnaliseDescricao: (n: string) =>
-      `Esta rodada tem ${n} veredictos no disco e nenhum relatório. Analisar não custa GPU nem API — só lê a rodada —, mas exige um pré-registro, para que o desfecho primário fique fixado antes de alguém ver o resultado.`,
+      `Esta rodada tem ${n} veredictos no disco e nenhum relatório. Analisar não custa GPU nem API. Informe um plano ao Analyze; para provar que ele antecede o resultado, faça o commit antes da geração.`,
     desfechoPrimario: "Desfecho primário",
     taxaDeVitoriaModelo: (modelo: string) =>
       `Taxa de vitória do modelo ${modelo}`,
@@ -1994,6 +2128,19 @@ const PT: Dicionario = {
     poucasObservacoes: "poucas observações",
     auditoriaDoSwap: "Auditoria do swap",
 
+    independenciaDoJuri: "Independência do júri",
+    independenciaDoJuriDescricao: (n: string) =>
+      `${n} jurados comparados ao longo da bateria — concordância alta só é evidência útil quando os assentos são realmente independentes`,
+    kappaEntreJurados: "κ médio entre jurados",
+    kappaEntreJuradosDica:
+      "Concordância par a par corrigida pelo acaso; confira a família de cada assento antes de ler o número como evidência independente.",
+    unanimidadeDoJuri: "Unanimidade do painel",
+    unanimidadeDoJuriDica: (n: string) =>
+      `${n} pares com pelo menos dois votos`,
+    descartesDoJuri: "Jurados descartados",
+    descartesDoJuriDica:
+      "Taxa por assento excluído por abstenção ou inconsistência entre as ordens de apresentação.",
+
     calibracaoHumana: "Calibração humana",
     semGoldSetDescricao:
       "Sem padrão-ouro não há como saber o quanto o juiz erra",
@@ -2003,7 +2150,7 @@ const PT: Dicionario = {
     abraRotular: "abra Anotação cega e escolha esta rodada",
     anotadores: (n: number, formatado: string) =>
       n === 1 ? `${formatado} anotador` : `${formatado} anotadores`,
-    paresAdjudicados: (n: string) => `${n} pares adjudicados`,
+    paresAdjudicados: (n: string) => `${n} pares com consenso unânime`,
     baixo: "baixo",
     alphaBaixoDica: (limiar: string) =>
       `Abaixo de ${limiar}: os anotadores não estão aplicando a mesma régua.`,
@@ -2017,7 +2164,7 @@ const PT: Dicionario = {
     kappaDoJuiz: "κ do juiz",
     kappaBaixoDica: "O juiz concorda pouco com o consenso humano.",
     kappaDica: (n: string) =>
-      `contra o consenso adjudicado · ${n} pares em comum`,
+      `contra o consenso humano unânime · ${n} pares em comum`,
     matrizConfusao: (modelo: string) =>
       `Matriz de confusão do juiz · positivo = modelo ${modelo}`,
     sensibilidade: "Sensibilidade",
@@ -2042,6 +2189,12 @@ const PT: Dicionario = {
     rubrica: (id: string | null) => (id ? `Rubrica · ${id}` : "Rubrica"),
     plataforma: "Plataforma",
     modelos: "Modelos",
+    proximoPasso: "Usar o resultado",
+    exportarPares: "Exportar preferências humanas",
+    exportarDescricao:
+      "Exporte pares de preferência prontos para treino. O comando também relata o peso medido do Judge e cada exclusão; a proveniência permanece no manifesto da rodada.",
+    exportarDescricaoExploratoria:
+      "O estudo não sustenta uma alegação de vencedor, mas as preferências humanas unânimes ainda podem ser exportadas. Revise as exclusões e mantenha o manifesto da rodada junto ao dataset.",
   },
 
   label: {
@@ -2052,6 +2205,21 @@ const PT: Dicionario = {
     semRunDescricao:
       "Primeiro gere um par de respostas. Depois você poderá compará-las aqui sem configurar um Judge automático.",
     criarPrimeiraRodada: "Gerar um par de respostas",
+    importarPerguntas: "Importar lote de perguntas",
+    importarPerguntasDescricao:
+      "Importe perguntas; os dois modelos locais respondem; o Delphi embaralha os lados e cria a fila cega. Nenhum Judge pago é chamado.",
+    perfilDoLote: "Configuração do estudo",
+    arquivoDePerguntas: "Arquivo de perguntas",
+    formatosImportacao:
+      "TXT: uma pergunta por linha. CSV: coluna message ou pergunta. JSON/JSONL: message e, opcionalmente, id, title e category.",
+    validandoArquivo: "Validando o arquivo…",
+    previewImportacao: (perguntas: number, geracoes: number) =>
+      `${perguntas} perguntas válidas · ${geracoes} gerações locais`,
+    importacaoExploratoria:
+      "Isto cria uma rodada rápida e exploratória. As perguntas só entram na revisão depois que as duas respostas forem geradas.",
+    gerarPares: (n: number) =>
+      n === 1 ? "Gerar 1 par cego" : `Gerar ${n} pares cegos`,
+    gerandoPares: "Gerando as duas respostas…",
     entrarNaFila: "Começar uma anotação cega",
     rodadasComPares: (n: number, formatado: string) =>
       n === 1
@@ -2077,6 +2245,9 @@ const PT: Dicionario = {
     sairDaFila: "Sair da fila",
     cegamentoAtivo:
       "Anotação cega: nomes dos modelos, lados originais e voto do Judge automático ficam ocultos enquanto você decide.",
+    cegamentoCurto: "Anotação cega ativa · identidade e voto do Judge ocultos",
+    criteriosDaRubrica: "Observe",
+    detalharCriterios: "Detalhar por critério (opcional)",
 
     confiancaBaixa: "Baixa",
     confiancaMedia: "Média",
@@ -2087,7 +2258,8 @@ const PT: Dicionario = {
     anotandoComo: "Anotando como",
     filaTerminada: "Fila terminada",
     filaTerminadaDescricao: (n: string) =>
-      `${n} pares anotados. A seguir vem a sessão de adjudicação conjunta — as divergências entre anotadores ficam para você resolver junto com os outros, e só depois disso o consenso se torna verdade de referência.`,
+      `${n} pares anotados. O Delphi usa o consenso humano unânime como referência e relata divergências como exclusões; ainda não existe uma tela de adjudicação conjunta.`,
+    abrirRodada: "Abrir estado da rodada",
     nadaParaRotular: "Nada para anotar",
     nadaParaRotularDescricao: "Esta rodada não tem nenhum par completo gerado.",
     semParesCompletos: "Esta rodada não tem pares completos gerados.",
@@ -2099,7 +2271,7 @@ const PT: Dicionario = {
     marcarBaixaPrefixo: "Marcar",
     baixaAdj: "baixa",
     marcarBaixaSufixo:
-      "não é fraqueza: é o que permite refazer a análise sem os casos duvidosos, mostrando que a conclusão não depende deles.",
+      "não é fraqueza: registra a incerteza para revisão posterior. A análise atual ainda inclui todos os rótulos enviados.",
     nota: "Nota",
     opcionalParen: "(opcional)",
     notaPlaceholder: "Só se algo na rubrica não cobriu este par.",
@@ -2172,10 +2344,10 @@ const PT: Dicionario = {
     limparConversa: "Limpar a conversa",
     tituloAbertura: "Uma pergunta, dois modelos",
     descricaoAbertura:
-      "Os parâmetros são idênticos nas duas colunas — qualquer diferença que você veja vem do treino.",
+      "As duas colunas usam os mesmos parâmetros de geração. Confira em Modelos se arquitetura, quantização e template são comparáveis antes de atribuir uma diferença ao treino.",
     descricaoControle:
       "As duas colunas usam o mesmo modelo. Neste controle de identidade, empates são esperados; preferência consistente por um lado revelaria viés da avaliação.",
-    comecarDeCenario: "Comece por um cenário",
+    comecarDeCenario: "Executar um cenário agora",
     mensagem: "Mensagem",
     perguntarAmbos: "Pergunte aos dois modelos…",
     perguntarUm: "Pergunte ao modelo…",
@@ -2196,7 +2368,7 @@ const PT: Dicionario = {
   relay: {
     aberturaTitulo: "Uma conversa, dois modelos, uma decisão por turno",
     aberturaTexto:
-      "O modelo local responde. Um juiz pontual avalia se aquela resposta basta. Abaixo do limiar, o turno escala para o modelo remoto — que recebe a mesma conversa, então nada se perde na passagem.",
+      "No modo antes, o Judge prevê pela mensagem e só o modelo escolhido roda. No modo depois, o local responde primeiro e o Judge mede se a resposta basta. Abaixo do limiar, o turno escala sem perder o contexto da conversa.",
     quandoDecideAriaLabel: "Quando a decisão de roteamento é tomada",
     rotuloDepois: "depois",
     dicaDepois:
@@ -2242,6 +2414,17 @@ const PT: Dicionario = {
 
     juizCustaTooltip:
       "O juiz roda uma vez por turno, e toda execução é uma chamada de API paga.",
+    juizCustaVisivel: (model: string | null): string =>
+      `Judge ${model ?? "configurado"} · 1 chamada paga por mensagem`,
+    perfilAtivo: (profile: string): string => `Perfil ativo: ${profile}`,
+    destinoSubstituido: (
+      requested: string,
+      label: string,
+      model: string
+    ): string =>
+      `O perfil pediu ${requested}, mas ${label} (${model}) responderá nesta máquina.`,
+    precoNaoComparavel:
+      "O preço salvo pertence a outro provedor. O Delphi não vai tratá-lo como custo desta resposta.",
     limparConversa: "Limpar a conversa",
     faltaModeloLocal: "nenhum modelo local está configurado",
     faltaCredencialJuiz: "nenhuma credencial de jurado está configurada",
@@ -2377,8 +2560,9 @@ const PT: Dicionario = {
     claudeFamilia: "família Anthropic · usa o juiz claude-sonnet-5",
     chaveNaoVolta:
       "Fica salva nesta máquina e vale imediatamente. A chave nunca volta pela API.",
-    gptAplicado: "Jurado GPT conectado.",
-    claudeAplicado: "Jurado Claude conectado.",
+    gptAplicado: "Configuração do Judge GPT salva — conexão ainda não testada.",
+    claudeAplicado:
+      "Configuração do Judge Claude salva — conexão ainda não testada.",
     porqueMaisDeUmaFamilia: "Quando usar mais de um Judge",
     regraJuriTexto:
       "Um Judge produz uma avaliação individual válida e basta para a PoC curta. Um painel é um instrumento mais forte: seus jurados precisam vir de famílias independentes para que erros correlacionados não pareçam concordância. Por isso uma rodada com um Judge não tem métrica de concordância entre jurados.",
@@ -2462,7 +2646,7 @@ const PT: Dicionario = {
     ondeFicaFim:
       "— fora do repositório, então nenhum `git add` consegue publicá-la. No Windows essa permissão não vale: `chmod` lá só mexe no bit de somente-leitura, e o arquivo continua legível por outros usuários da máquina. Estar fora do repositório vale em toda plataforma; o modo não.",
     shellGanha:
-      "Uma chave exportada no seu shell ganha da salva, e aparece como “do shell”. Um estudo que precisa de uma chave específica não pode ser trocado em silêncio por algo salvo semanas atrás.",
+      "Nos cartões de provedores acima, a chave salva aqui ganha e qualquer valor diferente do shell aparece como ignorado. O slot de endpoint compatível é diferente: valores exportados antes do boot mantêm precedência até reiniciar o servidor.",
 
     // ── onde a chave nasce ──
     console: "Pegar uma chave",
@@ -2481,7 +2665,7 @@ const PT: Dicionario = {
     // ── o slot compatível ──
     compatTitulo: "GPT/OpenAI via Microsoft Foundry ou endpoint compatível",
     compatDescricao:
-      "Um endereço, muitos modelos, e camada gratuita para testar tudo. Serve como alvo remoto do roteamento e como candidato na Arena.",
+      "Um endereço, muitos modelos, e camada gratuita para testar tudo. Serve como alvo remoto do roteamento e, em deployments diretos do Foundry, como Judge. Os candidatos da Arena são os dois assentos de modelos locais.",
     compatFoundryDescricao:
       "Conecte um deployment da família OpenAI no Microsoft Foundry. Para a PoC ao vivo, informe aqui o endpoint base, o nome do deployment e a chave.",
     compatProvedor: "Provedor",
@@ -2503,7 +2687,8 @@ const PT: Dicionario = {
       "Copie o endpoint base compatível com OpenAI do seu deployment no Foundry. O Delphi acrescenta /chat/completions.",
     compatLigar: "Conectar",
     compatDesligar: "Desconectar",
-    compatLigado: (label: string): string => `${label} conectado.`,
+    compatLigado: (label: string): string =>
+      `Configuração de ${label} salva — conexão ainda não testada.`,
     compatDesligadoAviso: "Slot desconectado.",
     compatUmSo:
       "Um slot só. As três variáveis que o backend compatível lê valem para o processo inteiro, então não existe “OpenRouter e Groq ao mesmo tempo”.",
@@ -2561,6 +2746,13 @@ const PT: Dicionario = {
     provaGguf: "mesmo arquivo GGUF",
     modelosIguaisAcao:
       "Este é um controle de identidade, não uma comparação de modelos. Com o mesmo peso e a mesma seed, espere respostas idênticas ou quase, empates e nenhuma preferência sistemática por lado. Aponte um assento para outro peso antes de afirmar efeito de augmentation.",
+    modelosIncompativeis:
+      "Os dois assentos diferem em arquitetura, quantização ou chat template.",
+    modelosIncompativeisAcao:
+      "Você pode comparar as respostas, mas não atribua a diferença ao data augmentation. Para essa afirmação, use checkpoints distintos com a mesma arquitetura, quantização e chat template.",
+    modelosIlegiveis: "Um ou mais arquivos de modelo não puderam ser lidos.",
+    modelosIlegiveisAcao:
+      "Abra Modelos e selecione um arquivo GGUF existente e válido antes de gerar.",
     controleIdentidadeConfirmado: (a: string, b: string, prova: string) =>
       `Controle de identidade confirmado: '${a}' e '${b}' são o mesmo modelo (${prova}).`,
     controleIdentidadeConfirmadoAcao:
@@ -2595,7 +2787,7 @@ const PT: Dicionario = {
     gerarParaRotular: "Gerar para anotação cega",
     corrijaBloqueios: "Resolva os bloqueios acima",
     irParaRotulagem: "Abrir anotação cega",
-    cancelar: "Cancelar",
+    cancelar: "Ocultar progresso (o estudo continua)",
     custo: {
       gpu: "minutos de GPU",
       money: "custa dinheiro",
@@ -2610,7 +2802,8 @@ const PT: Dicionario = {
     prontoParaRotular:
       "Os pares de respostas estão prontos. O julgamento automático ficou pendente, mas a anotação cega já pode começar.",
     rotulagemCegaTitulo: "Anotação cega",
-    umParNaDemo: "1 par na demonstração",
+    paresNaDemo: (n: number): string =>
+      `${n.toLocaleString()} ${n === 1 ? "par" : "pares"} nesta rodada`,
     rotulagemCegaDescricao:
       "Depois de gerar, o botão abaixo abre um par como Primeira resposta e Segunda resposta. A identidade dos modelos e o voto do Judge automático ficam ocultos enquanto você decide.",
     falhouAoIniciar: "O estudo não pôde ser iniciado.",
@@ -2629,10 +2822,13 @@ const PT: Dicionario = {
     tituloDaSala: "A sala do júri",
     convocar: "Convocar o júri",
     convocarDica:
-      "Os jurados julgam este par, ao vivo, com o mesmo protocolo que o lote usa — inclusive a troca de posição.",
+      "Inicia imediatamente a quantidade de chamadas exibida ao lado do botão, com o mesmo protocolo do lote — inclusive a troca de posição.",
     deliberando: "Deliberando",
-    desistir: "Desistir",
+    desistir: "Ocultar deliberação (as chamadas continuam)",
     voltar: "Voltar à conversa",
+    avaliarRespostas: "Avaliar com jurados",
+    avaliarRespostasDescricao:
+      "Opcional. Escolha jurados independentes somente quando quiser uma avaliação formal do último par; a conversa comum não precisa desta etapa.",
     assentos: "Assentos",
     escolherJurados: "Escolher os jurados",
     semJurados: "Nenhum jurado sentado",
@@ -2783,6 +2979,7 @@ const PT: Dicionario = {
 
   onboarding: {
     primeirosPassos: "primeiros passos",
+    voltarAosPrimeirosPassos: "Voltar aos primeiros passos",
     naoLeuEstado: "Não foi possível ler o estado da plataforma",
     entrarNaPlataforma: "Entrar na plataforma",
     continuar: "Continuar",
@@ -2847,7 +3044,7 @@ const PT: Dicionario = {
     modelosTitulo: "Os dois assentos",
     configurado: "configurados",
     modelosDescricao:
-      "Escolha o que ocupa A e B. Nesta PoC, os dois assentos usam intencionalmente o mesmo modelo: este é o controle de identidade.",
+      "Escolha o que ocupa A e B. Para comparar treino, use checkpoints diferentes com a mesma arquitetura, quantização e chat template.",
     modelosProveniencia:
       "Cada assento precisa do arquivo .gguf no disco para o Delphi registrar sua impressão digital e tornar a rodada reproduzível.",
     escritoEm: "gravado em",
@@ -2885,6 +3082,7 @@ const PT: Dicionario = {
     teseAnalisar: "sai o número, com intervalo, corrigido pelo erro do juiz",
     teseAnalisarCusto: "não custa nada",
     ondeLinhaDeComando: "linha de comando",
+    ondeInterfaceOuCli: "no aplicativo ou na linha de comando",
     ondeAqui: "aqui no aplicativo",
 
     rodadaGerar:
@@ -2964,6 +3162,9 @@ const PT: Dicionario = {
     nomeOllama: "Nome no Ollama",
     arquivo: "arquivo",
     detalhesAvancados: "Nome exibido e detalhes técnicos",
+    avisoComparacaoDescritiva:
+      "Os assentos têm diferenças estruturais. Você pode comparar as respostas, mas esta rodada isoladamente não atribui a diferença ao data augmentation.",
+    detalhesTecnicos: "Detalhes técnicos",
     salvarModelos: (n: number) =>
       n === 1 ? "Salvar 1 modelo" : `Salvar ${n} modelos`,
     reinicieTitulo: "Reinicie o servidor para aplicar a mudança",
@@ -3221,6 +3422,32 @@ const PT: Dicionario = {
       quantas === 1
         ? "Mostrado nesta resposta"
         : `Mostrados nesta resposta (${quantas})`,
+    resultadosDeImoveis: "Resultados de imóveis",
+    dadosDoCatalogo: "Dados do catálogo",
+    encontrados: (quantos: number): string =>
+      quantos === 1 ? "1 imóvel encontrado" : `${quantos} imóveis encontrados`,
+    resultadosOcultos: (visiveis: number, ocultos: number): string =>
+      `Mostrando os primeiros ${visiveis}. Há mais ${ocultos} no rastro técnico; refine a busca para reduzir a lista.`,
+    nenhumImovel: "Nenhum imóvel corresponde a esta busca.",
+    imagensApresentadas: "Mídias mostradas na resposta",
+    nenhumaMidia: "Nenhuma mídia foi devolvida para este imóvel.",
+    imovel: "Imóvel",
+    midia: "Mídia",
+    arquivo: "Arquivo",
+    disponivel: "disponível",
+    indisponivel: "indisponível",
+    quartos: (n: string): string => `${n} quartos`,
+    banheiros: (n: string): string => `${n} banheiros`,
+    area: (n: string): string => `${n} m²`,
+    semArquivoCatalogado: "Mídia sem arquivo catalogado",
+    semDigest: "sem digest do conteúdo",
+    abrirArquivo: "Abrir arquivo",
+    fotoAnterior: "Foto anterior",
+    proximaFoto: "Próxima foto",
+    galeriaRolavel: "Fotos do imóvel; role horizontalmente",
+    miniaturaDoImovel: (categoria: string, imovel: string): string =>
+      `${categoria} do imóvel ${imovel}`,
+    rastroTecnico: "Rastro técnico das ferramentas",
     miniaturaAlt: (digest: string): string => `Imagem ${digest}`,
     semBytes: "fora do acervo",
   },

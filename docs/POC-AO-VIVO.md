@@ -2,6 +2,7 @@
 
 **Data da apresentação:** 2026-09-04  
 **Perfil ao vivo:** `profiles/morada-poc`
+
 **Objetivo:** gerar uma resposta de cada modelo, compará-las por um Judge
 opcional e fazer uma anotação humana cega — tudo dentro de 15 minutos.
 
@@ -9,6 +10,24 @@ Este é o documento de operação da demonstração. O escopo metodológico est�
 [`ESCOPO-DA-POC.md`](ESCOPO-DA-POC.md), os conceitos em
 [`ONTOLOGIA.md`](ONTOLOGIA.md) e o fluxo técnico em
 [`ARQUITETURA.md`](ARQUITETURA.md).
+
+## Mapa de usabilidade após a auditoria multiagente
+
+| Jornada | Estado para a PoC | Evidência/limite |
+|---|---|---|
+| Entrada e primeiros passos | Pronta | CTA principal abre a configuração guiada; o passo introdutório não bloqueia o fluxo |
+| Modelos | Bloqueada para estudo real | O preflight detecta arquitetura, quantização, template, arquivo ausente e pesos idênticos antes de gastar GPU |
+| Judge | Bloqueada até configurar credencial | A tela diferencia credencial salva de conexão validada e mostra o custo antes da chamada |
+| Estudo curto | Pronto como fluxo | Launcher usa o perfil ativo, roda na raiz correta e não finge cancelar processo que continua no servidor |
+| Anotação cega | Pronta | Critérios da rubrica acompanham cada caso; `gold_fraction` limita a fila ao orçamento anunciado |
+| Relatório | Pronto para exemplos | Resultado sem calibração, com viés ou desacordo humano não recebe alegação de vencedor/publicável |
+| Arena | Pronta como demonstração qualitativa | Cenários avisam que executam imediatamente; não atribuir diferenças ao treino com assentos incompatíveis |
+| Roteamento | Fora do perfil curto | `morada-poc` não declara destino remoto nem rubrica de suficiência |
+
+O smoke final foi feito em desktop e mobile por agentes com perfis iniciante e
+pesquisador, além da revisão de AI e UX/UI. O bundle final abriu sem erros de
+console e sem respostas HTTP 4xx/5xx. Nenhuma geração ou chamada paga foi usada
+nessa validação.
 
 ---
 
@@ -85,7 +104,7 @@ Se o frontend tiver sido alterado, gere o bundle que o FastAPI serve:
 npm --prefix frontend run build
 ```
 
-O estado verificado em 2026-09-03 foi: **1.452 testes passaram, 84 foram
+O estado verificado em 2026-09-03 foi: **1.486 testes passaram, 84 foram
 ignorados**, o TypeScript compilou, o bundle de produção foi gerado e o
 `format:check` do frontend passou.
 
@@ -108,16 +127,29 @@ O `doctor` deve mostrar o orçamento curto de 2 gerações, 2 chamadas opcionais
 Judge e 1 par humano. `generate` fica pronto após a decisão de contaminação;
 `judge` pode permanecer bloqueado sem impedir a anotação humana cega.
 
+> **Estado encontrado nesta máquina em 2026-09-03:** Qwen3 × Phi é uma
+> comparação descritiva válida das respostas produzidas nesta bateria, mas não
+> permite atribuir a diferença ao data augmentation. Para essa demonstração, a
+> UI alerta e deixa o estudo rodar. Já `morada-base` e `morada-aug` apontavam
+> para os mesmos bytes, portanto não eram dois tratamentos: o launcher bloqueia
+> esse falso A/B. A comparação de augmentation da PoC deve usar o Qwen3 base e
+> o Morada aumentado com pesos distintos, mesma arquitetura, quantização e
+> template efetivo. Os GGUFs ainda declaram templates embutidos diferentes, por
+> isso o Delphi mantém uma ressalva conservadora visível. A credencial do Judge
+> Foundry ainda é necessária para julgamento.
+
 ### 3. Runs de demonstração — sem GPU e sem API paga
 
 ```bash
 uv run python scripts/demo_run.py
 ```
 
-O script prepara quatro estados de interface:
+O script prepara seis estados de interface:
 
-- `demo-efeito-forte` — exemplo visual de efeito decisivo;
-- `demo-inconclusivo` — intervalo atravessa o empate;
+- `demo-decisivo` — efeito decisivo com instrumento saudável;
+- `demo-inconclusivo-honesto` — intervalo atravessa o empate;
+- `demo-efeito-forte` — efeito aparente invalidado por viés de posição;
+- `demo-inconclusivo` — outro instrumento com viés, sem conclusão válida;
 - `demo-sem-analise` — pipeline ainda incompleto;
 - `demo-modo-rapido` — resultado que não vale como evidência.
 
@@ -127,11 +159,17 @@ resultado do cliente.
 ### 4. Servidor — banco opcional
 
 ```bash
-uv run delphi
+DELPHI_PROFILE=morada-poc uv run delphi
 ```
 
 Abra `http://localhost:8000`. O servidor deve funcionar em filesystem sem
 `DELPHI_DATABASE_URL`; Postgres não é requisito da PoC.
+
+`DELPHI_PROFILE=morada-poc` alinha a rubrica usada pelo júri da Arena ao perfil
+da demonstração. A tela de Roteamento mostrará esse perfil ativo e ficará
+indisponível de propósito, porque o perfil curto não declara destino remoto nem
+rubrica de suficiência. Para demonstrar Roteamento, suba uma instância separada
+com um perfil que declare esses dois itens e que já tenha sido ensaiado.
 
 **A tela inicial deve ser a interface escura do Delphi.** Swagger só deve abrir
 em `http://localhost:8000/api/docs`. Se a página inicial mostrar uma lista de
@@ -156,8 +194,8 @@ Confira manualmente:
 - `/models` abre e mostra os dois modelos;
 - `/arena` aceita uma mensagem;
 - `/routing` explica os modos **antes** e **depois**;
-- `/runs/2026-08-25T09-14-02--demo-efeito-forte` e
-  `/runs/2026-08-25T09-14-02--demo-inconclusivo` abrem;
+- `/runs/2026-08-25T09-14-02--demo-decisivo` e
+  `/runs/2026-08-25T09-14-02--demo-inconclusivo-honesto` abrem;
 - `/annotate` abre a seleção de runs;
 - o navegador está com zoom, idioma e tema adequados à projeção.
 
@@ -254,13 +292,57 @@ evidência qualitativa de comportamento, não resultado estatístico. Se um dos
 modelos falhar no ensaio D-1, não tente recuperá-lo no palco: pule para os runs
 preparados.
 
-Se quiser demonstrar ferramentas, use o cenário **Busca de plano** (uma chamada)
-ou **Detalhes e mídia** (chamadas encadeadas), que correspondem às ferramentas
-fictícias instaladas. Use antes a sonda em `/models`: “faz tool call” significa
+Se quiser demonstrar ferramentas, use o cenário **Busca de imóveis com fotos**
+(`search_properties`) ou **Detalhes e fotos reais** (`get_property_details`),
+que consultam o snapshot `catalogo_imoveis.csv`. O segundo cenário usa o imóvel
+`lugarcerto:10443037547`, com quatro imagens revisadas (sala/cozinha, sala,
+quarto e área de serviço). Preço e disponibilidade devem ser apresentados como
+dados históricos do snapshot, sujeitos a confirmação. Use antes a sonda em
+`/models`: “faz tool call” significa
 que voltou uma chamada estruturada. Escrever “vou chamar a ferramenta” em prosa
 não conta — o `phi4-mini` observado no ensaio faz exatamente isso, então use o
 `morada-base` nessa parte. O catálogo de imagens fica em **Configuração ›
 Ferramentas › Ativos de imagem**, porque é dado consumido pelas tools de mídia.
+
+#### Catálogo e imagens usados amanhã
+
+O snapshot completo fica em `catalogo_imoveis.csv`: 656 anúncios continuam
+pesquisáveis. Para a demonstração, seis anúncios de Belo Horizonte têm 24 fotos
+baixadas no asset store e classificadas por revisão visual. A ligação é:
+
+`search_properties` → `_merge_key` → `get_property_details` → `medias[].sha256`
+→ `/api/assets/{sha256}/bytes` → cartão compartilhado da Arena e do Roteamento.
+
+O importador rejeita pixels de rastreamento e imagens com lado menor que 64 px,
+registra um manifesto com o hash do CSV e do mapa de revisão, e sincroniza em
+`tools.json` apenas ordem, tipo, categoria, MIME e nome do arquivo. O digest dos
+bytes continua vindo do asset store a cada turno.
+
+Para refazer exatamente o lote curado desta máquina:
+
+```bash
+uv run python scripts/import_property_images.py \
+  --city "Belo Horizonte" --images-per-property 4 \
+  --review-map imports/property-image-review-poc.json \
+  --property-id lugarcerto:10285440075 \
+  --property-id lugarcerto:10370180393 \
+  --property-id lugarcerto:10443037547 \
+  --property-id lugarcerto:10593273538 \
+  --property-id lugarcerto:330339737 \
+  --property-id lugarcerto:353382557 \
+  --manifest imports/property-images-poc-reviewed.json
+```
+
+Os preços e a disponibilidade são históricos. A demo deve dizer explicitamente
+que precisam ser confirmados com um corretor; imagem e classificação são
+auditáveis pelo manifesto, mas não provam que o anúncio continua ativo.
+
+Para a comparação humana, `perguntas-poc.csv` traz 12 casos distribuídos entre
+busca, detalhes com mídia, limite de conhecimento, transferência para corretor e
+fora do domínio. Em **Anotação cega › Importar lote de perguntas**, selecione
+esse arquivo: a prévia deve indicar 12 perguntas e 24 gerações locais antes de
+criar a fila. Essa rodada é exploratória; ela compara as respostas, sem atribuir
+causalmente qualquer diferença ao data augmentation.
 
 ### 11:00–12:00 — Roteamento opcional
 
@@ -284,7 +366,7 @@ mostre o resultado já preparado ou no máximo uma chamada previamente autorizad
 Abra primeiro o run curto da PoC e mostre a decisão para o par. Deixe explícito
 que uma observação demonstra o mecanismo, não sustenta conclusão estatística.
 Depois, se houver tempo, abra
-`/runs/2026-08-25T09-14-02--demo-efeito-forte` apenas como exemplo sintético de
+`/runs/2026-08-25T09-14-02--demo-decisivo` apenas como exemplo sintético de
 uma futura comparação real e explique:
 
 - taxa observada;
@@ -292,7 +374,7 @@ uma futura comparação real e explique:
 - correção pelo erro do juiz;
 - recorte por categoria e saúde do instrumento, quando disponíveis.
 
-Em seguida abra `/runs/2026-08-25T09-14-02--demo-inconclusivo`. Este é o momento
+Em seguida abra `/runs/2026-08-25T09-14-02--demo-inconclusivo-honesto`. Este é o momento
 de demonstrar honestidade: “não dá para dizer ainda” é uma resposta válida.
 
 ### 14:00–15:00 — saída útil e fechamento

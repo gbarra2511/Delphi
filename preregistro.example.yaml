@@ -28,8 +28,9 @@ primary_endpoint: >-
 # convenções movem a taxa em direções diferentes:
 #
 #   excluir            empate sai da conta. A taxa fica sobre os decididos.
-#   meio-ponto         empate conta meio para cada lado. Puxa tudo para 0,5.
-#   categoria-propria  empate é um terceiro resultado, reportado à parte.
+#
+# As convenções `meio-ponto` e `categoria-propria` ficam reservadas no schema,
+# mas o analisador ainda não as implementa e recusa usá-las em silêncio.
 tie_handling: excluir
 
 # ── Critérios de exclusão ────────────────────────────────────────────────

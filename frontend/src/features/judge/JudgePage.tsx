@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { judgeApi } from "./api";
 import { JudgeProviders } from "./components/JudgeProviders";
@@ -6,6 +7,8 @@ import { useResource } from "../../shared/lib/useResource";
 import { useT } from "../../shared/i18n";
 import {
   ActionButton,
+  ActionLink,
+  BackIcon,
   CheckIcon,
   DataCard,
   DataCardHeader,
@@ -290,6 +293,8 @@ function ConfigurarClaude({
  */
 export function JudgePage() {
   const t = useT();
+  const [busca] = useSearchParams();
+  const voltaAoGuia = busca.get("returnTo") === "/start";
   const recurso = useResource(
     () => Promise.all([judgeApi.status(), judgeApi.config()]),
     []
@@ -300,6 +305,17 @@ export function JudgePage() {
       eyebrow={t.nav.settings}
       title="Judge"
       description={t.provedoresDeJuiz.juizDescricao}
+      actions={
+        voltaAoGuia ? (
+          <ActionLink
+            to="/start"
+            variant="outline"
+            icon={<BackIcon size={15} />}
+          >
+            {t.onboarding.voltarAosPrimeirosPassos}
+          </ActionLink>
+        ) : undefined
+      }
     />
   );
 

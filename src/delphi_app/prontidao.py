@@ -190,6 +190,8 @@ def avaliar(
     credenciais: dict[str, bool],
     tem_training_ids: bool,
     tem_preregistro: bool,
+    incompatibilidades_modelos: list[str] | None = None,
+    falhas_modelos: list[str] | None = None,
 ) -> Prontidao:
     """O veredito, a partir de fatos ja coletados.
 
@@ -210,6 +212,32 @@ def avaliar(
     )
     checagens.extend(_checar_jurados(perfil, credenciais))
     checagens.extend(_checar_portoes(tem_training_ids, tem_preregistro))
+    if falhas_modelos:
+        checagens.append(
+            Checagem(
+                codigo="modelos-ilegiveis",
+                gravidade=IMPEDE,
+                titulo="One or more model files could not be read",
+                acao=" ".join(falhas_modelos),
+                dados={"problemas": list(falhas_modelos)},
+                etapa="generate",
+            )
+        )
+    # Arquiteturas, quantizacoes ou templates diferentes continuam sendo uma
+    # informacao metodologica essencial, mas nao tornam uma comparacao
+    # DESCRITIVA de respostas invalida. O que elas impedem e a inferencia
+    # causal estreita de que a diferenca foi produzida pelo treinamento.
+    if incompatibilidades_modelos:
+        checagens.append(
+            Checagem(
+                codigo="modelos-incompativeis",
+                gravidade=AVISA,
+                titulo="The model seats differ beyond training",
+                acao=" ".join(incompatibilidades_modelos),
+                dados={"problemas": list(incompatibilidades_modelos)},
+                etapa=None,
+            )
+        )
 
     orcamento = orcar(
         casos=casos,
@@ -438,7 +466,7 @@ def _aviso_identicos(par: tuple[str, str], evidencia: str, prova: str) -> Checag
     a, b = par
     return Checagem(
         codigo="modelos-identicos",
-        gravidade=AVISA,
+        gravidade=IMPEDE,
         titulo=f"'{a}' and '{b}' are the same model ({evidencia})",
         acao=(
             "This is an identity control, not a model comparison. With the same "
@@ -447,6 +475,7 @@ def _aviso_identicos(par: tuple[str, str], evidencia: str, prova: str) -> Checag
             "before claiming an augmentation effect."
         ),
         dados={"a": a, "b": b, "prova": prova},
+        etapa="generate",
     )
 
 

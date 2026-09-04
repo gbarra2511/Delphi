@@ -119,11 +119,11 @@ def fingerprint_model(
 
 
 def check_model_compatibility(fingerprints: list[ModelFingerprint]) -> list[str]:
-    """R9: os candidatos precisam diferir apenas pelo treino.
+    """Lista diferencas de proveniencia que ampliam o escopo da comparacao.
 
-    Base, quantizacao ou chat template divergentes fazem a comparacao medir
-    outra coisa — arquitetura, compressao ou formatacao — e a diferenca
-    observada deixa de ser atribuivel ao data augmentation.
+    Base, quantizacao ou chat template divergentes nao impedem comparar as
+    respostas. Elas fazem a comparacao medir mais de uma mudanca e, por isso,
+    a diferenca observada deixa de ser atribuivel apenas ao data augmentation.
     """
     if len(fingerprints) < 2:
         return []

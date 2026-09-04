@@ -358,11 +358,10 @@ def test_rodar_transmite_a_saida_e_o_codigo_de_cada_passo(perfis):
 
     def executor(argv, ao_sair=None, **k):
         yield f"$ {' '.join(argv)}"
-        # O `generate` imprime o run_id, e os passos seguintes o usam. O duplo
-        # imita isso porque e o que amarra a sequencia: sem o id, `judge` nao
-        # tem run para julgar.
+        # Imita a saida REAL do CLI. `judge --run` recebe o caminho inteiro,
+        # enquanto o evento final devolve somente o id navegavel para a UI.
         if argv[1] == "generate":
-            yield "run_id: 20260827-abc123"
+            yield "Run: runs/20260827-abc123"
         if ao_sair:
             ao_sair(0)
 
@@ -384,16 +383,16 @@ def test_rodar_transmite_a_saida_e_o_codigo_de_cada_passo(perfis):
     assert [p["name"] for p in passos] == ["generate", "judge", "analyze"]
     assert all(p["argv"] for p in passos)
 
-    # O `<run-id>` foi substituido pelo run que o `generate` acabou de criar.
+    # O `<run-path>` foi substituido pelo caminho que o CLI acabou de criar.
     julgar = next(p for p in passos if p["name"] == "judge")
-    assert "<run-id>" not in julgar["argv"], "o placeholder chegou ao comando"
-    assert "20260827-abc123" in julgar["argv"]
+    assert "<run-path>" not in julgar["argv"], "o placeholder chegou ao comando"
+    assert "runs/20260827-abc123" in julgar["argv"]
 
     assert eventos[-1]["run_id"] == "20260827-abc123"
 
 
 def test_generate_SEM_run_id_na_saida_interrompe_com_o_motivo(perfis):
-    """Sem id nao ha run, e `judge --run <run-id>` rodaria com o literal.
+    """Sem caminho nao ha run, e `judge --run <run-path>` rodaria com o literal.
 
     O CLI receberia `<run-id>` como nome de diretorio e falharia com "run nao
     encontrado" — um erro que fala de um caminho que a pessoa nunca digitou. A
@@ -566,6 +565,47 @@ def test_o_preflight_responde_200_com_o_ambiente_QUEBRADO(perfil_valido, monkeyp
     assert "jurado-sem-credencial" in codigos
 
 
+def test_o_preflight_converte_gguf_ausente_em_bloqueio(perfil_valido, monkeypatch, tmp_path):
+    """Arquivo ilegivel e estado diagnosticavel, nao erro 500 nem falso `ready`."""
+    import delphi_app.prontidao as prontidao
+
+    async def com_ollama():
+        return {"m-a": "digest-a", "m-b": "digest-b"}
+
+    monkeypatch.setattr(prontidao, "coletar_modelos_do_ollama", com_ollama)
+    monkeypatch.setattr(
+        prontidao,
+        "credenciais_configuradas",
+        lambda: {"anthropic": True, "openai": True},
+    )
+    models = tmp_path / "models.yaml"
+    models.write_text(
+        "models:\n"
+        "  - key: a\n"
+        "    label: A\n"
+        "    ollama_name: m-a\n"
+        f"    gguf_path: {tmp_path / 'ausente-a.gguf'}\n"
+        "  - key: b\n"
+        "    label: B\n"
+        "    ollama_name: m-b\n"
+        f"    gguf_path: {tmp_path / 'ausente-b.gguf'}\n",
+        encoding="utf-8",
+    )
+
+    resp = _app(perfil_valido).get(
+        "/api/study/preflight",
+        params={"profile": "estudo", "models": str(models), "exploratory": "true"},
+    )
+
+    assert resp.status_code == 200
+    bloqueio = next(
+        c for c in resp.json()["checks"] if c["code"] == "modelos-ilegiveis"
+    )
+    assert bloqueio["severity"] == "impede"
+    assert "Could not fingerprint model 'a'" in bloqueio["data"]["problemas"][0]
+    assert resp.json()["stages"]["generate"]["ready"] is False
+
+
 def test_o_preflight_orca_mesmo_sem_poder_rodar(perfil_valido, monkeypatch):
     """Saber o tamanho do estudo NAO depende de ele poder comecar agora.
 
@@ -689,6 +729,20 @@ def test_sem_until_o_estudo_roda_as_tres(perfis):
     assert executados == ["generate", "judge", "analyze"]
 
 
+def test_o_launcher_roda_na_raiz_que_contem_profiles(perfis):
+    contextos = []
+
+    def executor(argv, **kwargs):
+        contextos.append(kwargs["cwd"])
+        if argv[1] == "generate":
+            yield "Run: runs/2026-01-01T00-00-00--meu-estudo"
+
+    cliente = _app(perfis, executor=executor)
+    cliente.post("/api/study/run", json={"profile": "meu-estudo"}).read()
+
+    assert contextos == [perfis.parent.resolve()] * 3
+
+
 def test_etapa_inexistente_e_recusada_com_a_lista(perfis):
     """`until` vem do cliente, e um valor errado nao pode virar corte silencioso.
 
@@ -700,3 +754,19 @@ def test_etapa_inexistente_e_recusada_com_a_lista(perfis):
     )
     assert resp.status_code == 422
     assert "generate" in resp.text and "judge" in resp.text
+
+    # A validacao acontece antes da guarda. Antes, um typo deixava todos os
+    # proximos estudos presos em 409 ate reiniciar o servidor.
+    assert cliente.post(
+        "/api/study/run",
+        json={"profile": "meu-estudo", "until": "generate"},
+    ).status_code == 200
+
+
+def test_o_parser_aceita_a_saida_real_do_cli_e_preserva_o_caminho():
+    from delphi_app.study_api import run_da_linha
+
+    assert run_da_linha("Run: runs/2026-09-03T12-00-00--morada-poc") == (
+        "runs/2026-09-03T12-00-00--morada-poc",
+        "2026-09-03T12-00-00--morada-poc",
+    )

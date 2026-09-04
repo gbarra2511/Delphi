@@ -124,6 +124,8 @@ def test_counts_come_through_even_though_content_does_not(client):
     assert completo["counts"] == {
         "cases": 2, "samples": 4, "verdicts": 1, "annotations": 0, "decisions": 0,
     }
+    assert completo["contamination_checked"] is False
+    assert completo["decision_verdict"] is None
 
 
 @pytest.mark.parametrize("run_id", ["%2E%2E", ".oculto", "..%2F..%2Fetc"])

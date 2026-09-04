@@ -315,6 +315,13 @@ def test_a_profile_without_tools_is_valid(tmp_path):
     assert load_profile(raiz).tools == []
 
 
+@pytest.mark.parametrize("fracao", [0, -0.1, 1.1])
+def test_gold_fraction_outside_zero_open_one_closed_is_refused(tmp_path, fracao):
+    raiz = _escrever(tmp_path / "p", f"name: p\ngold_fraction: {fracao}\n")
+    with pytest.raises(ProfileError, match="gold_fraction"):
+        load_profile(raiz)
+
+
 def test_a_tool_without_parameters_is_refused(tmp_path):
     """O schema e o que o modelo le para saber como chamar. Sem ele, a
     ferramenta existe no registro e e inutilizavel."""

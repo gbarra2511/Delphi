@@ -157,6 +157,16 @@ export function Prontidao({
           ),
           acao: p.modelosIguaisAcao,
         };
+      case "modelos-incompativeis":
+        return {
+          titulo: p.modelosIncompativeis,
+          acao: p.modelosIncompativeisAcao,
+        };
+      case "modelos-ilegiveis":
+        return {
+          titulo: p.modelosIlegiveis,
+          acao: p.modelosIlegiveisAcao,
+        };
       case "controle-identidade-confirmado":
         return {
           titulo: p.controleIdentidadeConfirmado(

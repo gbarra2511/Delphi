@@ -12,7 +12,7 @@ from delphi.stages.analyze import QuickRunRefused, analyze, write_report
 
 PREREG = Preregistration(
     primary_endpoint="taxa de vitoria corrigida de B sobre A",
-    tie_handling="categoria-propria",
+    tie_handling="excluir",
 )
 
 

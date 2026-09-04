@@ -127,7 +127,7 @@ class ToggleRequest(BaseModel):
 class ToolUpsert(BaseModel):
     description: str
     parameters: dict = Field(default_factory=dict)
-    mock_result: dict = Field(default_factory=dict)
+    mock_result: dict | str = Field(default_factory=dict)
 
 
 def _historico(mensagens: list["MensagemDoHistorico"]) -> list[dict]:
@@ -884,12 +884,23 @@ def create_app(
 
     @app.put("/api/tools/{name}")
     def upsert_tool(name: str, body: ToolUpsert) -> dict:
+        # A tela edita a parte publica da ferramenta. `mock_handler` e
+        # `mock_data` sao a conexao local com o catalogo e nao atravessam a API;
+        # portanto uma edicao nao pode apaga-los silenciosamente. Isso acontecia
+        # com qualquer ferramenta dinamica: trocar a descricao convertia a
+        # busca real num `mock_result` constante.
+        try:
+            anterior = registry.get(name)
+        except KeyError:
+            anterior = None
         registry.upsert(
             ToolDefinition(
                 name=name,
                 description=body.description,
                 parameters=body.parameters,
                 mock_result=body.mock_result,
+                mock_handler=anterior.mock_handler if anterior else None,
+                mock_data=anterior.mock_data if anterior else {},
             )
         )
         if tools_path is not None:

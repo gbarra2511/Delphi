@@ -45,10 +45,15 @@ resultante seria uma mistura sem nada indicando isso. A segunda chamada recebe
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import io
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,6 +62,9 @@ from typing import Callable, Iterator
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+import yaml
+
+from delphi.run.store import RunStore
 
 #: O que cada passo consome. A tela pede autorizacao por natureza de custo, e
 #: nao um "ok" generico para tres coisas diferentes.
@@ -124,6 +132,87 @@ class PedidoDeEstudo(BaseModel):
     #: demonstracoes. O default continua estrito para clientes antigos: sem
     #: esta escolha, os dois portoes metodologicos do CLI permanecem de pe.
     exploratory: bool = False
+
+
+class ImportarPerguntas(BaseModel):
+    """Arquivo lido no navegador; evita multipart e nunca confia no MIME."""
+
+    profile: str | None = Field(default=None, max_length=120)
+    filename: str = Field(min_length=1, max_length=240)
+    content: str = Field(min_length=1, max_length=2_000_000)
+
+
+def parse_question_file(filename: str, content: str) -> list[dict]:
+    """Normaliza TXT, CSV, JSON ou JSONL no contrato da bateria.
+
+    A validacao e repetida no servidor mesmo que o navegador ja tenha exibido
+    uma previa. Nenhum campo de resposta/veredito atravessa esta fronteira:
+    perguntas importadas ainda precisam gerar os dois lados antes de entrar na
+    fila cega.
+    """
+    suffix = Path(filename).suffix.lower()
+    try:
+        if suffix == ".txt":
+            raw_items = [line.strip() for line in content.splitlines() if line.strip()]
+        elif suffix == ".csv":
+            raw_items = list(csv.DictReader(io.StringIO(content)))
+        elif suffix == ".jsonl":
+            raw_items = [json.loads(line) for line in content.splitlines() if line.strip()]
+        elif suffix == ".json":
+            loaded = json.loads(content)
+            raw_items = loaded.get("items", loaded.get("questions", [])) if isinstance(loaded, dict) else loaded
+        else:
+            raise ValueError("Use um arquivo .txt, .csv, .json ou .jsonl.")
+    except (csv.Error, json.JSONDecodeError) as exc:
+        raise ValueError(f"Arquivo inválido: {exc}") from exc
+
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ValueError("O arquivo não contém perguntas.")
+    if len(raw_items) > 500:
+        raise ValueError("O limite por importação é de 500 perguntas.")
+
+    casos: list[dict] = []
+    ids: set[str] = set()
+    for index, item in enumerate(raw_items, 1):
+        if isinstance(item, str):
+            item = {"message": item}
+        if not isinstance(item, dict):
+            raise ValueError(f"Linha {index}: esperava texto ou objeto.")
+
+        proibidos = {"winner", "judge_vote", "presented_order", "annotator"}
+        encontrados = sorted(proibidos.intersection(item))
+        if encontrados:
+            raise ValueError(
+                f"Linha {index}: campos de julgamento não são aceitos: "
+                + ", ".join(encontrados)
+            )
+
+        mensagem = item.get("message") or item.get("pergunta") or item.get("question")
+        if not isinstance(mensagem, str) or not mensagem.strip():
+            raise ValueError(f"Linha {index}: a pergunta está vazia.")
+        case_id = str(item.get("id") or f"q-{index:03d}").strip()
+        if case_id in ids:
+            raise ValueError(f"Linha {index}: id duplicado {case_id!r}.")
+        ids.add(case_id)
+
+        eixo = str(item.get("axis") or "conversational")
+        if eixo not in {"objective", "conversational"}:
+            raise ValueError(
+                f"Linha {index}: axis deve ser 'objective' ou 'conversational'."
+            )
+        casos.append(
+            {
+                "id": case_id,
+                "title": str(item.get("title") or item.get("titulo") or f"Pergunta {index}"),
+                "message": mensagem.strip(),
+                "axis": eixo,
+                "category": item.get("category") or item.get("categoria"),
+                "cluster_id": item.get("cluster_id") or case_id,
+                "history": item.get("history") or [],
+                "expect": item.get("expect") or {},
+            }
+        )
+    return casos
 
 
 def _perfis_disponiveis(raiz: Path) -> list[str]:
@@ -197,10 +286,10 @@ def plano_do_estudo(
 ) -> list[Passo]:
     """Os tres passos, com o comando exato de cada um.
 
-    `--run` de `judge` e `analyze` fica como `<run-id>` porque o id so existe
-    depois de `generate` rodar; a execucao substitui pelo run recem-criado. A
-    tela mostra o placeholder de proposito: inventar um id daria a impressao de
-    que ele ja existe.
+    `--run` de `judge` e `analyze` fica como `<run-path>` porque o caminho so
+    existe depois de `generate` rodar; a execucao substitui pelo run recem-criado.
+    O CLI recebe um CAMINHO, nao apenas o id. A tela mostra o placeholder de
+    proposito: inventar um caminho daria a impressao de que ele ja existe.
     """
     gerar = ["delphi", "generate", "--profile", str(caminho)]
     if quick:
@@ -208,7 +297,7 @@ def plano_do_estudo(
     if exploratory:
         gerar.append("--allow-uncontaminated")
 
-    analisar = ["delphi", "analyze", "--run", "<run-id>"]
+    analisar = ["delphi", "analyze", "--run", "<run-path>"]
     if exploratory:
         analisar.append("--exploratory")
 
@@ -216,7 +305,7 @@ def plano_do_estudo(
         Passo("generate", gerar, CUSTOS["generate"]),
         Passo(
             "judge",
-            ["delphi", "judge", "--run", "<run-id>", "--profile", str(caminho)],
+            ["delphi", "judge", "--run", "<run-path>", "--profile", str(caminho)],
             CUSTOS["judge"],
         ),
         Passo("analyze", analisar, CUSTOS["analyze"]),
@@ -255,18 +344,34 @@ def redigir(linha: str) -> str:
     return saida
 
 
-_RUN_ID = re.compile(r"\brun[_-]?id[:=\s]+([A-Za-z0-9._-]{4,})", re.IGNORECASE)
+_RUN_ID = re.compile(r"\brun[_-]?id[:=\s]+([A-Za-z0-9._/-]{4,})", re.IGNORECASE)
+_RUN_PATH = re.compile(r"^\s*Run:\s+(.+?)\s*$")
+
+
+def run_da_linha(linha: str) -> tuple[str, str] | None:
+    """O caminho e o id que o `generate` imprime.
+
+    A saida humana real do CLI e ``Run: runs/<id>``. Aceitamos tambem o antigo
+    ``run_id:`` para nao quebrar executores externos, mas o transformamos em
+    caminho porque ``judge --run`` e ``analyze --run`` nao aceitam apenas o id.
+    """
+    achado_caminho = _RUN_PATH.match(linha)
+    if achado_caminho:
+        caminho = achado_caminho.group(1)
+        return caminho, Path(caminho).name
+
+    achado_id = _RUN_ID.search(linha)
+    if not achado_id:
+        return None
+    valor = achado_id.group(1)
+    caminho = valor if "/" in valor else str(Path("runs") / valor)
+    return caminho, Path(caminho).name
 
 
 def run_id_da_linha(linha: str) -> str | None:
-    """O `run_id` que o `generate` imprime, para os passos seguintes usarem.
-
-    Ler a saida em vez de pedir `--run-id` na chamada e deliberado: quem gera o
-    id e o CLI, e passar um id de fora criaria uma segunda convencao de nome que
-    envelheceria em silencio.
-    """
-    achado = _RUN_ID.search(linha)
-    return achado.group(1) if achado else None
+    """Compatibilidade para consumidores que precisam somente do id."""
+    run = run_da_linha(linha)
+    return run[1] if run else None
 
 
 def _executar(
@@ -312,6 +417,7 @@ def create_study_router(
     """`executor` e injetavel para o teste nao disparar processo de verdade."""
     router = APIRouter(prefix="/api/study")
     rodar_comando = executor or _executar
+    raiz_do_projeto = Path(profiles_dir).resolve().parent
 
     # Uma execucao por processo de servidor. Ver a nota do modulo.
     guarda = UmPorVez()
@@ -337,6 +443,7 @@ def create_study_router(
         from delphi.battery import load_battery
         from delphi.profile import ProfileError, load_profile
         from delphi_app.config import load_config
+        from delphi_app.setup import Slot, diagnose_slots
         from delphi_app.prontidao import (
             avaliar,
             coletar_modelos_do_ollama,
@@ -374,12 +481,16 @@ def create_study_router(
 
         try:
             config = load_config(Path(models))
-            modelos = config.models
+            modelos = [m for m in config.models if m.key in perfil.model_keys]
         except (FileNotFoundError, ValueError):
             # `models.yaml` ausente e o estado inicial de quem acabou de clonar,
             # e nao um erro: sem ele nao ha o que checar sobre modelo, e o resto
             # do relatorio continua util.
             modelos = []
+
+        diagnostico = diagnose_slots(
+            [Slot(m.key, m.label, m.ollama_name, m.gguf_path) for m in modelos]
+        )
 
         p = avaliar(
             perfil=perfil,
@@ -389,6 +500,8 @@ def create_study_router(
             credenciais=credenciais_configuradas(),
             tem_training_ids=exploratory,
             tem_preregistro=exploratory,
+            incompatibilidades_modelos=diagnostico.divergences,
+            falhas_modelos=diagnostico.read_errors,
         )
 
         return {
@@ -449,22 +562,135 @@ def create_study_router(
             ),
         }
 
+    @router.post("/import-questions")
+    def importar_perguntas(pedido: ImportarPerguntas) -> dict:
+        """Importa uma bateria e gera dois lados antes de expor a fila cega.
+
+        A importacao e sempre um run exploratorio e rapido: ela serve para
+        revisar respostas, nao para publicar uma conclusao. O pipeline continua
+        sendo o CLI; esta rota apenas cria um snapshot temporario do perfil e
+        chama `generate` com argv estruturado.
+        """
+        if len(pedido.content.encode("utf-8")) > 2_000_000:
+            raise HTTPException(413, "O arquivo excede o limite de 2 MB.")
+        _, perfil_origem = _resolver(Path(profiles_dir), pedido.profile)
+        try:
+            casos = parse_question_file(pedido.filename, pedido.content)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+        if not guarda.tentar_entrar():
+            raise HTTPException(409, "Já há um estudo em andamento.")
+
+        try:
+            with tempfile.TemporaryDirectory(prefix="delphi-import-") as temporario:
+                perfil_importado = Path(temporario) / "perfil"
+                shutil.copytree(perfil_origem, perfil_importado)
+                profile_yaml = perfil_importado / "profile.yaml"
+                bruto = yaml.safe_load(profile_yaml.read_text(encoding="utf-8")) or {}
+                bruto["name"] = "perguntas-importadas"
+                bruto["battery"] = "bateria.json"
+                bruto["n_samples"] = 1
+                bruto["gold_fraction"] = 1.0
+                profile_yaml.write_text(
+                    yaml.safe_dump(bruto, sort_keys=False, allow_unicode=True),
+                    encoding="utf-8",
+                )
+                (perfil_importado / "bateria.json").write_text(
+                    json.dumps(casos, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+
+                argv = [
+                    "delphi",
+                    "generate",
+                    "--profile",
+                    str(perfil_importado),
+                    "--quick",
+                    "--allow-uncontaminated",
+                ]
+                codigo = {"valor": 0}
+                run_path: str | None = None
+                run_id: str | None = None
+                linhas: list[str] = []
+                for linha in rodar_comando(
+                    argv,
+                    ao_sair=lambda c: codigo.update(valor=c),
+                    cwd=raiz_do_projeto,
+                ):
+                    limpa = redigir(linha)
+                    linhas.append(limpa)
+                    if run_path is None:
+                        achado = run_da_linha(limpa)
+                        if achado:
+                            run_path, run_id = achado
+
+                if codigo["valor"] != 0 or not run_path or not run_id:
+                    detalhe = "\n".join(linhas[-8:])
+                    raise HTTPException(
+                        500,
+                        "Não foi possível gerar os pares importados. " + detalhe,
+                    )
+
+                caminho_run = Path(run_path)
+                if not caminho_run.is_absolute():
+                    caminho_run = raiz_do_projeto / caminho_run
+                store = RunStore.open(caminho_run)
+                manifesto = store.read_manifest()
+                manifesto.protocol = {
+                    **(manifesto.protocol or {}),
+                    "question_import": {
+                        "schema_version": "delphi.question-import.v1",
+                        "original_filename": Path(
+                            pedido.filename.replace("\\", "/")
+                        ).name,
+                        "content_sha256": hashlib.sha256(
+                            pedido.content.encode("utf-8")
+                        ).hexdigest(),
+                        "count": len(casos),
+                    },
+                }
+                store.write_manifest(manifesto)
+
+                return {
+                    "ok": True,
+                    "run_id": run_id,
+                    "questions": len(casos),
+                    "pairs": len(casos),
+                    "quick": True,
+                }
+        finally:
+            guarda.sair()
+
+    @router.post("/preview-questions")
+    def prever_perguntas(pedido: ImportarPerguntas) -> dict:
+        """Valida sem escrever ou gerar; a confirmacao mostra o custo exato."""
+        if len(pedido.content.encode("utf-8")) > 2_000_000:
+            raise HTTPException(413, "O arquivo excede o limite de 2 MB.")
+        _resolver(Path(profiles_dir), pedido.profile)
+        try:
+            casos = parse_question_file(pedido.filename, pedido.content)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {
+            "questions": len(casos),
+            "generations": len(casos) * 2,
+            "preview": [
+                {"id": caso["id"], "title": caso["title"], "message": caso["message"]}
+                for caso in casos[:5]
+            ],
+        }
+
     @router.post("/run")
     def rodar(pedido: PedidoDeEstudo) -> StreamingResponse:
         nome, caminho = _resolver(Path(profiles_dir), pedido.profile)
 
-        if not guarda.tentar_entrar():
-            raise HTTPException(
-                409,
-                "Ja ha um estudo em andamento. Dois `generate` sobre o mesmo "
-                "perfil escrevem no mesmo diretorio de run, e o artefato sairia "
-                "misturado sem nada indicando isso.",
-            )
-
+        # Validar ANTES de tomar a guarda. A versao anterior devolvia 422 com a
+        # tranca ainda presa, e toda tentativa seguinte recebia 409 ate reiniciar
+        # o servidor.
         passos = plano_do_estudo(
             caminho, quick=pedido.quick, exploratory=pedido.exploratory
         )
-
         if pedido.until:
             nomes = [p.name for p in passos]
             if pedido.until not in nomes:
@@ -477,6 +703,14 @@ def create_study_router(
             # significa "rode ate o generate, inclusive".
             passos = passos[: nomes.index(pedido.until) + 1]
 
+        if not guarda.tentar_entrar():
+            raise HTTPException(
+                409,
+                "Ja ha um estudo em andamento. Dois `generate` sobre o mesmo "
+                "perfil escrevem no mesmo diretorio de run, e o artefato sairia "
+                "misturado sem nada indicando isso.",
+            )
+
         def stream():
             try:
                 yield _sse(
@@ -488,17 +722,19 @@ def create_study_router(
                 )
 
                 run_id: str | None = None
+                run_path: str | None = None
                 falhou: str | None = None
 
                 for passo in passos:
-                    # O `<run-id>` e substituido pelo run que o `generate`
+                    # O `<run-path>` e substituido pelo run que o `generate`
                     # acabou de criar. Se ele nao apareceu na saida, os passos
                     # seguintes nao tem o que julgar — e seguir em frente daria
                     # tres erros para um problema.
                     argv = [
-                        run_id if a == "<run-id>" and run_id else a for a in passo.argv
+                        run_path if a == "<run-path>" and run_path else a
+                        for a in passo.argv
                     ]
-                    if "<run-id>" in argv:
+                    if "<run-path>" in argv:
                         falhou = passo.name
                         yield _sse(
                             {
@@ -518,13 +754,15 @@ def create_study_router(
 
                     codigo = {"valor": 0}
                     for linha in rodar_comando(
-                        argv, ao_sair=lambda c: codigo.update(valor=c)
+                        argv,
+                        ao_sair=lambda c: codigo.update(valor=c),
+                        cwd=raiz_do_projeto,
                     ):
                         limpa = redigir(linha)
-                        if run_id is None:
-                            achado = run_id_da_linha(limpa)
+                        if run_path is None:
+                            achado = run_da_linha(limpa)
                             if achado:
-                                run_id = achado
+                                run_path, run_id = achado
                         yield _sse(
                             {"type": "line", "step": passo.name, "text": limpa}
                         )

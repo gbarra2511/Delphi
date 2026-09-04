@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { annotateApi } from "./api";
+import { annotateApi, type QuestionPreview } from "./api";
 import { Annotate } from "./components/Annotate";
 import { useResource } from "../../shared/lib/useResource";
 import { contagem, dataHora } from "../../shared/lib/format";
@@ -38,6 +38,156 @@ const LABEL = "block text-xs font-medium text-secondary";
 
 const CAMPO =
   "mt-2 w-full rounded-lg border border-strong bg-card px-3 py-2 text-sm text-primary transition-colors duration-200 focus:border-accent";
+
+function ImportarPerguntas({
+  annotator,
+  aoConcluir,
+}: {
+  annotator: string;
+  aoConcluir: (runId: string) => void;
+}) {
+  const t = useT();
+  const navegar = useNavigate();
+  const perfis = useResource(() => annotateApi.profiles(), []);
+  const [profile, setProfile] = useState("");
+  const [arquivo, setArquivo] = useState<{
+    filename: string;
+    content: string;
+  } | null>(null);
+  const [preview, setPreview] = useState<QuestionPreview | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [validando, setValidando] = useState(false);
+  const [gerando, setGerando] = useState(false);
+
+  const disponiveis =
+    perfis.status === "ready" ? perfis.data.filter((p) => p.ok) : [];
+  const perfilEscolhido =
+    profile ||
+    disponiveis.find((p) => p.name === "morada-poc")?.name ||
+    disponiveis[0]?.name ||
+    "";
+
+  async function escolher(file: File | undefined) {
+    setPreview(null);
+    setErro(null);
+    if (!file || !perfilEscolhido) return;
+    setValidando(true);
+    try {
+      const payload = { filename: file.name, content: await file.text() };
+      const resultado = await annotateApi.previewQuestions({
+        profile: perfilEscolhido,
+        ...payload,
+      });
+      setArquivo(payload);
+      setPreview(resultado);
+    } catch (e) {
+      setArquivo(null);
+      setErro((e as Error).message);
+    } finally {
+      setValidando(false);
+    }
+  }
+
+  async function gerar() {
+    if (!arquivo || !preview || !perfilEscolhido) return;
+    setGerando(true);
+    setErro(null);
+    try {
+      const resultado = await annotateApi.importQuestions({
+        profile: perfilEscolhido,
+        ...arquivo,
+      });
+      aoConcluir(resultado.run_id);
+      if (annotator.trim()) {
+        navegar(
+          `/annotate/${encodeURIComponent(resultado.run_id)}?quem=${encodeURIComponent(annotator.trim())}`
+        );
+      }
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  return (
+    <details className="rounded-lg border border-default bg-card p-4">
+      <summary className="cursor-pointer text-sm font-semibold text-primary">
+        {t.label.importarPerguntas}
+      </summary>
+      <div className="mt-4 space-y-4">
+        <p className="max-w-[66ch] text-sm leading-relaxed text-secondary">
+          {t.label.importarPerguntasDescricao}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={LABEL}>
+            {t.label.perfilDoLote}
+            <select
+              value={perfilEscolhido}
+              onChange={(e) => {
+                setProfile(e.target.value);
+                setArquivo(null);
+                setPreview(null);
+              }}
+              className={CAMPO}
+            >
+              {disponiveis.map((p) => (
+                <option key={p.name} value={p.name}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={LABEL}>
+            {t.label.arquivoDePerguntas}
+            <input
+              type="file"
+              accept=".txt,.csv,.json,.jsonl,text/plain,text/csv,application/json"
+              disabled={!perfilEscolhido || validando || gerando}
+              onChange={(e) => void escolher(e.target.files?.[0])}
+              className={`${CAMPO} file:mr-3 file:rounded-md file:border-0 file:bg-sunken file:px-3 file:py-1 file:text-xs file:font-semibold file:text-primary`}
+            />
+          </label>
+        </div>
+
+        <p className="text-xs text-secondary">{t.label.formatosImportacao}</p>
+        {validando && (
+          <p className="text-sm text-secondary">{t.label.validandoArquivo}</p>
+        )}
+        {erro && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {erro}
+          </p>
+        )}
+        {preview && (
+          <div className="space-y-3 rounded-lg bg-sunken p-3">
+            <p className="text-sm font-semibold text-primary">
+              {t.label.previewImportacao(
+                preview.questions,
+                preview.generations
+              )}
+            </p>
+            <ul className="space-y-1 text-xs text-secondary">
+              {preview.preview.map((item) => (
+                <li key={item.id} className="truncate" title={item.message}>
+                  {item.id} · {item.title}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-secondary">
+              {t.label.importacaoExploratoria}
+            </p>
+            <ActionButton onClick={() => void gerar()} loading={gerando}>
+              {gerando
+                ? t.label.gerandoPares
+                : t.label.gerarPares(preview.questions)}
+            </ActionButton>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
 
 export function AnnotatePage() {
   const { runId } = useParams();
@@ -109,10 +259,20 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
   // padrão de uma pessoa — muito menos na PoC, em que têm até 120 pares. A
   // rodada criada ao vivo aparece sozinha aqui assim que o júri termina.
   const runs = recurso.data.filter((run) => !runDeDemonstracao(run));
+  const importador = (
+    <ImportarPerguntas
+      annotator={annotator}
+      aoConcluir={(novoRun) => {
+        setRunId(novoRun);
+        recurso.refresh();
+      }}
+    />
+  );
   if (runs.length === 0) {
     return (
       <PageContainer maxWidth="narrow">
         {cabecalho}
+        {importador}
         {/* Sem cartão em volta do vazio: moldura de objeto para o que não é
             objeto. O `EmptyState` já se centra sozinho. */}
         <EmptyState
@@ -121,7 +281,7 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
           title={t.label.semRunTitulo}
           description={t.label.semRunDescricao}
         >
-          <ActionButton onClick={() => navegar("/runs")}>
+          <ActionButton onClick={() => navegar("/runs?launch=1")}>
             {t.label.criarPrimeiraRodada}
           </ActionButton>
         </EmptyState>
@@ -135,6 +295,8 @@ function Antessala({ runIdInicial }: { runIdInicial: string }) {
   return (
     <PageContainer maxWidth="narrow">
       {cabecalho}
+
+      {importador}
 
       <DataCard padding="lg" className="space-y-5">
         {/*

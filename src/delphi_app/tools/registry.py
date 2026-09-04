@@ -86,7 +86,13 @@ class ToolRegistry:
         """Schemas das ferramentas ativas. Identico para todos os modelos."""
         return [t.to_ollama_schema() for t in self._tools.values() if self.is_enabled(t.name)]
 
-    def execute(self, name: str, arguments: dict) -> dict | str:
+    def execute(
+        self,
+        name: str,
+        arguments: dict,
+        *,
+        user_messages: list[str] | None = None,
+    ) -> dict | str:
         """Executa o mock.
 
         **Deterministico significa "mesmos argumentos, mesmo resultado" — nao
@@ -107,7 +113,7 @@ class ToolRegistry:
 
         tool = self._tools[name]
         if tool.mock_handler:
-            from delphi_app.tools.mocks import HANDLERS
+            from delphi_app.tools.mocks import GUARDS, HANDLERS
 
             handler = HANDLERS.get(tool.mock_handler)
             if handler is None:
@@ -118,6 +124,11 @@ class ToolRegistry:
                         f"'{tool.mock_handler}', que nao esta registrado."
                     ),
                 }
+            guard = GUARDS.get(tool.mock_handler)
+            if guard is not None and user_messages is not None:
+                refused = guard(arguments or {}, tool.mock_data, user_messages)
+                if refused is not None:
+                    return refused
             return handler(arguments or {}, tool.mock_data)
 
         return tool.mock_result

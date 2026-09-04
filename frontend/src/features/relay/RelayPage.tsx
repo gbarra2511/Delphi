@@ -9,9 +9,10 @@ import { RoutingTape } from "./components/RoutingTape";
 import { useResource } from "../../shared/lib/useResource";
 import { AUSENTE, duracaoMs } from "../../shared/lib/format";
 import { digestsDeResultados } from "../../shared/lib/ativos";
+import { midiasDeResultados } from "../../shared/lib/resultadosImobiliarios";
 import type { Retomada } from "../../shared/lib/conversas";
 import {
-  ActionButton,
+  ActionLink,
   Badge,
   ChevronRightIcon,
   ConviteDeRetomada,
@@ -21,6 +22,8 @@ import {
   MessageIcon,
   MidiasDaResposta,
   RAIL,
+  RespostaFormatada,
+  ResultadosDeFerramentas,
   SegmentedControl,
   SendIcon,
   Skeleton,
@@ -169,6 +172,15 @@ export function RelayPage() {
           ]}
         />
 
+        {pronto?.profile && (
+          <StatusBadge status="dado" size="sm">
+            {t.relay.perfilAtivo(
+              pronto.profile.split(/[\\/]/).filter(Boolean).at(-1) ??
+                pronto.profile
+            )}
+          </StatusBadge>
+        )}
+
         <label className="flex items-center gap-2.5">
           {/*
             O TÍTULO É PERMANENTE, não condicional.
@@ -230,7 +242,7 @@ export function RelayPage() {
           <Link
             to="/routing/curve"
             title={t.routing.descricao}
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary"
           >
             <LayersIcon size={13} className="flex-none" />
             {t.routing.todasAsCurvas}
@@ -238,17 +250,17 @@ export function RelayPage() {
           <Link
             to="/conversations"
             title={t.armazenamento.conversas.historicoDica}
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary sm:inline-flex"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-2xs text-tertiary transition-colors duration-200 hover:bg-raised hover:text-secondary"
           >
             <MessageIcon size={13} className="flex-none" />
             {t.armazenamento.conversas.historico}
           </Link>
           {pronto?.judge.available && (
             <span
-              className="mono hidden text-2xs text-tertiary sm:inline"
+              className="text-2xs text-tertiary"
               title={t.relay.juizCustaTooltip}
             >
-              {t.relay.papelJuiz} {pronto.judge.model}
+              {t.relay.juizCustaVisivel(pronto.judge.model)}
             </span>
           )}
           <IconButton
@@ -268,7 +280,11 @@ export function RelayPage() {
       </div>
 
       {/* ── avisos que impedem, ou encarecem ─────────────────────────────── */}
-      {(pronto && !pronto.ready) || error || (pronto && !pronto.remote) ? (
+      {(pronto && !pronto.ready) ||
+      error ||
+      (pronto && !pronto.remote) ||
+      pronto?.remote?.substituted ||
+      (pronto?.remote && !pronto.remote.price_matches_answerer) ? (
         <div className={`flex-none space-y-2 pt-3 ${RAIL}`}>
           {/*
             OS DOIS AVISOS ESTAVAM CRAVADOS EM INGLÊS, com as chaves já escritas
@@ -281,11 +297,9 @@ export function RelayPage() {
               kind="error"
               action={
                 pronto.judge && !pronto.judge.available ? (
-                  <Link to="/config/judge">
-                    <ActionButton variant="outline" size="sm">
-                      {t.relay.configurarJuiz}
-                    </ActionButton>
-                  </Link>
+                  <ActionLink to="/config/judge" variant="outline" size="sm">
+                    {t.relay.configurarJuiz}
+                  </ActionLink>
                 ) : undefined
               }
             >
@@ -296,6 +310,18 @@ export function RelayPage() {
             <Banner kind="warning">
               {t.relay.semDestinoRemoto(motivoDoRemoto(pronto))}
             </Banner>
+          )}
+          {pronto?.remote?.substituted && (
+            <Banner kind="warning">
+              {t.relay.destinoSubstituido(
+                pronto.remote.substituted,
+                pronto.remote.label,
+                pronto.remote.model
+              )}
+            </Banner>
+          )}
+          {pronto?.remote && !pronto.remote.price_matches_answerer && (
+            <Banner kind="warning">{t.relay.precoNaoComparavel}</Banner>
           )}
           {error && <Banner kind="error">{error}</Banner>}
         </div>
@@ -816,6 +842,18 @@ function Resposta({
   entregue: boolean;
   t: Dicionario;
 }) {
+  const resultados = resposta.trace
+    .map((chamada) => chamada.result)
+    .filter((resultado) => resultado !== undefined);
+  const digests =
+    resposta.assets ?? digestsDeResultados(resposta.trace.map((c) => c.result));
+  const descritos = new Set(
+    midiasDeResultados(resultados).midias.flatMap((midia) =>
+      midia.sha ? [midia.sha] : []
+    )
+  );
+  const digestsSemDescricao = digests.filter((sha) => !descritos.has(sha));
+
   return (
     <div
       data-model={papel === "local" ? "a" : "b"}
@@ -842,57 +880,17 @@ function Resposta({
         )}
       </div>
 
-      {/*
-        AS FERRAMENTAS ANTES DO TEXTO, porque foi essa a ordem: o modelo chamou,
-        recebeu, e só então escreveu. Pô-las depois faria a resposta parecer
-        conhecimento próprio, quando ela veio de uma consulta.
-      */}
-      {resposta.trace.length > 0 && (
-        <ul className="mb-2 space-y-1">
-          {resposta.trace.map((c, i) => (
-            <li
-              key={`${c.tool}-${i}`}
-              className="mono flex flex-wrap items-baseline gap-x-2 rounded-md bg-sunken px-2.5 py-1.5 text-2xs text-secondary"
-            >
-              <span className="flex-none font-semibold text-primary">
-                → {c.tool}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {JSON.stringify(c.arguments ?? {})}
-              </span>
-              {c.result !== undefined && (
-                <span
-                  className="min-w-0 flex-1 truncate text-tertiary"
-                  title={JSON.stringify(c.result)}
-                >
-                  ← {JSON.stringify(c.result)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
       {resposta.error ? (
         <p role="alert" className="text-sm text-invalid-fg">
           {resposta.error}
         </p>
       ) : (
-        <p className="m-0 whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">
-          {resposta.text}
-          {resposta.streaming && (
-            <span className="cursor-stream" aria-hidden="true" />
-          )}
-        </p>
+        <RespostaFormatada
+          texto={resposta.text}
+          streaming={resposta.streaming}
+        />
       )}
 
-      {/*
-        DEPOIS do texto, ao contrário do rastro de ferramentas acima.
-
-        A ordem lá é cronológica — o modelo chamou, recebeu, e só então escreveu.
-        Aqui a ordem é a da leitura: as fotos são o que a resposta APRESENTA ao
-        cliente, e pô-las antes do texto faria a mensagem começar por um anexo.
-      */}
       {/*
         A LISTA GRAVADA GANHA da derivada, quando ela existe.
 
@@ -904,13 +902,33 @@ function Resposta({
         troca a imagem por um quadro que mostra o digest e diz que os bytes
         saíram do acervo.
       */}
-      <MidiasDaResposta
-        className="mt-2"
-        digests={
-          resposta.assets ??
-          digestsDeResultados(resposta.trace.map((c) => c.result))
-        }
-      />
+      <ResultadosDeFerramentas className="mt-2" resultados={resultados} />
+      <MidiasDaResposta className="mt-2" digests={digestsSemDescricao} />
+
+      {resposta.trace.length > 0 && (
+        <details className="mt-2 rounded-lg bg-sunken">
+          <summary className="trace-summary cursor-pointer select-none px-3 py-2 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-pressed">
+            {t.midias.rastroTecnico}
+          </summary>
+          <ul className="space-y-1 border-t border-subtle p-2">
+            {resposta.trace.map((c, i) => (
+              <li
+                key={`${c.tool}-${i}`}
+                className="mono min-w-0 rounded-md bg-card px-2.5 py-2 text-2xs text-secondary"
+              >
+                <p className="font-semibold text-primary">→ {c.tool}</p>
+                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-tertiary">
+                  {JSON.stringify(
+                    { arguments: c.arguments ?? {}, result: c.result },
+                    null,
+                    2
+                  )}
+                </pre>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

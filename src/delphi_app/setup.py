@@ -38,6 +38,8 @@ import yaml
 
 from delphi.backends import ollama_host
 from delphi.gguf import GGUFError, read_gguf_header
+from delphi.run.provenance import check_model_compatibility, sha256_text
+from delphi.run.schema import ModelFingerprint
 
 #: Mesmo dono de `runtime/ollama.py`: `delphi.backends.ollama_host`, que le
 #: `OLLAMA_HOST`. Ter duas constantes fazia metade da tela achar o Ollama.
@@ -250,6 +252,7 @@ class InspecaoGGUF:
     size_bytes: int = 0
     architecture: str | None = None
     quantization: str | None = None
+    chat_template_sha256: str | None = None
     error: str | None = None
 
     def to_dict(self) -> dict:
@@ -259,6 +262,7 @@ class InspecaoGGUF:
             "size_bytes": self.size_bytes,
             "architecture": self.architecture,
             "quantization": self.quantization,
+            "chat_template_sha256": self.chat_template_sha256,
             "error": self.error,
         }
 
@@ -290,16 +294,20 @@ def inspect_gguf(caminho: str) -> InspecaoGGUF:
             error=f"File not found: {p}",
         )
     try:
+        tamanho = p.stat().st_size
         header = read_gguf_header(p)
-    except GGUFError as exc:
-        return InspecaoGGUF(path=str(p), exists=True, size_bytes=p.stat().st_size, error=str(exc))
+    except (GGUFError, OSError) as exc:
+        return InspecaoGGUF(path=str(p), exists=True, error=str(exc))
 
     return InspecaoGGUF(
         path=str(p),
         exists=True,
-        size_bytes=p.stat().st_size,
+        size_bytes=tamanho,
         architecture=header.architecture,
         quantization=header.quantization,
+        chat_template_sha256=(
+            sha256_text(header.chat_template) if header.chat_template else None
+        ),
     )
 
 
@@ -313,34 +321,61 @@ class Slot:
     gguf_path: str
 
 
-def compare_slots(slots: list[Slot]) -> list[str]:
-    """Divergencias entre os assentos que NAO sao treino (R9).
+@dataclass(frozen=True)
+class SlotDiagnostics:
+    """Diagnostico tipado: falha tecnica nao pode virar mero aviso por texto."""
 
-    Aviso, e nao recusa: o `delphi generate` e quem barra, com `--force` para o
-    caso deliberado e documentado. Aqui a funcao e antecipar — descobrir na
-    configuracao custa um clique, descobrir depois custa a bateria.
+    read_errors: list[str]
+    divergences: list[str]
+
+    @property
+    def problems(self) -> list[str]:
+        return [*self.read_errors, *self.divergences]
+
+
+def diagnose_slots(slots: list[Slot]) -> SlotDiagnostics:
+    """Falhas de proveniencia e divergencias que NAO sao treino (R9).
+
+    Usa a mesma impressao digital e o mesmo comparador do `delphi generate`.
+    Manter uma leitura simplificada do GGUF aqui fez o preflight aprovar modelos
+    cujo chat template divergente seria recusado pelo comando real. Falha de
+    leitura tambem e um problema, e nao um assento que deve sumir da comparacao.
     """
-    inspecoes = [(s, inspect_gguf(s.gguf_path)) for s in slots]
-    validas = [(s, i) for s, i in inspecoes if i.error is None and i.architecture]
-    if len(validas) < 2:
-        return []
+    falhas: list[str] = []
+    fingerprints: list[ModelFingerprint] = []
+    for slot in slots:
+        inspecao = inspect_gguf(slot.gguf_path)
+        if inspecao.error:
+            falhas.append(
+                f"Could not fingerprint model '{slot.key}' at "
+                f"'{slot.gguf_path}': {inspecao.error}"
+            )
+            continue
+        fingerprints.append(
+            ModelFingerprint(
+                key=slot.key,
+                label=slot.label,
+                ollama_name=slot.ollama_name,
+                gguf_path=slot.gguf_path,
+                # Compatibilidade nao compara o digest dos pesos. O preflight
+                # le apenas o header; calcular SHA-256 de varios GB a cada
+                # abertura do launcher congelaria a interface.
+                sha256="preflight-header-only",
+                architecture=inspecao.architecture,
+                quantization=inspecao.quantization,
+                chat_template_sha256=inspecao.chat_template_sha256,
+            )
+        )
 
-    problemas: list[str] = []
-    base_slot, base = validas[0]
-    for slot, insp in validas[1:]:
-        if insp.architecture != base.architecture:
-            problemas.append(
-                f"Different architectures: {base_slot.key} is {base.architecture}, "
-                f"{slot.key} is {insp.architecture}. The observed difference would "
-                "not be attributable to training."
-            )
-        if insp.quantization != base.quantization:
-            problemas.append(
-                f"Different quantizations: {base_slot.key} is {base.quantization}, "
-                f"{slot.key} is {insp.quantization}. Quantization changes the output "
-                "on its own."
-            )
-    return problemas
+    return SlotDiagnostics(
+        read_errors=falhas,
+        divergences=check_model_compatibility(fingerprints),
+    )
+
+
+def compare_slots(slots: list[Slot]) -> list[str]:
+    """API legada para telas: devolve todas as mensagens em uma lista."""
+    return diagnose_slots(slots).problems
 
 
 def save_models_yaml(slots: list[Slot], destino: Path, params: dict | None = None) -> None:

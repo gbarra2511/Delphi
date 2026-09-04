@@ -1,5 +1,5 @@
 export * from "./Icons";
-export { ActionButton, IconButton } from "./ActionButton";
+export { ActionButton, ActionLink, IconButton } from "./ActionButton";
 export { Badge } from "./Badge";
 export { Comando } from "./Comando";
 export { ConviteDeRetomada } from "./ConviteDeRetomada";
@@ -15,6 +15,8 @@ export { ModelSeal, ModelDot, ModelRail } from "./ModelSeal";
 export { PageContainer, RAIL } from "./PageContainer";
 export { PageHeader } from "./PageHeader";
 export { ProgressoDeDownload } from "./ProgressoDeDownload";
+export { ResultadosDeFerramentas } from "./ResultadosDeFerramentas";
+export { RespostaFormatada } from "./RespostaFormatada";
 export { Secao } from "./Secao";
 export { SegmentedControl } from "./SegmentedControl";
 export {
