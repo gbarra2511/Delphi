@@ -52,6 +52,15 @@ _MOTIVOS_SANIDADE = frozenset(
         _MOTIVO_SEM_QUARTOS,
     }
 )
+
+#: No DF nao existe municipio alem de Brasilia: o resto sao regioes
+#: administrativas. O catalogo as gravou como cidade, e quem pedia "Brasilia"
+#: recebia 11 imoveis de 87.
+#:
+#: A normalizacao e por UF e nao por nome porque ha homonimo real: Cruzeiro e
+#: regiao administrativa do DF e tambem municipio de Sao Paulo.
+_DF = "DF"
+_BRASILIA = "Brasília"
 _TITLE_LOCATION = re.compile(
     r",\s*([^,]+?)\s+-\s*([^,]+),\s*([A-Z]{2})\s+-\s*\d",
     re.IGNORECASE,
@@ -62,6 +71,12 @@ _TITLE_NEIGHBORHOOD = re.compile(
 )
 _CONDO_FEE_MAX_CENTAVOS = 1_000_000
 _DESCRIPTION_MAX_LENGTH = 4_000
+
+
+def _cidade_canonica(city: str, state: str) -> str:
+    if (state or "").strip().upper() == _DF:
+        return _BRASILIA
+    return city
 
 
 def _linha_insegura(
@@ -238,6 +253,14 @@ def _parse_row(
         row_warnings.append(
             f"Row {line_number}: title corrected {field} ({old!r} -> {new!r}); title is explicit."
         )
+
+    cidade_normalizada = _cidade_canonica(city, state)
+    if cidade_normalizada != city:
+        row_warnings.append(
+            f"Row {line_number}: city normalized ({city!r} -> {cidade_normalizada!r}); "
+            "the Federal District has no municipality other than Brasília."
+        )
+        city = cidade_normalizada
 
     area_m2 = _optional_decimal(row.get("area_m2"), "area_m2", line_number)
     bedrooms = _optional_integer(row.get("bedrooms"), "bedrooms", line_number)

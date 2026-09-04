@@ -3,7 +3,39 @@ from pathlib import Path
 
 import pytest
 
-from delphi_app.store.catalog.importer import _linha_insegura, parse_csv
+from delphi_app.store.catalog.importer import (
+    _cidade_canonica,
+    _linha_insegura,
+    parse_csv,
+)
+
+
+def test_regioes_administrativas_do_df_viram_brasilia():
+    for bruto in (
+        "Brasília/Plano Piloto",
+        "Águas Claras",
+        "Taguatinga",
+        "Samambaia",
+        "Guará",
+        "Sobradinho",
+        "Ceilândia",
+        "Gama",
+        "Cruzeiro",
+        "Candangolândia",
+        "Núcleo Bandeirante",
+    ):
+        assert _cidade_canonica(bruto, "DF") == "Brasília"
+
+
+def test_brasilia_permanece_brasilia():
+    assert _cidade_canonica("Brasília", "DF") == "Brasília"
+
+
+def test_cidade_fora_do_df_nao_e_tocada():
+    # Cruzeiro tambem e municipio de SP: a normalizacao e por UF, nao por nome.
+    assert _cidade_canonica("Cruzeiro", "SP") == "Cruzeiro"
+    assert _cidade_canonica("Guarulhos", "SP") == "Guarulhos"
+    assert _cidade_canonica("Belo Horizonte", "MG") == "Belo Horizonte"
 
 
 @pytest.mark.parametrize(
