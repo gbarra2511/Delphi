@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 
 _CITY_ALIASES = {
     "belo horizonte": ("belo horizonte", "bh"),
@@ -24,6 +25,19 @@ _CITY_ALIASES = {
     "goiânia": ("goiania",),
     "campinas": ("campinas",),
 }
+
+#: Cidades que o catalogo carregado de fato tem.
+#:
+#: `_CITY_ALIASES` continua existindo porque carrega apelido que catalogo nenhum
+#: ensina — "sampa", "bh", "rj". O que ela NAO pode continuar sendo e a lista
+#: completa: ela tinha 11 nomes e o catalogo tem 28, entao Manaus (44 imoveis) e
+#: Sao Luis (31) eram invisiveis. O cliente pedia, o extrator nao reconhecia,
+#: `search_properties` nunca recebia `city`, e a busca simplesmente nao
+#: acontecia.
+#:
+#: Substitui em vez de acumular: trocar o catalogo tem que trocar as cidades,
+#: senao um snapshot antigo continuaria sendo reconhecido depois de removido.
+_CIDADES_DO_CATALOGO: tuple[str, ...] = ()
 
 _PURPOSE_ALIASES = {
     "sale": ("comprar", "compra", "venda", "adquirir", "financiar"),
@@ -71,6 +85,22 @@ CONSULTANT_WORKFLOW = (
 )
 
 
+def registrar_cidades(nomes: Iterable[str]) -> None:
+    """Declara as cidades do catalogo ativo. Chamada no boot, substitui tudo."""
+    global _CIDADES_DO_CATALOGO
+    _CIDADES_DO_CATALOGO = tuple(
+        dict.fromkeys(
+            nome.strip()
+            for nome in nomes
+            if isinstance(nome, str) and nome.strip()
+        )
+    )
+
+
+def cidades_conhecidas() -> tuple[str, ...]:
+    return _CIDADES_DO_CATALOGO
+
+
 def _normalized(value: str) -> str:
     text = unicodedata.normalize("NFKD", value)
     text = "".join(char for char in text if not unicodedata.combining(char))
@@ -98,6 +128,11 @@ def explicit_search_state(history: list[dict], message: str) -> dict[str, str]:
             canonical
             for canonical, aliases in _CITY_ALIASES.items()
             if any(_mentions(text, alias) for alias in aliases)
+        ]
+        mentioned_cities += [
+            nome.casefold()
+            for nome in _CIDADES_DO_CATALOGO
+            if _mentions(text, nome) and nome.casefold() not in _CITY_ALIASES
         ]
         if mentioned_cities:
             # A neighborhood belongs to the previous city.  Keeping Savassi
