@@ -345,6 +345,58 @@ def _hardened_schema(modelo: type[BaseModel] = Judgment) -> dict:
     return schema
 
 
+# ── O dialeto do endpoint, descoberto e nao tabelado ─────────────────────
+#
+# `chat/completions` nao e um protocolo, e uma familia de dialetos. Os modelos
+# de raciocinio da OpenAI — e os deployments deles no Foundry — recusam dois
+# parametros que todo o resto aceita:
+#
+#   400 unsupported_parameter  'max_tokens' ... Use 'max_completion_tokens'
+#   400 unsupported_value      'temperature' does not support 0
+#
+# A saida obvia seria uma tabela de nome de modelo para dialeto. Ela envelhece:
+# nome de modelo muda toda semana, e a tabela erra em silencio — manda o corpo
+# errado e o juiz "nao responde", tres telas adiante de onde daria para
+# entender. Foi exatamente o que aconteceu: 100% dos turnos escalaram por
+# abstencao do juiz durante uma demonstracao.
+#
+# Entao o dialeto e NEGOCIADO. Manda-se o corpo canonico, le-se a recusa, e ela
+# diz qual e o ajuste — o proprio provedor e a tabela, e ela nunca fica velha.
+# O custo e um 400 na primeira chamada de cada instancia; depois disso o ajuste
+# fica guardado e as seguintes ja saem certas.
+
+
+def _ajuste_para(erro: str) -> str | None:
+    """Qual ajuste este 400 esta pedindo, ou `None` se nao for um que sabemos.
+
+    Devolver `None` para o desconhecido e o que impede laco: um 400 de modelo
+    inexistente seria reescrito para sempre se qualquer recusa virasse ajuste.
+    """
+    baixo = (erro or "").casefold()
+    if "max_tokens" in baixo and "max_completion_tokens" in baixo:
+        return "max_completion_tokens"
+    if "temperature" in baixo and "does not support" in baixo:
+        return "sem_temperature"
+    return None
+
+
+def _com_ajustes(corpo: dict, ajustes: set[str]) -> dict:
+    """O corpo reescrito no dialeto ja descoberto. NAO muta o original.
+
+    Nao mutar importa: `judge` e `generate` montam o corpo uma vez e o passam
+    adiante; reescrever no lugar faria a segunda tentativa sair diferente da
+    primeira sem ninguem ter pedido.
+    """
+    saida = dict(corpo)
+    if "max_completion_tokens" in ajustes and "max_tokens" in saida:
+        saida["max_completion_tokens"] = saida.pop("max_tokens")
+    if "sem_temperature" in ajustes:
+        # Removida, e nao fixada em 1: o valor padrao do provedor e o unico que
+        # ele aceita, e escreve-lo seria afirmar uma escolha que nao e nossa.
+        saida.pop("temperature", None)
+    return saida
+
+
 @dataclass
 class OpenAICompatBackend:
     """
@@ -371,6 +423,13 @@ class OpenAICompatBackend:
 
     name: str = "openai-compat"
 
+    #: Ajustes de dialeto ja descobertos NESTA instancia. Ver `_ajuste_para`.
+    #:
+    #: Fora do `repr` e da comparacao de proposito: e estado aprendido, nao
+    #: identidade do backend. Dois backends do mesmo endpoint continuam iguais
+    #: tendo um deles ja pago o 400 de descoberta e o outro nao.
+    _ajustes: set[str] = field(default_factory=set, repr=False, compare=False)
+
     @property
     def label(self) -> str:
         if self.label_override:
@@ -394,10 +453,30 @@ class OpenAICompatBackend:
             "Content-Type": "application/json",
         }
 
-        try:
-            resp = httpx.post(url, json=corpo, headers=headers, timeout=self.timeout)
-        except httpx.RequestError as exc:
-            raise JudgeError(f"{self.label}: no connection ({exc.__class__.__name__}).") from exc
+        # Ate tres tentativas porque o 400 reporta UM parametro por vez, e o
+        # corpo do juiz manda dois que podem ser recusados. Corrigir so o
+        # primeiro deixaria a chamada morrendo no segundo — que foi o sintoma.
+        for _ in range(3):
+            try:
+                resp = httpx.post(
+                    url,
+                    json=_com_ajustes(corpo, self._ajustes),
+                    headers=headers,
+                    timeout=self.timeout,
+                )
+            except httpx.RequestError as exc:
+                raise JudgeError(
+                    f"{self.label}: no connection ({exc.__class__.__name__})."
+                ) from exc
+
+            if resp.status_code != 400:
+                break
+            ajuste = _ajuste_para(resp.text)
+            if ajuste is None or ajuste in self._ajustes:
+                # Ou nao sabemos ajustar, ou ja tentamos este e o provedor
+                # continua recusando. Nos dois casos o 400 e real: sobe.
+                break
+            self._ajustes.add(ajuste)
 
         if resp.status_code in (401, 403):
             raise JudgeError(f"{self.label}: invalid credential, or no permission.")
