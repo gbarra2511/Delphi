@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from delphi_app.api import create_app, event_to_sse
-from delphi_app import setup_api
+from delphi_app import credenciais, setup_api
 from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, Timings, TokenEvent, ToolCallEvent
 from delphi_app.runtime.ollama import AccelerationReport
@@ -497,7 +497,10 @@ def test_no_credential_ever_crosses_the_api(monkeypatch, rota):
     assert segredo not in bruto
 
 
-def test_a_configured_provider_is_reported_as_configured(monkeypatch):
+def test_a_configured_provider_is_reported_as_configured(monkeypatch, tmp_path):
+    # A maquina de desenvolvimento pode ter credenciais persistidas para uma
+    # PoC real. Este teste mede somente o ambiente que ele monta.
+    monkeypatch.setattr(credenciais, "ARQUIVO", tmp_path / "credentials.json")
     for nome in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "JUDGE_PROVIDER",
                  "JUDGE_BASE_URL", "JUDGE_API_KEY", "JUDGE_MODEL", "GEMINI_API_KEY",
                  "GOOGLE_API_KEY"):

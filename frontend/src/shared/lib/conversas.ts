@@ -65,9 +65,14 @@ export type Conversa = {
 export type ChamadaGravada = {
   /** 1-based, e é ela que dá a ORDEM em que o modelo chamou. */
   ordinal: number;
+  /** Opcional enquanto conversas antigas ainda usam o protocolo legado. */
+  call_id?: string | null;
   tool: string;
   arguments: Record<string, unknown> | null;
   result: unknown;
+  outcome?: string | null;
+  proposal_id?: string | null;
+  lead_context_id?: string | null;
 };
 
 export type RespostaGravada = {

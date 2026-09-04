@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import logging
 import random
+import secrets
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -16,6 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from delphi_app.config import AppConfig, ModelSpec
+from delphi_app.conversation_context import ConversationContextPolicy
+from delphi_app.lead_api import create_lead_router
 from delphi_app.orchestrator import Orchestrator
 from delphi_app.runtime.base import (
     DoneEvent,
@@ -37,9 +41,18 @@ from delphi_app.annotation_api import create_annotation_router
 from delphi_app.runs_api import create_runs_router
 from delphi_app.setup_api import create_profiles_router, create_setup_router
 from delphi_app.store.api import create_store_router
+from delphi_app.store.catalog.postgres import PgCatalogRepository
+from delphi_app.store.leads.postgres import PgLeadRepository
 from delphi_app.store.assets.api import create_assets_router
 from delphi_app.store.conversations.api import create_conversations_router
 from delphi_app.tools.midias import aplicar_catalogo, digests_mostrados
+from delphi_app.tools.catalog import PropertyDetailsExecutor, PropertySearchExecutor
+from delphi_app.tools.execution import (
+    ToolExecutionContext,
+    ToolExecutionRouter,
+    ToolPolicy,
+)
+from delphi_app.tools.lead_update import LeadUpdateExecutor
 from delphi_app.tools.registry import ToolDefinition, ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -71,6 +84,11 @@ class MensagemDoHistorico(BaseModel):
     content: str
 
 
+class ToolPolicyRequest(BaseModel):
+    write_mode: str = Field(default="dry_run", pattern="^(dry_run|confirm|automatic)$")
+    writer: str | None = None
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     targets: list[str] = Field(min_length=1)
@@ -84,6 +102,10 @@ class ChatRequest(BaseModel):
     #: (`s${Date.now()}`), gravado em `sessions/<id>.json` por um store que
     #: nenhuma rota lia. Eram 41 arquivos que o produto nunca conseguiu mostrar.
     conversation_id: str | None = None
+    #: Identidade opaca do lead. Nunca e email, telefone ou qualquer PII.
+    lead_context_id: str | None = Field(default=None, max_length=100)
+    #: Efeito persistente e uma escolha da interface, nao do modelo.
+    tool_policy: ToolPolicyRequest = Field(default_factory=ToolPolicyRequest)
 
 
 class ConfigUpdate(BaseModel):
@@ -151,6 +173,8 @@ def event_to_sse(event: StreamEvent) -> str:
             "tool": event.tool_name,
             "arguments": event.arguments,
         }
+        if event.call_id is not None:
+            payload["call_id"] = event.call_id
     elif isinstance(event, ToolResultEvent):
         payload = {
             "type": "tool_result",
@@ -158,6 +182,14 @@ def event_to_sse(event: StreamEvent) -> str:
             "tool": event.tool_name,
             "result": event.result,
         }
+        if event.call_id is not None:
+            payload["call_id"] = event.call_id
+        if isinstance(event.result, dict):
+            for key in ("status", "proposal_id", "lead_context_id", "applied"):
+                if key in event.result:
+                    payload[key] = event.result[key]
+            if "status" in event.result:
+                payload["outcome"] = event.result["status"]
     elif isinstance(event, DoneEvent):
         payload = {"type": "done", "model": event.model_key, "timings": event.timings.to_dict()}
     elif isinstance(event, ErrorEvent):
@@ -314,8 +346,66 @@ def create_app(
     app.include_router(create_assets_router(store_runtime))
     app.include_router(create_store_router(store_runtime))
 
+    context_policy = ConversationContextPolicy()
+
+    def _database():
+        getter = getattr(store_runtime, "database", None) if store_runtime is not None else None
+        return getter() if callable(getter) else None
+
+    def _lead_executor() -> LeadUpdateExecutor:
+        database = _database()
+        return LeadUpdateExecutor(PgLeadRepository(database) if database is not None else None)
+
+    app.include_router(create_lead_router(_lead_executor))
+
+    def _tool_router() -> tuple[ToolExecutionRouter, bool]:
+        """Compoe capabilities a partir do estado atual, inclusive apos reconnect."""
+        database = _database()
+        catalog_executors = {}
+        if database is not None:
+            catalog = PgCatalogRepository(database)
+            catalog_executors = {
+                "search": PropertySearchExecutor(catalog),
+                "details": PropertyDetailsExecutor(catalog),
+            }
+        return (
+            ToolExecutionRouter(
+                registry,
+                catalog_executors=catalog_executors,
+                side_effect_executors={"lead_update": _lead_executor()},
+            ),
+            database is not None,
+        )
+
     def orchestrator() -> Orchestrator:
-        return Orchestrator(runtime, state["config"], registry)
+        router, _ = _tool_router()
+        return Orchestrator(runtime, state["config"], registry, router)
+
+    async def _context_snapshot(conversa_id: str | None) -> dict | None:
+        """Reconstrói contexto por modelo do log imutavel, sem segunda verdade."""
+        if not conversa_id:
+            return None
+        store = store_runtime.conversations() if store_runtime is not None else None
+        if store is None:
+            return None
+        try:
+            turns = await store.turnos(conversa_id)
+        except Exception as exc:  # noqa: BLE001 - contexto nao derruba o chat
+            logger.warning("Contexto da conversa %s indisponivel: %s", conversa_id, exc)
+            return None
+        snapshot = None
+        for turn in turns:
+            for answer in turn.answers:
+                if answer.role not in {model.key for model in state["config"].models}:
+                    continue
+                snapshot = context_policy.advance(
+                    snapshot,
+                    answer.role,
+                    turn.question,
+                    answer.text,
+                    answer.tool_calls,
+                )
+        return snapshot
 
     def _nome_resolvido(chave: str) -> str | None:
         """A chave do `models.yaml` vira o nome que o Ollama de fato carregou.
@@ -528,6 +618,21 @@ def create_app(
                 ),
             )
 
+        try:
+            policy = ToolPolicy(
+                write_mode=req.tool_policy.write_mode,
+                writer=req.tool_policy.writer,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if policy.writer is not None and policy.writer not in req.targets:
+            raise HTTPException(
+                status_code=422,
+                detail="The selected writer must be one of this turn's targets.",
+            )
+        if req.lead_context_id is not None and not req.lead_context_id.startswith("leadctx_"):
+            raise HTTPException(status_code=422, detail="Invalid lead_context_id.")
+
         # Precedencia: seed do request > seed fixada na Orquestracao >
         # aleatoria por turno. A seed fixa e o que torna executavel o
         # procedimento do R8 (modo single, mesma seed, com repeticao).
@@ -544,26 +649,100 @@ def create_app(
             # `catalogar_no_registro`.
             await catalogar_no_registro()
 
+            snapshot = await _context_snapshot(req.conversation_id)
+            bootstrap = _historico(req.history)
+            compiled = {
+                key: context_policy.compile(snapshot, key, bootstrap)
+                for key in req.targets
+            }
+            router, catalog_ready = _tool_router()
+            turn_id = "turn_" + secrets.token_hex(12)
+            lead_context_id = req.lead_context_id or ("leadctx_" + secrets.token_hex(12))
+            execution_contexts = {
+                key: ToolExecutionContext(
+                    model_key=key,
+                    turn_id=turn_id,
+                    policy=policy,
+                    lead_context_id=lead_context_id,
+                    user_messages=tuple(
+                        str(item.get("content") or "")
+                        for item in [*compiled[key].history, {"role": "user", "content": req.message}]
+                        if item.get("role") == "user"
+                    ),
+                    allowed_property_ids=frozenset(
+                        compiled[key].property_ids_by_position.values()
+                    ),
+                )
+                for key in req.targets
+            }
+            # Clientes atuais enviam a politica explicitamente. Clientes
+            # antigos continuam recebendo apenas eventos de modelo, preservando
+            # o contrato SSE anterior.
+            if "tool_policy" in req.model_fields_set or req.lead_context_id is not None:
+                yield _frame("lead_context", id=lead_context_id)
+                yield _frame(
+                    "tool_policy",
+                    model=policy.writer or req.targets[0],
+                    write_mode=policy.write_mode,
+                    writer=policy.writer,
+                    database_available=catalog_ready,
+                )
+
             texts: dict[str, str] = {}
             traces: dict[str, list] = {}
             timings: dict[str, dict] = {}
             errors: dict[str, str] = {}
-            pending_args: dict[tuple[str, str], dict] = {}
+            pending_by_id: dict[tuple[str, str], dict] = {}
+            pending_fifo: dict[tuple[str, str], deque[dict]] = defaultdict(deque)
 
-            async for event in orchestrator().run_turn(
-                req.message, req.targets, _historico(req.history), seed
+            async for event in Orchestrator(
+                runtime, state["config"], registry, router
+            ).run_turn(
+                req.message,
+                req.targets,
+                bootstrap,
+                seed,
+                history_by_model={key: value.history for key, value in compiled.items()},
+                catalog_context_by_model={
+                    key: value.catalog_context for key, value in compiled.items()
+                },
+                execution_contexts=execution_contexts,
+                catalog_ready=catalog_ready,
             ):
                 if isinstance(event, TokenEvent):
                     texts[event.model_key] = texts.get(event.model_key, "") + event.text
                 elif isinstance(event, ToolCallEvent):
-                    pending_args[(event.model_key, event.tool_name)] = event.arguments
+                    if event.call_id:
+                        pending_by_id[(event.model_key, event.call_id)] = event.arguments
+                    pending_fifo[(event.model_key, event.tool_name)].append(event.arguments)
                 elif isinstance(event, ToolResultEvent):
+                    arguments = None
+                    if event.call_id:
+                        arguments = pending_by_id.pop((event.model_key, event.call_id), None)
+                    queue = pending_fifo[(event.model_key, event.tool_name)]
+                    if arguments is None and queue:
+                        arguments = queue.popleft()
+                    elif arguments is not None and queue:
+                        # A chamada resolvida por id tambem ocupa a primeira
+                        # entrada equivalente da fila de compatibilidade.
+                        try:
+                            queue.remove(arguments)
+                        except ValueError:
+                            pass
+                    persisted_arguments = arguments or {}
+                    try:
+                        definition = registry.get(event.tool_name)
+                    except KeyError:
+                        definition = None
+                    if definition is not None and definition.side_effect == "write":
+                        persisted_arguments = {
+                            "provided_fields": sorted((arguments or {}).keys())
+                        }
                     traces.setdefault(event.model_key, []).append(
                         {
                             "tool": event.tool_name,
-                            "arguments": pending_args.get(
-                                (event.model_key, event.tool_name), {}
-                            ),
+                            "call_id": event.call_id,
+                            "arguments": persisted_arguments,
                             "result": event.result,
                         }
                     )

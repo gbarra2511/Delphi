@@ -15,6 +15,19 @@ export type Scenario = {
   history: ChatMessage[];
 };
 
+export type WriteMode = "dry_run" | "confirm" | "automatic";
+
+/**
+ * Escritas são uma política do TURNO, não uma decisão deixada para o modelo.
+ * Em comparação, só um assento pode persistir; os dois continuam livres para
+ * propor a mesma atualização para que a diferença de comportamento seja
+ * observável sem produzir duas gravações.
+ */
+export type ToolPolicy = {
+  write_mode: WriteMode;
+  writer: string | null;
+};
+
 export type StreamEvent =
   | { type: "token"; model: string; text: string }
   | {
@@ -22,12 +35,17 @@ export type StreamEvent =
       model: string;
       tool: string;
       arguments: Record<string, unknown>;
+      call_id?: string | null;
     }
   | {
       type: "tool_result";
       model: string;
       tool: string;
-      result: Record<string, unknown>;
+      result: unknown;
+      call_id?: string | null;
+      outcome?: string | null;
+      proposal_id?: string | null;
+      lead_context_id?: string | null;
     }
   | { type: "done"; model: string; timings: Timings }
   | { type: "error"; model: string; message: string }
@@ -43,6 +61,15 @@ export type StreamEvent =
    * armazenamento — e aí a conversa funciona sem sobreviver ao F5.
    */
   | { type: "conversation"; id: string }
+  | {
+      type: "tool_policy";
+      model: string;
+      write_mode: WriteMode;
+      writer: string | null;
+      database_available: boolean;
+    }
+  /** Identidade opaca emitida pelo servidor; nunca é escolhida pelo modelo. */
+  | { type: "lead_context"; id: string }
   /**
    * O turno não foi gravado. Não é erro da conversa: a resposta está na tela.
    *
@@ -73,6 +100,9 @@ export async function streamChat(
     seed: number;
     /** Ausente no primeiro turno: quem cria a conversa é o servidor. */
     conversation_id?: string | null;
+    /** Ausente até o servidor criar/adotar o contexto do lead. */
+    lead_context_id?: string | null;
+    tool_policy?: ToolPolicy;
   },
   onEvent: (event: StreamEvent) => void
 ): Promise<void> {
@@ -108,6 +138,20 @@ export async function streamChat(
       }
     }
   }
+}
+
+/** Confirma exatamente a proposta validada identificada pelo id opaco. */
+export function confirmLeadProposal(proposalId: string) {
+  return json<{
+    status: "written";
+    applied: boolean;
+    proposal_id: string;
+    lead_context_id: string;
+    version?: number;
+    replayed?: boolean;
+  }>(`/api/tools/lead-proposals/${encodeURIComponent(proposalId)}/confirm`, {
+    method: "POST",
+  });
 }
 
 /* ── O JÚRI AO VIVO ──────────────────────────────────────────────────────── */

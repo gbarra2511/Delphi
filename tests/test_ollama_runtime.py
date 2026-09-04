@@ -5,7 +5,7 @@ import pytest
 
 from delphi_app.config import GenerationParams, ModelSpec
 from delphi_app.runtime.base import DoneEvent, ErrorEvent, RuntimeAdapter, TokenEvent, ToolCallEvent
-from delphi_app.runtime.ollama import OllamaRuntime, OllamaUnavailable
+from delphi_app.runtime.ollama import OLLAMA_TIMEOUT, OllamaRuntime, OllamaUnavailable
 
 SPEC = ModelSpec(key="a", label="A", ollama_name="morada-base", gguf_path="/tmp/a.gguf")
 
@@ -63,7 +63,13 @@ async def test_chat_stream_emits_tool_call():
                 {
                     "message": {
                         "tool_calls": [
-                            {"function": {"name": "searchPlans", "arguments": {"nome": "SP"}}}
+                            {
+                                "id": "call-ollama-1",
+                                "function": {
+                                    "name": "searchPlans",
+                                    "arguments": {"nome": "SP"},
+                                },
+                            }
                         ]
                     },
                     "done": False,
@@ -78,6 +84,14 @@ async def test_chat_stream_emits_tool_call():
     assert len(calls) == 1
     assert calls[0].tool_name == "searchPlans"
     assert calls[0].arguments == {"nome": "SP"}
+    assert calls[0].call_id == "call-ollama-1"
+
+
+def test_default_ollama_client_has_finite_operation_timeouts():
+    assert OLLAMA_TIMEOUT.connect == 10.0
+    assert OLLAMA_TIMEOUT.read == 300.0
+    assert OLLAMA_TIMEOUT.write == 30.0
+    assert OLLAMA_TIMEOUT.pool == 10.0
 
 
 async def test_tool_call_with_string_arguments_is_parsed():

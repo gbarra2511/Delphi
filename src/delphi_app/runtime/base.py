@@ -59,6 +59,10 @@ class ToolCallEvent:
     model_key: str
     tool_name: str
     arguments: dict
+    #: Identificador nativo da chamada quando fornecido pelo runtime. Ele liga
+    #: chamadas e resultados mesmo quando a mesma ferramenta e usada mais de
+    #: uma vez na mesma resposta.
+    call_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,7 @@ class ToolResultEvent:
     #: `str` quando o mock devolve texto formatado, como varias ferramentas do
     #: dataset real fazem.
     result: dict | str
+    call_id: str | None = None
 
 
 @dataclass(frozen=True)

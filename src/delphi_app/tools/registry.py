@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Teto do loop agentico. Impede que um modelo em laco trave a demo.
 MAX_TOOL_ITERATIONS = 3
@@ -30,6 +32,24 @@ class ToolDefinition:
     mock_handler: str | None = None
     #: Dados do handler, quando ele precisa de catalogo. Vem do perfil.
     mock_data: dict = field(default_factory=dict)
+    #: Capacidade exigida para anunciar a ferramenta. Ferramentas CSV deixam
+    #: este campo falso; executores ligados ao snapshot PostgreSQL o ativam.
+    requires_catalog: bool = False
+    #: Nome legado da operacao de catalogo, mantido para ler configuracoes da
+    #: branch que introduziu os executores reais.
+    catalog_operation: str | None = None
+    #: Operacao executavel independente do nome publico oferecido ao modelo.
+    operation: str | None = None
+    #: A operacao precisa de um banco pronto. Em dry-run uma ferramenta de
+    #: escrita ainda pode ser anunciada, por isso isto nao equivale a
+    #: ``requires_catalog``.
+    requires_database: bool = False
+    #: ``none`` para leitura/mock; ``write`` para efeito persistente.
+    side_effect: str = "none"
+
+    @property
+    def executable_operation(self) -> str | None:
+        return self.operation or self.catalog_operation
 
     def to_ollama_schema(self) -> dict:
         """Schema no formato que o Ollama espera. Nao vaza o mock_result."""
@@ -82,9 +102,21 @@ class ToolRegistry:
             raise KeyError(f"Ferramenta '{name}' nao registrada")
         self._enabled[name] = enabled
 
-    def active_schemas(self) -> list[dict]:
+    def active_definitions(self, *, catalog_ready: bool = True) -> list[ToolDefinition]:
+        """Ferramentas habilitadas cujas capacidades estao disponiveis."""
+        return [
+            tool
+            for tool in self._tools.values()
+            if self.is_enabled(tool.name)
+            and (catalog_ready or not tool.requires_catalog)
+        ]
+
+    def active_schemas(self, *, catalog_ready: bool = True) -> list[dict]:
         """Schemas das ferramentas ativas. Identico para todos os modelos."""
-        return [t.to_ollama_schema() for t in self._tools.values() if self.is_enabled(t.name)]
+        return [
+            tool.to_ollama_schema()
+            for tool in self.active_definitions(catalog_ready=catalog_ready)
+        ]
 
     def execute(
         self,
@@ -113,7 +145,7 @@ class ToolRegistry:
 
         tool = self._tools[name]
         if tool.mock_handler:
-            from delphi_app.tools.mocks import GUARDS, HANDLERS
+            from delphi_app.tools.mocks import HANDLERS
 
             handler = HANDLERS.get(tool.mock_handler)
             if handler is None:
@@ -124,14 +156,39 @@ class ToolRegistry:
                         f"'{tool.mock_handler}', que nao esta registrado."
                     ),
                 }
-            guard = GUARDS.get(tool.mock_handler)
-            if guard is not None and user_messages is not None:
-                refused = guard(arguments or {}, tool.mock_data, user_messages)
-                if refused is not None:
-                    return refused
+            refused = self.validate_call(
+                name, arguments, user_messages=user_messages
+            )
+            if refused is not None:
+                return refused
             return handler(arguments or {}, tool.mock_data)
 
         return tool.mock_result
+
+    def validate_call(
+        self,
+        name: str,
+        arguments: dict,
+        *,
+        user_messages: list[str] | None = None,
+    ) -> dict | None:
+        """Executa o guard declarativo sem executar a ferramenta.
+
+        O roteador PostgreSQL usa a mesma guarda do fallback CSV. Sem esta
+        fronteira, trocar a fonte dos dados removeria silenciosamente a defesa
+        que impede o modelo de inventar cidade ou restricoes.
+        """
+        if user_messages is None:
+            return None
+        tool = self.get(name)
+        if not tool.mock_handler:
+            return None
+        from delphi_app.tools.mocks import GUARDS
+
+        guard = GUARDS.get(tool.mock_handler)
+        if guard is None:
+            return None
+        return guard(arguments or {}, tool.mock_data, user_messages)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +196,25 @@ class ToolRegistry:
             "tools": [asdict(t) for t in self._tools.values()],
             "enabled": self._enabled,
         }
-        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        serializado = json.dumps(payload, indent=2, ensure_ascii=False)
+        temporario: Path | None = None
+        try:
+            with NamedTemporaryFile(
+                "w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as arquivo:
+                arquivo.write(serializado)
+                arquivo.flush()
+                os.fsync(arquivo.fileno())
+                temporario = Path(arquivo.name)
+            os.replace(temporario, path)
+        finally:
+            if temporario is not None and temporario.exists():
+                temporario.unlink()
 
     @classmethod
     def from_profile(cls, tools: list[dict]) -> ToolRegistry:
@@ -172,6 +247,11 @@ class ToolRegistry:
                 mock_result=bruto.get("mock_result", {}),
                 mock_handler=handler,
                 mock_data=bruto.get("mock_data") or {},
+                requires_catalog=bool(bruto.get("requires_catalog", False)),
+                catalog_operation=bruto.get("catalog_operation"),
+                operation=bruto.get("operation"),
+                requires_database=bool(bruto.get("requires_database", False)),
+                side_effect=_side_effect(bruto.get("side_effect", "none")),
             )
             materializadas[tool.name] = tool
             ligadas[tool.name] = bruto.get("enabled", True)
@@ -191,7 +271,10 @@ class ToolRegistry:
             return cls()
 
         raw = json.loads(path.read_text(encoding="utf-8"))
-        tools = {t["name"]: ToolDefinition(**t) for t in raw.get("tools", [])}
+        tools = {
+            t["name"]: ToolDefinition(**_normalizar_definition(t))
+            for t in raw.get("tools", [])
+        }
         enabled = raw.get("enabled", {})
         # Construir com dicionario vazio acionaria `__post_init__` e ressuscitaria
         # as ferramentas-semente depois que a pessoa apagou todas pela tela.
@@ -201,3 +284,43 @@ class ToolRegistry:
         for name in tools:
             reg._enabled.setdefault(name, True)
         return reg
+
+
+def _side_effect(value: object) -> str:
+    """Normaliza representacoes antigas sem conceder escrita por acidente."""
+    if isinstance(value, bool):
+        return "write" if value else "none"
+    if value in {None, "none", "read"}:
+        return "none"
+    if value == "write":
+        return "write"
+    raise ValueError("Tool side_effect must be 'none' or 'write'.")
+
+
+def _normalizar_definition(bruto: dict) -> dict:
+    """Le arquivos antigos e novos no contrato executavel atual."""
+    permitidos = {
+        "name",
+        "description",
+        "parameters",
+        "mock_result",
+        "mock_handler",
+        "mock_data",
+        "requires_catalog",
+        "catalog_operation",
+        "operation",
+        "requires_database",
+        "side_effect",
+    }
+    normalizado = {k: v for k, v in bruto.items() if k in permitidos}
+    normalizado.setdefault("description", "")
+    normalizado.setdefault("parameters", {})
+    normalizado.setdefault("mock_result", {})
+    normalizado["side_effect"] = _side_effect(
+        normalizado.get("side_effect", "none")
+    )
+    if normalizado.get("requires_catalog"):
+        normalizado.setdefault("requires_database", True)
+    if normalizado.get("catalog_operation"):
+        normalizado.setdefault("operation", normalizado["catalog_operation"])
+    return normalizado

@@ -837,6 +837,12 @@ def build_parser() -> argparse.ArgumentParser:
     db_migrate = db_sub.add_parser("migrate", help="apply pending migrations")
     db_migrate.set_defaults(func=cmd_db_migrate)
 
+    db_catalog = db_sub.add_parser(
+        "import-catalog", help="import a property CSV as the active snapshot"
+    )
+    db_catalog.add_argument("--csv", default="catalogo_imoveis.csv")
+    db_catalog.set_defaults(func=cmd_db_import_catalog)
+
     # Nao existem `db reset`, `db seed` nem `db drop`. Sao destrutivos ou
     # dependem de dominio, e um comando que apaga o banco a um `--help` de
     # distancia do que voce queria rodar e um acidente esperando acontecer.
@@ -1103,10 +1109,9 @@ def _imprimir_curva(resultado: dict, orcamento: float) -> None:
 
 # ── db ───────────────────────────────────────────────────────────────────────
 #
-# Dois comandos, e so dois. `status` nunca muda nada; `migrate` aplica o que
-# falta sob o mesmo advisory lock do startup e devolve codigo diferente de zero
-# em qualquer divergencia — porque um pipeline que ignora migracao divergente e
-# um pipeline que implanta contra schema que nao e o esperado.
+# `status` nunca muda nada; `migrate` aplica o que falta sob o mesmo advisory
+# lock do startup; `import-catalog` promove explicitamente um snapshot validado.
+# Nenhum deles apaga banco ou tabela.
 
 
 def _rodar(corrotina):
@@ -1201,4 +1206,52 @@ def cmd_db_migrate(args) -> int:
 
     if status.state != "ready":
         return _fail(f"migration did not complete: {status.state}")
+    return 0
+
+
+def cmd_db_import_catalog(args) -> int:
+    """Importa e promove um snapshot completo, com proveniencia e validacao."""
+    from delphi_app.store.catalog import PgCatalogRepository, parse_csv
+    from delphi_app.store.settings import ConfiguracaoInvalida
+
+    csv_path = Path(args.csv)
+    if not csv_path.is_file():
+        return _fail(f"Catalog CSV not found: {csv_path}")
+    try:
+        runtime = _runtime()
+    except ConfiguracaoInvalida as exc:
+        return _fail(str(exc))
+    if not runtime.settings.enabled:
+        return _fail(
+            "DELPHI_DATABASE_URL is not set; catalog import requires PostgreSQL."
+        )
+
+    try:
+        parsed = parse_csv(csv_path)
+    except (OSError, ValueError) as exc:
+        return _fail(f"Invalid catalog CSV: {exc}")
+
+    async def importar():
+        try:
+            status = await runtime.start()
+            if status.state != "ready" or runtime.database() is None:
+                return status, None
+            report = await PgCatalogRepository(runtime.database()).import_snapshot(
+                parsed, csv_path=csv_path
+            )
+            return status, report
+        finally:
+            await runtime.stop()
+
+    status, report = _rodar(importar())
+    if report is None:
+        return _fail(
+            f"catalog import did not start: {status.state}"
+            + (f" ({status.reason})" if status.reason else "")
+        )
+    print(f"snapshot:  {report.snapshot_id}")
+    print(f"accepted:  {report.accepted_count}")
+    print(f"rejected:  {report.rejected_count}")
+    print(f"sha256:    {report.csv_hash}")
+    print(f"corrected: {report.location_corrected_count} location(s)")
     return 0

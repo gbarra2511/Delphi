@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { arenaApi, type Scenario } from "./api";
+import { arenaApi, type Scenario, type WriteMode } from "./api";
 import { Arena } from "./components/Arena";
 import { useArena } from "./useArena";
 import { useJuri } from "./useJuri";
@@ -23,6 +23,7 @@ import {
   SegmentedControl,
   SendIcon,
   SpinnerIcon,
+  ToolsIcon,
   TrashIcon,
 } from "../../shared/ui";
 import { Banner } from "../../app/Banner";
@@ -55,6 +56,8 @@ export function ArenaPage() {
   const [warning, setWarning] = useState<string | null>(null);
   const [target, setTarget] = useState<Target>("both");
   const [input, setInput] = useState("");
+  const [writeMode, setWriteMode] = useState<WriteMode>("dry_run");
+  const [writer, setWriter] = useState("a");
 
   const {
     exchanges,
@@ -66,6 +69,8 @@ export function ArenaPage() {
     setError,
     retomada,
     retomar,
+    effectivePolicy,
+    confirmProposal,
   } = useArena();
   const juri = useJuri();
 
@@ -112,6 +117,20 @@ export function ArenaPage() {
     [models, targetKeys]
   );
 
+  useEffect(() => {
+    if (targetKeys.length > 0 && !targetKeys.includes(writer)) {
+      setWriter(targetKeys[0]);
+    }
+  }, [targetKeys, writer]);
+
+  const toolPolicy = useMemo(
+    () => ({
+      write_mode: writeMode,
+      writer: writeMode === "dry_run" ? null : writer,
+    }),
+    [writeMode, writer]
+  );
+
   const drifted = config
     ? Object.keys(DEFAULTS).filter(
         (k) => config[k as keyof Config] !== DEFAULTS[k]
@@ -148,14 +167,14 @@ export function ArenaPage() {
     <section className="flex min-h-0 flex-1 flex-col">
       {/*
         UMA linha de controle, de 32px.
-        
+
         Eram três coisas em pesos diferentes espalhadas por duas linhas: o
         seletor de modelo em pílulas grossas, os parâmetros soltos em mono sem
         contêiner, e "Limpar" flutuando na direita. Num chat, controle é
         chrome — ele recua para o conteúdo aparecer.
       */}
       <div
-        className={`flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
+        className={`relative flex flex-none items-center gap-2 border-b border-subtle py-2 ${RAIL}`}
       >
         <SegmentedControl
           ariaLabel={t.arena.alvoModelos}
@@ -182,6 +201,94 @@ export function ArenaPage() {
             },
           ]}
         />
+
+        <details className="group">
+          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 text-2xs font-medium text-tertiary transition-colors duration-200 hover:bg-raised hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <ToolsIcon size={13} aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {t.arena.politicaFerramentas}
+            </span>
+            <span className="rounded bg-sunken px-1.5 py-0.5 font-mono">
+              {writeMode === "dry_run"
+                ? t.arena.modoSimulacaoCurto
+                : writeMode === "confirm"
+                  ? t.arena.modoConfirmacaoCurto
+                  : t.arena.modoAutomaticoCurto}
+            </span>
+          </summary>
+
+          <div className="absolute left-4 right-4 top-full z-40 mt-2 space-y-3 rounded-xl border border-default bg-card p-4 shadow-lg sm:left-6 sm:right-auto sm:w-[22rem] lg:left-8">
+            <fieldset className="space-y-1">
+              <legend className="mb-1 text-xs font-semibold text-primary">
+                {t.arena.modoDeEscrita}
+              </legend>
+              {(["dry_run", "confirm", "automatic"] as const).map((mode) => (
+                <label
+                  key={mode}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-raised"
+                >
+                  <input
+                    type="radio"
+                    name="arena-write-mode"
+                    value={mode}
+                    checked={writeMode === mode}
+                    onChange={() => setWriteMode(mode)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-primary">
+                      {mode === "dry_run"
+                        ? t.arena.modoSimulacao
+                        : mode === "confirm"
+                          ? t.arena.modoConfirmacao
+                          : t.arena.modoAutomatico}
+                    </span>
+                    <span className="block text-xs leading-relaxed text-tertiary">
+                      {mode === "dry_run"
+                        ? t.arena.modoSimulacaoDica
+                        : mode === "confirm"
+                          ? t.arena.modoConfirmacaoDica
+                          : t.arena.modoAutomaticoDica}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {writeMode !== "dry_run" && activeModels.length > 1 && (
+              <div className="space-y-1.5 border-t border-subtle pt-3">
+                <label
+                  htmlFor="arena-tool-writer"
+                  className="block text-xs font-semibold text-primary"
+                >
+                  {t.arena.modeloGravador}
+                </label>
+                <select
+                  id="arena-tool-writer"
+                  value={writer}
+                  onChange={(event) => setWriter(event.target.value)}
+                  className="min-h-10 w-full rounded-lg border border-default bg-page px-3 text-sm text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  {activeModels.map((model) => (
+                    <option key={model.key} value={model.key}>
+                      {model.key.toUpperCase()} — {model.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs leading-relaxed text-tertiary">
+                  {t.arena.modeloGravadorDica}
+                </p>
+              </div>
+            )}
+
+            {writeMode !== "dry_run" &&
+              effectivePolicy?.databaseAvailable === false && (
+                <p role="status" className="text-xs text-invalid-fg">
+                  {t.arena.bancoIndisponivelParaEscrita}
+                </p>
+              )}
+          </div>
+        </details>
 
         {config && (
           <Link
@@ -253,7 +360,7 @@ export function ArenaPage() {
       ) : vazio ? (
         /*
           Os cenários moram DENTRO do estado vazio.
-          
+
           Eram uma faixa permanente de pílulas pretas no topo — a coisa mais
           pesada da tela, e ela é só um atalho para começar. Aqui eles são a
           própria ação do estado vazio, e somem assim que há conversa. Quem
@@ -296,7 +403,7 @@ export function ArenaPage() {
                       disabled={busy}
                       onClick={() => {
                         setError(null);
-                        send(s.message, targetKeys, s.history);
+                        send(s.message, targetKeys, s.history, toolPolicy);
                       }}
                       className="group flex w-full items-center gap-2.5 rounded-xl bg-card px-3.5 py-2.5 text-left shadow-sm ring-1 ring-black/[0.04] transition-shadow duration-200 hover:shadow-md disabled:opacity-40"
                     >
@@ -358,7 +465,13 @@ export function ArenaPage() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <Arena models={activeModels} exchanges={exchanges} busy={busy} />
+          <Arena
+            models={activeModels}
+            exchanges={exchanges}
+            busy={busy}
+            writer={effectivePolicy?.writer ?? toolPolicy.writer}
+            onConfirm={confirmProposal}
+          />
           {/*
             A convocação vive DEPOIS da transcrição, e só quando há par.
 
@@ -422,7 +535,7 @@ export function ArenaPage() {
           e.preventDefault();
           const value = input;
           setInput("");
-          send(value, targetKeys);
+          send(value, targetKeys, undefined, toolPolicy);
         }}
         className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
       >

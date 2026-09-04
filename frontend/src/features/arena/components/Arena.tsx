@@ -130,7 +130,7 @@ function Metrics({
   );
 }
 
-/** Resumo de uma linha para o cabecalho fechado do trace. */
+/** Resumo estrutural: nunca coloca valores potencialmente pessoais no header. */
 function summarize(payload: unknown): string {
   /*
     Resultado de ferramenta pode ser TEXTO — `discoverAvailableMedias` devolve o
@@ -139,25 +139,86 @@ function summarize(payload: unknown): string {
     mostrava `0: N  1: o  2: m  …` como se fosse um objeto de três campos.
   */
   if (typeof payload === "string") {
-    const limpo = payload.replace(/\s+/g, " ").trim();
-    return limpo.length > 60 ? limpo.slice(0, 60) + "…" : limpo;
+    return "text";
   }
   if (typeof payload !== "object" || payload === null) return String(payload);
 
   const entries = Object.entries(payload);
   if (entries.length === 0) return "{}";
-  const parts = entries.slice(0, 3).map(([k, v]) => {
-    const val = Array.isArray(v)
-      ? `[${v.length}]`
-      : typeof v === "object" && v !== null
-        ? "{…}"
-        : String(v);
-    return `${k}: ${val.length > 16 ? val.slice(0, 16) + "…" : val}`;
-  });
-  return parts.join("  ") + (entries.length > 3 ? "  …" : "");
+  return (
+    entries
+      .slice(0, 4)
+      .map(([key]) => key)
+      .join(" · ") + (entries.length > 4 ? " · …" : "")
+  );
 }
 
-function Trace({ entry }: { entry: TraceEntry }) {
+function nomesDosCamposDoLead(argumentos: Record<string, unknown>): string[] {
+  const content = ["patch", "values", "data"].reduce<unknown>(
+    (found, key) =>
+      found ??
+      (typeof argumentos[key] === "object" && argumentos[key] !== null
+        ? argumentos[key]
+        : undefined),
+    undefined
+  );
+  const source =
+    typeof content === "object" && content !== null
+      ? (content as Record<string, unknown>)
+      : argumentos;
+  return Object.keys(source).filter(
+    (key) => !["operation", "lead_context_id", "lead_id"].includes(key)
+  );
+}
+
+function argumentosVisiveis(entry: TraceEntry): unknown {
+  if (entry.tool !== "update_lead_data") return entry.arguments;
+  // Dados pessoais nunca chegam ao DOM. A auditoria visual só precisa saber
+  // quais campos o modelo tentou atualizar, não os seus valores.
+  return { fields: nomesDosCamposDoLead(entry.arguments) };
+}
+
+function erroDoResultado(entry: TraceEntry): string | null {
+  const payload = entry.result;
+  return entry.hasResult &&
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload
+    ? String((payload as { error: unknown }).error)
+    : null;
+}
+
+function statusDaTool(entry: TraceEntry, t: Dicionario): string {
+  const payload = entry.result;
+  const reason =
+    typeof payload === "object" && payload !== null && "reason" in payload
+      ? String((payload as { reason: unknown }).reason)
+      : null;
+  if (erroDoResultado(entry)) return t.arena.toolFalhou;
+  if (reason === "not_writer") return t.arena.toolOutroGravador;
+  switch (entry.outcome) {
+    case "written":
+      return t.arena.toolGravado;
+    case "pending_confirmation":
+      return t.arena.toolPendente;
+    case "already_committed":
+      return t.arena.toolJaGravado;
+    case "already_pending":
+      return t.arena.toolJaPendente;
+    case "dry_run":
+      return t.arena.toolSimulado;
+    case "rejected":
+      return t.arena.toolRejeitado;
+    case "skipped":
+      return t.arena.toolIgnorado;
+    case "failed":
+      return t.arena.toolFalhou;
+    default:
+      return entry.hasResult ? t.arena.toolConcluido : t.arena.toolEmExecucao;
+  }
+}
+
+function Trace({ entry, t }: { entry: TraceEntry; t: Dicionario }) {
   /*
     `in` SÓ VALE SOBRE OBJETO, e o resultado de ferramenta nem sempre é um.
 
@@ -171,22 +232,9 @@ function Trace({ entry }: { entry: TraceEntry }) {
     uma ferramenta de texto na Arena — só apareceu quando as fotos passaram a
     chegar na conversa e alguém finalmente pediu o catálogo.
   */
-  const payload: unknown = entry.payload;
-  const erroDaFerramenta =
-    entry.kind === "result" &&
-    typeof payload === "object" &&
-    payload !== null &&
-    "error" in payload
-      ? String((payload as { error: unknown }).error)
-      : null;
+  const erroDaFerramenta = erroDoResultado(entry);
   const isError = erroDaFerramenta !== null;
-  const arrow = entry.kind === "call" ? "→" : isError ? "✕" : "←";
-  const label =
-    entry.kind === "call"
-      ? `called ${entry.tool}`
-      : isError
-        ? `${entry.tool} — ${erroDaFerramenta}`
-        : `${entry.tool} replied`;
+  const argumentos = argumentosVisiveis(entry);
 
   return (
     <div
@@ -199,20 +247,76 @@ function Trace({ entry }: { entry: TraceEntry }) {
           isError ? "text-red-700 dark:text-red-300" : "text-secondary"
         }`}
       >
-        <span
-          className={`flex-none font-bold ${isError ? "" : "text-[color:var(--m)]"}`}
-          aria-hidden="true"
-        >
-          {arrow}
+        <span className="min-w-0 flex-1 truncate font-semibold text-primary">
+          {entry.tool}
         </span>
-        <span className="flex-none">{label}</span>
-        <code className="min-w-0 flex-1 truncate text-right text-tertiary">
-          {summarize(entry.payload)}
-        </code>
+        <span className="flex-none text-right text-tertiary">
+          {statusDaTool(entry, t)}
+        </span>
       </div>
-      <pre className="overflow-x-auto px-4 pb-4 font-mono text-xs leading-relaxed text-secondary">
-        {JSON.stringify(entry.payload, null, 2)}
-      </pre>
+
+      <details className="border-t border-subtle px-4 py-2.5">
+        <summary className="trace-summary cursor-pointer text-xs font-medium text-secondary">
+          {t.arena.toolArgumentos} · {summarize(argumentos)}
+        </summary>
+        <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-secondary">
+          {JSON.stringify(argumentos, null, 2)}
+        </pre>
+      </details>
+
+      {entry.hasResult && (
+        <details className="border-t border-subtle px-4 py-2.5">
+          <summary className="trace-summary cursor-pointer text-xs font-medium text-secondary">
+            {t.arena.toolResultado} · {summarize(entry.result)}
+          </summary>
+          <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-secondary">
+            {JSON.stringify(entry.result, null, 2)}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function StatusDoLead({
+  entry,
+  podeConfirmar,
+  onConfirm,
+  t,
+}: {
+  entry: TraceEntry;
+  podeConfirmar: boolean;
+  onConfirm: (traceId: string, proposalId: string) => void;
+  t: Dicionario;
+}) {
+  const pendente =
+    entry.outcome === "pending_confirmation" && Boolean(entry.proposalId);
+  return (
+    <div
+      aria-live="polite"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-default bg-card px-3 py-2.5 text-xs shadow-sm"
+    >
+      <span className="font-semibold text-primary">{t.arena.leadTitulo}</span>
+      <span className="min-w-0 flex-1 text-secondary">
+        {statusDaTool(entry, t)}
+      </span>
+      {pendente && podeConfirmar && entry.proposalId && (
+        <button
+          type="button"
+          disabled={entry.confirming}
+          onClick={() => onConfirm(entry.id, entry.proposalId!)}
+          className="min-h-9 rounded-lg bg-action px-3 font-semibold text-action-fg transition-opacity duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {entry.confirming
+            ? t.arena.toolConfirmando
+            : t.arena.toolConfirmarEscrita}
+        </button>
+      )}
+      {entry.confirmationError && (
+        <p role="alert" className="w-full text-invalid-fg">
+          {entry.confirmationError}
+        </p>
+      )}
     </div>
   );
 }
@@ -221,10 +325,16 @@ function AnswerView({
   answer,
   best,
   t,
+  modelKey,
+  writer,
+  onConfirm,
 }: {
   answer: Answer;
   best: boolean;
   t: Dicionario;
+  modelKey: string;
+  writer: string | null;
+  onConfirm: (traceId: string, proposalId: string) => void;
 }) {
   /*
     As imagens saem do RESULTADO das ferramentas desta resposta.
@@ -248,8 +358,8 @@ function AnswerView({
     acervo.
   */
   const resultados = answer.trace
-    .filter((e) => e.kind === "result")
-    .map((e) => e.payload);
+    .filter((e) => e.hasResult)
+    .map((e) => e.result);
   const digests = answer.assets ?? digestsDeResultados(resultados);
   const descritos = new Set(
     midiasDeResultados(resultados).midias.flatMap((midia) =>
@@ -263,14 +373,25 @@ function AnswerView({
       <RespostaFormatada texto={answer.text} streaming={answer.streaming} />
       <ResultadosDeFerramentas resultados={resultados} />
       <MidiasDaResposta digests={digestsSemDescricao} />
+      {answer.trace
+        .filter((entry) => entry.tool === "update_lead_data")
+        .map((entry) => (
+          <StatusDoLead
+            key={entry.id}
+            entry={entry}
+            podeConfirmar={(entry.writer ?? writer) === modelKey}
+            onConfirm={onConfirm}
+            t={t}
+          />
+        ))}
       {answer.trace.length > 0 && (
         <details className="group rounded-lg bg-sunken">
           <summary className="trace-summary cursor-pointer select-none px-4 py-3 text-xs font-medium text-secondary transition-colors duration-200 hover:bg-pressed">
-            {t.midias.rastroTecnico}
+            {t.midias.rastroTecnico} · {answer.trace.length}
           </summary>
           <div className="space-y-2 border-t border-subtle p-2">
-            {answer.trace.map((entry, i) => (
-              <Trace key={i} entry={entry} />
+            {answer.trace.map((entry) => (
+              <Trace key={entry.id} entry={entry} t={t} />
             ))}
           </div>
         </details>
@@ -292,10 +413,14 @@ function ExchangeView({
   exchange,
   models,
   t,
+  writer,
+  onConfirm,
 }: {
   exchange: Exchange;
   models: ModelInfo[];
   t: Dicionario;
+  writer: string | null;
+  onConfirm: (model: string, traceId: string, proposalId: string) => void;
 }) {
   // Marca a coluna mais rapida, mas so quando as duas ja concluiram.
   const rates = models
@@ -348,7 +473,16 @@ function ExchangeView({
               </div>
 
               {answer ? (
-                <AnswerView answer={answer} best={best} t={t} />
+                <AnswerView
+                  answer={answer}
+                  best={best}
+                  t={t}
+                  modelKey={m.key}
+                  writer={writer}
+                  onConfirm={(traceId, proposalId) =>
+                    onConfirm(m.key, traceId, proposalId)
+                  }
+                />
               ) : (
                 <p className="m-0 text-sm italic text-tertiary">
                   {t.arena.naoParticipouTurno}
@@ -366,10 +500,14 @@ export function Arena({
   models,
   exchanges,
   busy,
+  writer,
+  onConfirm,
 }: {
   models: ModelInfo[];
   exchanges: Exchange[];
   busy: boolean;
+  writer: string | null;
+  onConfirm: (model: string, traceId: string, proposalId: string) => void;
 }) {
   const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -428,7 +566,14 @@ export function Arena({
       ) : (
         <div className="flex flex-col">
           {exchanges.map((x) => (
-            <ExchangeView key={x.id} exchange={x} models={models} t={t} />
+            <ExchangeView
+              key={x.id}
+              exchange={x}
+              models={models}
+              t={t}
+              writer={writer}
+              onConfirm={onConfirm}
+            />
           ))}
         </div>
       )}

@@ -29,6 +29,10 @@ from delphi_app.runtime.base import (
 #: terceira na tabela de provedores, e nenhuma lia a variavel de ambiente.
 DEFAULT_BASE_URL = ollama_host()
 KEEP_ALIVE = "30m"
+# Limites finitos por operacao. O `read` e um timeout de inatividade entre
+# chunks, nao um teto para toda a geracao: respostas longas continuam enquanto
+# o Ollama estiver enviando dados, mas uma conexao travada nao prende a Arena.
+OLLAMA_TIMEOUT = httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=10.0)
 
 
 class OllamaUnavailable(RuntimeError):
@@ -70,7 +74,10 @@ class OllamaRuntime:
 
         loop = asyncio.get_running_loop()
         if self._client is None or self._loop is not loop:
-            self._client = httpx.AsyncClient(base_url=self._base_url, timeout=None)
+            self._client = httpx.AsyncClient(
+                base_url=self._base_url,
+                timeout=OLLAMA_TIMEOUT,
+            )
             self._loop = loop
         return self._client
 
@@ -237,6 +244,7 @@ class OllamaRuntime:
                             model_key=spec.key,
                             tool_name=fn.get("name", "<sem-nome>"),
                             arguments=_parse_arguments(fn.get("arguments")),
+                            call_id=call.get("id"),
                         )
 
                     content = message.get("content")

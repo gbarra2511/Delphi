@@ -294,7 +294,8 @@ preparados.
 
 Se quiser demonstrar ferramentas, use o cenário **Busca de imóveis com fotos**
 (`search_properties`) ou **Detalhes e fotos reais** (`get_property_details`),
-que consultam o snapshot `catalogo_imoveis.csv`. O segundo cenário usa o imóvel
+que consultam o snapshot ativo no PostgreSQL, importado de
+`catalogo_imoveis.csv`. O segundo cenário usa o imóvel
 `lugarcerto:10443037547`, com quatro imagens revisadas (sala/cozinha, sala,
 quarto e área de serviço). Preço e disponibilidade devem ser apresentados como
 dados históricos do snapshot, sujeitos a confirmação. Use antes a sonda em
@@ -307,16 +308,23 @@ Ferramentas › Ativos de imagem**, porque é dado consumido pelas tools de míd
 #### Catálogo e imagens usados amanhã
 
 O snapshot completo fica em `catalogo_imoveis.csv`: 656 anúncios continuam
-pesquisáveis. Para a demonstração, seis anúncios de Belo Horizonte têm 24 fotos
+pesquisáveis. Importe (ou substitua) o snapshot ativo com:
+
+```bash
+DELPHI_DATABASE_URL=postgresql://delphi:delphi@localhost:5433/delphi \
+  uv run delphi db import-catalog --csv catalogo_imoveis.csv
+```
+
+Para a demonstração, seis anúncios de Belo Horizonte têm 24 fotos
 baixadas no asset store e classificadas por revisão visual. A ligação é:
 
 `search_properties` → `_merge_key` → `get_property_details` → `medias[].sha256`
 → `/api/assets/{sha256}/bytes` → cartão compartilhado da Arena e do Roteamento.
 
-O importador rejeita pixels de rastreamento e imagens com lado menor que 64 px,
-registra um manifesto com o hash do CSV e do mapa de revisão, e sincroniza em
-`tools.json` apenas ordem, tipo, categoria, MIME e nome do arquivo. O digest dos
-bytes continua vindo do asset store a cada turno.
+O importador de imagens rejeita pixels de rastreamento e imagens com lado menor
+que 64 px, registra um manifesto com o hash do CSV e do mapa de revisão e grava
+os bytes no asset store. O catálogo PostgreSQL mantém os filtros estruturados e
+a associação por digest; nenhum modelo recebe os bytes nem precisa inventar URL.
 
 Para refazer exatamente o lote curado desta máquina:
 

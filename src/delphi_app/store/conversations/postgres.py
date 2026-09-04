@@ -148,7 +148,8 @@ class PgConversationStore:
             respostas = await cur.fetchall()
 
             cur = await conn.execute(
-                "SELECT tc.answer_id, tc.ordinal, tc.tool, tc.arguments, tc.result "
+                "SELECT tc.answer_id, tc.ordinal, tc.tool, tc.arguments, tc.result, "
+                "tc.call_id "
                 "FROM tool_call tc JOIN answer a ON a.id = tc.answer_id "
                 "WHERE a.turn_id = ANY(%s) ORDER BY tc.answer_id, tc.ordinal",
                 (ids,),
@@ -171,6 +172,7 @@ class PgConversationStore:
                     "tool": chamada["tool"],
                     "arguments": chamada["arguments"],
                     "result": chamada["result"],
+                    "call_id": chamada["call_id"],
                 }
             )
 
@@ -358,7 +360,7 @@ class PgConversationStore:
                 for indice, chamada in enumerate(bruta.get("tool_calls") or [], 1):
                     await conn.execute(
                         "INSERT INTO tool_call (answer_id, ordinal, tool, arguments, "
-                        "result) VALUES (%s, %s, %s, %s, %s)",
+                        "result, call_id) VALUES (%s, %s, %s, %s, %s, %s)",
                         (
                             resposta_id,
                             chamada.get("ordinal", indice),
@@ -369,6 +371,7 @@ class PgConversationStore:
                                 if chamada.get("result") is not None
                                 else None
                             ),
+                            chamada.get("call_id"),
                         ),
                     )
 

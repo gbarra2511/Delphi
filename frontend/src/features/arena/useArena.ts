@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { streamChat, type ChatMessage, type Timings } from "./api";
+import {
+  confirmLeadProposal,
+  streamChat,
+  type ChatMessage,
+  type Timings,
+  type ToolPolicy,
+} from "./api";
 import {
   conversaParaRetomar,
   medicoesGravadas,
@@ -8,21 +14,21 @@ import {
 } from "../../shared/lib/conversas";
 
 export type TraceEntry = {
-  kind: "call" | "result";
+  /** Identidade local estável, inclusive para eventos legados sem call_id. */
+  id: string;
+  callId?: string;
   tool: string;
-  /**
-   * `unknown`, e o tipo anterior era uma MENTIRA que já custou a tela.
-   *
-   * Era `Record<string, unknown>`, e resultado de ferramenta nem sempre é
-   * objeto: `discoverAvailableMedias` devolve TEXTO, porque é assim que o
-   * dataset real responde. O tipo prometia objeto, o componente `Trace`
-   * escreveu `"error" in payload`, e `in` sobre string levanta `TypeError` — o
-   * `ErrorBoundary` trocava a Arena inteira por uma tela de erro. `Trace` já
-   * tinha sido consertado para tratar `unknown`; o tipo é que continuava
-   * afirmando o contrário, e um turno retomado do disco teria precisado de um
-   * `as` para entrar aqui — um `as` que reintroduz a promessa.
-   */
-  payload: unknown;
+  arguments: Record<string, unknown>;
+  /** Resultado pode ser objeto ou texto; `hasResult` distingue ausência. */
+  hasResult: boolean;
+  result?: unknown;
+  outcome?: string;
+  proposalId?: string;
+  leadContextId?: string;
+  /** Modelo autorizado para confirmar esta proposta neste turno. */
+  writer?: string | null;
+  confirming?: boolean;
+  confirmationError?: string;
 };
 
 export type Answer = {
@@ -55,6 +61,16 @@ const blank = (): Answer => ({ text: "", trace: [], streaming: true });
 
 let counter = 0;
 const nextId = () => `x${++counter}`;
+let traceCounter = 0;
+const nextTraceId = () => `tc${++traceCounter}`;
+
+function campoTexto(value: unknown, campo: string): string | undefined {
+  if (typeof value !== "object" || value === null || !(campo in value)) {
+    return undefined;
+  }
+  const encontrado = (value as Record<string, unknown>)[campo];
+  return typeof encontrado === "string" ? encontrado : undefined;
+}
 
 /**
  * Um turno gravado como o `Exchange` que a Arena desenha.
@@ -64,10 +80,8 @@ const nextId = () => `x${++counter}`;
  * só volta com uma coluna preenchida, e a outra diz "não participou deste turno",
  * que é exatamente o que aconteceu.
  *
- * O rastro volta em DUAS entradas por chamada — a chamada e o resultado —, e não
- * numa só: é a forma que o stream ao vivo produz, e a tela desenha uma linha por
- * entrada. Colapsar as duas aqui faria um turno retomado mostrar metade das
- * linhas de um turno recém-gerado, com a mesma conversa em disco.
+ * O rastro volta em uma entrada pareada por chamada, como no stream ao vivo.
+ * `hasResult` conserva o caso em que o turno morreu entre chamar e receber.
  */
 function exchangeRetomado(gravado: TurnoGravado): Exchange {
   return {
@@ -82,20 +96,28 @@ function exchangeRetomado(gravado: TurnoGravado): Exchange {
         resposta.role,
         {
           text: resposta.text,
-          trace: resposta.tool_calls.flatMap((c): TraceEntry[] => [
-            { kind: "call", tool: c.tool, payload: c.arguments ?? {} },
-            // Chamada sem resultado é o turno que morreu no meio. Inventar uma
-            // linha de resultado vazia diria que a ferramenta respondeu.
-            ...(c.result === null
-              ? []
-              : [
-                  {
-                    kind: "result" as const,
-                    tool: c.tool,
-                    payload: c.result,
-                  },
-                ]),
-          ]),
+          trace: resposta.tool_calls.map((c): TraceEntry => ({
+            id: `stored-${gravado.ordinal}-${c.ordinal}`,
+            callId: c.call_id ?? undefined,
+            tool: c.tool,
+            arguments: c.arguments ?? {},
+            // No contrato persistido, null significa que o turno morreu entre
+            // a chamada e o resultado.
+            hasResult: c.result !== null,
+            result: c.result === null ? undefined : c.result,
+            outcome: c.outcome ?? campoTexto(c.result, "status") ?? undefined,
+            proposalId:
+              c.proposal_id ?? campoTexto(c.result, "proposal_id") ?? undefined,
+            leadContextId:
+              c.lead_context_id ??
+              campoTexto(c.result, "lead_context_id") ??
+              undefined,
+            writer:
+              (c.outcome ?? campoTexto(c.result, "status")) ===
+              "pending_confirmation"
+                ? resposta.role
+                : undefined,
+          })),
           timings: medicoesGravadas(resposta.timings),
           /*
            * O ERRO GRAVADO APARECE, e a decisão é sobre honestidade.
@@ -113,6 +135,20 @@ function exchangeRetomado(gravado: TurnoGravado): Exchange {
       ])
     ),
   };
+}
+
+function leadContextRetomado(turnos: TurnoGravado[]): string | null {
+  for (const turno of turnos.slice().reverse()) {
+    for (const resposta of turno.answers.slice().reverse()) {
+      for (const chamada of resposta.tool_calls.slice().reverse()) {
+        const id =
+          chamada.lead_context_id ??
+          campoTexto(chamada.result, "lead_context_id");
+        if (id) return id;
+      }
+    }
+  }
+  return null;
 }
 
 export function useArena() {
@@ -137,6 +173,18 @@ export function useArena() {
    * segundo turno sairia com o valor de antes, que é `null`.
    */
   const conversaId = useRef<string | null>(null);
+  /** Identidade opaca do lead, criada e controlada somente pelo servidor. */
+  const leadContextId = useRef<string | null>(null);
+  const effectivePolicyRef = useRef<{
+    writeMode: ToolPolicy["write_mode"];
+    writer: string | null;
+    databaseAvailable: boolean | null;
+  }>({ writeMode: "dry_run", writer: null, databaseAvailable: null });
+  const [effectivePolicy, setEffectivePolicy] = useState<{
+    writeMode: ToolPolicy["write_mode"];
+    writer: string | null;
+    databaseAvailable: boolean;
+  } | null>(null);
 
   /**
    * A conversa gravada mais recente, buscada na montagem e OFERECIDA.
@@ -172,6 +220,7 @@ export function useArena() {
     if (retomada.estado !== "pronta") return;
     setExchanges(retomada.turnos.map(exchangeRetomado));
     conversaId.current = retomada.conversa.id;
+    leadContextId.current = leadContextRetomado(retomada.turnos);
     setError(null);
     setAviso(null);
     // O convite cumpriu o papel; mantê-lo faria a tela oferecer retomar o que
@@ -187,6 +236,13 @@ export function useArena() {
     // turnos seguintes caírem na conversa antiga, e a tela de Conversations
     // mostraria duas conversas coladas numa só.
     conversaId.current = null;
+    leadContextId.current = null;
+    effectivePolicyRef.current = {
+      writeMode: "dry_run",
+      writer: null,
+      databaseAvailable: null,
+    };
+    setEffectivePolicy(null);
     /*
      * E O CONVITE NÃO VOLTA.
      *
@@ -217,7 +273,8 @@ export function useArena() {
     async (
       message: string,
       targets: string[],
-      presetHistory?: ChatMessage[]
+      presetHistory?: ChatMessage[],
+      toolPolicy: ToolPolicy = { write_mode: "dry_run", writer: null }
     ) => {
       if (busy || !message.trim() || targets.length === 0) return;
 
@@ -265,6 +322,11 @@ export function useArena() {
 
       // Uma seed, enviada aos dois: torna a comparacao reproduzivel.
       const seed = Math.floor(Math.random() * 2 ** 31);
+      effectivePolicyRef.current = {
+        writeMode: toolPolicy.write_mode,
+        writer: toolPolicy.writer,
+        databaseAvailable: effectivePolicyRef.current.databaseAvailable,
+      };
 
       try {
         await streamChat(
@@ -274,6 +336,8 @@ export function useArena() {
             history,
             seed,
             conversation_id: conversaId.current,
+            lead_context_id: leadContextId.current,
+            tool_policy: toolPolicy,
           },
           (ev) => {
             switch (ev.type) {
@@ -285,18 +349,59 @@ export function useArena() {
                   ...a,
                   trace: [
                     ...a.trace,
-                    { kind: "call", tool: ev.tool, payload: ev.arguments },
+                    {
+                      id: nextTraceId(),
+                      callId: ev.call_id ?? undefined,
+                      tool: ev.tool,
+                      arguments: ev.arguments,
+                      hasResult: false,
+                    },
                   ],
                 }));
                 break;
               case "tool_result":
                 patch(ev.model, (a) => ({
                   ...a,
-                  trace: [
-                    ...a.trace,
-                    { kind: "result", tool: ev.tool, payload: ev.result },
-                  ],
+                  trace: (() => {
+                    const copy = a.trace.slice();
+                    // call_id é a identidade canônica. Para runtimes antigos,
+                    // a primeira chamada ainda sem resultado da mesma tool é a
+                    // fila FIFO — chamadas repetidas nunca se sobrescrevem.
+                    const index = ev.call_id
+                      ? copy.findIndex(
+                          (entry) =>
+                            entry.callId === ev.call_id && !entry.hasResult
+                        )
+                      : copy.findIndex(
+                          (entry) => entry.tool === ev.tool && !entry.hasResult
+                        );
+                    const previous =
+                      index >= 0
+                        ? copy[index]
+                        : {
+                            id: nextTraceId(),
+                            tool: ev.tool,
+                            arguments: {},
+                            hasResult: false,
+                          };
+                    const paired: TraceEntry = {
+                      ...previous,
+                      callId: ev.call_id ?? previous.callId,
+                      hasResult: true,
+                      result: ev.result,
+                      outcome: ev.outcome ?? undefined,
+                      proposalId: ev.proposal_id ?? undefined,
+                      leadContextId: ev.lead_context_id ?? undefined,
+                      writer: effectivePolicyRef.current.writer,
+                    };
+                    if (index >= 0) copy[index] = paired;
+                    else copy.push(paired);
+                    return copy;
+                  })(),
                 }));
+                if (ev.lead_context_id) {
+                  leadContextId.current = ev.lead_context_id;
+                }
                 break;
               case "done":
                 patch(ev.model, (a) => ({
@@ -314,6 +419,21 @@ export function useArena() {
                 break;
               case "conversation":
                 conversaId.current = ev.id;
+                break;
+              case "lead_context":
+                leadContextId.current = ev.id;
+                break;
+              case "tool_policy":
+                effectivePolicyRef.current = {
+                  writeMode: ev.write_mode,
+                  writer: ev.writer,
+                  databaseAvailable: ev.database_available,
+                };
+                setEffectivePolicy({
+                  writeMode: ev.write_mode,
+                  writer: ev.writer,
+                  databaseAvailable: ev.database_available,
+                });
                 break;
               case "storage":
                 setAviso(ev.message);
@@ -341,6 +461,38 @@ export function useArena() {
     [busy, exchanges, patch]
   );
 
+  const confirmProposal = useCallback(
+    async (model: string, traceId: string, proposalId: string) => {
+      const update = (changes: Partial<TraceEntry>) =>
+        patch(model, (answer) => ({
+          ...answer,
+          trace: answer.trace.map((entry) =>
+            entry.id === traceId ? { ...entry, ...changes } : entry
+          ),
+        }));
+
+      update({ confirming: true, confirmationError: undefined });
+      try {
+        const result = await confirmLeadProposal(proposalId);
+        leadContextId.current = result.lead_context_id;
+        update({
+          confirming: false,
+          hasResult: true,
+          result,
+          outcome: "written",
+          leadContextId: result.lead_context_id,
+        });
+      } catch (cause) {
+        update({
+          confirming: false,
+          confirmationError:
+            cause instanceof Error ? cause.message : String(cause),
+        });
+      }
+    },
+    [patch]
+  );
+
   return {
     exchanges,
     busy,
@@ -351,5 +503,7 @@ export function useArena() {
     setError,
     retomada,
     retomar,
+    effectivePolicy,
+    confirmProposal,
   };
 }

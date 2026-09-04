@@ -105,6 +105,47 @@ def test_registry_round_trips_through_disk(tmp_path: Path):
     assert loaded.is_enabled(SEED_TOOLS[0].name) is False
 
 
+def test_registry_round_trips_executable_metadata(tmp_path: Path):
+    path = tmp_path / "tools.json"
+    reg = ToolRegistry()
+    reg.upsert(
+        ToolDefinition(
+            name="catalog_search",
+            description="Search",
+            parameters={},
+            mock_result={},
+            requires_catalog=True,
+            catalog_operation="search",
+            operation="search",
+            requires_database=True,
+        )
+    )
+    reg.save(path)
+
+    loaded = ToolRegistry.load(path).get("catalog_search")
+    assert loaded.requires_catalog is True
+    assert loaded.requires_database is True
+    assert loaded.executable_operation == "search"
+
+
+def test_catalog_tool_is_hidden_only_when_catalog_is_unavailable():
+    reg = ToolRegistry()
+    reg.upsert(
+        ToolDefinition(
+            name="catalog_search",
+            description="Search",
+            parameters={},
+            mock_result={},
+            requires_catalog=True,
+        )
+    )
+
+    unavailable = {s["function"]["name"] for s in reg.active_schemas(catalog_ready=False)}
+    available = {s["function"]["name"] for s in reg.active_schemas(catalog_ready=True)}
+    assert "catalog_search" not in unavailable
+    assert "catalog_search" in available
+
+
 def test_load_missing_file_returns_seeded_registry(tmp_path: Path):
     reg = ToolRegistry.load(tmp_path / "nao_existe.json")
     assert len(reg.list()) == len(SEED_TOOLS)
