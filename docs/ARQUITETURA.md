@@ -247,6 +247,23 @@ modelo pede tool          ToolRegistry.execute(name, args) -> dict | str
       └──► answer_asset (Postgres): a trilha de auditoria
 ```
 
+Ferramentas com `side_effect: write` atravessam uma fronteira adicional:
+
+```
+dois modelos propõem ──► ToolExecutionRouter (política do turno)
+                              │
+              dry_run ◄───────┼───────► não-gravador (dry-run)
+                              │
+                              └───────► gravador
+                                          ├─ confirm   → proposta opaca
+                                          └─ automatic → PgLeadRepository
+```
+
+O mesmo schema vai para as duas colunas e todas as chamadas chegam ao SSE. A
+política decide efeito, não visibilidade. `turn_id + operation` é único no
+banco, portanto retry ou segunda chamada não escolhe um novo vencedor por
+latência. O id do lead é contexto opaco do servidor, nunca campo da tool.
+
 **O formato de fio é byte a byte imutável.** Os modelos foram fine-tunados lendo
 `- T: {tipo}, O: {ordem}, C: {categoria};` — trocar a **fonte** dos dados é
 permitido, trocar o **formato** mediria a capacidade deles de ler formato novo.

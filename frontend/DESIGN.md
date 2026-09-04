@@ -225,3 +225,6 @@ Beyond the ones in the design system's table, these are Delphi's own:
 | A layout class travelling as a prop (`rail`) | `PageContainer` |
 | `text-gray-500` as a "warning" colour | amber has meaning; grey is the absence of state |
 | A class naming the CSS variable (`bg-surface-inverse`) | the axis is already in the prefix: `bg-inverse` |
+| Hiding a non-authorized tool call | show both calls; label the outcome as simulated, pending, or written |
+| Colour alone for write status | plain-language status beside the tool name; operational success stays achromatic |
+| Every write option visible all the time | one compact policy control, with writer selection disclosed only outside dry-run |

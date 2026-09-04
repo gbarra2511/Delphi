@@ -524,9 +524,17 @@ Conversa       { id, kind, created_at, updated_at, title, profile, archived_at, 
 TurnoGravado   { ordinal, created_at, question, route, delivered_by, seed, answers }
 RespostaGravada{ role, text, model, timings, error, tool_calls, assets }
 Ativo          { sha256, media_type, bytes, width, height, created_at, source }
+Lead           { id opaco, name?, email?, phone_number?, product_id?, version }
+PropostaDeLead { id opaco, lead_context_id, turn_id, patch, status }
 ```
 
 `kind` ∈ `{arena, relay}`.
+
+`Lead` existe apenas no backend PostgreSQL e nasce de uma ferramenta com efeito
+de escrita. Seu id pertence ao servidor e nunca é argumento do modelo.
+`PropostaDeLead` é a fronteira do modo com confirmação: guarda exatamente o
+patch já validado, para que confirmar não aceite valores diferentes dos que a
+Arena mostrou. Um turno aceita no máximo uma proposta ou escrita por operação.
 
 ### 7.4 Ativos: endereçados por conteúdo
 

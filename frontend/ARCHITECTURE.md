@@ -326,6 +326,13 @@ they do not have a "result", they have a sequence. They live next to the feature
 that consumes them, with one callback per event, and the screen accumulates. See
 `features/arena/useArena.ts` and `features/relay/useRelay.ts`.
 
+Tool calls and results are paired by the server's `call_id`, never by tool name
+or arrival order. Two models may call the same write tool in one Arena turn:
+both calls stay in their model columns, while the turn policy authorizes only
+the selected writer. `dry_run`, `confirm`, and `automatic` are request state;
+the default is `dry_run`. Confirmation commits the opaque proposal already
+shown in the trace, rather than accepting editable arguments a second time.
+
 **The history is read from a ref, not from state.** The relay used to derive it
 inside a `setTurnos` updater — and a React updater does not run when you call
 it, it runs at render, so the request left with the *previous* value. The model
@@ -791,6 +798,15 @@ summary is short:
   score was on screen and the model's identity was not.
 - No information by colour alone. See the epistemic-state section of
   `DESIGN.md`: colour **accompanies** a label, it never replaces one.
+
+### Floating controls anchor to the page rail
+
+The Arena write-policy panel is positioned by its control bar, not by the
+trigger button. Anchoring a `22rem` panel with `right: 0` to a trigger near the
+left edge made the panel cross the work surface and disappear underneath the
+sidebar at intermediate widths. The bar is the containing block; the panel
+starts on the same responsive rail as the page and, below `sm`, uses both page
+gutters so it cannot leave the viewport.
 
 ### The navigation drawer is a dialog
 
