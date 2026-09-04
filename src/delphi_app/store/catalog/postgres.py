@@ -208,6 +208,23 @@ class PgCatalogRepository:
             for identifier in ids
         }
 
+    async def cities(self) -> list[dict]:
+        """Cidades do snapshot ativo, com a contagem por finalidade."""
+        sql = """
+            WITH active_snapshot AS (
+                SELECT id FROM catalog_snapshots WHERE status = 'active'
+            )
+            SELECT p.city, p.state, p.transaction_type AS purpose, COUNT(*) AS total
+              FROM catalog_properties p
+              JOIN active_snapshot s ON s.id = p.snapshot_id
+             GROUP BY p.city, p.state, p.transaction_type
+             ORDER BY total DESC, p.city ASC
+        """
+        async with self._db.connection() as conn:
+            cursor = await conn.execute(sql)
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+
     async def import_snapshot(self, parsed: ParsedCatalog, *, csv_path: Path) -> ImportReport:
         """Registra proveniência e promove o conteúdo completo atomicamente."""
         resolved_path = str(Path(csv_path).resolve())

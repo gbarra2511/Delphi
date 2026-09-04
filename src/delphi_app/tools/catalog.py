@@ -7,7 +7,11 @@ from decimal import Decimal
 
 from delphi_app.store.catalog.models import PropertyDetail, PropertyResult, SearchFilters
 
-__all__ = ["PropertyDetailsExecutor", "PropertySearchExecutor"]
+__all__ = [
+    "AvailableCitiesExecutor",
+    "PropertyDetailsExecutor",
+    "PropertySearchExecutor",
+]
 
 
 def _number(value: Decimal | int | float | None) -> int | float | None:
@@ -158,3 +162,52 @@ class PropertyDetailsExecutor:
                 "property_id": identifier,
             }
         return _detail(found)
+
+
+class AvailableCitiesExecutor:
+    """Responde "quais cidades voces tem?" — a pergunta que abre toda demo.
+
+    Sem ela, `search_properties` exige `city` + `purpose` e a pergunta nao tem
+    resposta possivel: o modelo inventa uma lista de capitais. Aconteceu na
+    frente do time.
+
+    Devolve venda e locacao separados porque "tem imovel em Manaus" e verdade
+    para aluguel e mentira para venda, e um total unico esconderia isso.
+    """
+
+    def __init__(self, repository) -> None:
+        self._repository = repository
+
+    async def run(self, arguments: dict) -> dict:
+        try:
+            linhas = await self._repository.cities()
+        except Exception:  # noqa: BLE001 - fronteira de capability
+            return {
+                "error": "catalog_unavailable",
+                "message": "Property catalog is temporarily unavailable.",
+            }
+
+        agregado: dict[tuple[str, str], dict] = {}
+        for linha in linhas or []:
+            if not isinstance(linha, dict):
+                continue
+            cidade = (linha.get("city") or "").strip()
+            uf = (linha.get("state") or "").strip()
+            if not cidade:
+                continue
+            item = agregado.setdefault(
+                (cidade, uf),
+                {"city": cidade, "state": uf, "sale": 0, "rent": 0, "total": 0},
+            )
+            quantidade = linha.get("total")
+            if not isinstance(quantidade, int) or isinstance(quantidade, bool):
+                continue
+            finalidade = (linha.get("purpose") or "").strip()
+            if finalidade in {"sale", "rent"}:
+                item[finalidade] += quantidade
+            item["total"] += quantidade
+
+        cidades = sorted(
+            agregado.values(), key=lambda item: (-item["total"], item["city"])
+        )
+        return {"cities": cidades}
