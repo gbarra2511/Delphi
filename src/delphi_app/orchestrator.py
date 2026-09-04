@@ -12,6 +12,7 @@ from delphi_app.config import AppConfig, GenerationParams, ModelSpec
 from delphi_app.conversation_intent import (
     CONSULTANT_WORKFLOW,
     explicit_search_state,
+    handoff_arguments,
     render_conversation_state,
     should_search_properties,
 )
@@ -198,6 +199,83 @@ class Orchestrator:
                 if schema.get("function", {}).get("name") != "search_properties"
             ]
             tools = remaining or None
+
+        # Um encaminhamento é uma ação operacional, não uma frase de cortesia.
+        # Modelos pequenos às vezes dizem que encaminharam sem emitir a chamada.
+        # Quando TODOS os contextos resolvem o imóvel sem ambiguidade, fazemos a
+        # mesma chamada para cada candidato e deixamos que eles comparem como
+        # comunicam o mesmo resultado real.
+        handoff_by_model = {
+            spec.key: handoff_arguments(
+                message, (catalog_context_by_model or {}).get(spec.key)
+            )
+            for spec in specs
+        }
+        handoff_available = any(
+            schema.get("function", {}).get("name") == "handoff_to_broker"
+            for schema in tools or []
+        )
+        auto_handoff = handoff_available and all(handoff_by_model.values())
+        if auto_handoff:
+            for spec in specs:
+                arguments = dict(handoff_by_model[spec.key] or {})
+                model_history = (history_by_model or {}).get(spec.key, history)
+                user_messages = [
+                    str(item.get("content") or "")
+                    for item in [*model_history, {"role": "user", "content": message}]
+                    if item.get("role") == "user"
+                ]
+                call_id = f"delphi-handoff-{spec.key}-{seed}"
+                yield ToolCallEvent(
+                    model_key=spec.key,
+                    tool_name="handoff_to_broker",
+                    arguments=arguments,
+                    call_id=call_id,
+                )
+                result = await self._router.execute(
+                    "handoff_to_broker",
+                    arguments,
+                    context=(execution_contexts or {}).get(spec.key),
+                    user_messages=user_messages,
+                )
+                yield ToolResultEvent(
+                    model_key=spec.key,
+                    tool_name="handoff_to_broker",
+                    result=result,
+                    call_id=call_id,
+                )
+                messages_by_model[spec.key].extend(
+                    [
+                        {
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": [
+                                {
+                                    "id": call_id,
+                                    "function": {
+                                        "name": "handoff_to_broker",
+                                        "arguments": arguments,
+                                    },
+                                }
+                            ],
+                        },
+                        {
+                            "role": "tool",
+                            "content": (
+                                result
+                                if isinstance(result, str)
+                                else json.dumps(result, ensure_ascii=False)
+                            ),
+                            "name": "handoff_to_broker",
+                            "tool_call_id": call_id,
+                        },
+                    ]
+                )
+            tools = [
+                schema
+                for schema in tools or []
+                if schema.get("function", {}).get("name") != "handoff_to_broker"
+            ] or None
 
         if len(specs) == 1:
             try:

@@ -223,7 +223,7 @@ export function RelayPage() {
           A conta agora existe uma vez só, embaixo da conversa, onde ela é uma
           frase em vez de uma sigla. Ver `Resumo`.
         */}
-        <span className="ml-auto flex items-center gap-3">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {/*
             OS DOIS VIZINHOS DESTA TELA, na linha de controle e em voz baixa.
 
@@ -340,6 +340,7 @@ export function RelayPage() {
         ) : turnos.length === 0 ? (
           <Abertura
             pronto={pronto}
+            momento={momento}
             retomada={retomada}
             aoRetomar={() => {
               /*
@@ -598,10 +599,12 @@ function Resumo({
  */
 function Abertura({
   pronto,
+  momento,
   retomada,
   aoRetomar,
 }: {
   pronto: RelayStatus | null;
+  momento: Momento;
   /**
    * A conversa gravada que se pode retomar, se houver.
    *
@@ -657,13 +660,17 @@ function Abertura({
               chave: "local",
               papel: t.relay.papelLocal,
               nome: pronto.local_label ?? AUSENTE,
-              nota: t.relay.notaLocal,
+              nota:
+                momento === "antes"
+                  ? t.relay.notaLocalAntes
+                  : t.relay.notaLocal,
             },
             {
               chave: "judge",
               papel: t.relay.papelJuiz,
               nome: pronto.judge.model ?? AUSENTE,
-              nota: t.relay.notaJuiz,
+              nota:
+                momento === "antes" ? t.relay.notaJuizAntes : t.relay.notaJuiz,
             },
             {
               chave: "remote",

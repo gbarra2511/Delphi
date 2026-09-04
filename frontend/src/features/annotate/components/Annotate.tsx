@@ -421,7 +421,11 @@ export function Annotate({
                   loading={a.saving}
                   icon={a.saving ? undefined : <CheckCircleIcon size={16} />}
                 >
-                  {a.saving ? t.label.salvando : t.label.proximoPar}
+                  {a.saving
+                    ? t.label.salvando
+                    : a.completed + 1 >= a.total
+                      ? t.label.concluir
+                      : t.label.proximoPar}
                 </ActionButton>
               </div>
             </div>

@@ -5,6 +5,7 @@ import {
   type Confidence,
   type ScreenWinner,
 } from "./api";
+import { useT } from "../../shared/i18n";
 
 /**
  * Estado de uma sessão de anotação.
@@ -15,6 +16,7 @@ import {
  * mede inércia, não opinião.
  */
 export function useAnnotation(runId: string, annotator: string) {
+  const t = useT();
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [completed, setCompleted] = useState(0);
   const [total, setTotal] = useState(0);
@@ -53,13 +55,11 @@ export function useAnnotation(runId: string, annotator: string) {
       }
       limparRascunho();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Failed to load the next pair."
-      );
+      setError(e instanceof Error ? e.message : t.label.falhaCarregar);
     } finally {
       setLoading(false);
     }
-  }, [runId, annotator, limparRascunho]);
+  }, [runId, annotator, limparRascunho, t.label.falhaCarregar]);
 
   useEffect(() => {
     void carregar();
@@ -93,13 +93,20 @@ export function useAnnotation(runId: string, annotator: string) {
       });
       await carregar();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Falha ao gravar. Nada foi perdido."
-      );
+      setError(e instanceof Error ? e.message : t.label.falhaSalvar);
     } finally {
       setSaving(false);
     }
-  }, [assignment, winner, confidence, scores, note, runId, carregar]);
+  }, [
+    assignment,
+    winner,
+    confidence,
+    scores,
+    note,
+    runId,
+    carregar,
+    t.label.falhaSalvar,
+  ]);
 
   return {
     assignment,

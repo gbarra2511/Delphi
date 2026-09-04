@@ -217,7 +217,7 @@ export function ArenaPage() {
             </span>
           </summary>
 
-          <div className="absolute left-4 right-4 top-full z-40 mt-2 space-y-3 rounded-xl border border-default bg-card p-4 shadow-lg sm:left-6 sm:right-auto sm:w-[22rem] lg:left-8">
+          <div className="absolute left-4 right-4 top-full z-40 mt-2 max-h-[min(70vh,32rem)] space-y-3 overflow-y-auto rounded-xl border border-default bg-card p-4 shadow-lg sm:left-6 sm:right-auto sm:w-[22rem] lg:left-8">
             <fieldset className="space-y-1">
               <legend className="mb-1 text-xs font-semibold text-primary">
                 {t.arena.modoDeEscrita}

@@ -340,8 +340,8 @@ export function SalaDoJuri({
         informação viaje por cor ou forma sem rótulo ao lado.
       */}
       <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-2xs text-tertiary">
-        <Item forma="cheio" texto={`A — ${recortar(rotuloA, 18)}`} />
-        <Item forma="vazado" texto={`B — ${recortar(rotuloB, 18)}`} />
+        <Item forma="cheio" texto={`A — ${rotuloA}`} />
+        <Item forma="vazado" texto={`B — ${rotuloB}`} />
         <Item forma="barra" texto={t.juri.empate} />
         {assentos.some((a) => inconsistente(a) === true) && (
           <span className="inline-flex items-center gap-1.5">
@@ -355,6 +355,15 @@ export function SalaDoJuri({
             {t.juri.absteve}
           </span>
         )}
+      </dl>
+
+      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-2xs text-tertiary">
+        {assentos.map((assento) => (
+          <div key={assento.juror} className="inline-flex min-w-0 gap-1.5">
+            <dt className="font-mono text-secondary">{assento.label}</dt>
+            <dd>{assento.family ?? t.juri.familiaDesconhecida}</dd>
+          </div>
+        ))}
       </dl>
 
       {painel && deliberando && (
@@ -436,7 +445,13 @@ function VereditoDoPainel({
 }) {
   const t = useT();
   const nome =
-    v.winner === "a" ? rotuloA : v.winner === "b" ? rotuloB : t.juri.empate;
+    v.winner === "a"
+      ? rotuloA
+      : v.winner === "b"
+        ? rotuloB
+        : v.winner === "empate"
+          ? t.juri.empate
+          : t.juri.semVeredito;
 
   return (
     <div className="space-y-2 border-t border-default pt-3">

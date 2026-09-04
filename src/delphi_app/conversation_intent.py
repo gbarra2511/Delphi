@@ -8,6 +8,7 @@ small model to rediscover both slots from prose.
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -352,3 +353,91 @@ def should_search_properties(history: list[dict], message: str) -> bool:
     return bool(previous_users) and any(
         _mentions(previous_users[-1], word) for word in _SEARCH_WORDS
     )
+
+
+def handoff_arguments(message: str, catalog_context: str | None) -> dict | None:
+    """Resolve um pedido explícito de contato sem inventar o imóvel.
+
+    O contexto do catálogo é produzido pela própria aplicação e contém a
+    posição e o identificador exatos. Usá-lo aqui torna a ação operacional
+    determinística; os modelos continuam livres para explicar o resultado.
+    """
+
+    normalized = _normalized(message)
+    if re.search(r"\b(?:agendar|visitar|visita)\b", normalized):
+        reason = "agendar visita"
+    elif re.search(r"\b(?:negociar|negociacao)\b", normalized):
+        reason = "negociar preço"
+    elif re.search(r"\b(?:proposta)\b", normalized):
+        reason = "fazer proposta"
+    elif re.search(r"\b(?:corretor|atendente|pessoa)\b", normalized):
+        reason = "falar com corretor"
+    else:
+        return None
+
+    if not catalog_context:
+        return None
+    marker = '{"properties":'
+    start = catalog_context.find(marker)
+    if start < 0:
+        return None
+    try:
+        properties = json.loads(catalog_context[start:]).get("properties", [])
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    positions = {
+        item.get("position"): item.get("property_id")
+        for item in properties
+        if isinstance(item, dict)
+        and isinstance(item.get("position"), int)
+        and isinstance(item.get("property_id"), str)
+    }
+
+    property_id = next(
+        (
+            candidate
+            for candidate in positions.values()
+            if candidate.casefold() in message.casefold()
+        ),
+        None,
+    )
+    ordinals = {
+        1: ("primeiro", "primeira", "1"),
+        2: ("segundo", "segunda", "2"),
+        3: ("terceiro", "terceira", "3"),
+        4: ("quarto", "quarta", "4"),
+        5: ("quinto", "quinta", "5"),
+    }
+    if property_id is None:
+        for position, aliases in ordinals.items():
+            if any(_mentions(normalized, alias) for alias in aliases):
+                property_id = positions.get(position)
+                break
+    if property_id is None:
+        focus = re.search(
+            r"The property currently in focus is ([A-Za-z0-9._:/-]+)",
+            catalog_context,
+        )
+        focused_id = focus.group(1).rstrip(".") if focus else None
+        if focused_id in positions.values():
+            property_id = focused_id
+    if property_id is None:
+        return None
+
+    arguments = {"reason": reason, "property_id": property_id}
+    requested_time = re.search(
+        r"\b(?:hoje|amanhã|amanha|segunda(?:-feira)?|terça(?:-feira)?|"
+        r"terca(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|"
+        r"sábado|sabado|domingo)(?:\s+(?:às|as)?\s*\d{1,2}(?::\d{2})?\s*h?)?",
+        message,
+        flags=re.IGNORECASE,
+    )
+    if requested_time is None:
+        requested_time = re.search(
+            r"\b(?:às|as)\s*\d{1,2}(?::\d{2})?\s*h?\b",
+            message,
+            flags=re.IGNORECASE,
+        )
+    if requested_time is not None:
+        arguments["requested_time"] = requested_time.group(0).strip()
+    return arguments

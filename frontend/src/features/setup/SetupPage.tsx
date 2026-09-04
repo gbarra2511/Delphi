@@ -791,7 +791,7 @@ export function SetupPage() {
         }))
       );
       setSalvo(true);
-      toast.success(`Gravado em ${r.models_yaml}`);
+      toast.success(`${t.onboarding.escritoEm} ${r.models_yaml}`);
       recarregarStatus();
     } catch (e) {
       toast.error((e as Error).message);
