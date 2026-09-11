@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
-import { SpinnerIcon } from "./Icons";
+import { Orbe, type Fundo } from "./Efeitos";
 
 /**
  * Ação sólida, de ombro quadrado.
@@ -42,6 +42,22 @@ const variantClasses = {
   // que o `StatusBadge` e o `ErrorState` usam. A escala crua que estava aqui
   // escrevia o par claro/escuro à mão, então cada lugar podia divergir.
   danger: "text-invalid-fg hover:bg-invalid-bg active:bg-invalid-bg",
+};
+
+/**
+ * Sobre que fundo o orbe do `loading` desenha.
+ *
+ * A ação preta inverte junto com o tema — é quase branca no escuro —, e o azul
+ * é escuro nos dois. Deixar o orbe adivinhar pelo `<html>` desenharia pontos
+ * pretos sobre a ação preta no tema claro.
+ */
+const fundoDaVariante: Record<keyof typeof variantClasses, Fundo> = {
+  primary: "invertido",
+  accent: "escuro",
+  secondary: "pagina",
+  outline: "pagina",
+  ghost: "pagina",
+  danger: "pagina",
 };
 
 /*
@@ -100,7 +116,7 @@ export function ActionButton({
       {...props}
     >
       {loading ? (
-        <SpinnerIcon size={16} className="animate-spin" />
+        <Orbe estado="working" fundo={fundoDaVariante[variant]} />
       ) : icon ? (
         <span className="flex-shrink-0">{icon}</span>
       ) : null}

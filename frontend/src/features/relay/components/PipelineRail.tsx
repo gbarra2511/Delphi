@@ -1,6 +1,7 @@
+import type { OrbState } from "thinking-orbs";
 import type { EstadoEstagio, Estagios } from "../useRelay";
 import type { Momento } from "../api";
-import { SpinnerIcon } from "../../../shared/ui";
+import { Orbe } from "../../../shared/ui";
 import { duracaoMs } from "../../../shared/lib/format";
 import type { Dicionario } from "../../../shared/i18n";
 
@@ -20,6 +21,19 @@ import type { Dicionario } from "../../../shared/i18n";
  * alcançado preenchido. Reusar a forma é o que faz as duas telas parecerem o
  * mesmo instrumento.
  */
+/**
+ * O verbo de cada passo, desenhado pelo orbe enquanto ele corre.
+ *
+ * Três animações diferentes para três trabalhos diferentes: o juiz RESOLVE (as
+ * faixas embaralham e voltam no lugar), o local COMPÕE texto, o remoto é uma
+ * CONEXÃO saindo da máquina. Um spinner igual nos três dizia só "espere".
+ */
+const VERBO: Record<keyof Estagios, OrbState> = {
+  judge: "solving",
+  local: "composing",
+  remote: "connecting",
+};
+
 function rotulo(chave: string, t: Dicionario): string {
   if (chave === "local") return t.relay.papelLocal;
   if (chave === "judge") return t.relay.papelJuiz;
@@ -59,6 +73,7 @@ export function PipelineRail({
               />
             )}
             <Passo
+              chave={chave}
               rótulo={rotulo(chave, t)}
               estado={estado}
               ms={ms[chave]}
@@ -79,11 +94,13 @@ export function PipelineRail({
  * local parecer a de um sistema sem remoto nenhum.
  */
 function Passo({
+  chave,
   rótulo,
   estado,
   ms,
   t,
 }: {
+  chave: keyof Estagios;
   rótulo: string;
   estado: EstadoEstagio;
   ms?: number;
@@ -108,8 +125,9 @@ function Passo({
             : undefined
       }
     >
+      {/* O passo que corre é `bg-action`, que inverte com o tema. */}
       {estado === "correndo" && (
-        <SpinnerIcon size={11} className="flex-none animate-spin" />
+        <Orbe estado={VERBO[chave]} fundo="invertido" className="-my-1" />
       )}
       <span className="mono text-2xs uppercase tracking-wider">{rótulo}</span>
       {/*

@@ -16,13 +16,16 @@ import {
   ConviteDeRetomada,
   Dialogo,
   ErrorState,
+  Feixe,
   IconButton,
   JudgeIcon,
   MessageIcon,
+  Metal,
+  Orbe,
   RAIL,
   SegmentedControl,
   SendIcon,
-  SpinnerIcon,
+  TextoMetalico,
   ToolsIcon,
   TrashIcon,
 } from "../../shared/ui";
@@ -370,7 +373,9 @@ export function ArenaPage() {
           <div className="w-full max-w-xl space-y-6 text-center">
             <div className="space-y-2">
               <h1 className="text-xl font-semibold tracking-tight text-primary">
-                {t.arena.tituloAbertura}
+                <TextoMetalico fonte="var(--type-page-title)">
+                  {t.arena.tituloAbertura}
+                </TextoMetalico>
               </h1>
               <p className="mx-auto max-w-[46ch] text-sm leading-relaxed text-secondary">
                 {controleIdentidade
@@ -422,8 +427,13 @@ export function ArenaPage() {
         <div className={`min-h-0 flex-1 overflow-y-auto py-4 ${RAIL}`}>
           <div className="mx-auto w-full max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-primary">
-                {t.juri.tituloDaSala}
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-primary">
+                {juri.deliberando && (
+                  <Orbe estado="weaving" rotulo={t.juri.deliberando} />
+                )}
+                <TextoMetalico fonte="var(--type-card-title)">
+                  {t.juri.tituloDaSala}
+                </TextoMetalico>
               </h2>
               <div className="flex items-center gap-2">
                 {juri.deliberando && (
@@ -482,14 +492,16 @@ export function ArenaPage() {
           {temPar && (
             <div className={`flex-none pt-3 ${RAIL}`}>
               <div className="mx-auto flex w-full max-w-3xl justify-end">
-                <ActionButton
-                  variant="outline"
-                  size="sm"
-                  icon={<JudgeIcon size={15} />}
-                  onClick={() => setSeletorDeJuriAberto(true)}
-                >
-                  {t.juri.avaliarRespostas}
-                </ActionButton>
+                <Metal>
+                  <ActionButton
+                    variant="outline"
+                    size="sm"
+                    icon={<JudgeIcon size={15} />}
+                    onClick={() => setSeletorDeJuriAberto(true)}
+                  >
+                    {t.juri.avaliarRespostas}
+                  </ActionButton>
+                </Metal>
               </div>
             </div>
           )}
@@ -560,42 +572,57 @@ export function ArenaPage() {
             um, e a caixa desenhava outro por fora — dois retângulos
             concêntricos são ruído, não affordance.
           */}
-          <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
-            <label htmlFor="arena-input" className="sr-only">
-              {t.arena.mensagem}
-            </label>
-            <textarea
-              id="arena-input"
-              name="message"
-              rows={1}
-              placeholder={
-                models.length > 1 ? t.arena.perguntarAmbos : t.arena.perguntarUm
-              }
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
+          {/*
+            O FEIXE CORRE EMBAIXO DA CAIXA enquanto os modelos respondem.
+
+            A caixa é invertida — escura no tema claro, clara no escuro —, então
+            o feixe desenha para o fundo `invertido`. O mesmo vale para o anel
+            de metal do envio, que fica fraco enquanto não há o que enviar: um
+            anel brilhando em volta de um botão desabilitado convida a um clique
+            que não faz nada.
+          */}
+          <Feixe tipo="line" ativo={busy} fundo="invertido">
+            <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
+              <label htmlFor="arena-input" className="sr-only">
+                {t.arena.mensagem}
+              </label>
+              <textarea
+                id="arena-input"
+                name="message"
+                rows={1}
+                placeholder={
+                  models.length > 1
+                    ? t.arena.perguntarAmbos
+                    : t.arena.perguntarUm
                 }
-              }}
-              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-inverse-muted focus-visible:ring-0 focus-visible:ring-offset-0"
-            />
-            <button
-              type="submit"
-              disabled={busy || !input.trim()}
-              aria-label={
-                busy ? t.arena.gerandoResposta : t.arena.enviarPergunta
-              }
-              className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0 focus-visible:ring-offset-0"
-            >
-              {busy ? (
-                <SpinnerIcon size={16} className="animate-spin" />
-              ) : (
-                <SendIcon size={16} />
-              )}
-            </button>
-          </div>
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-inverse-muted focus-visible:ring-0 focus-visible:ring-offset-0"
+              />
+              <Metal
+                variante="circle"
+                fundo="invertido"
+                forca={!busy && input.trim() ? 1 : 0.3}
+              >
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  aria-label={
+                    busy ? t.arena.gerandoResposta : t.arena.enviarPergunta
+                  }
+                  className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  {busy ? <Orbe estado="composing" /> : <SendIcon size={16} />}
+                </button>
+              </Metal>
+            </div>
+          </Feixe>
 
           {/*
             UM fato, e só quando ele importa.

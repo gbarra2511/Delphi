@@ -7,6 +7,7 @@ import {
   EmptyState,
   MidiasDaResposta,
   ModelSeal,
+  Orbe,
   RAIL,
   RespostaFormatada,
   ResultadosDeFerramentas,
@@ -78,7 +79,8 @@ function IdentidadeDoModelo({
         )}
       </div>
       {streaming && (
-        <span className="flex-none whitespace-nowrap rounded-full bg-[color:var(--m-soft)] px-2 py-0.5 text-2xs font-medium text-[color:var(--m)]">
+        <span className="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full bg-[color:var(--m-soft)] py-0.5 pl-0.5 pr-2 text-2xs font-medium text-[color:var(--m)]">
+          <Orbe estado="composing" />
           {t.arena.gerando}
         </span>
       )}
@@ -368,8 +370,33 @@ function AnswerView({
   );
   const digestsSemDescricao = digests.filter((sha) => !descritos.has(sha));
 
+  /*
+    O QUE O MODELO ESTÁ FAZENDO enquanto não há texto para ler.
+
+    Uma ferramenta sem resultado é a espera mais longa do turno — a busca no
+    catálogo, a foto — e ela ficava invisível: a coluna parada com um cursor
+    piscando, e o rastro que diria o motivo dobrado dentro de um `details`.
+  */
+  const ferramentaRodando = answer.streaming
+    ? answer.trace.find((entry) => !entry.hasResult)
+    : undefined;
+
   return (
     <div className="flex flex-col gap-3">
+      {ferramentaRodando ? (
+        <p className="m-0 flex min-w-0 items-center gap-2 text-xs text-tertiary">
+          <Orbe estado="searching" />
+          <span className="mono min-w-0 truncate text-primary">
+            {ferramentaRodando.tool}
+          </span>
+          <span className="flex-none">{t.arena.toolEmExecucao}</span>
+        </p>
+      ) : answer.streaming && !answer.text ? (
+        <p className="m-0 flex items-center gap-2 text-xs text-tertiary">
+          <Orbe estado="breathing" />
+          {t.arena.gerando}
+        </p>
+      ) : null}
       <RespostaFormatada texto={answer.text} streaming={answer.streaming} />
       <ResultadosDeFerramentas resultados={resultados} />
       <MidiasDaResposta digests={digestsSemDescricao} />

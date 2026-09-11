@@ -17,17 +17,19 @@ import {
   ChevronRightIcon,
   ConviteDeRetomada,
   ErrorState,
+  Feixe,
   IconButton,
   LayersIcon,
   MessageIcon,
+  Metal,
   MidiasDaResposta,
+  Orbe,
   RAIL,
   RespostaFormatada,
   ResultadosDeFerramentas,
   SegmentedControl,
   SendIcon,
   Skeleton,
-  SpinnerIcon,
   StatusBadge,
   TrashIcon,
 } from "../../shared/ui";
@@ -421,42 +423,47 @@ export function RelayPage() {
         className={`flex-none pb-4 pt-3 sm:pb-5 ${RAIL}`}
       >
         <div className="mx-auto w-full min-w-0 max-w-3xl">
-          <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
-            <label htmlFor="relay-input" className="sr-only">
-              {t.relay.mensagem}
-            </label>
-            <textarea
-              id="relay-input"
-              rows={1}
-              disabled={!pronto?.ready}
-              placeholder={
-                pronto?.ready
-                  ? t.relay.perguntarPronto
-                  : t.relay.roteadorIndisponivel
-              }
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
+          {/* O mesmo compositor da Arena, com o mesmo feixe e o mesmo anel. */}
+          <Feixe tipo="line" ativo={busy} fundo="invertido">
+            <div className="flex items-end gap-2 rounded-2xl bg-inverse px-4 py-2.5 shadow-md transition-shadow duration-200 focus-within:shadow-lg">
+              <label htmlFor="relay-input" className="sr-only">
+                {t.relay.mensagem}
+              </label>
+              <textarea
+                id="relay-input"
+                rows={1}
+                disabled={!pronto?.ready}
+                placeholder={
+                  pronto?.ready
+                    ? t.relay.perguntarPronto
+                    : t.relay.roteadorIndisponivel
                 }
-              }}
-              className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-inverse-muted focus-visible:ring-0"
-            />
-            <button
-              type="submit"
-              disabled={busy || !input.trim() || !pronto?.ready}
-              aria-label={busy ? t.relay.rodandoTurno : t.relay.enviar}
-              className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0"
-            >
-              {busy ? (
-                <SpinnerIcon size={16} className="animate-spin" />
-              ) : (
-                <SendIcon size={16} />
-              )}
-            </button>
-          </div>
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                className="max-h-40 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-relaxed text-inverse outline-none placeholder:text-inverse-muted focus-visible:ring-0"
+              />
+              <Metal
+                variante="circle"
+                fundo="invertido"
+                forca={!busy && input.trim() && pronto?.ready ? 1 : 0.3}
+              >
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim() || !pronto?.ready}
+                  aria-label={busy ? t.relay.rodandoTurno : t.relay.enviar}
+                  className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-page text-primary transition-all duration-200 hover:opacity-90 disabled:opacity-25 focus-visible:ring-0"
+                >
+                  {busy ? <Orbe estado="connecting" /> : <SendIcon size={16} />}
+                </button>
+              </Metal>
+            </div>
+          </Feixe>
           {/*
             A LINHA DEPENDE DO MODO, e estava cravada em inglês no componente.
 
@@ -619,9 +626,9 @@ function Abertura({
   const t = useT();
   return (
     <div className="mx-auto flex min-h-full w-full max-w-xl flex-col items-center justify-center gap-6 py-12 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-tertiary">
-        <LayersIcon size={22} strokeWidth={1.75} />
-      </span>
+      {/* A constelação que se liga sozinha: local, juiz e remoto, que é o que
+          o parágrafo embaixo vai explicar. */}
+      <Orbe estado="connecting" tamanho={64} />
       <div className="space-y-2">
         <h2 className="text-xl font-semibold tracking-tight text-primary">
           {t.relay.aberturaTitulo}
@@ -734,6 +741,25 @@ function TurnoView({
   const antes = anterior ? destino(anterior) : null;
   const virou = aqui !== null && antes !== null && aqui !== antes;
 
+  /*
+    O CARTÃO DA DECISÃO carrega o feixe enquanto o turno ainda corre.
+
+    A decisão já foi tomada, e o que ainda está acontecendo é a CONSEQUÊNCIA
+    dela — a geração no destino escolhido. O feixe some quando o último passo
+    termina, e é isso que diz "esta decisão já produziu a resposta embaixo".
+  */
+  const andando = Object.values(turno.estagios).includes("correndo");
+  const cartao = turno.rota && (
+    <Feixe ativo={andando}>
+      <RouteCard
+        t={t}
+        rota={turno.rota}
+        limiarAtual={limiarAtual}
+        remotoLabel={remotoLabel}
+      />
+    </Feixe>
+  );
+
   return (
     <article id={`turno-${turno.id}`} className="scroll-mt-20 space-y-3">
       {virou && (
@@ -773,14 +799,7 @@ function TurnoView({
         ordem dos fatos — e pôr a resposta primeiro nos dois modos apagaria a
         única diferença que o seletor de modo produz na tela.
       */}
-      {turno.momento === "antes" && turno.rota && (
-        <RouteCard
-          t={t}
-          rota={turno.rota}
-          limiarAtual={limiarAtual}
-          remotoLabel={remotoLabel}
-        />
-      )}
+      {turno.momento === "antes" && cartao}
 
       {turno.estagios.local !== "pulado" && (
         <Resposta
@@ -792,14 +811,7 @@ function TurnoView({
         />
       )}
 
-      {turno.momento === "depois" && turno.rota && (
-        <RouteCard
-          t={t}
-          rota={turno.rota}
-          limiarAtual={limiarAtual}
-          remotoLabel={remotoLabel}
-        />
-      )}
+      {turno.momento === "depois" && cartao}
 
       {turno.remote && (
         <Resposta
@@ -886,6 +898,13 @@ function Resposta({
           </span>
         )}
       </div>
+
+      {resposta.streaming && !resposta.text && !resposta.error && (
+        <p className="m-0 mb-1.5 flex items-center gap-2 text-xs text-tertiary">
+          <Orbe estado={papel === "local" ? "composing" : "connecting"} />
+          {t.arena.gerando}
+        </p>
+      )}
 
       {resposta.error ? (
         <p role="alert" className="text-sm text-invalid-fg">

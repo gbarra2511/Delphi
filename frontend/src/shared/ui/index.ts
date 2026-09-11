@@ -6,6 +6,7 @@ export { ConviteDeRetomada } from "./ConviteDeRetomada";
 export { DataCard, DataCardHeader } from "./DataCard";
 export { Dialogo } from "./Dialogo";
 export { DelphiMark } from "./DelphiMark";
+export { Orbe, Feixe, Metal, TextoMetalico, type Fundo } from "./Efeitos";
 export { EmptyState } from "./EmptyState";
 export { ErrorState } from "./ErrorState";
 export { Metric, Hash, KeyValue } from "./Metric";

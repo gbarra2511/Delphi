@@ -82,3 +82,30 @@ export function useTema(): {
 
   return { tema, escuro: tema === "escuro", definir, alternar };
 }
+
+/**
+ * O tema que está VALENDO no documento, para quem só precisa ler.
+ *
+ * `useTema` é o dono: escreve a classe e persiste. Os efeitos visuais — orbe,
+ * feixe, metal — só precisam saber sobre que fundo estão desenhando, e chamar
+ * `useTema` em cada um reescreveria a preferência a cada montagem. Este lê a
+ * classe do `<html>` e acompanha a troca, inclusive a feita em outra tela.
+ */
+export function useEscuroNoDocumento(): boolean {
+  const [escuro, setEscuro] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("dark")
+  );
+
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const ler = () => setEscuro(raiz.classList.contains("dark"));
+    ler();
+    const observador = new MutationObserver(ler);
+    observador.observe(raiz, { attributes: true, attributeFilter: ["class"] });
+    return () => observador.disconnect();
+  }, []);
+
+  return escuro;
+}

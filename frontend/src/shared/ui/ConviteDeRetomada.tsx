@@ -1,4 +1,5 @@
 import { ActionButton } from "./ActionButton";
+import { Metal } from "./Efeitos";
 import { MessageIcon } from "./Icons";
 import { dataHora } from "../lib/format";
 import type { Retomada } from "../lib/conversas";
@@ -96,14 +97,18 @@ export function ConviteDeRetomada({
         </p>
       </div>
 
-      <ActionButton
-        variant="outline"
-        size="sm"
-        onClick={aoRetomar}
-        title={t.armazenamento.retomada.retomarDica}
-      >
-        {t.armazenamento.retomada.retomar}
-      </ActionButton>
+      {/* O metal marca a ÚNICA ação do convite: continuar é o gesto que a
+          pessoa veio fazer depois de um F5. */}
+      <Metal forca={0.8}>
+        <ActionButton
+          variant="outline"
+          size="sm"
+          onClick={aoRetomar}
+          title={t.armazenamento.retomada.retomarDica}
+        >
+          {t.armazenamento.retomada.retomar}
+        </ActionButton>
+      </Metal>
     </div>
   );
 }

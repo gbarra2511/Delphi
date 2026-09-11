@@ -4,7 +4,7 @@ import {
   MAX_CARACTERES,
   RAIO_DO_ASSENTO,
 } from "../../../shared/ui/conclave";
-import { StatusBadge } from "../../../shared/ui";
+import { Orbe, StatusBadge } from "../../../shared/ui";
 import { useT } from "../../../shared/i18n";
 import {
   inconsistente,
@@ -286,23 +286,32 @@ export function SalaDoJuri({
           const mostrarVoto = a.estado === "respondeu" && voto;
           return (
             <g key={a.juror}>
+              {/*
+                O ASSENTO QUE DELIBERA fica VAZADO, com o orbe dentro.
+
+                Cheio, o assento teria a cor da tinta principal — clara no tema
+                escuro —, e os pontos claros do orbe sumiriam sobre ela. Vazado,
+                o orbe desenha sobre a página, que é o fundo para o qual ele
+                escolhe a tinta. O anel volta a encher quando o voto chega.
+              */}
               <circle
                 cx={geo.centro.x}
                 cy={geo.centro.y}
                 r={RAIO_DO_ASSENTO}
                 className={classeDoAssento(a)}
-                fill="currentColor"
+                fill={a.estado === "deliberando" ? "none" : "currentColor"}
+                stroke={a.estado === "deliberando" ? "currentColor" : undefined}
+                strokeWidth={a.estado === "deliberando" ? 1.5 : undefined}
               />
               {a.estado === "deliberando" && (
-                <circle
-                  cx={geo.centro.x}
-                  cy={geo.centro.y}
-                  r={RAIO_DO_ASSENTO + 4}
-                  className="text-muted motion-safe:animate-pulse"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                />
+                <foreignObject
+                  x={geo.centro.x - 10}
+                  y={geo.centro.y - 10}
+                  width={20}
+                  height={20}
+                >
+                  <Orbe estado="weaving" className="block" />
+                </foreignObject>
               )}
               {mostrarVoto && (
                 <SeloDoVoto voto={voto} x={geo.centro.x} y={geo.centro.y} />
