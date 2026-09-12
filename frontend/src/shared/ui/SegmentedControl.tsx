@@ -130,7 +130,17 @@ export function SegmentedControl({
             onClick={() => onChange?.(o.value)}
             className={[
               "inline-flex min-h-[32px] touch-manipulation touch-target items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium",
-              "transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
+              /*
+                A COR DO RÓTULO ESPERA A GOTA CHEGAR.
+
+                O rótulo escolhido vira `text-action-fg` — claro sobre o preto
+                da gota —, mas a gota leva um tempo para atravessar. Sem atraso,
+                por um instante o texto claro fica sobre o fundo claro do grupo,
+                e o rótulo que a pessoa acabou de clicar some. O atraso vale
+                para os dois lados: o rótulo que perde a gota também espera ela
+                sair antes de escurecer.
+              */
+              "transition-colors delay-150 duration-200 disabled:cursor-not-allowed disabled:opacity-40",
               ativo
                 ? "text-action-fg"
                 : "text-secondary hover:bg-pressed/60 hover:text-primary",

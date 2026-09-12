@@ -1,14 +1,28 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { ThinkingOrb, type OrbState } from "thinking-orbs";
 import { BorderBeam, type BorderBeamSize } from "border-beam";
-import {
-  MetalFx,
-  MetalText,
-  type MetalFxPreset,
-  type MetalFxVariant,
-} from "metal-fx";
+import type { MetalFxPreset, MetalFxVariant } from "metal-fx";
 import { useEscuroNoDocumento } from "../lib/tema";
 import { useMovimentoReduzido } from "../lib/movimento";
+
+/*
+  O METAL CHEGA DEPOIS, e é o único dos quatro que espera.
+
+  Ele é o mais pesado com folga — traz o shader de metal líquido e o motor de
+  WebGL —, e nenhuma tela precisa dele para ser lida: o anel decora um botão que
+  já funciona, e o título já está escrito. Carregá-lo junto do resto atrasaria a
+  primeira pintura de toda a aplicação por causa de um enfeite.
+
+  Enquanto não chega, o `fallback` é o próprio filho: o botão real, clicável, no
+  mesmo lugar. Não há buraco nem salto de layout — só o anel que aparece um
+  instante depois.
+*/
+const MetalFx = lazy(() =>
+  import("metal-fx").then((m) => ({ default: m.MetalFx }))
+);
+const MetalText = lazy(() =>
+  import("metal-fx").then((m) => ({ default: m.MetalText }))
+);
 
 /**
  * Os efeitos de movimento, presos ao tema do Delphi.
@@ -135,6 +149,11 @@ export function Feixe({
  * material da biblioteca é o mesmo nos três presets, e prata é o único que não
  * acrescenta matiz.
  *
+ * `brilho` desliga o halo que a biblioteca desenha em volta do anel. Ele vaza
+ * para fora do botão por definição, e num botão colado noutra superfície — o de
+ * convocar o júri, logo acima do compositor — a mancha cai sobre a caixa de
+ * texto e parece sujeira na tela, não luz no botão.
+ *
  * Sem WebGL2 a biblioteca devolve o filho puro; não há estado quebrado.
  */
 export function Metal({
@@ -143,6 +162,7 @@ export function Metal({
   fundo = "pagina",
   preset = "silver",
   forca = 1,
+  brilho = true,
   className,
 }: {
   children: ReactNode;
@@ -150,21 +170,25 @@ export function Metal({
   fundo?: Fundo;
   preset?: MetalFxPreset;
   forca?: number;
+  brilho?: boolean;
   className?: string;
 }) {
   const escuro = useEscuroNoDocumento();
   const reduzido = useMovimentoReduzido();
   return (
-    <MetalFx
-      variant={variante}
-      preset={preset}
-      theme={temaDoFundo(escuro, fundo)}
-      paused={reduzido}
-      strength={forca}
-      className={className}
-    >
-      {children}
-    </MetalFx>
+    <Suspense fallback={children}>
+      <MetalFx
+        variant={variante}
+        preset={preset}
+        theme={temaDoFundo(escuro, fundo)}
+        paused={reduzido}
+        strength={forca}
+        disableGlow={!brilho}
+        className={className}
+      >
+        {children}
+      </MetalFx>
+    </Suspense>
   );
 }
 
@@ -200,26 +224,27 @@ export function TextoMetalico({
 }) {
   const escuro = useEscuroNoDocumento();
   const reduzido = useMovimentoReduzido();
-  if (reduzido) {
-    return (
-      <span
-        className={className}
-        style={{ font: fonte, color: "var(--text-primary)" }}
-      >
-        {children}
-      </span>
-    );
-  }
+  const puro = (
+    <span
+      className={className}
+      style={{ font: fonte, color: "var(--text-primary)" }}
+    >
+      {children}
+    </span>
+  );
+  if (reduzido) return puro;
   return (
     <span style={{ letterSpacing: "normal" }}>
-      <MetalText
-        font={fonte}
-        color="var(--text-primary)"
-        theme={temaDoFundo(escuro, "pagina")}
-        className={className}
-      >
-        {children}
-      </MetalText>
+      <Suspense fallback={puro}>
+        <MetalText
+          font={fonte}
+          color="var(--text-primary)"
+          theme={temaDoFundo(escuro, "pagina")}
+          className={className}
+        >
+          {children}
+        </MetalText>
+      </Suspense>
     </span>
   );
 }

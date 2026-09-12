@@ -492,7 +492,9 @@ export function ArenaPage() {
           {temPar && (
             <div className={`flex-none pt-3 ${RAIL}`}>
               <div className="mx-auto flex w-full max-w-3xl justify-end">
-                <Metal>
+                {/* Sem halo: este botão fica colado no compositor, e a mancha
+                    de luz cairia dentro da caixa de texto. */}
+                <Metal brilho={false}>
                   <ActionButton
                     variant="outline"
                     size="sm"

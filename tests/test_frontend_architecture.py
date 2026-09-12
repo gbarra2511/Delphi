@@ -1611,6 +1611,84 @@ def test_todo_link_interno_aponta_para_uma_rota_que_existe():
     )
 
 
+# ── os efeitos de movimento ─────────────────────────────────────────────────
+#
+# Quatro bibliotecas desenham movimento nesta interface: o orbe de pontos, o
+# feixe de borda, o metal liquido e a gota do seletor. As tres primeiras tem um
+# `theme="auto"` que le `prefers-color-scheme` — o tema do SISTEMA —, e o Delphi
+# tem o proprio seletor de tema. Usa-las direto numa tela e o caminho para o
+# efeito desenhar para o fundo errado, e o modo de falha e o de sempre: nada
+# quebra, a tela so fica um pouco errada.
+
+_EFEITOS = ("thinking-orbs", "border-beam", "metal-fx", "liquid-gooey")
+
+#: `import ... from "pacote"` que NAO seja `import type`. O tipo nao traz
+#: runtime nem tema — `OrbState` no `PipelineRail` e legitimo.
+_IMPORT_DE_VALOR = re.compile(
+    r"""^\s*import\s+(?!type\b)[^;]*?["']({})["']""".format("|".join(_EFEITOS)),
+    re.M,
+)
+
+
+def test_efeito_de_movimento_nao_entra_direto_numa_tela():
+    """As bibliotecas de efeito entram por `shared/ui`, e so por la.
+
+    O involucro (`shared/ui/Efeitos.tsx`) resolve tres coisas que a biblioteca
+    sozinha nao tem como saber: qual e o tema do Delphi (a classe do `<html>`,
+    nao o `prefers-color-scheme`), se o efeito esta sobre a pagina ou sobre uma
+    superficie INVERTIDA — onde o fundo e o oposto do tema —, e se a pessoa
+    pediu menos movimento.
+
+    Uma tela que importe `metal-fx` direto pula os tres de uma vez.
+    """
+    donos = {"shared/ui/Efeitos.tsx", "shared/ui/SegmentedControl.tsx"}
+    ofensores = []
+    for arquivo in _fontes("features") + _fontes("app") + _fontes("shared"):
+        rel = str(arquivo.relative_to(SRC))
+        if rel in donos:
+            continue
+        limpo = _sem_comentario(arquivo.read_text(encoding="utf-8"))
+        for achado in _IMPORT_DE_VALOR.findall(limpo):
+            ofensores.append(f"{rel}: {achado}")
+
+    assert ofensores == [], (
+        "biblioteca de efeito importada direto numa tela:\n  "
+        + "\n  ".join(sorted(set(ofensores)))
+        + "\n\nUse `Orbe`, `Feixe`, `Metal` ou `TextoMetalico` de `shared/ui`: "
+        "eles prendem o efeito ao tema do Delphi e ao movimento reduzido."
+    )
+
+
+def test_o_detector_de_efeito_solto_nao_acusa_o_import_de_TIPO():
+    """Meta-teste: `import type` e legitimo e nao pode ser acusado."""
+    assert _IMPORT_DE_VALOR.findall('import { MetalFx } from "metal-fx";')
+    assert _IMPORT_DE_VALOR.findall('import BorderBeam from "border-beam";')
+    assert not _IMPORT_DE_VALOR.findall(
+        'import type { OrbState } from "thinking-orbs";'
+    )
+
+
+def test_o_texto_metalico_zera_o_espacamento_entre_letras():
+    """O metal e o texto desenhado num `<canvas>`, e o canvas HERDA o
+    `letter-spacing` do CSS em volta.
+
+    A biblioteca zera o espacamento no `span` que ela renderiza, mas o canvas da
+    mascara e IRMAO desse span, nao filho: ele herda do titulo. Com
+    `tracking-tight` (-0,5px) no `h1`, as letras de metal sairam 12px mais
+    estreitas que as do DOM numa frase de 24 caracteres — o titulo aparecia duas
+    vezes, uma por cima da outra, levemente deslocado.
+
+    Nada errou: nem o `tsc`, nem o build, nem os outros testes. So o screenshot
+    contou. O involucro zera o espacamento no elemento que envolve o metal.
+    """
+    fonte = (SRC / "shared/ui/Efeitos.tsx").read_text(encoding="utf-8")
+    assert 'letterSpacing: "normal"' in fonte, (
+        "o involucro do texto metalico parou de zerar o espacamento entre "
+        "letras; com `tracking-tight` em volta, a mascara do metal desalinha "
+        "e o titulo aparece duplicado"
+    )
+
+
 def test_o_favicon_usa_a_marca_do_delphi_e_um_caminho_versionado():
     """O Chrome guarda favicon por URL por muito tempo, inclusive no localhost."""
     html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")

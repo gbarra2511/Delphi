@@ -209,7 +209,45 @@ command is more useful than a button the interface cannot honour.
 
 ---
 
-## 7. Anti-patterns, by name
+## 7. Movement, and what it is allowed to say
+
+Four libraries draw movement here — a dotted orb, a border beam, liquid metal
+and a liquid drop. They arrive through **one** door, `shared/ui/Efeitos.tsx`,
+and a test fails if a screen imports one of them directly. The wrapper answers
+what the library cannot know: which theme the *Delphi* is in (the class on
+`<html>`, never `prefers-color-scheme`), whether the effect sits on the page or
+on an **inverted** surface — the composer, the black action, the running step —
+and whether the reader asked for less motion.
+
+The rules, and each one is a line you can cite in a review:
+
+**Movement says "this is happening now" — never "this is good".** The orb marks
+a process underway, and the verb it animates is the verb of the work: the judge
+*solves*, the local model *composes*, the remote is a *connection*. The beam
+says a box is working. Neither says anything about the answer.
+
+**The orb does not replace the `Skeleton`.** §6 still holds: content arriving is
+a skeleton in the shape of the real box. The orb is for a process with no box
+yet — a tool running, a model generating, a juror deliberating.
+
+**Effects stay achromatic.** The beam ships rainbow by default and the metal
+ships iridescent; here the beam is `mono` and the metal is `silver`. The first
+law does not get an exception because the exception is pretty: a coloured beam
+around the composer would be saying something about an answer that has not
+arrived.
+
+**One metal per region.** It is the loudest thing in this interface, and two of
+them side by side split the same glance. The halo is switched off wherever the
+ring sits against another surface — the light spills outside the button by
+design, and on the composer it reads as a smudge.
+
+**Nothing overshoots, still.** `motion.css` governs: the drop under the segmented
+control travels without wobble, and the metal freezes under
+`prefers-reduced-motion`.
+
+---
+
+## 8. Anti-patterns, by name
 
 Beyond the ones in the design system's table, these are Delphi's own:
 
